@@ -44,10 +44,17 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (authenticated && !Authenticated)
             { completed(new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요.")); yield break; }
             ServerApiResult result = null;
+            // 이 요청이 들고 나간 access 토큰. 응답을 기다리는 사이 다른 요청이 토큰을 갱신했는지 가리는 데 쓴다.
+            string sentWith = _accessToken;
             yield return SendOnce(method, path, body, authenticated, value => result = value);
             if (authenticated && result.Code == "A004" && !string.IsNullOrEmpty(_refreshToken))
             {
-                if (_refreshing) { while (_refreshing) yield return null; }
+                // 같은 옛 토큰으로 동시에 나간 요청은 각자 A004를 받는다. 먼저 받은 쪽의 갱신이 이미 끝났다면
+                // 이 A004는 옛 토큰에 대한 것이므로 다시 갱신하지 않고 새 토큰으로 한 번 더 보낸다.
+                // 여기서 또 갱신하면 방금 받은 refresh 토큰을 곧바로 한 번 더 회전시키게 된다.
+                bool alreadyRefreshed = !_refreshing && !string.IsNullOrEmpty(_accessToken) && _accessToken != sentWith;
+                if (alreadyRefreshed) { }
+                else if (_refreshing) { while (_refreshing) yield return null; }
                 else
                 {
                     _refreshing = true;
@@ -61,7 +68,7 @@ namespace Jamkkaebi.Scripts.UI.Common
                     }
                     finally { _refreshing = false; }
                 }
-                if (_refreshResult.Success) yield return SendOnce(method, path, body, true, value => result = value);
+                if (alreadyRefreshed || _refreshResult.Success) yield return SendOnce(method, path, body, true, value => result = value);
                 else result = _refreshResult;
             }
             if (authenticated && (result.Code == "A003" || result.Code == "A004" || result.Code == "A005")) SetTokens(null, null);
