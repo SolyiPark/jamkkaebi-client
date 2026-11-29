@@ -74,5 +74,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(SpiritNameRule.TryNormalize(ten, out _, out _));
             Assert.IsFalse(SpiritNameRule.TryNormalize(ten + fire, out _, out _));
         }
+
+        /// <summary>줄바꿈·탭·꺾쇠가 든 이름은 실패하고 사용자용 문장을 주는지 검사합니다(서버 NameCharacters와 같음).</summary>
+        [TestCase("<i>기울</i>")]
+        [TestCase("가\n나")]
+        [TestCase("탭\t문자")]
+        [TestCase("a>b")]
+        public void MarkupOrBreak_Fails(string input)
+        {
+            Assert.IsFalse(SpiritNameRule.TryNormalize(input, out string normalized, out string error));
+            Assert.IsNull(normalized);
+            StringAssert.Contains("꺾쇠", error);
+        }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Jamkkaebi.Scripts.UI.Common;
 using Newtonsoft.Json.Linq;
 
 namespace Jamkkaebi.Scripts.UI.Friends
@@ -27,7 +28,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 int index = Array.IndexOf(eraNames, (string)row["era"]);
                 if (index >= 0) restored[index] = (int)row["completedCount"];
             }
-            return new FriendProfile(name, FriendsPreviewState.NormalizeCode(code), (int?)player["streakDays"] ?? 0,
+            return new FriendProfile(DisplayName.Clean(name), FriendsPreviewState.NormalizeCode(code), (int?)player["streakDays"] ?? 0,
                 (int?)player["collectionRate"] ?? 0, lastSeen, (string)player["giftState"] == "RECEIVER_FULL", restored,
                 (string)player["giftState"] ?? "AVAILABLE", (bool?)player["requested"] ?? false);
         }
