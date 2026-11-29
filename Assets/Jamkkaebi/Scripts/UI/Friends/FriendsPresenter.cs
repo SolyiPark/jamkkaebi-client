@@ -511,6 +511,22 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (_lookup == null) Notify(FriendsPreviewState.NormalizeCode(_code) == FriendsPreviewState.NormalizeCode(State.MyCode) ? "내 코드는 추가할 수 없어요." : "조회할 수 있는 친구가 없어요.");
         }
 
+        /// <summary>
+        /// 오늘 이 친구에게 상자를 선물했는지. 방문 화면의 선물 버튼 글자를 정한다.
+        /// </summary>
+        /// <remarks>
+        /// 모의 모드는 선물한 친구의 코드를 <paramref name="giftRecipient"/>에 적어 두지만, 서버 모드에서는 그 값이
+        /// 받는 사람과 무관한 표시("SERVER_SENT")라 코드와 비교할 수 없다. 서버 모드는 서버가 친구별로 알려 주는
+        /// 선물 상태(SENT = 이 친구에게 보냄)를 본다. 선물 직후에는 목록 재조회로 프로필이 먼저 바뀌고,
+        /// 방문 스냅샷은 다시 방문해야 바뀌므로 둘 중 하나라도 SENT면 보낸 것으로 본다.
+        /// </remarks>
+        /// <param name="snapshotGiftState">방문 응답의 선물 상태. 아직 불러오지 못했으면 null.</param>
+        internal static bool GiftSentTo(FriendProfile profile, string giftRecipient, bool usesServer, string snapshotGiftState)
+        {
+            if (profile == null) return false;
+            if (!usesServer) return giftRecipient == profile.Code;
+            return profile.GiftState == "SENT" || snapshotGiftState == "SENT";
+        }
         /// <summary>방문 소유자·객체·선택 정보·오류와 보상·선물 조작을 스냅샷 상태에 맞게 표시합니다.</summary>
         private void BuildVisit()
         {
@@ -545,7 +561,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,
                 () => ClaimReward(visibleProfile));
             reward.interactable = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
-            var gift = Button("VisitGift", footer, State.GiftRecipient == visibleProfile.Code ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
+            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, scene?.Snapshot.GiftState) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
             gift.interactable = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
         }
 

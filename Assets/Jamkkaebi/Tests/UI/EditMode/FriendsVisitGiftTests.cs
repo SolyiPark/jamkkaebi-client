@@ -1,0 +1,53 @@
+using Jamkkaebi.Scripts.UI.Friends;
+using NUnit.Framework;
+
+namespace Jamkkaebi.Tests.UI.EditMode
+{
+    /// <summary>친구 전시관 방문 화면의 선물 버튼이 "보냄"으로 바뀌는 조건을 검사합니다.</summary>
+    public sealed class FriendsVisitGiftTests
+    {
+        private static FriendProfile Friend(string giftState) =>
+            new FriendProfile("도토리", "H2RX9KTA", 1, 0, giftState: giftState);
+
+        /// <summary>
+        /// 서버 모드에서 이 친구에게 선물한 뒤에는 보낸 것으로 보는지 검사합니다.
+        /// 서버 모드의 받는 사람 표시는 친구 코드가 아니라 "SERVER_SENT"라, 코드 비교로는 알 수 없습니다.
+        /// </summary>
+        [Test]
+        public void ServerMode_SentToThisFriend_IsSent()
+        {
+            // 선물 직후: 목록 재조회로 프로필은 SENT, 방문 스냅샷은 방문했을 때의 AVAILABLE 그대로다.
+            Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("SENT"), "SERVER_SENT", true, "AVAILABLE"));
+            // 선물한 뒤 다시 방문: 스냅샷도 SENT다.
+            Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("SENT"), "SERVER_SENT", true, "SENT"));
+            // 목록 재조회가 실패해 프로필이 옛 값이어도 스냅샷이 SENT면 보낸 것이다.
+            Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), "SERVER_SENT", true, "SENT"));
+        }
+
+        /// <summary>서버 모드에서 다른 친구에게 보냈거나 아직 보내지 않았으면 이 친구에게 보낸 것이 아닌지 검사합니다.</summary>
+        [TestCase("DONE_TODAY", "SERVER_SENT", "DONE_TODAY")]
+        [TestCase("AVAILABLE", null, "AVAILABLE")]
+        [TestCase("RECEIVER_FULL", null, "RECEIVER_FULL")]
+        [TestCase("AVAILABLE", null, null)]
+        public void ServerMode_NotSentToThisFriend_IsNotSent(string profileState, string recipient, string snapshotState)
+        {
+            Assert.IsFalse(FriendsPresenter.GiftSentTo(Friend(profileState), recipient, true, snapshotState));
+        }
+
+        /// <summary>모의 모드는 지금처럼 선물한 친구의 코드로 판단하는지 검사합니다.</summary>
+        [Test]
+        public void MockMode_UsesRecipientCode()
+        {
+            Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), "H2RX9KTA", false, "AVAILABLE"));
+            Assert.IsFalse(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), "K7QM3PVX", false, "AVAILABLE"));
+            Assert.IsFalse(FriendsPresenter.GiftSentTo(Friend("SENT"), null, false, "SENT"));
+        }
+
+        /// <summary>프로필이 없으면 보낸 것으로 보지 않는지 검사합니다.</summary>
+        [Test]
+        public void NullProfile_IsNotSent()
+        {
+            Assert.IsFalse(FriendsPresenter.GiftSentTo(null, "SERVER_SENT", true, "SENT"));
+        }
+    }
+}
