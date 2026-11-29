@@ -1,0 +1,3815 @@
+fileFormatVersion: 2
+guid: 139c24439c724fa09542596350b7ec0d
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: b2a9591990af98743ba3ff7cf1000886, type: 3}
+  textureImporterSettings:
+    alphaSource: 1
+    mipMapMode: 0
+    enableMipMap: 1
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+    convertToNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+    swizzle: 50462976
+    isReadable: 0
+    streamingMipmaps: 0
+    streamingMipmapsPriority: 0
+    vTOnly: 0
+    ignoreMipmapLimit: 0
+    nPOTScale: 1
+    sRGBTexture: 1
+    spriteMode: 2
+    spriteExtrude: 1
+    spriteMeshType: 1
+    alignment: 0
+    spritePivot: {x: 0.5, y: 0.5}
+    spritePixelsToUnits: 100
+    spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+    spriteGenerateFallbackPhysicsShape: 0
+    generateCubemap: 6
+    cubemapConvolution: 0
+    seamlessCubemap: 0
+    alphaIsTransparency: 1
+    spriteTessellationDetail: -1
+    textureType: 8
+    textureShape: 1
+    singleChannelComponent: 0
+    flipbookRows: 0
+    flipbookColumns: 0
+    ignorePngGamma: 0
+    cookieMode: 0
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 0
+    wrapV: 0
+    wrapW: 0
+    normalMap: 0
+    textureFormat: 0
+    maxTextureSize: 0
+    lightmap: 0
+    compressionQuality: 0
+    linearTexture: 0
+    grayScaleToAlpha: 0
+    rGBM: 0
+    cubemapConvolutionSteps: 0
+    cubemapConvolutionExponent: 0
+    maxTextureSizeSet: 0
+    compressionQualitySet: 0
+    textureFormatSet: 0
+    applyGammaDecoding: 0
+  singleSpriteImportData:
+  - name: 
+    originalName: 
+    pivot: {x: 0, y: 0}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0
+      height: 0
+    spriteID: 91ae4557ea554fc699091ffd11d722ee
+    spriteBone: []
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 0, y: 0}
+    spritePosition: {x: 0, y: 0}
+  multiSpriteImportData: []
+  layeredSpriteImportData:
+  - name: horn
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 693
+      y: 243
+      width: 139
+      height: 216
+    spriteID: b75706fd7b5644a4f99ce064a04eeb77
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 109.18378, y: -377.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 693, y: 243}
+    spritePosition: {x: 816, y: 706}
+  - name: glow
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 4
+      y: 1228
+      width: 351
+      height: 411
+    spriteID: b7d9d6c96984445188e8e08f10bc7578
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 218.18378, y: -274.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 4, y: 1228}
+    spritePosition: {x: 707, y: 603}
+  - name: hat
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 4
+      y: 825
+      width: 535
+      height: 395
+    spriteID: eca6faa38ce164131bb9feec48260800
+    spriteBone:
+    - name: Cloud
+      guid: 1ca7839f1923a4d85816cef99575ea18
+      position: {x: 269.7, y: 203, z: 0}
+      rotation: {x: 0, y: 0, z: 0.70710677, w: 0.70710677}
+      length: 100
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 4, y: 825}
+    spritePosition: {x: 696, y: 627}
+  - name: hand_R
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 840
+      y: 410
+      width: 146
+      height: 155
+    spriteID: bcaaff7f124a041dfae57118dbff81d4
+    spriteBone:
+    - name: Hand_R
+      guid: f612ddceb7d5746bf9631992201dc6ef
+      position: {x: 61.759766, y: 113.0621, z: 0}
+      rotation: {x: 0, y: 0, z: 0.54913056, w: -0.8357366}
+      length: 82.17266
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294967040
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 840, y: 410}
+    spritePosition: {x: 1113, y: 297}
+  - name: eye_L
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 957
+      y: 4
+      width: 47
+      height: 89
+    spriteID: b0c15c5705b7d4d7bbe858715dd79107
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 208.18378, y: -196.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 957, y: 4}
+    spritePosition: {x: 717, y: 525}
+  - name: eye_L_closed
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 957
+      y: 759
+      width: 41
+      height: 24
+    spriteID: fc82fc790590142bcbf405b3f3484ca2
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 206.18378, y: -223.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 957, y: 759}
+    spritePosition: {x: 719, y: 552}
+  - name: eye_R
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 957
+      y: 656
+      width: 48
+      height: 95
+    spriteID: da0aa950743754a79ba4693c25975d3c
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 10.183777, y: -132.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 957, y: 656}
+    spritePosition: {x: 915, y: 461}
+  - name: eye_R_closed
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 957
+      y: 791
+      width: 51
+      height: 17
+    spriteID: e02f1d1a714684a6fbfa8af9ec4d2fb6
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 12.183777, y: -167.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 957, y: 791}
+    spritePosition: {x: 913, y: 496}
+  - name: nose
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 840
+      y: 656
+      width: 109
+      height: 102
+    spriteID: 42f2a0ac5d9174b2e8dbb94230be2bef
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 160.18378, y: -115.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 840, y: 656}
+    spritePosition: {x: 765, y: 444}
+  - name: mouth
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 840
+      y: 573
+      width: 172
+      height: 75
+    spriteID: 7b7c07cbd69e9417fab1f18bb67dd275
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 194.18378, y: -61.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 840, y: 573}
+    spritePosition: {x: 731, y: 390}
+  - name: blush
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 4
+      y: 1647
+      width: 417
+      height: 243
+    spriteID: 4817349f0a9c447ba8493cfd2bc4409b
+    spriteBone:
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 280.18378, y: -23.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 4, y: 1647}
+    spritePosition: {x: 645, y: 352}
+  - name: body
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 4
+      y: 4
+      width: 681
+      height: 813
+    spriteID: 73df80d72bb74492693f3c8e031fc3c7
+    spriteBone:
+    - name: Leg_R
+      guid: 3a17762629f014cadb9fb4b63cc7e9b7
+      position: {x: 419.34863, y: 53.3881, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6974902, w: -0.7165943}
+      length: 44.34981
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4278255360
+    - name: Body
+      guid: 8729fb481146c4d8bbf17a912b9e8bb9
+      position: {x: 290.4489, y: 95.36632, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739158, w: 0.73880816}
+      length: 160.72919
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4278190335
+    - name: Leg_L
+      guid: 2a1ded213075447cbaac2da5187e64b5
+      position: {x: 147.35577, y: 84.54146, z: 0}
+      rotation: {x: 0, y: 0, z: 0.7815436, w: -0.6238506}
+      length: 27.032764
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4278255615
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 160.72919, y: 0.000009862755, z: 0}
+      rotation: {x: 0, y: 0, z: -0.00000029665114, w: 1}
+      length: 520.77606
+      parentId: 1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices:
+    - position: {x: 432.804, y: 0.088012695}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 442.232, y: 0.48999023}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 443.071, y: 0.7799988}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 452.755, y: 1.3009949}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 462.697, y: 2.6950073}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 471.604, y: 4.3389893}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 481.27, y: 7.2349854}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 490.847, y: 10.3089905}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 500.076, y: 14.355988}
+      boneWeight:
+        weight0: 0.9856441
+        weight1: 0.014355898
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 509.339, y: 19.00299}
+      boneWeight:
+        weight0: 0.97936153
+        weight1: 0.020638466
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 518.445, y: 23.786987}
+      boneWeight:
+        weight0: 0.971406
+        weight1: 0.028594017
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 526.602, y: 29.071016}
+      boneWeight:
+        weight0: 0.96272326
+        weight1: 0.037276745
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 534.852, y: 34.885986}
+      boneWeight:
+        weight0: 0.95228696
+        weight1: 0.04771304
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 542.923, y: 40.95401}
+      boneWeight:
+        weight0: 0.94047725
+        weight1: 0.059522748
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 550.882, y: 47.196014}
+      boneWeight:
+        weight0: 0.927353
+        weight1: 0.072646976
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 558.468, y: 53.941986}
+      boneWeight:
+        weight0: 0.91308665
+        weight1: 0.08691335
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 565.958, y: 60.435}
+      boneWeight:
+        weight0: 0.89804465
+        weight1: 0.101955354
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 573.449, y: 67.26999}
+      boneWeight:
+        weight0: 0.8818066
+        weight1: 0.11819339
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 580.382, y: 74.32999}
+      boneWeight:
+        weight0: 0.86531967
+        weight1: 0.13468033
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 587.835, y: 81.88199}
+      boneWeight:
+        weight0: 0.84693104
+        weight1: 0.15306896
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 594.878, y: 89.32599}
+      boneWeight:
+        weight0: 0.8254407
+        weight1: 0.1745593
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 601.397, y: 97.28699}
+      boneWeight:
+        weight0: 0.8043873
+        weight1: 0.19561273
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 607.977, y: 105.254}
+      boneWeight:
+        weight0: 0.784434
+        weight1: 0.21556598
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 614.10596, y: 113.728}
+      boneWeight:
+        weight0: 0.76483667
+        weight1: 0.23516333
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 619.588, y: 122.377014}
+      boneWeight:
+        weight0: 0.74618924
+        weight1: 0.25381076
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 625.503, y: 131.06699}
+      boneWeight:
+        weight0: 0.72822744
+        weight1: 0.27177256
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 630.352, y: 140.01599}
+      boneWeight:
+        weight0: 0.7110866
+        weight1: 0.28891343
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 635.475, y: 148.883}
+      boneWeight:
+        weight0: 0.6947329
+        weight1: 0.3052671
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 640.20703, y: 158.344}
+      boneWeight:
+        weight0: 0.67827016
+        weight1: 0.32172984
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 644.31604, y: 167.5}
+      boneWeight:
+        weight0: 0.66303885
+        weight1: 0.33696115
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 648.153, y: 177.036}
+      boneWeight:
+        weight0: 0.64775616
+        weight1: 0.35224384
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 652.11096, y: 186.396}
+      boneWeight:
+        weight0: 0.6329703
+        weight1: 0.36702973
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 655.95, y: 196.101}
+      boneWeight:
+        weight0: 0.61811066
+        weight1: 0.38188934
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 659.385, y: 205.579}
+      boneWeight:
+        weight0: 0.6039949
+        weight1: 0.3960051
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 662.773, y: 215.454}
+      boneWeight:
+        weight0: 0.5895935
+        weight1: 0.41040647
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 665.475, y: 225.495}
+      boneWeight:
+        weight0: 0.5752817
+        weight1: 0.42471832
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 668.011, y: 235.456}
+      boneWeight:
+        weight0: 0.5611929
+        weight1: 0.43880707
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 670.553, y: 245.446}
+      boneWeight:
+        weight0: 0.54714197
+        weight1: 0.45285803
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 672.877, y: 255.443}
+      boneWeight:
+        weight0: 0.53319955
+        weight1: 0.46680045
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 674.851, y: 265.55798}
+      boneWeight:
+        weight0: 0.519202
+        weight1: 0.480798
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 676.786, y: 275.726}
+      boneWeight:
+        weight0: 0.5044115
+        weight1: 0.49558848
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 678.161, y: 285.864}
+      boneWeight:
+        weight0: 0.51003
+        weight1: 0.48997003
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 679.789, y: 295.703}
+      boneWeight:
+        weight0: 0.5235193
+        weight1: 0.47648075
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.75903, y: 305.884}
+      boneWeight:
+        weight0: 0.53721654
+        weight1: 0.4627835
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.96704, y: 316.483}
+      boneWeight:
+        weight0: 0.551337
+        weight1: 0.448663
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.996, y: 327.095}
+      boneWeight:
+        weight0: 0.565193
+        weight1: 0.434807
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.998, y: 337.706}
+      boneWeight:
+        weight0: 0.57869864
+        weight1: 0.42130136
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.998, y: 348.318}
+      boneWeight:
+        weight0: 0.5918201
+        weight1: 0.40817985
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.998, y: 358.93}
+      boneWeight:
+        weight0: 0.6045742
+        weight1: 0.3954258
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.997, y: 369.542}
+      boneWeight:
+        weight0: 0.616925
+        weight1: 0.383075
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.977, y: 380.153}
+      boneWeight:
+        weight0: 0.62888193
+        weight1: 0.3711181
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 680.78503, y: 390.754}
+      boneWeight:
+        weight0: 0.6405224
+        weight1: 0.35947758
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 679.95, y: 400.957}
+      boneWeight:
+        weight0: 0.651693
+        weight1: 0.34830704
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 678.954, y: 411.164}
+      boneWeight:
+        weight0: 0.66274416
+        weight1: 0.33725587
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 678.164, y: 421.739}
+      boneWeight:
+        weight0: 0.6739342
+        weight1: 0.32606578
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 677.003, y: 431.943}
+      boneWeight:
+        weight0: 0.68490803
+        weight1: 0.31509194
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 675.739, y: 442.075}
+      boneWeight:
+        weight0: 0.6956904
+        weight1: 0.30430958
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 674.07104, y: 451.935}
+      boneWeight:
+        weight0: 0.70620096
+        weight1: 0.29379904
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 672.489, y: 462.091}
+      boneWeight:
+        weight0: 0.71675646
+        weight1: 0.28324357
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 670.772, y: 472.186}
+      boneWeight:
+        weight0: 0.7270379
+        weight1: 0.2729621
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 668.782, y: 482.357}
+      boneWeight:
+        weight0: 0.73721045
+        weight1: 0.26278955
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 666.143, y: 492.177}
+      boneWeight:
+        weight0: 0.74710894
+        weight1: 0.25289103
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 663.921, y: 502.421}
+      boneWeight:
+        weight0: 0.75686026
+        weight1: 0.24313971
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 660.877, y: 512.324}
+      boneWeight:
+        weight0: 0.76641345
+        weight1: 0.23358658
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 657.803, y: 522.2}
+      boneWeight:
+        weight0: 0.775693
+        weight1: 0.22430699
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 654.472, y: 532.032}
+      boneWeight:
+        weight0: 0.784809
+        weight1: 0.21519102
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 651.083, y: 541.559}
+      boneWeight:
+        weight0: 0.79350305
+        weight1: 0.20649698
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 647.032, y: 551.169}
+      boneWeight:
+        weight0: 0.802408
+        weight1: 0.19759205
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 642.997, y: 560.658}
+      boneWeight:
+        weight0: 0.8111051
+        weight1: 0.18889491
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 638.485, y: 570.257}
+      boneWeight:
+        weight0: 0.82002497
+        weight1: 0.17997502
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 634.239, y: 579.757}
+      boneWeight:
+        weight0: 0.8287084
+        weight1: 0.17129156
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 629.69604, y: 589.076}
+      boneWeight:
+        weight0: 0.83737254
+        weight1: 0.16262747
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 624.48, y: 598.272}
+      boneWeight:
+        weight0: 0.8462908
+        weight1: 0.15370914
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 619.26904, y: 607.216}
+      boneWeight:
+        weight0: 0.8547736
+        weight1: 0.14522643
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 614.281, y: 616.08704}
+      boneWeight:
+        weight0: 0.86294496
+        weight1: 0.13705501
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 609.036, y: 625.23303}
+      boneWeight:
+        weight0: 0.87122047
+        weight1: 0.12877952
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 603.286, y: 633.953}
+      boneWeight:
+        weight0: 0.87931633
+        weight1: 0.12068365
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 597.761, y: 642.906}
+      boneWeight:
+        weight0: 0.8871715
+        weight1: 0.11282847
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 591.938, y: 651.223}
+      boneWeight:
+        weight0: 0.89459085
+        weight1: 0.10540912
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 585.912, y: 659.791}
+      boneWeight:
+        weight0: 0.90198284
+        weight1: 0.09801715
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 579.58203, y: 667.91003}
+      boneWeight:
+        weight0: 0.90904003
+        weight1: 0.09095997
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 573.324, y: 675.761}
+      boneWeight:
+        weight0: 0.9156596
+        weight1: 0.08434037
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 567.102, y: 683.747}
+      boneWeight:
+        weight0: 0.922066
+        weight1: 0.07793405
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 560.432, y: 691.652}
+      boneWeight:
+        weight0: 0.92839986
+        weight1: 0.07160014
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 553.645, y: 698.81604}
+      boneWeight:
+        weight0: 0.9342878
+        weight1: 0.0657122
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 546.722, y: 706.704}
+      boneWeight:
+        weight0: 0.940319
+        weight1: 0.059681017
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 539.119, y: 714.07996}
+      boneWeight:
+        weight0: 0.9462614
+        weight1: 0.053738616
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 531.279, y: 720.963}
+      boneWeight:
+        weight0: 0.95199007
+        weight1: 0.048009906
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 523.744, y: 727.391}
+      boneWeight:
+        weight0: 0.95733815
+        weight1: 0.04266186
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 516.031, y: 734.226}
+      boneWeight:
+        weight0: 0.96195465
+        weight1: 0.03804536
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 507.936, y: 740.794}
+      boneWeight:
+        weight0: 0.9664311
+        weight1: 0.033568915
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 499.764, y: 747.166}
+      boneWeight:
+        weight0: 0.9706555
+        weight1: 0.029344516
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 491.682, y: 753.272}
+      boneWeight:
+        weight0: 0.9745397
+        weight1: 0.025460301
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 483.302, y: 759.598}
+      boneWeight:
+        weight0: 0.97826916
+        weight1: 0.02173085
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 474.908, y: 765.924}
+      boneWeight:
+        weight0: 0.98166484
+        weight1: 0.01833518
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 466.358, y: 771.584}
+      boneWeight:
+        weight0: 0.98469645
+        weight1: 0.015303528
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 457.487, y: 777.188}
+      boneWeight:
+        weight0: 0.9874798
+        weight1: 0.012520216
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 448.783, y: 782.475}
+      boneWeight:
+        weight0: 0.9898643
+        weight1: 0.010135698
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 440.018, y: 787.752}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 430.75, y: 792.688}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 421.803, y: 797.006}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 412.761, y: 801.21704}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 403.186, y: 804.86304}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 393.33398, y: 808.11}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 383.201, y: 810.708}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 373.229, y: 812.528}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 362.667, y: 812.933}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 352.057, y: 812.99}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 341.445, y: 812.976}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 330.846, y: 812.779}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 320.651, y: 811.881}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 310.577, y: 810.377}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 300.632, y: 807.641}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 290.825, y: 804.26}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 281.19, y: 800.291}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 272.078, y: 795.643}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 262.747, y: 791.558}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 253.456, y: 786.84204}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 244.307, y: 781.739}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 235.059, y: 776.597}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 226.464, y: 770.825}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 217.51, y: 765.178}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 208.918, y: 759.399}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 201.07, y: 753.156}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 192.685, y: 747.001}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 184.849, y: 740.713}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 177, y: 733.98}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 169.206, y: 727.182}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 161.5, y: 720.287}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 153.911, y: 712.877}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 146.403, y: 705.377}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 138.993, y: 697.787}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 132.062, y: 690.115}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 125.144, y: 682.51904}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 118.413, y: 674.851}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 111.812, y: 666.875}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 105.239, y: 658.902}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 99.075, y: 650.447}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 93.353, y: 642.86}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 87.78, y: 634.097}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 81.790985, y: 625.589}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 76.09, y: 616.714}
+      boneWeight:
+        weight0: 0.9895415
+        weight1: 0.010458572
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 70.93399, y: 607.70703}
+      boneWeight:
+        weight0: 0.9879242
+        weight1: 0.012075822
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 65.86499, y: 598.74}
+      boneWeight:
+        weight0: 0.9861582
+        weight1: 0.013841792
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 60.545986, y: 590.1}
+      boneWeight:
+        weight0: 0.9842628
+        weight1: 0.015737096
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 55.670986, y: 581.445}
+      boneWeight:
+        weight0: 0.9822784
+        weight1: 0.017721632
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 51.063995, y: 572.231}
+      boneWeight:
+        weight0: 0.9800813
+        weight1: 0.019918675
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 46.282013, y: 563.18604}
+      boneWeight:
+        weight0: 0.9777519
+        weight1: 0.02224805
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 41.727997, y: 553.85803}
+      boneWeight:
+        weight0: 0.97525793
+        weight1: 0.024742069
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 36.885986, y: 544.419}
+      boneWeight:
+        weight0: 0.9719427
+        weight1: 0.028057225
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 32.415985, y: 535.057}
+      boneWeight:
+        weight0: 0.9686212
+        weight1: 0.031378835
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 28.175993, y: 525.638}
+      boneWeight:
+        weight0: 0.9652143
+        weight1: 0.03478572
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 24.454987, y: 516.081}
+      boneWeight:
+        weight0: 0.9616967
+        weight1: 0.03830336
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 20.585999, y: 506.446}
+      boneWeight:
+        weight0: 0.9459481
+        weight1: 0.041496884
+        weight2: 0.012554873
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 17.165985, y: 496.905}
+      boneWeight:
+        weight0: 0.9387461
+        weight1: 0.045103163
+        weight2: 0.016150797
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 14.346984, y: 487.125}
+      boneWeight:
+        weight0: 0.9308381
+        weight1: 0.04888683
+        weight2: 0.020275109
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 11.993988, y: 477.161}
+      boneWeight:
+        weight0: 0.922075
+        weight1: 0.052893374
+        weight2: 0.02503168
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 9.299988, y: 467.331}
+      boneWeight:
+        weight0: 0.9122361
+        weight1: 0.05714015
+        weight2: 0.03062383
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 7.402008, y: 457.241}
+      boneWeight:
+        weight0: 0.90152806
+        weight1: 0.061633047
+        weight2: 0.03683883
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 5.5979924, y: 447.076}
+      boneWeight:
+        weight0: 0.8894541
+        weight1: 0.06650892
+        weight2: 0.044036962
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 3.9249878, y: 436.922}
+      boneWeight:
+        weight0: 0.87627107
+        weight1: 0.07168287
+        weight2: 0.052046046
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 2.20401, y: 427.094}
+      boneWeight:
+        weight0: 0.86238754
+        weight1: 0.07699989
+        weight2: 0.06061265
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 1.0299988, y: 416.925}
+      boneWeight:
+        weight0: 0.83852726
+        weight1: 0.08185457
+        weight2: 0.06926834
+        weight3: 0.010349831
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 0.024993896, y: 406.728}
+      boneWeight:
+        weight0: 0.822063
+        weight1: 0.08776523
+        weight2: 0.07921541
+        weight3: 0.010956322
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: -0.78601074, y: 396.523}
+      boneWeight:
+        weight0: 0.804685
+        weight1: 0.09395776
+        weight2: 0.08977927
+        weight3: 0.011577958
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: -0.9700012, y: 385.923}
+      boneWeight:
+        weight0: 0.78592885
+        weight1: 0.1012128
+        weight2: 0.10063658
+        weight3: 0.012221796
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: -0.9960022, y: 375.31}
+      boneWeight:
+        weight0: 0.7661816
+        weight1: 0.11328552
+        weight2: 0.10765269
+        weight3: 0.012880214
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: -0.99798584, y: 364.699}
+      boneWeight:
+        weight0: 0.7455371
+        weight1: 0.12592952
+        weight2: 0.11498168
+        weight3: 0.013551714
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: -0.99798584, y: 354.088}
+      boneWeight:
+        weight0: 0.72269624
+        weight1: 0.14004911
+        weight2: 0.123176664
+        weight3: 0.014078049
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: -0.98498535, y: 343.475}
+      boneWeight:
+        weight0: 0.69957656
+        weight1: 0.15473963
+        weight2: 0.13107222
+        weight3: 0.014611615
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: -0.8630066, y: 332.86798}
+      boneWeight:
+        weight0: 0.67616373
+        weight1: 0.17000398
+        weight2: 0.13868509
+        weight3: 0.015147223
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: -0.38101196, y: 323.348}
+      boneWeight:
+        weight0: 0.65481555
+        weight1: 0.1841596
+        weight2: 0.14540449
+        weight3: 0.015620422
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 0.19198608, y: 312.899}
+      boneWeight:
+        weight0: 0.6309272
+        weight1: 0.20037803
+        weight2: 0.15255171
+        weight3: 0.016143039
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 1.3569946, y: 302.796}
+      boneWeight:
+        weight0: 0.6072754
+        weight1: 0.21658689
+        weight2: 0.15950422
+        weight3: 0.016633542
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 2.8999937, y: 292.888}
+      boneWeight:
+        weight0: 0.58334535
+        weight1: 0.2331628
+        weight2: 0.1663847
+        weight3: 0.017107133
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 4.1879883, y: 282.704}
+      boneWeight:
+        weight0: 0.5579398
+        weight1: 0.25113928
+        weight2: 0.17331688
+        weight3: 0.017604036
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 5.3919983, y: 272.193}
+      boneWeight:
+        weight0: 0.5309689
+        weight1: 0.2703105
+        weight2: 0.18062866
+        weight3: 0.018091932
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 7.6319885, y: 262.383}
+      boneWeight:
+        weight0: 0.5050167
+        weight1: 0.28849134
+        weight2: 0.18797863
+        weight3: 0.018513326
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 9.9079895, y: 252.387}
+      boneWeight:
+        weight0: 0.47756785
+        weight1: 0.30768433
+        weight2: 0.19581555
+        weight3: 0.018932275
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 11.997986, y: 242.288}
+      boneWeight:
+        weight0: 0.4489802
+        weight1: 0.3276358
+        weight2: 0.20403403
+        weight3: 0.019349983
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 14.416992, y: 232.51}
+      boneWeight:
+        weight0: 0.42052233
+        weight1: 0.3471431
+        weight2: 0.2126068
+        weight3: 0.019727759
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 17.043, y: 222.543}
+      boneWeight:
+        weight0: 0.39073727
+        weight1: 0.36717403
+        weight2: 0.22199917
+        weight3: 0.020089522
+        boneIndex0: 3
+        boneIndex1: 1
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 19.87799, y: 212.629}
+      boneWeight:
+        weight0: 0.38708282
+        weight1: 0.36037225
+        weight2: 0.23212387
+        weight3: 0.020421075
+        boneIndex0: 1
+        boneIndex1: 3
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 23.02301, y: 203.245}
+      boneWeight:
+        weight0: 0.4057455
+        weight1: 0.33087498
+        weight2: 0.24268177
+        weight3: 0.020697758
+        boneIndex0: 1
+        boneIndex1: 3
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 26.234983, y: 193.788}
+      boneWeight:
+        weight0: 0.42436656
+        weight1: 0.30052003
+        weight2: 0.2541627
+        weight3: 0.02095069
+        boneIndex0: 1
+        boneIndex1: 3
+        boneIndex2: 2
+        boneIndex3: 0
+    - position: {x: 29.211, y: 184.01}
+      boneWeight:
+        weight0: 0.4355616
+        weight1: 0.2725042
+        weight2: 0.27116853
+        weight3: 0.020765673
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 32.816986, y: 174.31}
+      boneWeight:
+        weight0: 0.44465435
+        weight1: 0.2923403
+        weight2: 0.24251914
+        weight3: 0.02048621
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 37.011993, y: 164.954}
+      boneWeight:
+        weight0: 0.4511343
+        weight1: 0.31358486
+        weight2: 0.21517454
+        weight3: 0.020106304
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 40.974, y: 155.208}
+      boneWeight:
+        weight0: 0.45450786
+        weight1: 0.33669797
+        weight2: 0.18915984
+        weight3: 0.019634357
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 45.550995, y: 145.775}
+      boneWeight:
+        weight0: 0.45424035
+        weight1: 0.36212587
+        weight2: 0.1646008
+        weight3: 0.019032897
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 50.05301, y: 137.09299}
+      boneWeight:
+        weight0: 0.4500747
+        weight1: 0.38835156
+        weight2: 0.14322369
+        weight3: 0.018350188
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 54.941986, y: 128.22699}
+      boneWeight:
+        weight0: 0.44126645
+        weight1: 0.41854417
+        weight2: 0.12268012
+        weight3: 0.017509283
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 60.261993, y: 119.540985}
+      boneWeight:
+        weight0: 0.45276767
+        weight1: 0.42720366
+        weight2: 0.10352231
+        weight3: 0.016506368
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 66.11801, y: 111.12}
+      boneWeight:
+        weight0: 0.49192965
+        weight1: 0.40709627
+        weight2: 0.08565493
+        weight3: 0.015319152
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 72.60199, y: 102.859985}
+      boneWeight:
+        weight0: 0.5378463
+        weight1: 0.3794495
+        weight2: 0.068803325
+        weight3: 0.01390085
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 78.86499, y: 95.76999}
+      boneWeight:
+        weight0: 0.5852857
+        weight1: 0.34744117
+        weight2: 0.05484764
+        weight3: 0.012425504
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 86.118, y: 88.316986}
+      boneWeight:
+        weight0: 0.64574456
+        weight1: 0.30278313
+        weight2: 0.040923156
+        weight3: 0.01054917
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 93.28999, y: 81.49399}
+      boneWeight:
+        weight0: 0.71933824
+        weight1: 0.25129434
+        weight2: 0.029367398
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 101.035995, y: 74.497986}
+      boneWeight:
+        weight0: 0.801003
+        weight1: 0.1807761
+        weight2: 0.018220875
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 3
+        boneIndex3: 0
+    - position: {x: 108.764015, y: 67.82599}
+      boneWeight:
+        weight0: 0.9007216
+        weight1: 0.09927842
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 117.252, y: 61.752014}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 125.351, y: 56.386993}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 134.443, y: 52.31299}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 144.023, y: 49.593994}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 153.644, y: 48.977997}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 163.495, y: 49.885986}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 173.4, y: 52.13199}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 183.092, y: 55.489014}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 192.814, y: 58.502995}
+      boneWeight:
+        weight0: 0.83388364
+        weight1: 0.1661164
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 202.885, y: 60.08401}
+      boneWeight:
+        weight0: 0.6593938
+        weight1: 0.34060612
+        weight2: 0
+        weight3: 0
+        boneIndex0: 2
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 212.709, y: 61.373993}
+      boneWeight:
+        weight0: 0.51296425
+        weight1: 0.48703578
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 222.845, y: 60.722992}
+      boneWeight:
+        weight0: 0.67986107
+        weight1: 0.32013896
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 232.689, y: 59.178986}
+      boneWeight:
+        weight0: 0.82950634
+        weight1: 0.17049362
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 242.863, y: 58.02801}
+      boneWeight:
+        weight0: 0.97347856
+        weight1: 0.026521415
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 253.058, y: 57.002995}
+      boneWeight:
+        weight0: 0.98924804
+        weight1: 0.010751951
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 263.254, y: 55.987}
+      boneWeight:
+        weight0: 0.99999994
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 273.43298, y: 54.85501}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 283.596, y: 53.185}
+      boneWeight:
+        weight0: 0.9521579
+        weight1: 0.04784206
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 293.283, y: 50.70099}
+      boneWeight:
+        weight0: 0.89466435
+        weight1: 0.10533566
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 301.376, y: 46.428986}
+      boneWeight:
+        weight0: 0.8273423
+        weight1: 0.17265773
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 310.435, y: 41.760986}
+      boneWeight:
+        weight0: 0.7449528
+        weight1: 0.2550472
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 318.578, y: 35.774994}
+      boneWeight:
+        weight0: 0.66207266
+        weight1: 0.33792734
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 326.056, y: 29.178984}
+      boneWeight:
+        weight0: 0.57241255
+        weight1: 0.42758745
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 333.985, y: 22.929993}
+      boneWeight:
+        weight0: 0.51794434
+        weight1: 0.48205566
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 342.02, y: 16.865997}
+      boneWeight:
+        weight0: 0.6049732
+        weight1: 0.3950268
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 351.244, y: 12.316986}
+      boneWeight:
+        weight0: 0.6939353
+        weight1: 0.30606472
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 360.844, y: 8.312988}
+      boneWeight:
+        weight0: 0.775029
+        weight1: 0.224971
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 370.67902, y: 4.946991}
+      boneWeight:
+        weight0: 0.84839815
+        weight1: 0.15160185
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 380.65, y: 2.3869934}
+      boneWeight:
+        weight0: 0.9113034
+        weight1: 0.0886966
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 390.78, y: 1.0759888}
+      boneWeight:
+        weight0: 0.96177363
+        weight1: 0.038226366
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 1
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 400.981, y: 0.21899414}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 411.583, y: 0.03201294}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 422.194, y: 0.010986328}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 343.40475, y: 386.17328}
+      boneWeight:
+        weight0: 0.98889786
+        weight1: 0.011102119
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 446.58112, y: 136.48288}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 547.1248, y: 349.1608}
+      boneWeight:
+        weight0: 0.64326626
+        weight1: 0.35673374
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 535.8875, y: 222.85683}
+      boneWeight:
+        weight0: 0.60882753
+        weight1: 0.39117247
+        weight2: 0
+        weight3: 0
+        boneIndex0: 0
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 476.994, y: 583.9356}
+      boneWeight:
+        weight0: 0.923999
+        weight1: 0.076000996
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 549.2671, y: 479.21466}
+      boneWeight:
+        weight0: 0.7955404
+        weight1: 0.20445961
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 356.7562, y: 539.15924}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 383.49142, y: 675.77716}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 269.2889, y: 641.4477}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 128.84189, y: 434.42264}
+      boneWeight:
+        weight0: 0.9483523
+        weight1: 0.051647805
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 180.87808, y: 556.7543}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 187.1112, y: 191.02638}
+      boneWeight:
+        weight0: 0.5040405
+        weight1: 0.48238322
+        weight2: 0.0135762915
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 120.04213, y: 296.64795}
+      boneWeight:
+        weight0: 0.59881943
+        weight1: 0.20689908
+        weight2: 0.18082026
+        weight3: 0.01346132
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 1
+        boneIndex3: 0
+    - position: {x: 329.8299, y: 162.89452}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 425.58722, y: 282.49316}
+      boneWeight:
+        weight0: 0.7301069
+        weight1: 0.2698931
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 443.67932, y: 435.8155}
+      boneWeight:
+        weight0: 0.8672394
+        weight1: 0.13276058
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 257.15027, y: 472.19333}
+      boneWeight:
+        weight0: 1
+        weight1: 0
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 0
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 220.40169, y: 349.37286}
+      boneWeight:
+        weight0: 0.96394145
+        weight1: 0.036058556
+        weight2: 0
+        weight3: 0
+        boneIndex0: 3
+        boneIndex1: 2
+        boneIndex2: 0
+        boneIndex3: 0
+    - position: {x: 296.822, y: 267.09207}
+      boneWeight:
+        weight0: 0.5218014
+        weight1: 0.4781986
+        weight2: 0
+        weight3: 0
+        boneIndex0: 1
+        boneIndex1: 3
+        boneIndex2: 0
+        boneIndex3: 0
+    spritePhysicsOutline: []
+    indices: 000000000200000001000000a4000000f2000000a5000000a5000000f2000000a6000000a6000000f2000000a7000000a7000000f5000000a8000000a7000000f2000000f5000000a8000000f5000000a9000000a9000000f5000000aa000000aa000000f5000000ab000000ab000000f5000000ac000000ac000000f5000000ad000000ad000000f5000000ae0000008f000000f30000009000000090000000f30000009100000091000000f300000092000000ae000000f5000000af000000b2000000f5000000b3000000b3000000f5000000b4000000b4000000f5000000b5000000b5000000f5000000b6000000b6000000f5000000b7000000b7000000f5000000b8000000b8000000f4000000b9000000b8000000f5000000f4000000b9000000f4000000ba000000ba000000f4000000bb000000bb000000f4000000bc000000a0000000f2000000a1000000a1000000f2000000a2000000a2000000f2000000a3000000a3000000f2000000a40000009f000000f2000000a00000009e000000f20000009f0000009d000000f20000009e00000084000000f30000008500000084000000f1000000f300000085000000f30000008600000086000000f30000008700000087000000f30000008800000088000000f30000008900000089000000f30000008a0000008a000000f30000008b0000008b000000f30000008c0000008c000000f30000008d0000008d000000f30000008e000000bc000000f4000000bd000000af000000f5000000b0000000b0000000f5000000b1000000b1000000f5000000b20000008e000000f30000008f00000093000000f30000009400000094000000f20000009500000094000000f3000000f200000095000000f20000009600000096000000f20000009700000097000000f20000009800000098000000f20000009900000099000000f20000009a0000009a000000f20000009b0000009b000000f20000009c0000009c000000f20000009d00000081000000f10000008200000082000000f10000008300000083000000f10000008400000092000000f300000093000000bd000000f4000000be000000be000000f4000000bf000000bf000000f4000000c0000000df000000ea000000e1000000e1000000ea000000e2000000e2000000ea000000e3000000e3000000ea000000e4000000e4000000ea000000e5000000e5000000ea000000e6000000e6000000ea000000e7000000e7000000ea000000e8000000e9000000f9000000ef000000e9000000f8000000f7000000e9000000ef000000f8000000e9000000fa000000f9000000e9000000fb000000fa000000e9000000f7000000fb000000ea000000f6000000f7000000dd000000f6000000ea000000eb000000f8000000ee000000eb000000ec000000f7000000eb000000f7000000f8000000ed000000f8000000ef000000ed000000ef000000f0000000ed000000ee000000f8000000ef000000f1000000f0000000ef000000f9000000f1000000f1000000f9000000f3000000f2000000fa000000f5000000f2000000f3000000f9000000f2000000f9000000fa000000f4000000fb000000f6000000f4000000f5000000fa000000df000000e1000000e0000000f4000000fa000000fb000000de000000ea000000df000000ca000000cd000000cc000000c0000000f4000000c1000000c1000000f4000000c2000000c2000000f4000000c3000000c3000000f4000000c4000000c4000000f4000000c5000000c5000000f4000000c6000000c6000000f4000000c7000000c7000000f4000000c8000000c8000000cd000000c9000000c8000000ce000000cd000000c8000000cf000000ce000000c8000000f4000000cf000000c9000000cd000000ca000000ca000000cc000000cb00000080000000f100000081000000dd000000ea000000de000000d0000000f4000000d1000000d1000000f4000000d2000000d2000000f4000000d3000000d3000000f4000000d4000000d4000000f4000000d5000000d5000000f6000000d6000000d5000000f4000000f6000000d6000000f6000000d7000000d7000000f6000000d8000000d8000000f6000000d9000000d9000000f6000000da000000da000000f6000000db000000db000000f6000000dc000000dc000000f6000000dd000000ea000000f7000000ec000000cf000000f4000000d00000007f000000f1000000800000004e000000ed0000004f00000024000000ec0000002500000025000000ec0000002600000026000000ec0000002700000027000000eb0000002800000027000000ec000000eb00000028000000eb0000002900000029000000eb0000002a0000002a000000eb0000002b0000002b000000eb0000002c0000002c000000eb0000002d0000002d000000eb0000002e0000000f000000ea0000001000000010000000ea0000001100000011000000ea000000120000002e000000eb0000002f00000032000000eb0000003300000033000000eb0000003400000034000000eb0000003500000035000000eb0000003600000036000000ee0000003700000036000000eb000000ee00000037000000ee0000003800000038000000ee0000003900000039000000ee0000003a0000003a000000ee0000003b0000003b000000ee0000003c00000020000000ec0000002100000021000000ec0000002200000022000000ec0000002300000023000000ec000000240000001f000000ec000000200000001e000000ec0000001f0000001d000000ec0000001e00000003000000ea0000000400000004000000ea0000000500000005000000ea0000000600000006000000ea0000000700000007000000ea0000000800000008000000ea0000000900000009000000ea0000000a0000000a000000ea0000000b0000000b000000ea0000000c0000000c000000ea0000000d0000000d000000ea0000000e0000003c000000ee0000003d0000002f000000eb0000003000000030000000eb0000003100000031000000eb000000320000000e000000ea0000000f00000013000000ec0000001400000013000000ea000000ec00000014000000ec0000001500000015000000ec0000001600000016000000ec0000001700000017000000ec0000001800000018000000ec0000001900000019000000ec0000001a0000001a000000ec0000001b0000001b000000ec0000001c0000001c000000ec0000001d00000000000000ea0000000200000000000000e8000000ea00000002000000ea0000000300000012000000ea000000130000003d000000ee0000003e0000003e000000ee0000003f0000003f000000ee0000004000000060000000f00000006100000061000000f00000006200000062000000f00000006300000063000000f00000006400000064000000f00000006500000065000000f00000006600000066000000f00000006700000067000000f00000006800000068000000f00000006900000069000000f00000006a0000006a000000f00000006b0000006b000000f00000006c0000006c000000f00000006d0000006d000000f00000006e0000006f000000f0000000700000005d000000f00000005e00000070000000f00000007100000071000000f00000007200000072000000f00000007300000073000000f10000007400000073000000f0000000f100000074000000f10000007500000075000000f10000007600000076000000f10000007700000077000000f10000007800000078000000f10000007900000079000000f10000007a0000007a000000f10000007b0000007b000000f10000007c0000007c000000f10000007d0000005f000000f0000000600000007d000000f10000007e0000005e000000f00000005f0000004d000000ed0000004e00000040000000ee0000004100000041000000ee0000004200000042000000ee0000004300000043000000ee0000004400000044000000ee0000004500000045000000ee0000004600000046000000ee0000004700000047000000ee0000004800000048000000ed0000004900000048000000ee000000ed00000049000000ed0000004a0000004a000000ed0000004b0000004b000000ed0000004c0000004c000000ed0000004d0000007e000000f10000007f0000005c000000f00000005d0000004f000000ed0000005000000050000000ed0000005100000051000000ed0000005200000052000000ed0000005300000053000000ed0000005400000054000000ed0000005500000055000000ed0000005600000056000000ed0000005700000057000000ed0000005800000058000000f00000005900000058000000ed000000f000000059000000f00000005a0000005a000000f00000005b0000005b000000f00000005c0000006e000000f00000006f000000f6000000fb000000f7000000
+    edges:
+    - {x: 0, y: 1}
+    - {x: 0, y: 232}
+    - {x: 1, y: 2}
+    - {x: 2, y: 3}
+    - {x: 3, y: 4}
+    - {x: 4, y: 5}
+    - {x: 5, y: 6}
+    - {x: 6, y: 7}
+    - {x: 7, y: 8}
+    - {x: 8, y: 9}
+    - {x: 9, y: 10}
+    - {x: 10, y: 11}
+    - {x: 11, y: 12}
+    - {x: 12, y: 13}
+    - {x: 13, y: 14}
+    - {x: 14, y: 15}
+    - {x: 15, y: 16}
+    - {x: 16, y: 17}
+    - {x: 17, y: 18}
+    - {x: 18, y: 19}
+    - {x: 19, y: 20}
+    - {x: 20, y: 21}
+    - {x: 21, y: 22}
+    - {x: 22, y: 23}
+    - {x: 23, y: 24}
+    - {x: 24, y: 25}
+    - {x: 25, y: 26}
+    - {x: 26, y: 27}
+    - {x: 27, y: 28}
+    - {x: 28, y: 29}
+    - {x: 29, y: 30}
+    - {x: 30, y: 31}
+    - {x: 31, y: 32}
+    - {x: 32, y: 33}
+    - {x: 33, y: 34}
+    - {x: 34, y: 35}
+    - {x: 35, y: 36}
+    - {x: 36, y: 37}
+    - {x: 37, y: 38}
+    - {x: 38, y: 39}
+    - {x: 39, y: 40}
+    - {x: 40, y: 41}
+    - {x: 41, y: 42}
+    - {x: 42, y: 43}
+    - {x: 43, y: 44}
+    - {x: 44, y: 45}
+    - {x: 45, y: 46}
+    - {x: 46, y: 47}
+    - {x: 47, y: 48}
+    - {x: 48, y: 49}
+    - {x: 49, y: 50}
+    - {x: 50, y: 51}
+    - {x: 51, y: 52}
+    - {x: 52, y: 53}
+    - {x: 53, y: 54}
+    - {x: 54, y: 55}
+    - {x: 55, y: 56}
+    - {x: 56, y: 57}
+    - {x: 57, y: 58}
+    - {x: 58, y: 59}
+    - {x: 59, y: 60}
+    - {x: 60, y: 61}
+    - {x: 61, y: 62}
+    - {x: 62, y: 63}
+    - {x: 63, y: 64}
+    - {x: 64, y: 65}
+    - {x: 65, y: 66}
+    - {x: 66, y: 67}
+    - {x: 67, y: 68}
+    - {x: 68, y: 69}
+    - {x: 69, y: 70}
+    - {x: 70, y: 71}
+    - {x: 71, y: 72}
+    - {x: 72, y: 73}
+    - {x: 73, y: 74}
+    - {x: 74, y: 75}
+    - {x: 75, y: 76}
+    - {x: 76, y: 77}
+    - {x: 77, y: 78}
+    - {x: 78, y: 79}
+    - {x: 79, y: 80}
+    - {x: 80, y: 81}
+    - {x: 81, y: 82}
+    - {x: 82, y: 83}
+    - {x: 83, y: 84}
+    - {x: 84, y: 85}
+    - {x: 85, y: 86}
+    - {x: 86, y: 87}
+    - {x: 87, y: 88}
+    - {x: 88, y: 89}
+    - {x: 89, y: 90}
+    - {x: 90, y: 91}
+    - {x: 91, y: 92}
+    - {x: 92, y: 93}
+    - {x: 93, y: 94}
+    - {x: 94, y: 95}
+    - {x: 95, y: 96}
+    - {x: 96, y: 97}
+    - {x: 97, y: 98}
+    - {x: 98, y: 99}
+    - {x: 99, y: 100}
+    - {x: 100, y: 101}
+    - {x: 101, y: 102}
+    - {x: 102, y: 103}
+    - {x: 103, y: 104}
+    - {x: 104, y: 105}
+    - {x: 105, y: 106}
+    - {x: 106, y: 107}
+    - {x: 107, y: 108}
+    - {x: 108, y: 109}
+    - {x: 109, y: 110}
+    - {x: 110, y: 111}
+    - {x: 111, y: 112}
+    - {x: 112, y: 113}
+    - {x: 113, y: 114}
+    - {x: 114, y: 115}
+    - {x: 115, y: 116}
+    - {x: 116, y: 117}
+    - {x: 117, y: 118}
+    - {x: 118, y: 119}
+    - {x: 119, y: 120}
+    - {x: 120, y: 121}
+    - {x: 121, y: 122}
+    - {x: 122, y: 123}
+    - {x: 123, y: 124}
+    - {x: 124, y: 125}
+    - {x: 125, y: 126}
+    - {x: 126, y: 127}
+    - {x: 127, y: 128}
+    - {x: 128, y: 129}
+    - {x: 129, y: 130}
+    - {x: 130, y: 131}
+    - {x: 131, y: 132}
+    - {x: 132, y: 133}
+    - {x: 133, y: 134}
+    - {x: 134, y: 135}
+    - {x: 135, y: 136}
+    - {x: 136, y: 137}
+    - {x: 137, y: 138}
+    - {x: 138, y: 139}
+    - {x: 139, y: 140}
+    - {x: 140, y: 141}
+    - {x: 141, y: 142}
+    - {x: 142, y: 143}
+    - {x: 143, y: 144}
+    - {x: 144, y: 145}
+    - {x: 145, y: 146}
+    - {x: 146, y: 147}
+    - {x: 147, y: 148}
+    - {x: 148, y: 149}
+    - {x: 149, y: 150}
+    - {x: 150, y: 151}
+    - {x: 151, y: 152}
+    - {x: 152, y: 153}
+    - {x: 153, y: 154}
+    - {x: 154, y: 155}
+    - {x: 155, y: 156}
+    - {x: 156, y: 157}
+    - {x: 157, y: 158}
+    - {x: 158, y: 159}
+    - {x: 159, y: 160}
+    - {x: 160, y: 161}
+    - {x: 161, y: 162}
+    - {x: 162, y: 163}
+    - {x: 163, y: 164}
+    - {x: 164, y: 165}
+    - {x: 165, y: 166}
+    - {x: 166, y: 167}
+    - {x: 167, y: 168}
+    - {x: 168, y: 169}
+    - {x: 169, y: 170}
+    - {x: 170, y: 171}
+    - {x: 171, y: 172}
+    - {x: 172, y: 173}
+    - {x: 173, y: 174}
+    - {x: 174, y: 175}
+    - {x: 175, y: 176}
+    - {x: 176, y: 177}
+    - {x: 177, y: 178}
+    - {x: 178, y: 179}
+    - {x: 179, y: 180}
+    - {x: 180, y: 181}
+    - {x: 181, y: 182}
+    - {x: 182, y: 183}
+    - {x: 183, y: 184}
+    - {x: 184, y: 185}
+    - {x: 185, y: 186}
+    - {x: 186, y: 187}
+    - {x: 187, y: 188}
+    - {x: 188, y: 189}
+    - {x: 189, y: 190}
+    - {x: 190, y: 191}
+    - {x: 191, y: 192}
+    - {x: 192, y: 193}
+    - {x: 193, y: 194}
+    - {x: 194, y: 195}
+    - {x: 195, y: 196}
+    - {x: 196, y: 197}
+    - {x: 197, y: 198}
+    - {x: 198, y: 199}
+    - {x: 199, y: 200}
+    - {x: 200, y: 201}
+    - {x: 201, y: 202}
+    - {x: 202, y: 203}
+    - {x: 203, y: 204}
+    - {x: 204, y: 205}
+    - {x: 205, y: 206}
+    - {x: 206, y: 207}
+    - {x: 207, y: 208}
+    - {x: 208, y: 209}
+    - {x: 209, y: 210}
+    - {x: 210, y: 211}
+    - {x: 211, y: 212}
+    - {x: 212, y: 213}
+    - {x: 213, y: 214}
+    - {x: 214, y: 215}
+    - {x: 215, y: 216}
+    - {x: 216, y: 217}
+    - {x: 217, y: 218}
+    - {x: 218, y: 219}
+    - {x: 219, y: 220}
+    - {x: 220, y: 221}
+    - {x: 221, y: 222}
+    - {x: 222, y: 223}
+    - {x: 223, y: 224}
+    - {x: 224, y: 225}
+    - {x: 225, y: 226}
+    - {x: 226, y: 227}
+    - {x: 227, y: 228}
+    - {x: 228, y: 229}
+    - {x: 229, y: 230}
+    - {x: 230, y: 231}
+    - {x: 231, y: 232}
+    tessellationDetail: 0
+    uvTransform: {x: 4, y: 4}
+    spritePosition: {x: 620, y: 73}
+  - name: deco_R
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 693
+      y: 4
+      width: 256
+      height: 231
+    spriteID: 4ea43b915541d41eca5f8117e773bded
+    spriteBone:
+    - name: Wing_R
+      guid: 66badb024f43540389a5e01d5e4efdbb
+      position: {x: 23.800049, y: 29.100006, z: 0}
+      rotation: {x: 0, y: 0, z: -0.34908134, w: -0.9370924}
+      length: 271.45868
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 693, y: 4}
+    spritePosition: {x: 1208, y: 470}
+  - name: deco_L
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 363
+      y: 1228
+      width: 130
+      height: 352
+    spriteID: 9b0cb46b4d7cd4f3e93ba32e67f6a43c
+    spriteBone:
+    - name: Wing_L
+      guid: 00eb1bbbedbc94afe83902080fd14f23
+      position: {x: 98.70001, y: 30.900024, z: 0}
+      rotation: {x: 0, y: 0, z: 0.76952904, w: 0.6386118}
+      length: 294.54837
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 363, y: 1228}
+    spritePosition: {x: 639, y: 538}
+  - name: hand_L
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 840
+      y: 243
+      width: 150
+      height: 159
+    spriteID: 47e4d4c2a8fed4a86b6f8fbb88ea38d2
+    spriteBone:
+    - name: Hand_L
+      guid: 42f2eddefcc8d4ac09cfd13ae3b9d746
+      position: {x: 80.37744, y: 96.9465, z: 0}
+      rotation: {x: 0, y: 0, z: 0.94507104, w: -0.32686505}
+      length: 72.587204
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294901760
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 840, y: 243}
+    spritePosition: {x: 597, y: 360}
+  spriteImportData: []
+  rigSpriteImportData: []
+  sharedRigSpriteImportData: []
+  mosaicSpriteImportData: []
+  sharedRigCharacterData:
+    bones: []
+    parts: []
+    dimension: {x: 0, y: 0}
+    characterGroups: []
+    pivot: {x: 0, y: 0}
+    boneReadOnly: 0
+  characterData:
+    bones:
+    - name: Body
+      guid: 8729fb481146c4d8bbf17a912b9e8bb9
+      position: {x: 910.4489, y: 168.36632, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739158, w: 0.73880816}
+      length: 160.72919
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4278190335
+    - name: Leg_L
+      guid: 2a1ded213075447cbaac2da5187e64b5
+      position: {x: 767.3558, y: 157.54146, z: 0}
+      rotation: {x: 0, y: 0, z: -0.78154373, w: 0.62385046}
+      length: 27.032764
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4278255615
+    - name: Leg_R
+      guid: 3a17762629f014cadb9fb4b63cc7e9b7
+      position: {x: 1039.3486, y: 126.3881, z: 0}
+      rotation: {x: 0, y: 0, z: -0.69749016, w: 0.71659446}
+      length: 44.34981
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4278255360
+    - name: Hand_R
+      guid: f612ddceb7d5746bf9631992201dc6ef
+      position: {x: 1174.7598, y: 410.0621, z: 0}
+      rotation: {x: 0, y: 0, z: -0.5491307, w: 0.8357365}
+      length: 82.17266
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294967040
+    - name: Hand_L
+      guid: 42f2eddefcc8d4ac09cfd13ae3b9d746
+      position: {x: 677.37744, y: 456.9465, z: 0}
+      rotation: {x: 0, y: 0, z: -0.9450711, w: 0.32686508}
+      length: 72.587204
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294901760
+    - name: Body_1
+      guid: 81797f90a7d9c4ef294c65e5dd1cc3c1
+      position: {x: 160.72919, y: 0.000009862755, z: 0}
+      rotation: {x: 0, y: 0, z: -0.00000029665114, w: 1}
+      length: 520.77606
+      parentId: 0
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    - name: Wing_L
+      guid: 00eb1bbbedbc94afe83902080fd14f23
+      position: {x: 222.28102, y: 208.7405, z: 0}
+      rotation: {x: 0, y: 0, z: 0.13816401, w: 0.9904094}
+      length: 294.54837
+      parentId: 5
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    - name: Wing_R
+      guid: 66badb024f43540389a5e01d5e4efdbb
+      position: {x: 198.07176, y: -289.6778, z: 0}
+      rotation: {x: 0, y: 0, z: -0.3736169, w: 0.9275831}
+      length: 271.45868
+      parentId: 5
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    - name: Cloud
+      guid: 1ca7839f1923a4d85816cef99575ea18
+      position: {x: 503.18347, y: 5.637069, z: 0}
+      rotation: {x: 0, y: 0, z: 0.04588606, w: 0.99894667}
+      length: 100
+      parentId: 5
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    parts:
+    - spritePosition:
+        x: 816
+        y: 706
+        width: 139
+        height: 216
+      spriteId: b75706fd7b5644a4f99ce064a04eeb77
+      bones: 05000000
+      parentGroup: -1
+      order: 0
+    - spritePosition:
+        x: 707
+        y: 603
+        width: 351
+        height: 411
+      spriteId: b7d9d6c96984445188e8e08f10bc7578
+      bones: 05000000
+      parentGroup: -1
+      order: 1
+    - spritePosition:
+        x: 696
+        y: 627
+        width: 535
+        height: 395
+      spriteId: eca6faa38ce164131bb9feec48260800
+      bones: 08000000
+      parentGroup: -1
+      order: 2
+    - spritePosition:
+        x: 1113
+        y: 297
+        width: 146
+        height: 155
+      spriteId: bcaaff7f124a041dfae57118dbff81d4
+      bones: 03000000
+      parentGroup: -1
+      order: 3
+    - spritePosition:
+        x: 717
+        y: 525
+        width: 47
+        height: 89
+      spriteId: b0c15c5705b7d4d7bbe858715dd79107
+      bones: 05000000
+      parentGroup: -1
+      order: 4
+    - spritePosition:
+        x: 719
+        y: 552
+        width: 41
+        height: 24
+      spriteId: fc82fc790590142bcbf405b3f3484ca2
+      bones: 05000000
+      parentGroup: -1
+      order: 5
+    - spritePosition:
+        x: 915
+        y: 461
+        width: 48
+        height: 95
+      spriteId: da0aa950743754a79ba4693c25975d3c
+      bones: 05000000
+      parentGroup: -1
+      order: 6
+    - spritePosition:
+        x: 913
+        y: 496
+        width: 51
+        height: 17
+      spriteId: e02f1d1a714684a6fbfa8af9ec4d2fb6
+      bones: 05000000
+      parentGroup: -1
+      order: 7
+    - spritePosition:
+        x: 765
+        y: 444
+        width: 109
+        height: 102
+      spriteId: 42f2a0ac5d9174b2e8dbb94230be2bef
+      bones: 05000000
+      parentGroup: -1
+      order: 8
+    - spritePosition:
+        x: 731
+        y: 390
+        width: 172
+        height: 75
+      spriteId: 7b7c07cbd69e9417fab1f18bb67dd275
+      bones: 05000000
+      parentGroup: -1
+      order: 9
+    - spritePosition:
+        x: 645
+        y: 352
+        width: 417
+        height: 243
+      spriteId: 4817349f0a9c447ba8493cfd2bc4409b
+      bones: 05000000
+      parentGroup: -1
+      order: 10
+    - spritePosition:
+        x: 620
+        y: 73
+        width: 681
+        height: 813
+      spriteId: 73df80d72bb74492693f3c8e031fc3c7
+      bones: 02000000000000000100000005000000
+      parentGroup: -1
+      order: 11
+    - spritePosition:
+        x: 1208
+        y: 470
+        width: 256
+        height: 231
+      spriteId: 4ea43b915541d41eca5f8117e773bded
+      bones: 07000000
+      parentGroup: -1
+      order: 12
+    - spritePosition:
+        x: 639
+        y: 538
+        width: 130
+        height: 352
+      spriteId: 9b0cb46b4d7cd4f3e93ba32e67f6a43c
+      bones: 06000000
+      parentGroup: -1
+      order: 13
+    - spritePosition:
+        x: 597
+        y: 360
+        width: 150
+        height: 159
+      spriteId: 47e4d4c2a8fed4a86b6f8fbb88ea38d2
+      bones: 04000000
+      parentGroup: -1
+      order: 14
+    dimension: {x: 1920, y: 1080}
+    characterGroups: []
+    pivot: {x: 0.5, y: 0.5}
+    boneReadOnly: 0
+  platformSettings:
+  - name: DefaultTexturePlatform
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
+  - name: Standalone
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
+  - name: Android
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
+  - name: iPhone
+    overridden: 0
+    ignorePlatformSupport: 0
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    androidETC2FallbackOverride: 0
+  mosaicLayers: 1
+  characterMode: 1
+  documentPivot: {x: 0.5, y: 0.5}
+  documentAlignment: 0
+  importHiddenLayers: 0
+  layerMappingOption: 0
+  generatePhysicsShape: 0
+  paperDollMode: 0
+  keepDupilcateSpriteName: 1
+  generateTileAssets: 0
+  tilePaletteCellLayout: 0
+  tilePaletteHexagonLayout: 0
+  tilePaletteCellSize: {x: 1, y: 1, z: 0}
+  tilePaletteCellSizing: 0
+  transparencySortMode: 0
+  transparencySortAxis: {x: 0, y: 0, z: 1}
+  tileTemplate: {instanceID: 0}
+  padding: 4
+  spriteSizeExpand: 0
+  skeletonAssetReferenceID: 
+  pipeline: {instanceID: 0}
+  pipelineVersion: 
+  spriteCategoryList:
+    categories: []
+  spritePackingTag: 
+  resliceFromLayer: 0
+  pSDLayerImportSetting: []
+  psdLayers:
+  - name: horn
+    spriteName: horn
+    isGroup: 0
+    parentIndex: -1
+    spriteID: b75706fd7b5644a4f99ce064a04eeb77
+    layerID: 13
+    mosaicPosition: {x: 693, y: 243}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: glow
+    spriteName: glow
+    isGroup: 0
+    parentIndex: -1
+    spriteID: b7d9d6c96984445188e8e08f10bc7578
+    layerID: 12
+    mosaicPosition: {x: 4, y: 1228}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: hat
+    spriteName: hat
+    isGroup: 0
+    parentIndex: -1
+    spriteID: eca6faa38ce164131bb9feec48260800
+    layerID: 11
+    mosaicPosition: {x: 4, y: 825}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: hand_R
+    spriteName: hand_R
+    isGroup: 0
+    parentIndex: -1
+    spriteID: bcaaff7f124a041dfae57118dbff81d4
+    layerID: 10
+    mosaicPosition: {x: 840, y: 410}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: eye_L
+    spriteName: eye_L
+    isGroup: 0
+    parentIndex: -1
+    spriteID: b0c15c5705b7d4d7bbe858715dd79107
+    layerID: 9
+    mosaicPosition: {x: 957, y: 4}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: eye_L_closed
+    spriteName: eye_L_closed
+    isGroup: 0
+    parentIndex: -1
+    spriteID: fc82fc790590142bcbf405b3f3484ca2
+    layerID: 8
+    mosaicPosition: {x: 957, y: 759}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: eye_R
+    spriteName: eye_R
+    isGroup: 0
+    parentIndex: -1
+    spriteID: da0aa950743754a79ba4693c25975d3c
+    layerID: 7
+    mosaicPosition: {x: 957, y: 656}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: eye_R_closed
+    spriteName: eye_R_closed
+    isGroup: 0
+    parentIndex: -1
+    spriteID: e02f1d1a714684a6fbfa8af9ec4d2fb6
+    layerID: 6
+    mosaicPosition: {x: 957, y: 791}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: nose
+    spriteName: nose
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 42f2a0ac5d9174b2e8dbb94230be2bef
+    layerID: 5
+    mosaicPosition: {x: 840, y: 656}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: mouth
+    spriteName: mouth
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 7b7c07cbd69e9417fab1f18bb67dd275
+    layerID: 4
+    mosaicPosition: {x: 840, y: 573}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: blush
+    spriteName: blush
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 4817349f0a9c447ba8493cfd2bc4409b
+    layerID: 15
+    mosaicPosition: {x: 4, y: 1647}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: body
+    spriteName: body
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 73df80d72bb74492693f3c8e031fc3c7
+    layerID: 3
+    mosaicPosition: {x: 4, y: 4}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: deco_R
+    spriteName: deco_R
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 4ea43b915541d41eca5f8117e773bded
+    layerID: 2
+    mosaicPosition: {x: 693, y: 4}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: deco_L
+    spriteName: deco_L
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 9b0cb46b4d7cd4f3e93ba32e67f6a43c
+    layerID: 1
+    mosaicPosition: {x: 363, y: 1228}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: hand_L
+    spriteName: hand_L
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 47e4d4c2a8fed4a86b6f8fbb88ea38d2
+    layerID: 14
+    mosaicPosition: {x: 840, y: 243}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  mosaicPSDLayers: []
+  rigPSDLayers: []
+  sharedRigPSDLayers: []
+  importFileNodeState: 1
+  platformSettingsDirtyTick: 0
+  spriteSizeExpandChanged: 0
+  generateGOHierarchy: 1
+  textureAssetName: 
+  prefabAssetName: 
+  spriteLibAssetName: 
+  skeletonAssetName: 
+  secondarySpriteTextures: []
