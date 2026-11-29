@@ -43,6 +43,27 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(FriendsPresenter.GiftSentTo(Friend("SENT"), null, false, "SENT"));
         }
 
+        /// <summary>
+        /// 선물은 성공했는데 목록 재조회가 실패해 프로필과 스냅샷이 모두 옛 값이어도,
+        /// 방금 보낸 친구는 보낸 것으로 보고 다른 친구는 그렇지 않은지 검사합니다.
+        /// </summary>
+        [Test]
+        public void ServerMode_ReloadFailedAfterGift_UsesRecordedRecipient()
+        {
+            var state = new FriendsPreviewState(new System.DateTime(2026, 11, 29));
+            state.ClearForServer();
+            state.MarkServerGiftSent("h2rx-9kta");
+            Assert.AreEqual("H2RX9KTA", state.ServerGiftCode);
+
+            Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), state.GiftRecipient, true, "AVAILABLE", state.ServerGiftCode));
+            var other = new FriendProfile("새벽이", "K7QM3PVX", 1, 0);
+            Assert.IsFalse(FriendsPresenter.GiftSentTo(other, state.GiftRecipient, true, "AVAILABLE", state.ServerGiftCode));
+
+            // 서버 상태를 다시 받으면 기록은 지워지고 서버 값만 본다.
+            state.ClearForServer();
+            Assert.IsNull(state.ServerGiftCode);
+        }
+
         /// <summary>프로필이 없으면 보낸 것으로 보지 않는지 검사합니다.</summary>
         [Test]
         public void NullProfile_IsNotSent()

@@ -21,6 +21,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
         public HashSet<string> Visited { get; } = new HashSet<string>();
         public bool VisitClaimed { get; private set; }
         public string GiftRecipient { get; private set; }
+        /// <summary>서버 모드에서 이 화면이 방금 선물을 보낸 친구의 코드(정규화). 목록 재조회가 실패해도 누구에게 보냈는지 알기 위한 값이며, 다음 서버 요약이 상태를 통째로 바꾸면 사라진다.</summary>
+        public string ServerGiftCode { get; private set; }
         public int ReceivedGifts { get; private set; } = 1;
         public int RemainingRecommendations => ServerOwned ? _serverRemaining : 3 - Recommendations.Count(p => Sent.Contains(p));
         public DateTime Day { get; private set; }
@@ -121,15 +123,18 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (ServerOwned) VisitClaimed = true;
         }
         /// <summary>서버 선물 성공을 하루 공통 표시로 기록하며 다음 서버 요약이 이를 교체합니다.</summary>
-        public void MarkServerGiftSent()
+        /// <param name="code">선물을 받은 친구의 코드. 재조회가 실패했을 때 그 친구의 버튼을 보냄으로 그리는 데 쓴다.</param>
+        public void MarkServerGiftSent(string code = null)
         {
-            if (ServerOwned) GiftRecipient = "SERVER_SENT";
+            if (!ServerOwned) return;
+            GiftRecipient = "SERVER_SENT";
+            ServerGiftCode = string.IsNullOrEmpty(code) ? null : NormalizeCode(code);
         }
         /// <summary>더미 친구·요청·보상 상태를 제거해 서버 조회 실패가 모의 성공으로 보이지 않게 합니다.</summary>
         public void ClearForServer()
         {
             ServerOwned = true; MyCode = ""; Friends.Clear(); Received.Clear(); Sent.Clear(); Recommendations.Clear(); Blocked.Clear(); Visited.Clear();
-            VisitClaimed = false; GiftRecipient = null; ReceivedGifts = 0;
+            VisitClaimed = false; GiftRecipient = null; ServerGiftCode = null; ReceivedGifts = 0;
         }
     }
 }
