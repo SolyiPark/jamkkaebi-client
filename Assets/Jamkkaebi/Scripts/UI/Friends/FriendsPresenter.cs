@@ -24,6 +24,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private Coroutine _socialRequest;
         private bool _serverBusy;
         private int _serverRevision;
+        // 요청을 보낸 순서. 지금 화면에 반영된 친구 목록과 방문 스냅샷이 각각 몇 번째로 보낸 요청의 응답인지 적어 둔다.
+        // 응답이 도착한 순서가 아니라 보낸 순서로 비교해야, 두 요청이 겹쳐도 더 늦게 물어본 쪽을 새 값으로 본다.
+        private int _requestClock;
+        private int _listRequestedAt;
+        private int _visitRequestedAt;
         private string _lookupRelation;
         public bool UsesServer => _server != null;
         public bool ServerBusy => _serverBusy;
@@ -112,6 +117,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private IEnumerator ReloadServer(Action<bool> completed = null)
         {
             int revision = _serverRevision;
+            int requestedAt = ++_requestClock;
             var server = _server;
             string[] paths = { "/api/friends", "/api/friend-requests?direction=RECEIVED", "/api/friend-requests?direction=SENT", "/api/friends/recommendations", "/api/blocks" };
             var data = new JToken[paths.Length];
@@ -129,6 +135,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (mapped != null)
             {
                 State = mapped;
+                _listRequestedAt = requestedAt;
                 if (_visitor != null)
                     _visitor = State.Friends.FirstOrDefault(p => FriendsPreviewState.NormalizeCode(p.Code) == FriendsPreviewState.NormalizeCode(_visitor.Code)) ?? _visitor;
                 Render();
@@ -258,6 +265,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _rewardRequest = null; _claimingReward = false;
             _visitor = current; _selectedObject = ""; Page = "Visit";
             IExhibitionBackend backend = UsesServer ? new ServerExhibitionBackend(_server) : new MockExhibitionBackend(_visitScenario);
+            _visitRequestedAt = ++_requestClock;
             _rebuilder.Visit(current.Code, backend);
         }
 
@@ -381,7 +389,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             foreach (var profile in State.Friends)
             {
                 FriendRow(profile, y, () => Visit(profile));
-                string gift = profile.GiftFull ? "받기 가득" : (State.GiftRecipient == profile.Code || profile.GiftState == "SENT") ? "선물 보냄" : "선물";
+                string gift = profile.GiftFull ? "받기 가득" : (State.GiftRecipient == profile.Code || GiftSentTo(profile, State.GiftRecipient, UsesServer, null, State.ServerGiftCode)) ? "선물 보냄" : "선물";
                 var button = Button("Gift_" + profile.Code, _content, gift, 778, y + 9, 174, 76,
                     () => Gift(profile), !profile.GiftFull);
                 button.interactable = !profile.GiftFull && State.GiftRecipient == null && (!UsesServer || profile.GiftState == "AVAILABLE");
@@ -511,6 +519,39 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (_lookup == null) Notify(FriendsPreviewState.NormalizeCode(_code) == FriendsPreviewState.NormalizeCode(State.MyCode) ? "내 코드는 추가할 수 없어요." : "조회할 수 있는 친구가 없어요.");
         }
 
+        /// <summary>
+        /// 오늘 이 친구에게 상자를 선물했는지. 방문 화면의 선물 버튼 글자를 정한다.
+        /// </summary>
+        /// <remarks>
+        /// 모의 모드는 선물한 친구의 코드를 <paramref name="giftRecipient"/>에 적어 두지만, 서버 모드에서는 그 값이
+        /// 받는 사람과 무관한 표시("SERVER_SENT")라 코드와 비교할 수 없다. 서버 모드는 서버가 친구별로 알려 주는
+        /// 선물 상태(SENT = 이 친구에게 보냄)를 본다. 선물 직후에는 목록 재조회로 프로필이 먼저 바뀌고,
+        /// 방문 스냅샷은 다시 방문해야 바뀌므로 둘 중 하나라도 SENT면 보낸 것으로 본다.
+        /// 단, 목록보다 오래된 스냅샷의 값은 호출하는 쪽이 넘기지 않는다(CurrentSnapshotGiftState).
+        /// 선물은 성공했는데 목록 재조회가 실패하면 둘 다 옛 값이므로, 이 화면이 방금 보낸 친구의 코드도 함께 본다.
+        /// </remarks>
+        /// <param name="snapshotGiftState">방문 응답의 선물 상태. 아직 불러오지 못했으면 null.</param>
+        /// <param name="serverGiftCode">서버 모드에서 이 화면이 방금 선물한 친구의 코드(정규화). 없으면 null.</param>
+        internal static bool GiftSentTo(FriendProfile profile, string giftRecipient, bool usesServer, string snapshotGiftState, string serverGiftCode = null)
+        {
+            if (profile == null) return false;
+            if (!usesServer) return giftRecipient == profile.Code;
+            if (profile.GiftState == "SENT" || snapshotGiftState == "SENT") return true;
+            return !string.IsNullOrEmpty(serverGiftCode) && FriendsPreviewState.NormalizeCode(profile.Code) == serverGiftCode;
+        }
+        /// <summary>
+        /// 방문 스냅샷의 선물 상태를 믿어도 되는지 가린다. 방문을 요청한 뒤에 요청한 친구 목록이 화면에 반영돼 있으면
+        /// 목록 쪽이 더 새 값이므로 스냅샷의 값은 쓰지 않는다(null). 비교는 응답이 도착한 순서가 아니라 요청을 보낸 순서로 한다.
+        /// </summary>
+        /// <remarks>
+        /// 방문 화면을 연 채로 날짜가 바뀐 뒤 보상을 받으면 목록은 오늘 값(AVAILABLE)으로 다시 오는데
+        /// 스냅샷은 어제의 SENT 그대로다. 이때 스냅샷을 믿으면 오늘 보내지 않았는데 "보냄"으로 그려진다.
+        /// </remarks>
+        /// <param name="visitRequestedAt">방문 요청을 보낸 순번.</param>
+        /// <param name="listRequestedAt">지금 화면에 반영된 친구 목록의 요청을 보낸 순번.</param>
+        internal static string CurrentSnapshotGiftState(string snapshotGiftState, int visitRequestedAt, int listRequestedAt) =>
+            visitRequestedAt > listRequestedAt ? snapshotGiftState : null;
+
         /// <summary>방문 소유자·객체·선택 정보·오류와 보상·선물 조작을 스냅샷 상태에 맞게 표시합니다.</summary>
         private void BuildVisit()
         {
@@ -545,7 +586,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,
                 () => ClaimReward(visibleProfile));
             reward.interactable = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
-            var gift = Button("VisitGift", footer, State.GiftRecipient == visibleProfile.Code ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
+            string snapshotGiftState = scene == null ? null : CurrentSnapshotGiftState(scene.Snapshot.GiftState, _visitRequestedAt, _listRequestedAt);
+            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
             gift.interactable = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
         }
 
@@ -584,7 +626,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             Confirm(profile.Name + "님에게 상자를 선물할까요?\n오늘은 한 명에게 보낼 수 있어요.", () =>
             {
-                if (UsesServer) { ChangeServer("POST", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code) + "/gift", succeeded: () => { State.MarkServerGiftSent(); Render(); }); return; }
+                if (UsesServer) { ChangeServer("POST", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code) + "/gift", succeeded: () => { State.MarkServerGiftSent(profile.Code); Render(); }); return; }
                 bool sent = State.SendGift(profile); Render(); Notify(sent ? "상자를 선물했어요. (미리보기)" : "오늘 선물을 보냈거나 상대의 보관함이 가득 찼어요.");
             });
         }
