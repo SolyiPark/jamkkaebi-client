@@ -31,8 +31,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         public static string Clean(string value)
         {
             if (value == null) return null;
-            if (!HasDisallowed(value)) return value;
 
+            // 쓸 수 없는 글자가 없어도 공백 자르기와 빈 이름 대체는 똑같이 한다.
             var kept = new StringBuilder(value.Length);
             foreach (char c in value)
             {

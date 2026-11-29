@@ -45,6 +45,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(DisplayName.Fallback, DisplayName.Clean("\n\t"));
         }
 
+        /// <summary>쓸 수 없는 글자가 없는 입력도 앞뒤 공백을 자르고, 빈 값이면 대체 글자를 주는지 검사합니다.</summary>
+        [TestCase("", DisplayName.Fallback)]
+        [TestCase("   ", DisplayName.Fallback)]
+        [TestCase("  잠깨비 ", "잠깨비")]
+        public void Clean_TrimsAndFallsBackWithoutDisallowedCharacters(string input, string expected)
+        {
+            Assert.AreEqual(expected, DisplayName.Clean(input));
+        }
+
         /// <summary>친구 프로필의 닉네임이 다듬어져 들어오는지 검사합니다.</summary>
         [Test]
         public void FriendProfile_UsesCleanNickname()
