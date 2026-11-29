@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -56,7 +57,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     throw new FormatException("서버 도깨비 응답이 올바르지 않습니다.");
                 int relicId = (int)row["relicId"];
                 if (relicId <= 0 || !seen.Add(relicId)) throw new FormatException("서버 도깨비 ID가 중복되거나 잘못되었습니다.");
-                spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, relicId, Text(row["spiritName"])));
+                spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, relicId, DisplayName.Clean(Text(row["spiritName"]))));
                 if (!(bool)row["displayed"]) continue;
                 var cell = Position(row["position"]);
                 if (cell.x < 0 || cell.y < 0 || cell.x >= size.x || cell.y >= size.y)

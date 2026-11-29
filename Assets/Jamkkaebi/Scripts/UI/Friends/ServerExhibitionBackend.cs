@@ -79,7 +79,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     string name = isBuilding ? (string)row["name"] :
                         row["spiritName"]?.Type == JTokenType.String ? (string)row["spiritName"] : (string)row["realName"];
                     rows.Add(new SnapshotPlacement(isBuilding, (int)row[isBuilding ? "buildingId" : "relicId"],
-                        name,
+                        DisplayName.Clean(name),
                         new Vector2Int((int)position["x"], (int)position["y"]),
                         // 현재 서버(2026-11-15 이후)는 각성 단계를 보내지 않습니다. 없으면 단계 없음(null)으로 두고 행은 유지합니다.
                         isBuilding ? "AWAKENED" : row["awakeningStage"]?.Type == JTokenType.String ? (string)row["awakeningStage"] : null,

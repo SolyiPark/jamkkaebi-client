@@ -1,3 +1,5 @@
+using Jamkkaebi.Scripts.UI.Common;
+
 namespace Jamkkaebi.Scripts.UI.Workbench
 {
     /// <summary>
@@ -32,6 +34,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (length > MaxLength)
             {
                 error = $"이름은 {MaxLength}자를 넘을 수 없어요.";
+                return false;
+            }
+
+            // 서버(NameCharacters)와 같다. 줄바꿈·꺾쇠는 친구 화면에서 줄을 깨거나 서식 태그로 읽힌다.
+            if (DisplayName.HasDisallowed(trimmed))
+            {
+                error = "이름에 줄바꿈이나 꺾쇠(<, >)는 쓸 수 없어요.";
                 return false;
             }
 

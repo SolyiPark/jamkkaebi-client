@@ -7,6 +7,7 @@ using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
 using Newtonsoft.Json.Linq;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
@@ -77,7 +78,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             List<WorkbenchSpirit> spirits = Array(root, "spirits").Select(token =>
             {
                 JObject spirit = Object(token, "정령");
-                return Build(() => new WorkbenchSpirit(Int(spirit, "relicId"), String(spirit, "spiritName"),
+                return Build(() => new WorkbenchSpirit(Int(spirit, "relicId"), DisplayName.Clean(String(spirit, "spiritName")),
                     Enum<Clarity>(spirit, "clarity"), Int(spirit, "careCount")));
             }).ToList();
             return Build(() => new WorkbenchSnapshot(Int(root, "capacity"), slots, spirits, Int(root, "lockedCount")));
@@ -92,7 +93,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             bool completed = status == RelicStatus.Completed;
 
             Clarity? clarity = completed ? Enum<Clarity>(root, "clarity") : (Clarity?)null;
-            string spiritName = completed ? String(relic, "spiritName") : null;
+            string spiritName = completed ? DisplayName.Clean(String(relic, "spiritName")) : null;
             DateTime? lastPurifiedAt = completed ? Time(root, "lastPurifiedAt") : null;
             // 재봉인이면 더 떨어질 선명도가 없다.
             DateTime? changesAt = completed && clarity != Clarity.Resealed ? Time(root, "clarityChangesAt") : null;
@@ -205,7 +206,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public static string SpiritName(JToken data)
         {
             JObject root = Object(data, "이름 변경 결과");
-            return String(Object(root["relic"], "유물 카드"), "spiritName");
+            return DisplayName.Clean(String(Object(root["relic"], "유물 카드"), "spiritName"));
         }
 
         // ---------- 열거형 ----------
