@@ -24,6 +24,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private Coroutine _socialRequest;
         private bool _serverBusy;
         private int _serverRevision;
+        // 친구 목록을 서버에서 새로 받은 횟수와, 지금 보는 방문 스냅샷을 처음 그렸을 때의 그 횟수.
+        // 스냅샷을 받은 뒤 목록이 새로 왔으면 스냅샷의 선물 상태가 더 오래된 값이다.
+        private int _listLoads;
+        private ExhibitionSnapshot _giftSnapshot;
+        private int _giftSnapshotListLoads;
         private string _lookupRelation;
         public bool UsesServer => _server != null;
         public bool ServerBusy => _serverBusy;
@@ -129,6 +134,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (mapped != null)
             {
                 State = mapped;
+                _listLoads++;
                 if (_visitor != null)
                     _visitor = State.Friends.FirstOrDefault(p => FriendsPreviewState.NormalizeCode(p.Code) == FriendsPreviewState.NormalizeCode(_visitor.Code)) ?? _visitor;
                 Render();
@@ -519,6 +525,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// 받는 사람과 무관한 표시("SERVER_SENT")라 코드와 비교할 수 없다. 서버 모드는 서버가 친구별로 알려 주는
         /// 선물 상태(SENT = 이 친구에게 보냄)를 본다. 선물 직후에는 목록 재조회로 프로필이 먼저 바뀌고,
         /// 방문 스냅샷은 다시 방문해야 바뀌므로 둘 중 하나라도 SENT면 보낸 것으로 본다.
+        /// 단, 목록보다 오래된 스냅샷의 값은 호출하는 쪽이 넘기지 않는다(CurrentSnapshotGiftState).
         /// 선물은 성공했는데 목록 재조회가 실패하면 둘 다 옛 값이므로, 이 화면이 방금 보낸 친구의 코드도 함께 본다.
         /// </remarks>
         /// <param name="snapshotGiftState">방문 응답의 선물 상태. 아직 불러오지 못했으면 null.</param>
@@ -530,6 +537,17 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (profile.GiftState == "SENT" || snapshotGiftState == "SENT") return true;
             return !string.IsNullOrEmpty(serverGiftCode) && FriendsPreviewState.NormalizeCode(profile.Code) == serverGiftCode;
         }
+        /// <summary>
+        /// 방문 스냅샷의 선물 상태를 믿어도 되는지 가린다. 스냅샷을 받은 뒤 친구 목록이 서버에서 새로 왔으면
+        /// 목록 쪽이 더 새 값이므로 스냅샷의 값은 쓰지 않는다(null).
+        /// </summary>
+        /// <remarks>
+        /// 방문 화면을 연 채로 날짜가 바뀐 뒤 보상을 받으면 목록은 오늘 값(AVAILABLE)으로 다시 오는데
+        /// 스냅샷은 어제의 SENT 그대로다. 이때 스냅샷을 믿으면 오늘 보내지 않았는데 "보냄"으로 그려진다.
+        /// </remarks>
+        internal static string CurrentSnapshotGiftState(string snapshotGiftState, int snapshotListLoads, int listLoads) =>
+            snapshotListLoads == listLoads ? snapshotGiftState : null;
+
         /// <summary>방문 소유자·객체·선택 정보·오류와 보상·선물 조작을 스냅샷 상태에 맞게 표시합니다.</summary>
         private void BuildVisit()
         {
@@ -564,7 +582,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,
                 () => ClaimReward(visibleProfile));
             reward.interactable = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
-            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, scene?.Snapshot.GiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
+            if (scene != null && !ReferenceEquals(scene.Snapshot, _giftSnapshot)) { _giftSnapshot = scene.Snapshot; _giftSnapshotListLoads = _listLoads; }
+            string snapshotGiftState = scene == null ? null : CurrentSnapshotGiftState(scene.Snapshot.GiftState, _giftSnapshotListLoads, _listLoads);
+            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
             gift.interactable = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
         }
 

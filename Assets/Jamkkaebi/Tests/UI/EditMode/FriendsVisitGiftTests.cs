@@ -64,6 +64,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNull(state.ServerGiftCode);
         }
 
+        /// <summary>
+        /// 방문 화면을 연 채로 날짜가 바뀌어 목록이 오늘 값으로 다시 왔으면, 어제 스냅샷의 SENT 를 쓰지 않는지 검사합니다.
+        /// 스냅샷이 목록보다 새 값이면(다른 기기에서 선물한 뒤 방문) 그대로 씁니다.
+        /// </summary>
+        [Test]
+        public void StaleSnapshot_IsIgnoredOnceListReloads()
+        {
+            // 스냅샷을 받은 뒤 목록이 한 번 더 왔다 → 스냅샷 값은 버린다.
+            string stale = FriendsPresenter.CurrentSnapshotGiftState("SENT", 3, 4);
+            Assert.IsNull(stale);
+            Assert.IsFalse(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), null, true, stale));
+
+            // 스냅샷을 받은 뒤 목록이 오지 않았다 → 스냅샷 값을 쓴다.
+            string current = FriendsPresenter.CurrentSnapshotGiftState("SENT", 4, 4);
+            Assert.AreEqual("SENT", current);
+            Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), null, true, current));
+        }
+
         /// <summary>프로필이 없으면 보낸 것으로 보지 않는지 검사합니다.</summary>
         [Test]
         public void NullProfile_IsNotSent()
