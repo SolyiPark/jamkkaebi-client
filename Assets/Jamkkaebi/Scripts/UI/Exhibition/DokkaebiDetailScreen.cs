@@ -1,0 +1,341 @@
+using System;
+using System.Collections;
+using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
+using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
+using UnityEngine;
+
+namespace Jamkkaebi.Scripts.UI.Exhibition
+{
+    /// <summary>
+    /// 홈의 도깨비를 탭하면 그 도깨비로 확대하고 상세 화면을 띄운다. 교감 전용이며 나가는 길은 닫기 버튼 하나다.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>열려 있는 동안 홈의 선택·길게 누르기·목록·끌기를 잠그고, 하단 탭 줄을 숨기고, 그 도깨비를 제자리에 세운다.</item>
+    /// <item>수치는 셸의 작업대 백엔드로 유물 상세를 한 번 조회해 채운다. API 클라이언트를 따로 만들지 않는다.
+    /// 실패하면 모의 값으로 바꾸지 않고 모르는 값으로 둔다.</item>
+    /// <item>대사는 대사 요청 경계(<see cref="ISpiritDialogueSource"/>)에 요청한다. 지금은 자리표시 구현이 붙어 있다.</item>
+    /// <item>닫은 뒤에 온 상세 조회·대사는 버린다. 컴포넌트만 꺼져도 코루틴이 계속 돌므로 닫을 때 직접 멈춘다.</item>
+    /// <item>화면에 보이지 않는 일은 <see cref="DokkaebiDetailLog"/>로 콘솔에 남긴다.</item>
+    /// </list>
+    /// </remarks>
+    public sealed class DokkaebiDetailScreen : MonoBehaviour
+    {
+        /// <summary>하우징이 도깨비 선택에 붙이는 대상 ID 머리말. 뒤에 relicId가 온다.</summary>
+        public const string SelectionPrefix = "home-npc:";
+
+        /// <summary>도깨비의 바닥 접점이 놓이는 높이. 화면 위에서부터의 비율이다. 교감 요소(51%~)보다 위라 버튼에 가려지지 않는다.</summary>
+        public const float FeetFromTop = .47f;
+
+        /// <summary>도깨비가 차지할 세로 길이. 화면 높이에 대한 비율이며 무대(8~51%)의 3분의 2쯤이다.</summary>
+        public const float BodyHeightFraction = .29f;
+
+        private const float MinimumFocusZoom = 1.5f;
+        private const float MaximumFocusZoom = 8f;
+        private const float DefaultBodyHeight = .45f;
+        private const float DefaultAspect = 9f / 16f;
+        private const float RevealSeconds = .15f;
+
+        private ExhibitionHousing _housing;
+        private MirrorSceneRoot _root;
+        private ExhibitionSelectionController _selection;
+        private DokkaebiDetailView _view;
+        private IWorkbenchBackend _backend;
+        private Func<DateTime> _clock;
+        private ISpiritDialogueSource _dialogue;
+        private Func<int, bool> _openWorkbench;
+        private DokkaebiWanderer _target;
+        private string _fallbackName;
+        private RelicDetail _detail;
+        // 화면을 열고 닫을 때마다 올린다. 앞선 화면의 늦은 상세 조회를 가려낸다.
+        private int _session;
+        // 대사를 요청할 때마다 올린다. 밀려난 요청의 늦은 대사를 가려낸다.
+        private int _request;
+        private Coroutine _detailRoutine;
+        private Coroutine _lineRoutine;
+        private float _openedAt;
+
+        public bool IsOpen { get; private set; }
+
+        /// <summary>열려 있는 도깨비의 relicId. 닫혀 있으면 0.</summary>
+        public int RelicId { get; private set; }
+
+        /// <summary>대사 응답을 기다리는 중인지. 기다리는 동안 선택지 버튼은 잠긴다.</summary>
+        public bool WaitingForLine { get; private set; }
+
+        public DokkaebiDetailView View => _view;
+
+        /// <summary>하우징이 화면을 만들 때 한 번 부른다. 도깨비 선택을 구독한다.</summary>
+        /// <exception cref="ArgumentNullException">housing이나 canvas가 null인 경우.</exception>
+        public void Configure(ExhibitionHousing housing, RectTransform canvas, Font font)
+        {
+            if (!housing) throw new ArgumentNullException(nameof(housing));
+            if (!canvas) throw new ArgumentNullException(nameof(canvas));
+            if (_view != null) return;
+            _housing = housing;
+            _root = housing.GetComponent<MirrorSceneRoot>();
+            _selection = housing.SelectionController;
+            if (_selection) _selection.SelectionChanged += OnSelectionChanged;
+
+            _view = new DokkaebiDetailView(canvas, font);
+            _view.CloseClicked += Close;
+            _view.AskStatusClicked += AskStatus;
+            _view.ListenStoryClicked += ListenStory;
+            _view.WorkbenchClicked += GoToWorkbench;
+        }
+
+        /// <summary>대사 요청 경계를 바꾼다. NPC 대사 생성기를 연결할 때 자리표시 구현 대신 넣는다.</summary>
+        /// <exception cref="ArgumentNullException">source가 null인 경우.</exception>
+        /// <exception cref="InvalidOperationException">화면이 열려 있는 경우. 진행 중 요청의 주인이 바뀌면 취소할 수 없다.</exception>
+        public void SetDialogueSource(ISpiritDialogueSource source)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (IsOpen) throw new InvalidOperationException("상세 화면이 열려 있는 동안에는 대사 요청 경계를 바꿀 수 없습니다.");
+            _dialogue = source;
+        }
+
+        /// <summary>검증용. 셸의 공유 기록 대신 쓸 백엔드와 시계를 넣는다.</summary>
+        internal void SetBackend(IWorkbenchBackend backend, Func<DateTime> clock)
+        {
+            _backend = backend;
+            _clock = clock;
+        }
+
+        /// <summary>검증용. 작업대 상세로 넘어가는 셸 중계 대신 부를 것을 넣는다. 넘어갔으면 true를 돌려준다.</summary>
+        internal void SetWorkbenchNavigation(Func<int, bool> openWorkbench) => _openWorkbench = openWorkbench;
+
+        private void OnSelectionChanged(ExhibitionSelectionTarget target)
+        {
+            // 화면을 열며 선택을 해제할 때도 이 알림(null)이 다시 온다. 닫힘으로 읽지 않는다.
+            // 이 알림 안에서 선택을 해제하므로, 이 화면 뒤에 등록한 구독자는 해제(null)를 먼저 받고 선택을 나중에 받는다.
+            // 지금 홈의 구독자는 이 화면뿐이다. 구독자를 더하면 열기를 알림 밖으로 옮겨야 한다.
+            if (target == null || IsOpen || !isActiveAndEnabled) return;
+            if (!target.Id.StartsWith(SelectionPrefix, StringComparison.Ordinal)) return;
+            if (!int.TryParse(target.Id.Substring(SelectionPrefix.Length), out int relicId)) return;
+            var wanderer = _housing.FindWanderer(relicId);
+            if (wanderer) Open(wanderer);
+        }
+
+        /// <summary>그 도깨비의 상세 화면을 연다. 이미 열려 있으면 아무 일도 하지 않는다.</summary>
+        /// <returns>열었으면 true.</returns>
+        /// <exception cref="ArgumentNullException">wanderer가 null인 경우.</exception>
+        public bool Open(DokkaebiWanderer wanderer)
+        {
+            if (!wanderer) throw new ArgumentNullException(nameof(wanderer));
+            // 꺼져 있으면 열지 않는다. Update가 돌지 않아 화면이 투명한 채 남고, 꺼질 때의 닫기도 다시 오지 않아 잠금이 남는다.
+            if (IsOpen || _view == null || wanderer.RelicId <= 0 || !isActiveAndEnabled) return false;
+
+            _session++;
+            IsOpen = true;
+            _target = wanderer;
+            RelicId = wanderer.RelicId;
+            _detail = null;
+            _fallbackName = _housing.SpiritNameOf(RelicId);
+
+            // 잠금이 선택을 해제하며 반투명 강조를 걷고 포커스도 지운다. 포커스는 그 뒤에 건다.
+            _housing.SetInteractionLocked(true);
+            wanderer.SetHeld(true);
+            ApplyFocus();
+            if (_root) _root.SetNavigationLocked(true);
+
+            Render();
+            _openedAt = Time.unscaledTime;
+            _view.SetReveal(Application.isPlaying ? 0 : 1);
+            DokkaebiDetailLog.Write($"열림 relicId={RelicId}");
+
+            FetchDetail();
+            RequestLine(SpiritDialogueInput.Tap);
+            return true;
+        }
+
+        /// <summary>상세 화면을 닫고 시점·배회·입력 잠금·탭 줄을 되돌린다. 진행 중이던 상세 조회와 대사 요청은 버린다.</summary>
+        public void Close()
+        {
+            if (!IsOpen) return;
+            int relicId = RelicId;
+            IsOpen = false;
+            RelicId = 0;
+            _session++;
+            _request++;
+            WaitingForLine = false;
+            Stop(ref _detailRoutine);
+            Stop(ref _lineRoutine);
+
+            try
+            {
+                var camera = CameraController;
+                if (camera) camera.ClearFocus();
+                if (_target) _target.SetHeld(false);
+                _target = null;
+                _detail = null;
+                if (_housing) _housing.SetInteractionLocked(false);
+                if (_root) _root.SetNavigationLocked(false);
+                _view.Hide();
+                DokkaebiDetailLog.Write($"닫힘 relicId={relicId}");
+            }
+            finally
+            {
+                // 대사 경계는 바꿔 끼우는 구현이다. 취소가 실패해도 잠금·정지·탭 줄이 남지 않도록 되돌린 뒤에 부른다.
+                Dialogue.Cancel(relicId);
+            }
+        }
+
+        private ISpiritDialogueSource Dialogue => _dialogue ??= new PlaceholderSpiritDialogueSource();
+
+        private ExhibitionCameraController CameraController => _housing ? _housing.GetComponent<ExhibitionCameraController>() : null;
+
+        private void AskStatus() => RequestLine(SpiritDialogueInput.AskStatus);
+
+        private void ListenStory() => RequestLine(SpiritDialogueInput.ListenStory);
+
+        private void GoToWorkbench()
+        {
+            if (!IsOpen) return;
+            int relicId = RelicId;
+            // 탭 잠금이 걸려 있으면 탭 전환 요청이 무시된다. 먼저 닫아 잠금을 푼다.
+            Close();
+            bool opened = _openWorkbench != null ? _openWorkbench(relicId) : ShellNavigator.OpenWorkbenchDetail(relicId);
+            DokkaebiDetailLog.Write(opened
+                ? $"작업대 상세로 이동 relicId={relicId}"
+                : $"작업대 상세로 이동하지 못함 relicId={relicId} (셸이나 작업대 화면을 찾지 못함)");
+        }
+
+        /// <summary>도깨비가 무대에 서도록 카메라를 맞춘다. 탭 줄이 숨겨지며 화면 비율이 바뀌므로 열려 있는 동안 계속 맞춘다.</summary>
+        private void ApplyFocus()
+        {
+            var controller = CameraController;
+            if (!controller || !_target) return;
+            var sceneCamera = controller.SceneCamera;
+            float aspect = sceneCamera ? sceneCamera.aspect : DefaultAspect;
+            float zoom = Mathf.Clamp(ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), BodyHeightFraction),
+                MinimumFocusZoom, MaximumFocusZoom);
+            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - FeetFromTop));
+        }
+
+        /// <summary>바닥 접점에서 터치 영역 위쪽 끝까지의 길이. 터치 영역이 없으면 더미 도깨비의 값.</summary>
+        private static float BodyHeight(DokkaebiWanderer wanderer)
+        {
+            var hitArea = wanderer.GetComponent<BoxCollider2D>();
+            if (!hitArea) return DefaultBodyHeight;
+            float height = (hitArea.offset.y + hitArea.size.y * .5f) * Mathf.Abs(wanderer.transform.lossyScale.y);
+            return height > .01f ? height : DefaultBodyHeight;
+        }
+
+        private void Render()
+        {
+            DateTime now = (_clock ?? SharedRecords.Current?.Clock ?? (() => DateTime.UtcNow))();
+            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, now));
+        }
+
+        private void FetchDetail()
+        {
+            var backend = _backend ?? SharedRecords.Current?.Workbench;
+            if (backend == null)
+            {
+                DokkaebiDetailLog.Write($"상세 조회 생략 relicId={RelicId} (셸의 작업대 백엔드가 없음)");
+                return;
+            }
+            int session = _session;
+            int relicId = RelicId;
+            _detailRoutine = Run(backend.GetRelicDetail(relicId,
+                detail =>
+                {
+                    if (session != _session) { DokkaebiDetailLog.Write($"늦은 상세 조회 버림 relicId={relicId}"); return; }
+                    _detail = detail;
+                    Render();
+                    DokkaebiDetailLog.Write($"상세 조회 반영 relicId={relicId} 선명도={_view.ClarityLabel.text}");
+                },
+                error =>
+                {
+                    if (session != _session) return;
+                    // 모의 값으로 바꾸지 않고 다시 보내지도 않는다. 수치 요약은 모르는 값으로 남는다.
+                    DokkaebiDetailLog.Write($"상세 조회 실패 relicId={relicId} {error}");
+                }));
+        }
+
+        private void RequestLine(SpiritDialogueInput input)
+        {
+            if (!IsOpen) return;
+            // 같은 도깨비의 요청은 하나만 유지한다. 앞선 요청은 버린다.
+            if (WaitingForLine)
+            {
+                Stop(ref _lineRoutine);
+                Dialogue.Cancel(RelicId);
+            }
+            int request = ++_request;
+            int relicId = RelicId;
+            WaitingForLine = true;
+            _view.ShowWaiting();
+            _view.SetChoicesInteractable(false);
+            DokkaebiDetailLog.Write($"대사 요청 relicId={relicId} 입력={input}");
+            _lineRoutine = Run(Dialogue.Request(relicId, input, line => OnLine(request, relicId, input, line)));
+        }
+
+        private void OnLine(int request, int relicId, SpiritDialogueInput input, SpiritDialogueLine line)
+        {
+            if (request != _request || !IsOpen)
+            {
+                DokkaebiDetailLog.Write($"늦은 대사 버림 relicId={relicId} 입력={input}");
+                return;
+            }
+            WaitingForLine = false;
+            _lineRoutine = null;
+            _view.ShowLine(line?.Text);
+            _view.SetChoicesInteractable(true);
+            DokkaebiDetailLog.Write(line == null || line.IsSilent
+                ? $"대사 없음 relicId={relicId} 입력={input}"
+                : $"대사 표시 relicId={relicId} 입력={input}");
+            if (line != null) PlayAction(relicId, line.Action);
+        }
+
+        private void PlayAction(int relicId, SpiritDialogueAction action)
+        {
+            if (action == SpiritDialogueAction.Idle) return;
+            string name = action.ToString();
+            bool played = _target && _target.TryPlayReaction(name);
+            DokkaebiDetailLog.Write(played
+                ? $"행동 재생 relicId={relicId} 행동={name}"
+                : $"행동 요청됨 relicId={relicId} 행동={name}, 애니메이터에 없어 재생 생략");
+        }
+
+        /// <summary>
+        /// 코루틴을 돌린다. Play가 아니면(에디터 테스트) Unity가 코루틴을 이어 돌리지 않으므로 첫 구간만 그 자리에서 돌린다.
+        /// </summary>
+        private Coroutine Run(IEnumerator routine)
+        {
+            if (Application.isPlaying) return StartCoroutine(routine);
+            routine.MoveNext();
+            return null;
+        }
+
+        private void Stop(ref Coroutine routine)
+        {
+            if (routine != null) StopCoroutine(routine);
+            routine = null;
+        }
+
+        private void Update()
+        {
+            if (!IsOpen) return;
+            // 서 있던 도깨비가 사라지면(씬 다시 로드 등) 화면도 닫는다.
+            if (!_target || !_target.gameObject.activeInHierarchy) { Close(); return; }
+            ApplyFocus();
+            _view.SetReveal((Time.unscaledTime - _openedAt) / RevealSeconds);
+        }
+
+        private void OnDisable() => Close();
+
+        private void OnDestroy()
+        {
+            Close();
+            if (_selection) _selection.SelectionChanged -= OnSelectionChanged;
+            if (_view == null) return;
+            _view.CloseClicked -= Close;
+            _view.AskStatusClicked -= AskStatus;
+            _view.ListenStoryClicked -= ListenStory;
+            _view.WorkbenchClicked -= GoToWorkbench;
+            _view.Destroy();
+        }
+    }
+}

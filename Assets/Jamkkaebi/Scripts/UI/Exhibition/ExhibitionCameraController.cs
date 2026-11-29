@@ -5,12 +5,23 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <summary>화면별 시점을 보관하며 카메라 적용과 방문 전 시점 복구를 단독으로 담당합니다.</summary>
     public sealed class ExhibitionCameraController : MonoBehaviour
     {
+        /// <summary>모든 시점에 적용하는 배율 하한.</summary>
+        public const float MinimumZoom = .75f;
+
+        /// <summary>기본 시점과 정책 포커스의 배율 상한. 배율을 직접 지정한 포커스에는 적용하지 않습니다.</summary>
+        public const float MaximumViewZoom = 2f;
+
+        private static readonly Vector2 ViewportCenter = new Vector2(.5f, .5f);
+
         [SerializeField] private Camera _camera;
         [SerializeField, Range(.75f, 2)] private float _focusZoom = 1.5f;
         [SerializeField, Min(0)] private float _transitionSeconds = .15f;
         private Vector2 _center;
         private float _zoom = 1;
         private Transform _focus;
+        // 0이면 정책 배율(_focusZoom)을 쓴다. 0보다 크면 그 배율을 상한 없이 쓴다.
+        private float _focusZoomOverride;
+        private Vector2 _focusAnchor = ViewportCenter;
         private Vector3 _savedPosition;
         private float _savedSize;
         private Vector2 _savedCenter;
@@ -27,11 +38,27 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void Configure(Camera camera) => _camera = camera;
         public void SetView(Vector2 center, float zoom) { _center = center; _zoom = Mathf.Clamp(zoom, .75f, 2); }
 
-        public void SetFocus(Transform target)
+        /// <summary>대상을 화면 가운데에 두고 정책 배율(<c>_focusZoom</c>, 기본 시점 상한 2배 안)로 확대합니다.</summary>
+        public void SetFocus(Transform target) => ApplyFocus(target, 0, ViewportCenter);
+
+        /// <summary>
+        /// 대상을 화면의 지정한 자리에 두고 지정한 배율로 확대합니다. 도깨비 상세 화면처럼 화면 일부(무대)에 대상을 맞출 때 씁니다.
+        /// 기본 시점(<see cref="SetView"/>)의 2배 상한은 이 배율에 적용하지 않습니다.
+        /// </summary>
+        /// <param name="zoom">기본 화면(배율 1) 대비 확대 배율. 0보다 커야 하고 하한 0.75 아래는 0.75로 올립니다.</param>
+        /// <param name="viewportAnchor">대상의 바닥 접점이 놓일 화면 위치. 왼쪽 아래가 (0,0), 오른쪽 위가 (1,1)입니다.</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우.</exception>
+        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor)
         {
-            if (_focus == target) return;
+            if (!(zoom > 0) || float.IsInfinity(zoom)) throw new System.ArgumentOutOfRangeException(nameof(zoom), "배율은 0보다 커야 합니다.");
+            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor);
+        }
+
+        private void ApplyFocus(Transform target, float zoom, Vector2 viewportAnchor)
+        {
+            if (_focus == target && Mathf.Approximately(_focusZoomOverride, zoom) && _focusAnchor == viewportAnchor) return;
             BeginTransition();
-            _focus = target;
+            _focus = target; _focusZoomOverride = zoom; _focusAnchor = viewportAnchor;
         }
 
         public void ClearFocus()
@@ -74,16 +101,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (!_camera) return;
             Vector2 center = _center;
-            float zoom = _zoom;
+            float size = CalculateOrthographicSize(_camera.aspect, _zoom);
             if (HasFocus)
             {
                 var parent = _camera.transform.parent;
                 Vector3 local = parent ? parent.InverseTransformPoint(_focus.position) : _focus.position;
-                center = local; zoom = Mathf.Clamp(_zoom * _focusZoom, .75f, 2);
+                size = _focusZoomOverride > 0
+                    ? CalculateFocusOrthographicSize(_camera.aspect, _focusZoomOverride)
+                    : CalculateOrthographicSize(_camera.aspect, Mathf.Clamp(_zoom * _focusZoom, MinimumZoom, MaximumViewZoom));
+                // 대상이 화면 가운데가 아닌 자리에 오도록 카메라 중심을 그만큼 반대로 민다.
+                center = (Vector2)local - new Vector2((_focusAnchor.x - .5f) * 2 * size * _camera.aspect,
+                    (_focusAnchor.y - .5f) * 2 * size);
             }
             else ClearFocus();
             var position = new Vector3(center.x, center.y, -10);
-            float size = CalculateOrthographicSize(_camera.aspect, zoom);
             if (_transitioning)
             {
                 float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01((Time.unscaledTime - _transitionStarted) / _transitionSeconds));
@@ -96,6 +127,24 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         public static float CalculateOrthographicSize(float aspect, float zoom) =>
-            Mathf.Max(3.84f, 2.32f / Mathf.Max(.1f, aspect)) / Mathf.Clamp(zoom, .75f, 2);
+            BaseOrthographicSize(aspect) / Mathf.Clamp(zoom, MinimumZoom, MaximumViewZoom);
+
+        /// <summary>포커스 전용 배율의 카메라 크기. 기본 시점과 달리 위쪽 상한이 없습니다.</summary>
+        public static float CalculateFocusOrthographicSize(float aspect, float zoom) =>
+            BaseOrthographicSize(aspect) / Mathf.Max(MinimumZoom, zoom);
+
+        /// <summary>
+        /// 세로 길이가 worldHeight인 대상이 화면 높이의 viewportFraction만큼 차지하게 하는 포커스 배율.
+        /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">worldHeight나 viewportFraction이 0 이하인 경우.</exception>
+        public static float ZoomToFit(float aspect, float worldHeight, float viewportFraction)
+        {
+            if (!(worldHeight > 0)) throw new System.ArgumentOutOfRangeException(nameof(worldHeight));
+            if (!(viewportFraction > 0)) throw new System.ArgumentOutOfRangeException(nameof(viewportFraction));
+            // 화면 전체 높이는 카메라 크기의 두 배다.
+            return BaseOrthographicSize(aspect) * 2 * viewportFraction / worldHeight;
+        }
+
+        private static float BaseOrthographicSize(float aspect) => Mathf.Max(3.84f, 2.32f / Mathf.Max(.1f, aspect));
     }
 }
