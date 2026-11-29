@@ -1,0 +1,21 @@
+namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
+{
+    /// <summary>
+    /// 주인이 도깨비 상세 화면에서 도깨비에게 건네는 입력. NPC 대사 생성기의 주인 입력 가운데 상세 화면이 쓰는 것만 담는다.
+    /// 끌어당기기(drag)는 배치 모드에서 일어나므로 여기에 없다.
+    /// </summary>
+    public enum SpiritDialogueInput
+    {
+        /// <summary>도깨비를 탭해 상세 화면에 들어갈 때의 인사. 생성기 입력 tap.</summary>
+        Tap = 0,
+
+        /// <summary>안부 묻기. 생성기 입력 ask_status.</summary>
+        AskStatus = 1,
+
+        /// <summary>관리(정화) 직후 첫 방문의 감사. 생성기 입력 care.</summary>
+        Care = 2,
+
+        /// <summary>이야기 듣기. 생성기 입력 listen_story.</summary>
+        ListenStory = 3
+    }
+}

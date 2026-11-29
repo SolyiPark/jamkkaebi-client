@@ -20,6 +20,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private float _progress;
         private float _idle;
         private ExhibitionBehaviorPolicy _policy;
+        private bool _dragPaused;
         private Animator[] _animators = Array.Empty<Animator>();
 
         /// <summary>하우징 배치 인스턴스 ID. 등록 전이면 0.</summary>
@@ -34,8 +35,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Vector2Int TargetCell => _to;
         public int CompletedSteps { get; private set; }
 
-        /// <summary>멈춰 있는지. 멈추면 걷던 자리에 그대로 서고 예약한 칸은 유지한다.</summary>
-        public bool Paused { get; private set; }
+        /// <summary>멈춰 있는지. 끌기나 상세 화면 가운데 하나라도 붙잡고 있으면 멈춘다. 걷던 자리에 그대로 서고 예약한 칸은 유지한다.</summary>
+        public bool Paused => _dragPaused || Held;
+
+        /// <summary>상세 화면이 붙잡고 있는지. 끌기의 정지와 따로 센다.</summary>
+        public bool Held { get; private set; }
 
         /// <summary>이동에 사용할 하우징·표면을 지정하고 시작 셀을 예약합니다. 시작 셀이 첫 기준 자리입니다.</summary>
         /// <returns>기준 자리를 쓸 수 없으면(배치물·다른 도깨비와 겹침) false이며 아무것도 등록하지 않습니다.</returns>
@@ -52,11 +56,45 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return true;
         }
 
-        /// <summary>배회를 멈추거나 다시 시작합니다. 걷는 중에 멈추면 그 자리에 서고, 풀면 가던 칸으로 마저 걷습니다.</summary>
+        /// <summary>
+        /// 끌기가 배회를 멈추거나 다시 시작합니다. 걷는 중에 멈추면 그 자리에 서고, 풀면 가던 칸으로 마저 걷습니다.
+        /// 상세 화면이 붙잡고 있으면(<see cref="Held"/>) 여기서 풀어도 계속 멈춰 있습니다.
+        /// </summary>
         public void SetPaused(bool paused)
         {
-            Paused = paused;
-            if (paused) SetWalking(false);
+            _dragPaused = paused;
+            if (Paused) SetWalking(false);
+        }
+
+        /// <summary>
+        /// 상세 화면이 도깨비를 붙잡거나 놓습니다. 걷는 중에 붙잡으면 그 자리에 바로 서고, 놓으면 가던 칸으로 마저 걷습니다.
+        /// 끌기의 정지(<see cref="SetPaused"/>)와 사유가 달라, 한쪽을 풀어도 다른 쪽이 남아 있으면 걷지 않습니다.
+        /// </summary>
+        public void SetHeld(bool held)
+        {
+            Held = held;
+            if (Paused) SetWalking(false);
+        }
+
+        /// <summary>반응 동작을 재생합니다. 애니메이터에 같은 이름의 트리거가 있을 때만 재생합니다.</summary>
+        /// <param name="trigger">애니메이터 트리거 이름. 예: Positive, Struggle.</param>
+        /// <returns>재생을 요청한 애니메이터가 하나라도 있으면 true. 그 동작이 없으면 false이며 아무것도 바꾸지 않습니다.</returns>
+        public bool TryPlayReaction(string trigger)
+        {
+            if (string.IsNullOrEmpty(trigger)) return false;
+            bool played = false;
+            foreach (var animator in _animators)
+            {
+                if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController) continue;
+                foreach (var parameter in animator.parameters)
+                {
+                    if (parameter.type != AnimatorControllerParameterType.Trigger || parameter.name != trigger) continue;
+                    animator.SetTrigger(trigger);
+                    played = true;
+                    break;
+                }
+            }
+            return played;
         }
 
         /// <summary>끌려가는 동안 손가락 위치에 그립니다. 논리 칸과 예약은 놓을 때까지 바꾸지 않습니다.</summary>

@@ -40,6 +40,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private Vector2Int[] textureSizes;
         private int pendingTab = -1;
         private bool _navigationLocked;
+        // 잠금 해제가 화면에 반영되기를 기다리는 탭 전환. 보통 한 프레임이면 반영됩니다.
+        private const int UnlockWaitFrames = 30;
+        private Coroutine _unlockedSelect;
         private bool _shellCovered;
         // 셸 장면의 카메라. 콘텐츠가 화면 전체를 직접 그리는 동안(CoverShell) 끈다.
         private Camera _shellCamera;
@@ -270,6 +273,36 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (index == ActiveIndex) return;
             input.Cancel();
             _transition.Play(index);
+        }
+        /// <summary>탭 설정에서 ID가 같은 탭의 순번입니다. 없으면 -1입니다.</summary>
+        public int IndexOf(string tabId)
+        {
+            if (!catalog) return -1;
+            for (int i = 0; i < catalog.tabs.Count; i++)
+                if (catalog.tabs[i].id == tabId) return i;
+            return -1;
+        }
+        /// <summary>
+        /// 콘텐츠가 탭 잠금을 방금 풀고 다른 탭으로 넘어갈 때 씁니다. 잠금 해제는 다음 LateUpdate에서 화면에 반영되므로
+        /// (하단 탭 줄 복귀, 렌더 텍스처 크기), 그 전에 전환을 시작하면 탭 줄이 숨겨진 채 전환이 재생됩니다.
+        /// 반영될 때까지 기다린 뒤 <see cref="SelectTab"/>을 부릅니다. 기다리는 사이 다시 잠기면 전환하지 않습니다.
+        /// </summary>
+        public void SelectTabWhenUnlocked(int index)
+        {
+            if (!IsReady || index < 0 || index >= roots.Length) return;
+            if (_unlockedSelect != null) StopCoroutine(_unlockedSelect);
+            _unlockedSelect = StartCoroutine(SelectAfterUnlock(index));
+        }
+        private IEnumerator SelectAfterUnlock(int index)
+        {
+            // _navigationLocked는 화면에 반영된 잠금 상태입니다. LateUpdate가 풀 때까지 기다리되 끝없이 기다리지는 않습니다.
+            for (int frame = 0; frame < UnlockWaitFrames && _navigationLocked; frame++)
+            {
+                if (ActiveRoot && ActiveRoot.NavigationLocked) { _unlockedSelect = null; yield break; }
+                yield return null;
+            }
+            _unlockedSelect = null;
+            SelectTab(index);
         }
         /// <summary>
         /// 전환 결과 탭을 표시하거나 재방문 재시작 정책에 따라 씬을 다시 로드하고 대기 중 선택 요청을 처리합니다.

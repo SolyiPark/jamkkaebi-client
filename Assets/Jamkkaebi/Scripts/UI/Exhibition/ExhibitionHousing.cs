@@ -23,6 +23,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Dictionary<int, HousingItemDefinition> _definitions = new Dictionary<int, HousingItemDefinition>();
         // 놓인 도깨비. 키는 하우징 배치 인스턴스 ID이고 전시물의 배치 ID와 겹치지 않는다.
         private readonly Dictionary<int, DokkaebiWanderer> _wanderers = new Dictionary<int, DokkaebiWanderer>();
+        // 놓을 때 받은 도깨비 이름. 키는 relicId다. 보유 목록을 아직 읽지 못했을 때 상세 화면이 쓴다.
+        private readonly Dictionary<int, string> _spiritNames = new Dictionary<int, string>();
         private HousingItemDefinition _pendingItem;
         private ExhibitionPlaceable _pendingPlaceable;
         private int _selectedId;
@@ -52,7 +54,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>도깨비를 끌고 있는지.</summary>
         public bool IsDraggingSpirit => _draggedId != 0;
         public bool IsPicking => Picker && Picker.IsVisible;
-        public bool CanEdit => !_policy || _policy.AllowLayoutEditing;
+        /// <summary>
+        /// 편집할 수 있는지. 화면 정책이 막았거나 도깨비 상세 화면이 열려 있으면(<see cref="InteractionLocked"/>) false다.
+        /// 저장된 배치의 복원은 이 값과 무관하게 한다.
+        /// </summary>
+        public bool CanEdit => !InteractionLocked && (!_policy || _policy.AllowLayoutEditing);
+
+        /// <summary>도깨비 상세 화면이 열려 있어 선택·길게 누르기·목록·끌기를 모두 받지 않는 상태인지.</summary>
+        public bool InteractionLocked { get; private set; }
+
+        /// <summary>도깨비 상세 화면. 홈의 도깨비를 탭하면 열린다.</summary>
+        public DokkaebiDetailScreen DetailScreen { get; private set; }
         public ExhibitionBehaviorPolicy BehaviorPolicy => _policy;
         public ExhibitionSelectionController SelectionController => _selectionController;
         // A catalog/inventory bridge chooses an item and then calls BeginPlacement(definition).
@@ -65,6 +77,25 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>도깨비를 회수했을 때. 인자는 relicId.</summary>
         public event Action<int> SpiritRecalled;
+
+        /// <summary>
+        /// 도깨비 상세 화면이 열리고 닫힐 때 홈의 입력을 잠그거나 푼다. 잠그는 순간 진행 중이던 끌기는 놓지 않고 되돌리고,
+        /// 선택·편집 대기·목록·길게 누르기 메뉴를 모두 닫는다. 잠긴 동안에는 끌기를 새로 시작할 수 없다.
+        /// </summary>
+        public void SetInteractionLocked(bool locked)
+        {
+            if (InteractionLocked == locked) return;
+            if (locked)
+            {
+                // 잠근 뒤에는 편집 경로가 모두 막히므로 정리를 먼저 한다.
+                CancelSpiritDrag();
+                ClosePicker();
+                if (Menu) ResetSelection();
+                HideHoldMenu();
+                if (_selectionController) _selectionController.Clear();
+            }
+            InteractionLocked = locked;
+        }
 
         public void ShowHoldMenu(Vector2 texturePoint, int itemId)
         {
@@ -149,6 +180,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>이 정령의 도깨비가 전시관에 놓여 있는지.</summary>
         public bool IsSpiritPlaced(int relicId) => FindWanderer(relicId);
 
+        /// <summary>
+        /// 이 정령의 도깨비 이름. 보유 목록에 있으면 그 이름(이름을 바꾼 뒤의 값)을, 없으면 놓을 때 받은 이름을 돌려준다.
+        /// </summary>
+        /// <returns>이름을 모르면 null.</returns>
+        public string SpiritNameOf(int relicId)
+        {
+            string key = ExhibitionPlaceable.SpiritType + ":" + relicId;
+            var owned = Inventory ? Inventory.Find(key) : null;
+            string name = owned != null ? owned.DisplayName : _spiritNames.TryGetValue(relicId, out var placed) ? placed : null;
+            // 이름 없이 만든 보유 객체는 식별자를 이름 자리에 둔다. 화면에 보일 이름은 아니다.
+            return name == key ? null : name;
+        }
+
         /// <summary>이 정령의 놓인 도깨비. 없으면 null.</summary>
         public DokkaebiWanderer FindWanderer(int relicId)
         {
@@ -199,6 +243,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 return false;
             }
             _wanderers.Add(wanderer.WalkerId, wanderer);
+            _spiritNames[spirit.ServerId] = spirit.DisplayName;
             SpiritPlaced?.Invoke(wanderer);
             return true;
         }
@@ -335,6 +380,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <returns>편집할 수 없거나 도깨비가 아니면 false.</returns>
         public bool BeginSpiritDrag(int id, Vector2 texturePoint)
         {
+            // 상세 화면이 열려 있으면 끌 수 없다. CanEdit도 같은 잠금을 보지만, 끌기는 도깨비의 정지를 건드리므로 따로 막아 둔다.
+            if (InteractionLocked) return false;
             if (!CanEdit || !_wanderers.TryGetValue(id, out var wanderer) || !wanderer) return false;
             CancelSpiritDrag();
             if (_selectionController) _selectionController.Clear();
@@ -541,6 +588,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>RT 좌표의 적중 결과를 화면 공용 선택 대상으로 변환합니다.</summary>
         public void SelectAtTexturePoint(Vector2 texturePoint)
         {
+            // 상세 화면이 열려 있으면 배경·다른 도깨비·전시물의 탭은 아무 일도 하지 않는다.
+            if (InteractionLocked) return;
             // 목록이 떠 있을 때 목록 밖을 누르면 목록만 닫는다.
             if (IsPicking) { ClosePicker(); return; }
             if (IsEditingCell || !_selectionController || !_selectionController.CanSelect) return;
@@ -573,6 +622,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Picker.Configure((RectTransform)canvas.transform, _font);
             Picker.Chosen += OnPickerChosen;
             Picker.Cancelled += ClosePicker;
+            DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
+            DetailScreen.Configure(this, (RectTransform)canvas.transform, _font);
             MirrorSceneRoot.SetLayer(canvas.transform, _root.RenderLayer);
             // Configure may have run before Start. Register the new raycaster either way.
             _root.uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);
