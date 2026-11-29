@@ -1,6 +1,6 @@
 {
   "name": "Jamkkaebi.UI.TestSupport",
-  "references": ["Jamkkaebi.UI", "Unity.ugui"],
+  "references": ["Jamkkaebi.UI", "Jamkkaebi.Gameplay", "Unity.ugui"],
   "autoReferenced": false,
   "defineConstraints": ["UNITY_INCLUDE_TESTS"]
 }
