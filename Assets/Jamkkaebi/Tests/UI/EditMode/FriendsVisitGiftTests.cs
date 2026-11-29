@@ -71,13 +71,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void StaleSnapshot_IsIgnoredOnceListReloads()
         {
-            // 스냅샷을 받은 뒤 목록이 한 번 더 왔다 → 스냅샷 값은 버린다.
+            // 방문(3번째 요청) 뒤에 요청한 목록(4번째)이 반영돼 있다 → 스냅샷 값은 버린다.
             string stale = FriendsPresenter.CurrentSnapshotGiftState("SENT", 3, 4);
             Assert.IsNull(stale);
             Assert.IsFalse(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), null, true, stale));
 
-            // 스냅샷을 받은 뒤 목록이 오지 않았다 → 스냅샷 값을 쓴다.
-            string current = FriendsPresenter.CurrentSnapshotGiftState("SENT", 4, 4);
+            // 목록(3번째)보다 방문(4번째)을 나중에 요청했다 → 스냅샷 값을 쓴다.
+            // 목록 응답이 방문 응답보다 늦게 도착해도 요청 순서는 그대로라 결과가 같다.
+            string current = FriendsPresenter.CurrentSnapshotGiftState("SENT", 4, 3);
             Assert.AreEqual("SENT", current);
             Assert.IsTrue(FriendsPresenter.GiftSentTo(Friend("AVAILABLE"), null, true, current));
         }

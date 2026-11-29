@@ -24,11 +24,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private Coroutine _socialRequest;
         private bool _serverBusy;
         private int _serverRevision;
-        // 친구 목록을 서버에서 새로 받은 횟수와, 지금 보는 방문 스냅샷을 처음 그렸을 때의 그 횟수.
-        // 스냅샷을 받은 뒤 목록이 새로 왔으면 스냅샷의 선물 상태가 더 오래된 값이다.
-        private int _listLoads;
-        private ExhibitionSnapshot _giftSnapshot;
-        private int _giftSnapshotListLoads;
+        // 요청을 보낸 순서. 지금 화면에 반영된 친구 목록과 방문 스냅샷이 각각 몇 번째로 보낸 요청의 응답인지 적어 둔다.
+        // 응답이 도착한 순서가 아니라 보낸 순서로 비교해야, 두 요청이 겹쳐도 더 늦게 물어본 쪽을 새 값으로 본다.
+        private int _requestClock;
+        private int _listRequestedAt;
+        private int _visitRequestedAt;
         private string _lookupRelation;
         public bool UsesServer => _server != null;
         public bool ServerBusy => _serverBusy;
@@ -117,6 +117,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private IEnumerator ReloadServer(Action<bool> completed = null)
         {
             int revision = _serverRevision;
+            int requestedAt = ++_requestClock;
             var server = _server;
             string[] paths = { "/api/friends", "/api/friend-requests?direction=RECEIVED", "/api/friend-requests?direction=SENT", "/api/friends/recommendations", "/api/blocks" };
             var data = new JToken[paths.Length];
@@ -134,7 +135,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (mapped != null)
             {
                 State = mapped;
-                _listLoads++;
+                _listRequestedAt = requestedAt;
                 if (_visitor != null)
                     _visitor = State.Friends.FirstOrDefault(p => FriendsPreviewState.NormalizeCode(p.Code) == FriendsPreviewState.NormalizeCode(_visitor.Code)) ?? _visitor;
                 Render();
@@ -264,6 +265,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _rewardRequest = null; _claimingReward = false;
             _visitor = current; _selectedObject = ""; Page = "Visit";
             IExhibitionBackend backend = UsesServer ? new ServerExhibitionBackend(_server) : new MockExhibitionBackend(_visitScenario);
+            _visitRequestedAt = ++_requestClock;
             _rebuilder.Visit(current.Code, backend);
         }
 
@@ -538,15 +540,17 @@ namespace Jamkkaebi.Scripts.UI.Friends
             return !string.IsNullOrEmpty(serverGiftCode) && FriendsPreviewState.NormalizeCode(profile.Code) == serverGiftCode;
         }
         /// <summary>
-        /// 방문 스냅샷의 선물 상태를 믿어도 되는지 가린다. 스냅샷을 받은 뒤 친구 목록이 서버에서 새로 왔으면
-        /// 목록 쪽이 더 새 값이므로 스냅샷의 값은 쓰지 않는다(null).
+        /// 방문 스냅샷의 선물 상태를 믿어도 되는지 가린다. 방문을 요청한 뒤에 요청한 친구 목록이 화면에 반영돼 있으면
+        /// 목록 쪽이 더 새 값이므로 스냅샷의 값은 쓰지 않는다(null). 비교는 응답이 도착한 순서가 아니라 요청을 보낸 순서로 한다.
         /// </summary>
         /// <remarks>
         /// 방문 화면을 연 채로 날짜가 바뀐 뒤 보상을 받으면 목록은 오늘 값(AVAILABLE)으로 다시 오는데
         /// 스냅샷은 어제의 SENT 그대로다. 이때 스냅샷을 믿으면 오늘 보내지 않았는데 "보냄"으로 그려진다.
         /// </remarks>
-        internal static string CurrentSnapshotGiftState(string snapshotGiftState, int snapshotListLoads, int listLoads) =>
-            snapshotListLoads == listLoads ? snapshotGiftState : null;
+        /// <param name="visitRequestedAt">방문 요청을 보낸 순번.</param>
+        /// <param name="listRequestedAt">지금 화면에 반영된 친구 목록의 요청을 보낸 순번.</param>
+        internal static string CurrentSnapshotGiftState(string snapshotGiftState, int visitRequestedAt, int listRequestedAt) =>
+            visitRequestedAt > listRequestedAt ? snapshotGiftState : null;
 
         /// <summary>방문 소유자·객체·선택 정보·오류와 보상·선물 조작을 스냅샷 상태에 맞게 표시합니다.</summary>
         private void BuildVisit()
@@ -582,8 +586,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,
                 () => ClaimReward(visibleProfile));
             reward.interactable = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
-            if (scene != null && !ReferenceEquals(scene.Snapshot, _giftSnapshot)) { _giftSnapshot = scene.Snapshot; _giftSnapshotListLoads = _listLoads; }
-            string snapshotGiftState = scene == null ? null : CurrentSnapshotGiftState(scene.Snapshot.GiftState, _giftSnapshotListLoads, _listLoads);
+            string snapshotGiftState = scene == null ? null : CurrentSnapshotGiftState(scene.Snapshot.GiftState, _visitRequestedAt, _listRequestedAt);
             var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
             gift.interactable = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
         }
