@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -37,6 +38,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public GameClock GameClock { get; private set; }
 
+        /// <summary>
+        /// 도깨비 대사 요청 경계. NPC 대사 생성기의 규칙 기반 기본 대사를 낸다.
+        /// 대사 자료를 읽지 못했으면 대사 없는 빈 구현이다.
+        /// </summary>
+        public ISpiritDialogueSource Dialogue { get; private set; }
+
         public IWorkbenchBackend Workbench { get; private set; }
 
         /// <summary>공용 서버 API 클라이언트. 모의 모드면 null.</summary>
@@ -68,6 +75,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
+            Dialogue = CreateDialogue();
 
             Current = this;
         }
@@ -83,6 +91,20 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             if (Current == this) Current = null;
+        }
+
+        private ISpiritDialogueSource CreateDialogue()
+        {
+            try
+            {
+                return SpiritDialogueSources.CreateNpc(GameClock);
+            }
+            catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)
+            {
+                // 대사가 없어도 게임은 진행한다. 말풍선과 이야기 듣기만 나오지 않는다.
+                Debug.LogError($"NPC 대사 자료를 읽지 못해 도깨비가 말하지 않습니다. {error.Message}", this);
+                return new SilentSpiritDialogueSource();
+            }
         }
         
         [ContextMenu("Dev/도감 기록 출력")]

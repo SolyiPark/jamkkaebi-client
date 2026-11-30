@@ -576,6 +576,163 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(Logged("행동"), Is.False);
         }
 
+        // ---------- 첫 대사: 상세 조회가 끝난 뒤에, 상태에 맞는 입력으로 ----------
+
+        [Test]
+        public void FirstLineWaitsForTheDetailSoAGreetingNeverFlashesBeforeARequestForCare()
+        {
+            _backend.Hold = true;
+
+            Tap(ResealedCell);
+
+            Assert.That(_dialogue.Requests, Is.Empty, "재봉인인지 알기 전에는 요청하지 않는다");
+            Assert.That(_screen.WaitingForLine, Is.True);
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo(DokkaebiDetailView.WaitingText), "그동안 말풍선은 말줄임이다");
+            Assert.That(_view.AskStatusButton.interactable || _view.ListenStoryButton.interactable, Is.False);
+
+            _backend.Release();
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (9, SpiritDialogueInput.AskStatus) }),
+                "재봉인이면 인사 대신 닦아 달라는 부탁(안부)을 요청한다");
+            Assert.That(_dialogue.Cancels, Is.Empty, "보낸 요청이 없으니 버릴 것도 없다");
+            Assert.That(_screen.WaitingForLine, Is.False);
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("AskStatus"));
+        }
+
+        [Test]
+        public void FirstLineIsAGreetingUnlessTheSpiritIsResealed()
+        {
+            Tap(ClearCell);
+            _screen.Close();
+            Tap(FadedCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Tap), (8, SpiritDialogueInput.Tap) }));
+            Assert.That(DokkaebiDetailScreen.FirstInput(_backend.DetailOf(9)), Is.EqualTo(SpiritDialogueInput.AskStatus));
+            Assert.That(DokkaebiDetailScreen.FirstInput(null), Is.EqualTo(SpiritDialogueInput.Tap));
+        }
+
+        [Test]
+        public void FailedDetailStillRequestsAGreetingWithUnknownState()
+        {
+            _backend.Failure = "서버에 닿지 못했어요.";
+
+            Tap(ResealedCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (9, SpiritDialogueInput.Tap) }), "조회가 실패하면 탭 인사를 보낸다");
+            Assert.That(_dialogue.States[0], Is.SameAs(SpiritDialogueState.Unknown), "모의 값으로 채우지 않는다");
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("Tap"));
+        }
+
+        [Test]
+        public void RequestsCarryTheStateTheDetailGave()
+        {
+            Tap(FadedCell);
+            _view.AskStatusButton.onClick.Invoke();
+
+            var detail = _backend.DetailOf(8);
+            Assert.That(_dialogue.States, Has.Count.EqualTo(2));
+            foreach (SpiritDialogueState state in _dialogue.States)
+            {
+                Assert.That(state.Clarity, Is.EqualTo(detail.Clarity));
+                Assert.That(state.LastPurifiedAt, Is.EqualTo(detail.LastPurifiedAt), "UTC 그대로 넘긴다. 한국 시간으로는 대사 쪽이 바꾼다");
+                Assert.That(state.CareCount, Is.EqualTo(detail.CareCount));
+            }
+        }
+
+        [Test]
+        public void ClosingWhileWaitingForTheDetailRequestsNothingLater()
+        {
+            _backend.Hold = true;
+            Tap(ClearCell);
+            _screen.Close();
+
+            _backend.Release();
+
+            Assert.That(_dialogue.Requests, Is.Empty, "닫은 뒤에 온 상세 조회는 대사를 요청하지 않는다");
+            Assert.That(_screen.WaitingForLine, Is.False);
+            Assert.That(_view.BubbleVisible, Is.False);
+        }
+
+        // ---------- 띄웠는지 돌려주기, 생각 중 글 ----------
+
+        [Test]
+        public void ScreenTellsTheSourceWhetherItShowedTheLine()
+        {
+            _dialogue.Hold = true;
+            Tap(ClearCell);
+            _view.AskStatusButton.onClick.Invoke();
+
+            _dialogue.Release();
+
+            Assert.That(_dialogue.Shown, Is.EqualTo(new[] { false, true }),
+                "밀려난 인사는 버렸다고, 안부 대답은 띄웠다고 답한다. 버린 이야기가 들려준 것으로 남지 않게 한다");
+
+            _dialogue.Hold = true;
+            _view.ListenStoryButton.onClick.Invoke();
+            _screen.Close();
+            _dialogue.Release();
+            Assert.That(_dialogue.Shown, Is.EqualTo(new[] { false, true, false }), "닫은 뒤에 온 이야기는 버렸다고 답한다");
+        }
+
+        [Test]
+        public void ThinkingTextReplacesTheEllipsisUntilTheLineArrives()
+        {
+            _dialogue.Hold = true;
+            Tap(ClearCell);
+
+            _dialogue.Think("음...");
+
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("음..."));
+            Assert.That(_screen.WaitingForLine, Is.True, "생각 중에도 선택지는 잠겨 있다");
+            Assert.That(_view.AskStatusButton.interactable, Is.False);
+
+            _dialogue.Release();
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("Tap"));
+        }
+
+        [Test]
+        public void LateThinkingTextNeverCoversAShownLineOrReopensAClosedBubble()
+        {
+            Tap(ClearCell);
+            Assume.That(_view.BubbleLabel.text, Is.EqualTo("Tap"));
+
+            // 응답을 받은 요청의 알림이 늦게 왔다.
+            _dialogue.Think("음...");
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("Tap"), "늦게 온 알림이 띄운 대사를 덮으면 안 된다");
+
+            // 밀려난 요청의 알림.
+            _dialogue.Hold = true;
+            _view.AskStatusButton.onClick.Invoke();
+            _view.ListenStoryButton.onClick.Invoke();
+            _dialogue.Think("");
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo(DokkaebiDetailView.WaitingText), "빈 글은 말줄임을 지우지 않는다");
+
+            _screen.Close();
+            _dialogue.Think("음...");
+            Assert.That(_view.BubbleVisible, Is.False, "닫힌 뒤에 말풍선이 뜨면 안 된다");
+        }
+
+        // ---------- 들려줄 이야기가 없는 정령 ----------
+
+        [Test]
+        public void SpiritWithoutStoriesHidesTheStoryButtonOnly()
+        {
+            _dialogue.WithoutStories.Add(2);
+            _backend.Hold = true;
+
+            Tap(ClearCell);
+            Assert.That(_view.ListenStoryButton.gameObject.activeSelf, Is.False, "상세 조회 전에도 숨긴다");
+
+            _backend.Release();
+            Assert.That(_view.ListenStoryButton.gameObject.activeSelf, Is.False);
+            Assert.That(_view.AskStatusButton.gameObject.activeSelf, Is.True, "인사와 안부는 공용 기본 대사로 나온다");
+            Assert.That(_view.WorkbenchButton.gameObject.activeSelf, Is.True);
+
+            _screen.Close();
+            Tap(FadedCell);
+            Assert.That(_view.ListenStoryButton.gameObject.activeSelf, Is.True, "이야기가 있는 정령에서는 다시 보인다");
+        }
+
         [Test]
         public void DialogueSourceCannotBeSwappedWhileOpen()
         {

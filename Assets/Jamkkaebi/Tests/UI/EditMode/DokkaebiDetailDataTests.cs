@@ -119,6 +119,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void SpiritWithoutStoriesDoesNotOfferListening()
+        {
+            // 상세 조회 전에도, 온 뒤에도 숨긴다. 안부 묻기는 그대로다.
+            DokkaebiDetailData unknown = DokkaebiDetailDataBuilder.Build(2, null, null, Today, hasStories: false);
+            DokkaebiDetailData clear = DokkaebiDetailDataBuilder.Build(2, null, _backend.DetailOf(2), Today, hasStories: false);
+
+            Assert.That(unknown.ShowListenStory, Is.False);
+            Assert.That(clear.ShowListenStory, Is.False);
+            Assert.That(unknown.ShowAskStatus && clear.ShowAskStatus, Is.True);
+            Assert.That(DokkaebiDetailDataBuilder.Build(9, null, _backend.DetailOf(9), Today, hasStories: true).ShowListenStory,
+                Is.False, "재봉인이면 이야기가 있어도 작업대 버튼만 남는다");
+        }
+
+        [Test]
         public void RejectsBadArguments()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => DokkaebiDetailDataBuilder.Build(0, null, null, Today));

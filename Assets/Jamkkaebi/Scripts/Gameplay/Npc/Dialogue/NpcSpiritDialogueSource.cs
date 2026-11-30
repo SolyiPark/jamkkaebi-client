@@ -1,0 +1,121 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Jamkkaebi.Npc;
+
+namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
+{
+    /// <summary>
+    /// 대사 요청 경계를 NPC 대사 생성기로 채운 구현. 요청 하나의 수명(만들기, 기다리기, 마무리)을 책임진다.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>
+    /// 요청마다 마무리(<see cref="NpcDialogueService.Finish"/>)를 꼭 한 번 한다. 화면이 띄웠다고 답함, 버렸다고 답함,
+    /// <see cref="Cancel"/>, 같은 정령의 새 요청 가운데 먼저 온 것에서 한다.
+    /// </item>
+    /// <item>
+    /// 화면은 코루틴을 멈추는 방식으로 요청을 버린다. 그래서 마무리는 코루틴이 아니라 여기서 갖고 있는 요청 기록에서 한다.
+    /// 멈춘 코루틴이 남긴 요청은 화면이 이어서 부르는 Cancel이나 다음 요청이 정리한다.
+    /// </item>
+    /// <item>응답이 이미 준비돼 있으면 프레임을 넘기지 않고 그 자리에서 돌려준다. 규칙 기반 기본 대사가 그렇다.</item>
+    /// </list>
+    /// </remarks>
+    public sealed class NpcSpiritDialogueSource : ISpiritDialogueSource
+    {
+        private readonly NpcDialogueService _service;
+        private readonly Dictionary<int, Pending> _pending = new Dictionary<int, Pending>();
+
+        /// <exception cref="ArgumentNullException">service가 null인 경우.</exception>
+        public NpcSpiritDialogueSource(NpcDialogueService service)
+        {
+            _service = service ?? throw new ArgumentNullException(nameof(service));
+        }
+
+        public bool HasStories(int relicId) => _service.HasStories(relicId);
+
+        public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
+            Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+
+            // 같은 정령의 앞선 요청을 먼저 마무리한다. 그 요청이 고른 이야기를 되돌린 뒤에 새 요청이 이야기를 고르게 한다.
+            Cancel(relicId);
+
+            var pending = new Pending(_service.Begin(relicId, input, state));
+            _pending[relicId] = pending;
+            pending.Response = _service.RequestAsync(pending.Turn, pending.Cancellation.Token, pending);
+            return Wait(pending, completed, thinking);
+        }
+
+        public void Cancel(int relicId)
+        {
+            if (!_pending.TryGetValue(relicId, out Pending pending)) return;
+            Settle(pending, null);
+            pending.Cancellation.Cancel();
+            _service.Cancel(relicId);
+        }
+
+        private IEnumerator Wait(Pending pending, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
+        {
+            while (!pending.Response.IsCompleted)
+            {
+                if (pending.Settled) yield break;
+                // 생각 중 글은 생성기가 다른 스레드에서 알릴 수 있다. 여기(화면의 스레드)에서 꺼내 전한다.
+                string notice = pending.TakeThinking();
+                if (notice != null) thinking?.Invoke(notice);
+                yield return null;
+            }
+            // 기다리는 사이에 취소됐거나 새 요청에 밀렸으면 화면에 알리지 않는다.
+            if (pending.Settled) yield break;
+
+            // 요청 관리자는 예외를 던지지 않는다. 그래도 실패했으면 띄울 것이 없는 응답으로 다룬다.
+            NpcResponse response = pending.Response.Status == TaskStatus.RanToCompletion ? pending.Response.Result : null;
+            bool shown = false;
+            try
+            {
+                shown = completed(_service.LineOf(response));
+            }
+            finally
+            {
+                Settle(pending, shown ? response : null);
+            }
+        }
+
+        private void Settle(Pending pending, NpcResponse shown)
+        {
+            if (pending.Settled) return;
+            pending.Settled = true;
+            if (_pending.TryGetValue(pending.Turn.RelicId, out Pending current) && current == pending)
+                _pending.Remove(pending.Turn.RelicId);
+            _service.Finish(pending.Turn, shown);
+        }
+
+        /// <summary>진행 중인 요청 하나의 기록. 생성기의 생각 중 알림도 여기로 받는다.</summary>
+        private sealed class Pending : IProgress<string>
+        {
+            private string _thinking;
+
+            public NpcDialogueTurn Turn { get; }
+            public CancellationTokenSource Cancellation { get; } = new CancellationTokenSource();
+            public Task<NpcResponse> Response { get; set; }
+
+            /// <summary>마무리했는지. 한 번 마무리한 요청은 화면에 알리지 않는다.</summary>
+            public bool Settled { get; set; }
+
+            public Pending(NpcDialogueTurn turn)
+            {
+                Turn = turn;
+            }
+
+            public void Report(string value) => Interlocked.Exchange(ref _thinking, value);
+
+            /// <summary>받아 둔 생각 중 글을 한 번 꺼낸다. 없으면 null.</summary>
+            public string TakeThinking() => Interlocked.Exchange(ref _thinking, null);
+        }
+    }
+}

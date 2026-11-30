@@ -23,7 +23,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     /// <remarks>
     /// <list type="bullet">
     /// <item>서버 주소가 없는 모의 모드에서만 돈다. 모의 백엔드의 정령은 2(선명)·8(흐려짐)·9(재봉인)다.</item>
-    /// <item>대사는 자리표시 구현이다. NPC 대사 생성기는 연결돼 있지 않다.</item>
+    /// <item>대사는 셸이 붙인 NPC 대사 생성기의 규칙 기반 기본 대사다. 모델을 쓰지 않아 누른 그 자리에서 답이 온다.</item>
     /// <item>확인한 화면은 <c>Logs/DokkaebiDetail/shots/</c>에 그림으로 남긴다. 사람이 눈으로 볼 자료이며 통과 조건이 아니다.</item>
     /// <item>에디터에서 도는 테스트다. 실제 기기의 화면 비율·터치·성능을 대신하지 않는다.</item>
     /// </list>
@@ -317,8 +317,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_view.SummaryLabel.text, Does.StartWith("Lv.1 · 관리 0회"));
             Assert.That(_view.BubbleVisible, Is.True);
             Assert.That(Logged("열림 relicId=8"), Is.True);
-            Assert.That(Logged("행동 요청됨 relicId=8 행동=Positive, 애니메이터에 없어 재생 생략") || Logged("행동 재생 relicId=8"), Is.True,
-                "몸짓 요청은 재생 여부와 함께 콘솔에 남는다");
+            Assert.That(Logged("대사 요청 relicId=8 입력=Tap"), Is.True, "흐려진 도깨비의 첫 대사는 탭 인사다");
+            Assert.That(Logged("대사 표시 relicId=8 입력=Tap"), Is.True);
+            Assert.That(_view.BubbleLabel.text, Is.Not.Empty.And.Not.EqualTo(DokkaebiDetailView.WaitingText), "생성기의 기본 대사가 뜬다");
+            Assert.That(Logged("행동"), Is.False, "인사는 서 있는 몸짓이라 따로 재생하지 않는다");
 
             // 배경과 다른 도깨비를 눌러도 아무 일도 없다.
             // 보고 있는 도깨비 자신과 그 옆의 빈 배경을 누른다(둘 다 화면 안이라 셸 입력이 하우징까지 전달한다).
@@ -356,13 +358,20 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_view.WorkbenchEmphasized, Is.False);
             yield return Capture(_home, "3-clear-open");
 
-            // 안부 묻기: 말줄임으로 바뀌고 선택지가 잠겼다가 대사가 뜬다.
+            // 안부 묻기: 버튼 누름이 셸 입력 변환을 거쳐 닿고, 기본 대사가 바로 뜬다.
+            string greeting = _view.BubbleLabel.text;
             yield return Press(_view.AskStatusButton);
-            Assert.That(_screen.WaitingForLine, Is.True, "버튼 누름이 셸 입력 변환을 거쳐 닿아야 한다");
-            Assert.That(_view.BubbleLabel.text, Is.EqualTo(DokkaebiDetailView.WaitingText));
-            Assert.That(_view.AskStatusButton.interactable, Is.False);
-            yield return Capture(_home, "4-clear-waiting");
-            yield return WaitFor(() => !_screen.WaitingForLine, "안부 대사");
+            yield return WaitFor(() => Logged("대사 표시 relicId=2 입력=AskStatus"), "안부 대사");
+            Assert.That(_screen.WaitingForLine, Is.False);
+            Assert.That(_view.BubbleLabel.text, Is.Not.Empty.And.Not.EqualTo(DokkaebiDetailView.WaitingText));
+            Assert.That(_view.BubbleLabel.text, Is.Not.EqualTo(greeting), "인사가 안부 대답으로 바뀐다");
+            Assert.That(_view.AskStatusButton.interactable, Is.True);
+            yield return Capture(_home, "4-clear-asked");
+
+            // 이야기 듣기: 정령 2는 자료가 있어 고정 이야기 대사가 나온다.
+            yield return Press(_view.ListenStoryButton);
+            yield return WaitFor(() => Logged("대사 표시 relicId=2 입력=ListenStory"), "이야기 대사");
+            yield return Capture(_home, "4-clear-story");
             Assert.That(Logged("대사 표시 relicId=2 입력=AskStatus"), Is.True);
             yield return Press(_view.CloseButton);
             yield return WaitFor(() => !_screen.IsOpen && ToolbarVisible, "닫힘");
@@ -374,6 +383,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_view.ListenStoryButton.gameObject.activeInHierarchy, Is.False);
             Assert.That(_view.WorkbenchButton.gameObject.activeInHierarchy, Is.True);
             Assert.That(_view.WorkbenchEmphasized, Is.True);
+            Assert.That(Logged("대사 요청 relicId=9 입력=AskStatus"), Is.True, "재봉인이면 인사 대신 닦아 달라는 부탁을 한다");
+            Assert.That(Logged("대사 요청 relicId=9 입력=Tap"), Is.False);
+            Assert.That(_view.BubbleVisible, Is.True);
             yield return Capture(_home, "5-resealed-open");
         }
 
