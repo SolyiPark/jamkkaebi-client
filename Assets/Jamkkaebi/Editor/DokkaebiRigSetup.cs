@@ -119,6 +119,22 @@ public static class DokkaebiRigSetup
         FitBodyMesh = true,
     };
 
+    private static readonly RigConfig A1 = new RigConfig
+    {
+        Code = "A1",
+        ExtraBones = new[]
+        {
+            // 꼬리는 몸통 뒤에 있다. 몸통 윤곽이 꼬리를 가로지르는 이음선 가운데에서 이음선에 수직으로 꼬리 끝까지 간다
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(1235.4f, 197.0f), End = new Vector2(1281.3f, 166.5f) },
+        },
+        BendParts = new[]
+        {
+            // 몸통에 가려진 부분은 고정하고, 밖으로 나온 부분(끝까지 55px)이 끝으로 갈수록 꼬리 본을 더 따라간다
+            new BendPart { SpriteName = "tail", RootBone = "Body_1", TipBone = "Tail", BlendFrom = 0f, BlendTo = 50f },
+        },
+        // 안경·모자(등껍질)는 기본 규칙대로 Body_1에 붙어 몸과 함께 움직인다. 몸통 윤곽은 C2와 같아 기준 메시를 그대로 쓴다
+    };
+
     // C2 솔 장식: 매듭(위 끝)이 뿌리, 술이 퍼지기 시작하는 30% 지점부터 끝 본이 맡는다
     private static readonly ExtraBone[] C2TasselBones =
     {
@@ -134,6 +150,12 @@ public static class DokkaebiRigSetup
         new BendPart { SpriteName = "deco_L", RootBone = "Tassel_L", TipBone = "Tassel_L_Tip", BlendFrom = -21f, BlendTo = 62f },
         new BendPart { SpriteName = "deco_R", RootBone = "Tassel_R", TipBone = "Tassel_R_Tip", BlendFrom = -21f, BlendTo = 62f },
     };
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build A1 Rig")]
+    public static void BuildA1()
+    {
+        Build(A1);
+    }
 
     [MenuItem("Jamkkaebi/Dokkaebi/Build B1 Rig")]
     public static void BuildB1()
