@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Workbench;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 내 전시관 조회(GET /api/exhibition) 응답에서 홈이 쓰는 부분: 보유 도깨비, 놓인 도깨비의 자리, 놓인 건물이 차지하는 칸.
+    /// 내 전시관 조회(GET /api/exhibition) 응답에서 홈이 쓰는 부분: 보유 도깨비, 놓인 도깨비의 자리, 놓인 건물이 차지하는 칸,
+    /// 그리고 서버의 날짜·시각과 내 닉네임.
     /// </summary>
     /// <remarks>
     /// 숨긴 도깨비도 주인의 홈에는 놓인 것으로 읽는다. 숨김은 친구에게 보이지 않게 할 뿐 배치를 유지하기 때문이다.
@@ -27,10 +31,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>놓인 건물들이 차지하는 칸 전부.</summary>
         public IReadOnlyCollection<Vector2Int> BuildingCells { get; }
 
+        /// <summary>서버의 오늘(한국 달력 날짜, 자정). 응답에 없거나 읽지 못했으면 null.</summary>
+        public DateTime? Today { get; }
+
+        /// <summary>응답을 만든 순간의 서버 시각(한국 시간). 응답에 없거나 읽지 못했으면 null.</summary>
+        public DateTime? Now { get; }
+
+        /// <summary>내 닉네임. 응답에 없으면 null.</summary>
+        public string Nickname { get; }
+
         private ExhibitionServerSnapshot(List<ExhibitionPlaceable> spirits, Dictionary<int, Vector2Int> spiritCells,
-            HashSet<Vector2Int> buildingCells)
+            HashSet<Vector2Int> buildingCells, DateTime? today, DateTime? now, string nickname)
         {
             Spirits = spirits.AsReadOnly(); SpiritCells = spiritCells; BuildingCells = buildingCells;
+            Today = today; Now = now; Nickname = nickname;
         }
 
         /// <summary>응답의 data를 읽는다.</summary>
@@ -77,7 +91,41 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 for (int x = 0; x < BuildingSize; x++)
                     for (int y = 0; y < BuildingSize; y++) buildingCells.Add(corner + new Vector2Int(x, y));
             }
-            return new ExhibitionServerSnapshot(spirits, spiritCells, buildingCells);
+            // 날짜·시각·닉네임은 대사와 화면 요약에만 쓴다. 없거나 읽지 못해도 배치까지 거부하지 않는다.
+            DateTime? now = KoreanTime(data["now"]);
+            DateTime? today = CalendarDate(data["today"]) ?? now?.Date;
+            string nickname = Text(data["nickname"]);
+            return new ExhibitionServerSnapshot(spirits, spiritCells, buildingCells, today, now,
+                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname));
+        }
+
+        /// <summary>
+        /// 날짜만 있는 값("2026-11-30")을 적힌 달력 날짜 그대로 읽는다. 시각 읽기(<see cref="KoreanTime"/>)에 넣으면
+        /// 한국 자정을 UTC로 바꾸며 하루가 밀리므로 따로 읽는다. 문자열로 오든 날짜 토큰으로 오든 같은 날짜가 나온다.
+        /// </summary>
+        /// <returns>그 날짜의 자정(<see cref="DateTimeKind.Unspecified"/>). 없거나 날짜가 아니면 null.</returns>
+        internal static DateTime? CalendarDate(JToken token)
+        {
+            DateTime date;
+            if (token?.Type == JTokenType.Date)
+            {
+                // 지금 파서는 날짜만 있는 값을 문자열로 두지만, Date 토큰으로 바뀌어 와도 적힌 날짜를 그대로 쓴다.
+                object raw = ((JValue)token).Value;
+                date = raw is DateTimeOffset offset ? offset.Date : ((DateTime)raw).Date;
+            }
+            else if (token?.Type != JTokenType.String || !DateTime.TryParseExact((string)token, "yyyy-MM-dd",
+                         CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                return null;
+            return DateTime.SpecifyKind(date, DateTimeKind.Unspecified);
+        }
+
+        /// <summary>서버 시각(오프셋 없는 한국 시간, 또는 오프셋이 있는 시각)을 한국 시간으로 읽는다.</summary>
+        /// <returns>한국 시간(<see cref="DateTimeKind.Unspecified"/>). 없거나 시각이 아니면 null.</returns>
+        internal static DateTime? KoreanTime(JToken token)
+        {
+            if (token == null || token.Type == JTokenType.Null) return null;
+            try { return GameClock.ToKorea(WorkbenchServerMapper.ParseServerTime(token)); }
+            catch (FormatException) { return null; }
         }
 
         private static Vector2Int Position(JToken position)

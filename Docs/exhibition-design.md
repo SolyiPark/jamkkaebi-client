@@ -228,3 +228,13 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
   - `SelectTabWhenUnlocked`를 `SelectTab`으로 되돌리면 "탭 전환 중에 하단 탭 줄이 숨겨져 있으면 안 된다"로 실패하는 것도 확인했다.
   - `ExhibitionChecks.Run`, `ExhibitionBehaviorChecks.Run`, `ReviewRegressionChecks.Run`, `IntegratedSetup.ValidateScenes` 통과.
   - 확인하지 않은 것: 실제 서버 모드(`GET /api/relics/{relicId}` 왕복), 실기기의 화면 비율·터치·성능, 탭 줄이 숨겨질 때 렌더 텍스처가 다시 만들어지며 생기는 끊김, 생성기를 연결한 대사. 실제 아트가 있는 정령은 2번과 8번뿐이고 나머지는 더미 그림으로 확인했다.
+
+## 서버 날짜·시각·닉네임 읽기 (2026-11-30)
+
+- 전시관 응답(`GET /api/exhibition`, 배치 저장 응답)의 `today`·`now`·`nickname`을 `ExhibitionServerSnapshot`이 읽는다. `recentVisitDates`는 읽지 않는다. 세 값은 없거나 형식이 달라도 배치를 거부하지 않고 모르는 값(null)으로 둔다.
+- `today`는 적힌 달력 날짜 그대로 읽는다(`CalendarDate`). 시각 읽기(`WorkbenchServerMapper.ParseServerTime`)에 넣으면 한국 자정이 UTC로 바뀌며 하루가 밀린다. `now`는 한국 시간 그대로 둔다.
+- 읽은 값은 셸의 `SharedRecords.GameClock`(`Gameplay/Data/GameClock`)에 넣는다. 전시관 응답을 받는 세 지점(불러오기, 저장용 조회, 저장 응답)이 모두 `ExhibitionServerSync.Remember`를 거치며 시계를 맞춘다. `now`를 읽지 못한 응답으로는 맞추지 않는다.
+- `GameClock.Now`는 서버 `now`에 받은 뒤 지난 실행 시간(`Time.realtimeSinceStartupAsDouble`)을 더한 값이고, `Today`는 자정을 넘기면 함께 넘어간다. 모의 모드와 서버 값을 받기 전에는 기기 시계의 한국 시간이다.
+- 도깨비 상세 화면 요약의 "마지막 관리 N일 전"은 24시간 단위에서 한국 달력 날짜 차이(`GameClock.DaysSince`)로 바뀌었다. 전날 밤 11시에 관리했으면 두 시간 뒤에도 "1일 전"이다. 작업대 상세의 날 수 표시(`WorkbenchViewDataBuilder.DaysBetween`)는 그대로 24시간 단위다.
+- 닉네임은 아직 쓰는 곳이 없다. NPC 대사 생성기를 연결할 때 `GameClock`의 날짜·시각과 함께 넘긴다.
+- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 943개 중 940개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. 확인하지 않은 것: 실제 서버 응답으로 시계가 맞춰지는지(에디터 Play, 서버 모드), 앱이 뒤로 내려가 있던 시간이 실행 시간에 포함되는지(실기기).
