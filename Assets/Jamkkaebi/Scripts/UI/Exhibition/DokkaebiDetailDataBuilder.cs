@@ -16,11 +16,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         /// <param name="fallbackName">상세 조회가 없을 때 쓸 이름(홈의 보유 목록에서 읽은 이름). 없으면 null.</param>
         /// <param name="detail">유물 상세. 아직 오지 않았거나 실패했으면 null. 최초 정화 중인 유물이면 모르는 값으로 다룬다.</param>
-        /// <param name="now">지금 시각. 백엔드와 같은 시계를 써야 경과일이 맞는다.</param>
+        /// <param name="today">오늘의 한국 달력 날짜(<see cref="GameClock.Today"/>). 대사가 세는 날 수와 같은 기준이다.</param>
         /// <param name="intimacy">친밀도 기준. 생략하면 기본 기준.</param>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentException">detail이 다른 유물의 것인 경우.</exception>
-        public static DokkaebiDetailData Build(int relicId, string fallbackName, RelicDetail detail, DateTime now,
+        public static DokkaebiDetailData Build(int relicId, string fallbackName, RelicDetail detail, DateTime today,
             IntimacyPolicy intimacy = null)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
@@ -36,7 +36,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             // 완료한 정령은 RelicDetail 생성자가 이름·선명도·마지막 정화 시각을 보장한다.
             Clarity clarity = detail.Clarity.Value;
             int level = (intimacy ?? IntimacyPolicy.Default).GaugeOf(detail.CareCount).Level;
-            int days = WorkbenchViewDataBuilder.DaysBetween(detail.LastPurifiedAt.Value, now);
+            // 작업대 상세(24시간 단위)와 달리 한국 달력 날짜끼리 뺀다. 같은 화면의 대사와 숫자가 어긋나지 않게 한다.
+            int days = GameClock.DaysSince(detail.LastPurifiedAt.Value, today);
             bool resealed = clarity == Clarity.Resealed;
 
             return new DokkaebiDetailData(relicId, detail.SpiritName, clarity, WorkbenchText.ClarityName(clarity),
@@ -44,7 +45,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 showAskStatus: !resealed, showListenStory: !resealed, emphasizeWorkbench: clarity != Clarity.Clear);
         }
 
-        /// <summary>"마지막 관리 n일 전". 하루가 지나지 않았으면 "오늘 관리".</summary>
+        /// <summary>"마지막 관리 n일 전". 오늘 관리했으면 "오늘 관리".</summary>
         public static string LastCare(int days) => days <= 0 ? "오늘 관리" : $"마지막 관리 {days}일 전";
 
         private static string Summary(string level, string careCount, string lastCare) =>

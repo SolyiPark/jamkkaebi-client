@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -9,7 +10,7 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
-    /// 셸 수명의 공유 기록. 서버 API 클라이언트·작업대 백엔드·도감 기록을 하나씩 갖고, 탭 씬이 Current로 가져다 쓴다.
+    /// 셸 수명의 공유 기록. 서버 API 클라이언트·작업대 백엔드·도감 기록·게임 시계를 하나씩 갖고, 탭 씬이 Current로 가져다 쓴다.
     /// 작업대는 숨기면 꺼지는 탭이라 공유 기록을 그 안에 두지 않는다.
     /// </summary>
     /// <remarks>
@@ -29,6 +30,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public static SharedRecords Current { get; private set; }
 
         public Func<DateTime> Clock { get; private set; }
+
+        /// <summary>
+        /// 게임의 날짜·시각(한국 시간)과 내 닉네임. 홈이 전시관 응답을 받을 때마다 서버 값으로 맞춘다.
+        /// 모의 모드와 서버 값을 받기 전에는 기기 시계의 한국 시간이다.
+        /// </summary>
+        public GameClock GameClock { get; private set; }
+
         public IWorkbenchBackend Workbench { get; private set; }
 
         /// <summary>공용 서버 API 클라이언트. 모의 모드면 null.</summary>
@@ -55,6 +63,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
 
             Clock = () => DateTime.UtcNow;
+            GameClock = new GameClock(Clock, () => TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble));
             Api = ServerConnection.Create(_serverBaseUrl);
             Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);

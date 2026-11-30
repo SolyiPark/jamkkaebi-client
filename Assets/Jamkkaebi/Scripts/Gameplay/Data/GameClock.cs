@@ -1,0 +1,95 @@
+using System;
+
+namespace Jamkkaebi.Scripts.Gameplay.Data
+{
+    /// <summary>
+    /// 게임의 날짜·시각(한국 시간)과 서버가 알려 준 내 닉네임. 셸이 하나를 만들어 앱이 켜져 있는 동안 쓴다.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>서버 값을 받기 전과 모의 모드에서는 기기 시계의 한국 시간을 쓴다.</item>
+    /// <item>서버 시각은 받은 순간의 값이다. 받은 때의 실행 시간을 함께 적어 두고, 읽을 때 그 뒤로 지난 시간을 더한다.
+    /// 자정을 넘기면 날짜도 함께 넘어간다.</item>
+    /// <item>돌려주는 값은 모두 한국 시간이고 <see cref="DateTimeKind.Unspecified"/>다. UTC로 바꾸지 않는다.</item>
+    /// </list>
+    /// </remarks>
+    public sealed class GameClock
+    {
+        /// <summary>한국 시간과 UTC의 차이. 서버의 날짜가 한국 자정에 바뀐다.</summary>
+        public static readonly TimeSpan KoreaOffset = TimeSpan.FromHours(9);
+
+        private readonly Func<DateTime> _utcNow;
+        private readonly Func<TimeSpan> _uptime;
+        private DateTime _serverToday;
+        private DateTime _serverNow;
+        private TimeSpan _syncedAt;
+
+        /// <summary>서버의 날짜·시각을 받은 적이 있는지.</summary>
+        public bool Synced { get; private set; }
+
+        /// <summary>서버가 알려 준 내 닉네임. 받은 적이 없거나 서버에 없으면 null.</summary>
+        public string Nickname { get; private set; }
+
+        /// <summary>지금의 한국 시각.</summary>
+        public DateTime Now => Synced ? _serverNow + Elapsed() : ToKorea(_utcNow());
+
+        /// <summary>오늘의 한국 달력 날짜(자정).</summary>
+        public DateTime Today
+        {
+            get
+            {
+                DateTime now = Now;
+                // 서버의 today를 기준으로 두고, 받은 뒤 넘긴 자정 수만큼 민다.
+                return Synced ? _serverToday.AddDays((now.Date - _serverNow.Date).Days) : now.Date;
+            }
+        }
+
+        /// <param name="utcNow">기기 시계(UTC). 서버 값을 받기 전에 쓴다.</param>
+        /// <param name="uptime">앱이 켜진 뒤 지난 실행 시간. 기기 시계를 바꿔도 변하지 않는 값이어야 한다.</param>
+        /// <exception cref="ArgumentNullException">utcNow나 uptime이 null인 경우.</exception>
+        public GameClock(Func<DateTime> utcNow, Func<TimeSpan> uptime)
+        {
+            _utcNow = utcNow ?? throw new ArgumentNullException(nameof(utcNow));
+            _uptime = uptime ?? throw new ArgumentNullException(nameof(uptime));
+        }
+
+        /// <summary>서버가 방금 알려 준 날짜와 시각으로 맞춘다. 닉네임도 그 응답의 값으로 바꾼다.</summary>
+        /// <param name="today">서버의 오늘(한국 달력 날짜). 시각 부분은 버린다.</param>
+        /// <param name="now">서버의 지금(한국 시간).</param>
+        /// <param name="nickname">서버가 알려 준 닉네임. 없으면 null.</param>
+        public void Sync(DateTime today, DateTime now, string nickname)
+        {
+            _serverToday = DateTime.SpecifyKind(today.Date, DateTimeKind.Unspecified);
+            _serverNow = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
+            _syncedAt = _uptime();
+            Synced = true;
+            Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
+        }
+
+        /// <summary>UTC 시각을 한국 시간으로 바꾼다. 기기 현지 시각이면 UTC로 바꾼 뒤 옮긴다.</summary>
+        /// <returns>한국 시간. <see cref="DateTimeKind.Unspecified"/>다.</returns>
+        public static DateTime ToKorea(DateTime utc)
+        {
+            if (utc.Kind == DateTimeKind.Local) utc = utc.ToUniversalTime();
+            return DateTime.SpecifyKind(utc + KoreaOffset, DateTimeKind.Unspecified);
+        }
+
+        /// <summary>
+        /// 그 시각부터 오늘까지 지난 날 수. 24시간 단위가 아니라 한국 달력 날짜끼리 뺀다(어젯밤 11시와 오늘 새벽 1시는 1일 차이).
+        /// </summary>
+        /// <param name="utc">지난 시각(UTC).</param>
+        /// <param name="today">오늘의 한국 달력 날짜. <see cref="Today"/>를 넘긴다.</param>
+        /// <returns>지난 날 수. 그 시각이 오늘보다 뒤면 0.</returns>
+        public static int DaysSince(DateTime utc, DateTime today)
+        {
+            int days = (today.Date - ToKorea(utc).Date).Days;
+            return days < 0 ? 0 : days;
+        }
+
+        private TimeSpan Elapsed()
+        {
+            TimeSpan elapsed = _uptime() - _syncedAt;
+            return elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed;
+        }
+    }
+}

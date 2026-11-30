@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>서버 배치를 불러오기 전에는 보내지 않는다.</item>
     /// <item>홈이 그리지 않는 서버의 건물 배치는 그대로 보존한다.</item>
     /// <item>꺼졌다 켜지면 앞선 요청의 늦은 응답을 버린다.</item>
+    /// <item>전시관 응답을 받을 때마다 그 안의 서버 날짜·시각·닉네임으로 셸의 게임 시계를 맞춘다.</item>
     /// </list>
     /// </remarks>
     public sealed class ExhibitionServerSync : MonoBehaviour
@@ -29,6 +31,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private ExhibitionLayoutWrapper _wrapper;
         private ExhibitionSyncSchedule _schedule;
         private Func<bool> _reachable;
+        private GameClock _clock;
         private readonly HashSet<int> _ownedRelicIds = new HashSet<int>();
         private int _generation;
         private bool _busy;
@@ -44,10 +47,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <param name="reachable">인터넷 연결 확인. 생략하면 기기의 네트워크 상태를 본다.</param>
         /// <param name="intervalSeconds">판단 간격. 게임에서는 기본값(3분)을 쓰고, 테스트만 줄인다.</param>
+        /// <param name="clock">전시관 응답의 날짜·시각·닉네임을 넣을 셸의 게임 시계. 생략하면 넣지 않는다.</param>
         /// <exception cref="ArgumentNullException">housing이나 client가 null인 경우.</exception>
         public void Configure(ExhibitionHousing housing, JamkkaebiApiClient client, Func<bool> reachable = null,
-            float intervalSeconds = ExhibitionSyncSchedule.DefaultIntervalSeconds)
+            float intervalSeconds = ExhibitionSyncSchedule.DefaultIntervalSeconds, GameClock clock = null)
         {
+            _clock = clock;
             _housing = housing ? housing : throw new ArgumentNullException(nameof(housing));
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _reachable = reachable ?? (() => Application.internetReachability != NetworkReachability.NotReachable);
@@ -166,8 +171,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
         }
 
+        /// <summary>전시관 응답을 받는 세 곳(불러오기, 저장용 조회, 저장 응답)이 모두 여기를 거친다.</summary>
         private void Remember(ExhibitionServerSnapshot snapshot)
         {
+            // 시각을 읽지 못한 응답으로는 시계를 건드리지 않는다. 앞서 맞춘 값이나 기기 시계가 그대로 쓰인다.
+            if (_clock != null && snapshot.Now.HasValue)
+                _clock.Sync(snapshot.Today ?? snapshot.Now.Value.Date, snapshot.Now.Value, snapshot.Nickname);
             _ownedRelicIds.Clear();
             foreach (var spirit in snapshot.Spirits) _ownedRelicIds.Add(spirit.ServerId);
             _housing.Layout.SetBlockedCells(snapshot.BuildingCells);

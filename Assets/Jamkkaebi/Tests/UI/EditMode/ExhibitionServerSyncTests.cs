@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -73,6 +74,129 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void SnapshotRejectsMissingData()
         {
             Assert.Throws<FormatException>(() => ExhibitionServerSnapshot.Parse(null, Grid));
+        }
+
+        // ---------- 서버 날짜·시각·닉네임 읽기 ----------
+
+        [Test]
+        public void SnapshotReadsServerDateTimeAndNicknameAsKoreanTime()
+        {
+            var snapshot = ExhibitionServerSnapshot.Parse(Response(), Grid);
+
+            Assert.That(snapshot.Today, Is.EqualTo(new DateTime(2026, 11, 28)));
+            Assert.That(snapshot.Now, Is.EqualTo(new DateTime(2026, 11, 28, 21, 0, 0)), "한국 시간 그대로다. UTC로 바꾸지 않는다");
+            Assert.That(snapshot.Now.Value.Kind, Is.EqualTo(DateTimeKind.Unspecified));
+            Assert.That(snapshot.Nickname, Is.EqualTo("발굴자"));
+        }
+
+        [Test]
+        public void CalendarDateIsTheSameWhetherItArrivesAsTextOrAsADateToken()
+        {
+            // 서버 응답이 오는 길이다. JObject.Parse는 시각이 붙은 값만 Date 토큰으로 바꾸고 날짜만 있는 값은 문자열로 둔다.
+            // 파서 설정이 바뀌어 Date 토큰으로 와도 같은 날짜여야 하므로 아래에서 두 형태를 모두 본다.
+            JToken parsed = JObject.Parse("{'today':'2026-11-30'}")["today"];
+            var expected = new DateTime(2026, 11, 30);
+
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(parsed), Is.EqualTo(expected));
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(new JValue("2026-11-30")), Is.EqualTo(expected));
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(new JValue(new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc))),
+                Is.EqualTo(expected), "시각으로 읽어 한국 시간으로 옮기면 하루가 밀린다. 적힌 날짜 그대로 읽는다");
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(
+                    new JValue(new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(9)))), Is.EqualTo(expected));
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(parsed).Value.Kind, Is.EqualTo(DateTimeKind.Unspecified));
+        }
+
+        [TestCase("'어제'")]
+        [TestCase("'2026-13-40'")]
+        [TestCase("20261130")]
+        [TestCase("null")]
+        public void CalendarDateIsUnknownForValuesThatAreNotADate(string value)
+        {
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(JObject.Parse("{'today':" + value + "}")["today"]), Is.Null);
+            Assert.That(ExhibitionServerSnapshot.CalendarDate(null), Is.Null);
+        }
+
+        [Test]
+        public void KoreanTimeKeepsTheInstantWhenTheServerSendsAnOffset()
+        {
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T21:34:10")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 10)));
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T20:00:00+00:00")),
+                Is.EqualTo(new DateTime(2026, 12, 1, 5, 0, 0)));
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("방금")), Is.Null);
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(null), Is.Null);
+        }
+
+        [TestCase("2026-11-30")]
+        [TestCase("2026-11")]
+        [TestCase("21:34:10")]
+        [TestCase("11/30/2026 21:34:10")]
+        [TestCase("2026-11-30 21:34:10")]
+        [TestCase("")]
+        public void TimeWithoutBothDateAndTimeIsUnknown(string now)
+        {
+            // 느슨하게 읽으면 자정이나 기기의 오늘 날짜로 채워져 유효한 시각처럼 보이는 값들이다.
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue(now)), Is.Null);
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(JObject.Parse("{'now':'" + now + "'}")["now"]), Is.Null);
+        }
+
+        [Test]
+        public void TimeMayOmitSecondsOrCarryFractionsAndAnOffset()
+        {
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T21:34")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 0)));
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T21:34:10.123456")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 10).AddTicks(1234560)));
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T12:34:10Z")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 10)));
+        }
+
+        [TestCase("0001-01-01T00:00:00")]
+        [TestCase("9999-12-31T23:59:59Z")]
+        public void TimeAtTheEdgeOfTheCalendarIsUnknownAndDoesNotRejectTheLayout(string now)
+        {
+            // 시간대를 옮기면 DateTime 범위를 벗어나는 값이다. 서버 응답이 오는 길(JObject.Parse)과 문자열 둘 다 본다.
+            var response = JObject.Parse(Response().ToString());
+            response["now"] = JObject.Parse("{'now':'" + now + "'}")["now"];
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(response["now"]), Is.Null);
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue(now)), Is.Null);
+
+            var snapshot = ExhibitionServerSnapshot.Parse(response, Grid);
+
+            Assert.That(snapshot.Now, Is.Null);
+            Assert.That(snapshot.SpiritCells, Has.Count.EqualTo(2), "시각 하나 때문에 배치까지 거부하지 않는다");
+            Assert.That(snapshot.Today, Is.EqualTo(new DateTime(2026, 11, 28)), "today는 따로 읽는다");
+        }
+
+        [Test]
+        public void SnapshotWithoutClockFieldsStillReadsTheLayout()
+        {
+            var response = Response();
+            response.Remove("today"); response.Remove("now"); response.Remove("nickname");
+
+            var snapshot = ExhibitionServerSnapshot.Parse(response, Grid);
+
+            Assert.That(snapshot.SpiritCells, Has.Count.EqualTo(2), "날짜가 없다고 배치까지 거부하지 않는다");
+            Assert.That(snapshot.Today, Is.Null);
+            Assert.That(snapshot.Now, Is.Null);
+            Assert.That(snapshot.Nickname, Is.Null);
+        }
+
+        [Test]
+        public void SnapshotFallsBackToTheDateOfNowAndCleansTheNickname()
+        {
+            var response = Response();
+            response["today"] = "언젠가";
+            response["now"] = "2026-11-30T00:10:00";
+            response["nickname"] = " <b>달\n토끼</b> ";
+
+            var snapshot = ExhibitionServerSnapshot.Parse(response, Grid);
+
+            Assert.That(snapshot.Today, Is.EqualTo(new DateTime(2026, 11, 30)));
+            Assert.That(snapshot.Nickname, Is.EqualTo("b달 토끼/b"), "꺾쇠와 줄바꿈은 다른 이름과 같은 규칙으로 걷어 낸다");
+
+            response["nickname"] = "   ";
+            Assert.That(ExhibitionServerSnapshot.Parse(response, Grid).Nickname, Is.Null, "빈 닉네임은 없는 것으로 읽는다");
         }
 
         // ---------- 보낼 때 정하기 ----------
@@ -531,6 +655,106 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_sent, Has.Count.EqualTo(2), "조회까지만 하고 저장은 보내지 않는다");
             Assert.That(sync.LastError, Is.Not.Null);
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)), "홈은 그대로다");
+        }
+
+        // ---------- 전시관 응답으로 게임 시계 맞추기 ----------
+
+        private TimeSpan _uptime;
+
+        private static JObject ResponseAt(string today, string now, string nickname)
+        {
+            var response = Response();
+            response["today"] = today; response["now"] = now; response["nickname"] = nickname;
+            return response;
+        }
+
+        private ExhibitionServerSync BuildSyncWithClock(out GameClock clock)
+        {
+            BuildHousing();
+            _sent.Clear(); _responses.Clear();
+            _uptime = TimeSpan.FromSeconds(50);
+            // 기기 시계는 서버보다 이틀 늦다. 맞춘 뒤에는 쓰이지 않아야 한다.
+            clock = new GameClock(() => new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), () => _uptime);
+            var sync = _root.AddComponent<ExhibitionServerSync>();
+            sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => true, clock: clock);
+            return sync;
+        }
+
+        [Test]
+        public void LoadSetsTheGameClockFromTheServerResponse()
+        {
+            var sync = BuildSyncWithClock(out var clock);
+            Assert.That(clock.Synced, Is.False);
+            Assert.That(clock.Today, Is.EqualTo(new DateTime(2026, 11, 28)), "받기 전에는 기기 시계의 한국 날짜다");
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T23:50:00", "달토끼")));
+
+            Drain(sync.Load());
+
+            Assert.That(clock.Synced, Is.True);
+            Assert.That(clock.Today, Is.EqualTo(new DateTime(2026, 11, 30)));
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 23, 50, 0)));
+            Assert.That(clock.Nickname, Is.EqualTo("달토끼"));
+
+            _uptime += TimeSpan.FromMinutes(15);
+            Assert.That(clock.Today, Is.EqualTo(new DateTime(2026, 12, 1)), "받은 뒤 자정을 넘기면 날짜가 넘어간다");
+        }
+
+        [Test]
+        public void SendRefreshesTheGameClockFromBothTheReadAndTheSaveResponse()
+        {
+            var sync = BuildSyncWithClock(out var clock);
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:00:00", "달토끼")));
+            Drain(sync.Load());
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+
+            // 저장이 실패해도 저장용 조회가 알려 준 시각은 반영된다.
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:03:00", "달토끼")));
+            _responses.Enqueue(Error());
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+            Drain(sync.Send());
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 3, 0)));
+
+            // 저장이 성공하면 저장 응답의 값이 마지막이다. 닉네임을 바꿨으면 함께 바뀐다.
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:06:00", "달토끼")));
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:06:01", "별토끼")));
+            Drain(sync.Send());
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 6, 1)));
+            Assert.That(clock.Nickname, Is.EqualTo("별토끼"));
+        }
+
+        [Test]
+        public void ResponseWithoutServerTimeLeavesTheGameClockAsItWas()
+        {
+            var sync = BuildSyncWithClock(out var clock);
+            var noTime = Response(); noTime.Remove("now");
+            _responses.Enqueue(Ok(noTime));
+
+            Drain(sync.Load());
+
+            Assert.That(sync.Loaded, Is.True, "배치는 불러온다");
+            Assert.That(clock.Synced, Is.False, "시각이 없는 응답으로는 시계를 맞추지 않는다");
+
+            // 날짜만 적힌 now는 자정으로 읽지 않는다. 앞서 맞춘 시계를 덮어쓰지 않는다.
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:00:00", "달토끼")));
+            Drain(sync.Load());
+            _responses.Enqueue(Ok(ResponseAt("2026-12-05", "2026-12-05", "달토끼")));
+            Drain(sync.Load());
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 0, 0)));
+            Assert.That(clock.Today, Is.EqualTo(new DateTime(2026, 11, 30)));
+
+            _responses.Enqueue(Error());
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+            Drain(sync.Load());
+            UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 0, 0)), "실패한 조회도 시계를 건드리지 않는다");
+        }
+
+        [Test]
+        public void SyncWithoutAGameClockStillLoads()
+        {
+            var sync = BuildLoadedSync();
+            Assert.That(sync.LastError, Is.Null);
         }
     }
 }

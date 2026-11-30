@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -95,7 +96,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _dialogue = source;
         }
 
-        /// <summary>검증용. 셸의 공유 기록 대신 쓸 백엔드와 시계를 넣는다.</summary>
+        /// <summary>검증용. 셸의 공유 기록 대신 쓸 백엔드와 시계(UTC)를 넣는다. 날 수는 그 시계의 한국 날짜로 센다.</summary>
         internal void SetBackend(IWorkbenchBackend backend, Func<DateTime> clock)
         {
             _backend = backend;
@@ -224,8 +225,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void Render()
         {
-            DateTime now = (_clock ?? SharedRecords.Current?.Clock ?? (() => DateTime.UtcNow))();
-            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, now));
+            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, Today()));
+        }
+
+        /// <summary>오늘의 한국 달력 날짜. 셸의 게임 시계(서버 날짜)를 쓰고, 셸이 없으면 기기 시계로 센다.</summary>
+        private DateTime Today()
+        {
+            if (_clock != null) return GameClock.ToKorea(_clock()).Date;
+            return SharedRecords.Current?.GameClock?.Today ?? GameClock.ToKorea(DateTime.UtcNow).Date;
         }
 
         private void FetchDetail()
