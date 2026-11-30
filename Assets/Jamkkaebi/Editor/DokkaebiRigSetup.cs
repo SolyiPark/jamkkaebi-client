@@ -443,6 +443,28 @@ public static class DokkaebiRigSetup
         SpriteLibrarySourceAssetFactory.Create(libraryPath.Replace(".spriteLib", ""), library);
         Object.DestroyImmediate(library);
         AssetDatabase.ImportAsset(libraryPath, ImportAssetOptions.ForceUpdate);
+
+        // 3) A2 프리팹은 psb의 프리팹 인스턴스라서 psb에 새로 생긴 웃는 눈 레이어가 자식 오브젝트로 따라 들어온다.
+        //    감은 눈처럼 프리팹에서 지운다(인스턴스의 '지운 오브젝트' 오버라이드로 남는다). C2처럼 따로 만든 프리팹은 해당 없음
+        RemoveSmileObjects($"{PrefabFolder}/Dokkaebi_{code}.prefab");
+    }
+
+    private static void RemoveSmileObjects(string prefabPath)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            Transform[] smiles = root.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith(SmileSuffix)).ToArray();
+            if (smiles.Length == 0)
+                return;
+            foreach (Transform smile in smiles)
+                Object.DestroyImmediate(smile.gameObject);
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 
     /// <summary>
