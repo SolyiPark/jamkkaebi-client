@@ -138,12 +138,75 @@ namespace Jamkkaebi.Tests.EditMode
         [Test]
         public void StoriesAppearWithoutCodeChangesWhenDataIsAdded()
         {
-            var lines = NpcContentLoader.FromResources<DefaultLineCatalog>("Npc/default_lines");
-            lines.spirits.Add(new SpiritLines { relicId = PlainRelic, name = "새 정령", stories = new List<string> { "하나", "둘", "셋" } });
-
-            var service = new NpcDialogueService(_personas, lines, _actions, _clock);
+            NpcDialogueService service = WithAddedSpirit(personaStories: 3, storyLines: 3);
 
             Assert.That(service.HasStories(PlainRelic), Is.True);
+        }
+
+        /// <summary>자료 없는 정령 1에 페르소나의 이야기와 기본 대사의 이야기 대사를 주어진 수만큼 더한 서비스.</summary>
+        private NpcDialogueService WithAddedSpirit(int personaStories, int storyLines)
+        {
+            var personas = NpcContentLoader.FromResources<PersonaCatalog>("Npc/personas");
+            var lines = NpcContentLoader.FromResources<DefaultLineCatalog>("Npc/default_lines");
+            if (personaStories > 0)
+            {
+                var persona = new Persona { relicId = PlainRelic, name = "새 정령" };
+                for (int i = 0; i < personaStories; i++)
+                    persona.stories.Add(new StoryPiece { topic = "주제 " + i, fact = "사실 " + i });
+                personas.personas.Add(persona);
+            }
+            if (storyLines > 0)
+            {
+                var spirit = new SpiritLines { relicId = PlainRelic, name = "새 정령" };
+                for (int i = 0; i < storyLines; i++) spirit.stories.Add("이야기 " + i);
+                lines.spirits.Add(spirit);
+            }
+            return new NpcDialogueService(personas, lines, _actions, _clock);
+        }
+
+        [Test]
+        public void StoriesAreNotOfferedUnlessTheyCanBeReservedAndReturned()
+        {
+            // 이야기 대사만 있고 페르소나의 이야기가 없으면, 생성기가 되돌릴 수 없게 순서를 넘겨 버린 이야기를 건너뛴다.
+            Assert.That(WithAddedSpirit(personaStories: 0, storyLines: 3).HasStories(PlainRelic), Is.False);
+            // 페르소나의 이야기만 있으면 띄울 이야기 대사가 없다.
+            Assert.That(WithAddedSpirit(personaStories: 3, storyLines: 0).HasStories(PlainRelic), Is.False);
+            // 고른 번호에 이야기 대사가 없는 경우가 생긴다.
+            Assert.That(WithAddedSpirit(personaStories: 3, storyLines: 2).HasStories(PlainRelic), Is.False);
+            Assert.That(WithAddedSpirit(personaStories: 2, storyLines: 3).HasStories(PlainRelic), Is.True);
+        }
+
+        [Test]
+        public void EveryOfferedSpiritGetsADroppedStoryBack()
+        {
+            // 패키지 자료에서 이야기를 내놓는 정령 모두와, 자료를 새로 더한 정령.
+            var cases = new List<(NpcDialogueService service, int relicId, int count)>();
+            foreach (SpiritLines spirit in _lines.spirits)
+                if (_service.HasStories(spirit.relicId)) cases.Add((_service, spirit.relicId, spirit.stories.Count));
+            cases.Add((WithAddedSpirit(personaStories: 3, storyLines: 3), PlainRelic, 3));
+            Assume.That(cases, Has.Count.GreaterThan(1));
+
+            foreach ((NpcDialogueService service, int relicId, int count) in cases)
+            {
+                var source = new NpcSpiritDialogueSource(service);
+                string Listen(bool show)
+                {
+                    string text = null;
+                    source.Request(relicId, SpiritDialogueInput.ListenStory, SpiritDialogueState.Unknown,
+                        line => { text = line.Text; return show; }).MoveNext();
+                    return text;
+                }
+
+                var told = new List<string>();
+                for (int i = 0; i < count; i++)
+                {
+                    string dropped = Listen(show: false);
+                    string shown = Listen(show: true);
+                    Assert.That(shown, Is.EqualTo(dropped), $"정령 {relicId}: 버려진 이야기는 다음에 다시 나온다");
+                    told.Add(shown);
+                }
+                Assert.That(told, Is.Unique, $"정령 {relicId}: 버려진 이야기 때문에 건너뛰거나 되풀이하지 않는다");
+            }
         }
 
         [Test]

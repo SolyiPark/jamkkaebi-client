@@ -24,6 +24,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private const string DefaultLinesPath = "Npc/default_lines";
         private const string ActionsPath = "Npc/actions";
 
+        private readonly PersonaCatalog _personas;
         private readonly DefaultLineCatalog _lines;
         private readonly ActionCatalog _actions;
         private readonly GameClock _clock;
@@ -48,7 +49,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public NpcDialogueService(PersonaCatalog personas, DefaultLineCatalog lines, ActionCatalog actions, GameClock clock,
             NpcMemoryStore memory = null)
         {
-            if (personas == null) throw new ArgumentNullException(nameof(personas));
+            _personas = personas ?? throw new ArgumentNullException(nameof(personas));
             _lines = lines ?? throw new ArgumentNullException(nameof(lines));
             _actions = actions ?? throw new ArgumentNullException(nameof(actions));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -61,11 +62,23 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             _manager = new NpcRequestManager(null, new RuleBasedReactionGenerator(lines, new Random(), stories));
         }
 
-        /// <summary>그 정령에게 들려줄 고정 이야기 대사가 자료에 있는지. 자료가 추가되면 코드 수정 없이 true가 된다.</summary>
+        /// <summary>
+        /// 그 정령에게 들려줄 이야기가 자료에 있는지. 자료가 추가되면 코드 수정 없이 true가 된다.
+        /// </summary>
+        /// <remarks>
+        /// 페르소나의 이야기(무엇을 들려줄지 고르는 쪽)와 기본 대사의 이야기 대사(실제로 띄우는 쪽)가 둘 다 있어야 한다.
+        /// 구성기는 페르소나의 이야기로만 순서를 예약하고, 띄우지 못하면 그 예약을 되돌린다. 이야기 대사만 있으면
+        /// 규칙 기반 생성기가 되돌릴 수 없게 순서를 넘겨, 화면이 버린 이야기를 건너뛴다. 그런 정령에게는 이야기 듣기를 내놓지 않는다.
+        /// </remarks>
         public bool HasStories(int relicId)
         {
+            Persona persona = _personas.Find(relicId);
+            int picked = persona?.stories?.Count ?? 0;
+            if (picked == 0) return false;
+            // 페르소나가 없는 정령에게 Find는 공용 대사를 돌려주고, 거기에는 이야기 대사가 없다.
             SpiritLines lines = _lines.Find(relicId);
-            return lines != null && lines.stories != null && lines.stories.Count > 0;
+            // 고른 번호마다 이야기 대사가 있어야 한다. 모자라면 그 번호에서 생성기가 스스로 순서를 넘긴다.
+            return lines?.stories != null && lines.stories.Count >= picked;
         }
 
         /// <summary>요청 하나를 만든다. 만든 요청은 띄웠든 버렸든 <see cref="Finish"/>로 꼭 한 번 마무리한다.</summary>
