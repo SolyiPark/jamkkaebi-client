@@ -125,7 +125,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (token == null || token.Type == JTokenType.Null) return null;
             try { return GameClock.ToKorea(WorkbenchServerMapper.ParseServerTime(token)); }
-            catch (FormatException) { return null; }
+            // 달력 끝의 시각은 시간대를 옮기다 범위를 벗어난다. 형식이 다른 값과 똑같이 모르는 값으로 둔다.
+            catch (Exception error) when (error is FormatException || error is ArgumentOutOfRangeException) { return null; }
         }
 
         private static Vector2Int Position(JToken position)

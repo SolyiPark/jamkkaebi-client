@@ -237,4 +237,4 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - `GameClock.Now`는 서버 `now`에 받은 뒤 지난 실행 시간(`Time.realtimeSinceStartupAsDouble`)을 더한 값이고, `Today`는 자정을 넘기면 함께 넘어간다. 모의 모드와 서버 값을 받기 전에는 기기 시계의 한국 시간이다.
 - 도깨비 상세 화면 요약의 "마지막 관리 N일 전"은 24시간 단위에서 한국 달력 날짜 차이(`GameClock.DaysSince`)로 바뀌었다. 전날 밤 11시에 관리했으면 두 시간 뒤에도 "1일 전"이다. 작업대 상세의 날 수 표시(`WorkbenchViewDataBuilder.DaysBetween`)는 그대로 24시간 단위다.
 - 닉네임은 아직 쓰는 곳이 없다. NPC 대사 생성기를 연결할 때 `GameClock`의 날짜·시각과 함께 넘긴다.
-- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 943개 중 940개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. 확인하지 않은 것: 실제 서버 응답으로 시계가 맞춰지는지(에디터 Play, 서버 모드), 앱이 뒤로 내려가 있던 시간이 실행 시간에 포함되는지(실기기).
+- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 945개 중 942개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과(리뷰 반영 전 커밋 기준). 확인하지 않은 것: 실제 서버 응답으로 시계가 맞춰지는지(에디터 Play, 서버 모드), 앱이 뒤로 내려가 있던 시간이 실행 시간에 포함되는지(실기기).

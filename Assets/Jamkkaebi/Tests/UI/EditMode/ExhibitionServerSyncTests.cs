@@ -127,6 +127,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ExhibitionServerSnapshot.KoreanTime(null), Is.Null);
         }
 
+        [TestCase("0001-01-01T00:00:00")]
+        [TestCase("9999-12-31T23:59:59Z")]
+        public void TimeAtTheEdgeOfTheCalendarIsUnknownAndDoesNotRejectTheLayout(string now)
+        {
+            // 시간대를 옮기면 DateTime 범위를 벗어나는 값이다. 서버 응답이 오는 길(JObject.Parse)과 문자열 둘 다 본다.
+            var response = JObject.Parse(Response().ToString());
+            response["now"] = JObject.Parse("{'now':'" + now + "'}")["now"];
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(response["now"]), Is.Null);
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue(now)), Is.Null);
+
+            var snapshot = ExhibitionServerSnapshot.Parse(response, Grid);
+
+            Assert.That(snapshot.Now, Is.Null);
+            Assert.That(snapshot.SpiritCells, Has.Count.EqualTo(2), "시각 하나 때문에 배치까지 거부하지 않는다");
+            Assert.That(snapshot.Today, Is.EqualTo(new DateTime(2026, 11, 28)), "today는 따로 읽는다");
+        }
+
         [Test]
         public void SnapshotWithoutClockFieldsStillReadsTheLayout()
         {
