@@ -32,6 +32,9 @@ public static class DokkaebiRigSetup
     private const string ClosedSuffix = "_closed";
     private const float ClipFrameRate = 60f;
 
+    // 모든 도깨비가 기준(C2)에서 그대로 가져오는 공통 본
+    private static readonly HashSet<string> BaseBoneNames = new HashSet<string> { "Body", "Leg_L", "Leg_R", "Hand_R", "Hand_L", "Body_1" };
+
     /// <summary>기준 리그에 없는 본 하나. 좌표는 문서 픽셀(왼쪽 아래가 원점)입니다.</summary>
     private sealed class ExtraBone
     {
@@ -41,13 +44,32 @@ public static class DokkaebiRigSetup
         public Vector2 End;
     }
 
+    /// <summary>
+    /// 붙은 쪽은 고정하고 바깥쪽만 움직이는 파츠. 고정 본(RootBone)과 움직이는 본(TipBone) 두 개를 따라가는 격자 메시를 씁니다.
+    /// </summary>
+    /// <remarks>
+    /// 움직이는 본의 시작점에서 본 방향으로 잰 거리가 <see cref="BlendFrom"/>보다 짧으면 고정 본만,
+    /// <see cref="BlendTo"/>보다 길면 움직이는 본만 따라가고, 그 사이는 부드럽게 섞습니다(문서 픽셀).
+    /// </remarks>
+    private sealed class BendPart
+    {
+        public string SpriteName;
+        public string RootBone;
+        public string TipBone;
+        public float BlendFrom;
+        public float BlendTo;
+    }
+
     /// <summary>도깨비 한 종의 리그 설정.</summary>
     private sealed class RigConfig
     {
         public string Code;
         public ExtraBone[] ExtraBones = new ExtraBone[0];
+        public BendPart[] BendParts = new BendPart[0];
         // 스프라이트 이름 → 따라갈 본 이름. 여기 없는 스프라이트는 기본 규칙을 따른다
         public Dictionary<string, string> SpriteBones = new Dictionary<string, string>();
+        // 몸통 윤곽이 기준(C2)과 다르면 true. 몸통 모양에 맞춘 격자 메시를 새로 만들고 가중치는 기준 메시에서 옮겨 온다
+        public bool FitBodyMesh;
     }
 
     private static readonly RigConfig B2 = new RigConfig
@@ -68,6 +90,56 @@ public static class DokkaebiRigSetup
             { "hat", "Cloud" },
         },
     };
+
+    private static readonly RigConfig B1 = new RigConfig
+    {
+        Code = "B1",
+        ExtraBones = new[]
+        {
+            // 꼬리는 몸통 뒤에 가려진 뿌리가 관절, 말린 끝이 본의 끝
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(1240.4f, 258.2f), End = new Vector2(1344.1f, 445.2f) },
+            // 귀 본은 머리에 붙은 면(이음선)의 가운데에서 시작해 이음선에 수직으로 귀 끝까지 간다.
+            // 이음선은 왼쪽 귀는 귀를 가로지르는 머리 윤곽, 오른쪽 귀(머리 위에 그려짐)는 귀의 안쪽 가장자리다.
+            new ExtraBone { Name = "Ear_L", ParentName = "Body_1", Start = new Vector2(711.7f, 702.8f), End = new Vector2(620.6f, 765.5f) },
+            new ExtraBone { Name = "Ear_R", ParentName = "Body_1", Start = new Vector2(1163.2f, 525.1f), End = new Vector2(1340.6f, 567.0f) },
+        },
+        SpriteBones = new Dictionary<string, string>
+        {
+            { "tail", "Tail" },
+        },
+        BendParts = new[]
+        {
+            // 이음선 안쪽(머리에 붙은 면 전체)은 Body_1에 고정하고, 거기서 귀 끝 근처까지 가중치를 천천히 옮겨
+            // 귀가 한 곳에서 꺾이지 않고 뿌리부터 끝까지 고르게 휘게 한다(귀 끝까지 거리: 왼쪽 110px, 오른쪽 182px).
+            // 오른쪽 귀의 안쪽 가장자리는 위아래 끝이 휘어 본 방향으로 30px까지 나오므로 그만큼 고정 구간을 늘린다
+            new BendPart { SpriteName = "ear_L", RootBone = "Body_1", TipBone = "Ear_L", BlendFrom = 0f, BlendTo = 95f },
+            new BendPart { SpriteName = "ear_R", RootBone = "Body_1", TipBone = "Ear_R", BlendFrom = 30f, BlendTo = 160f },
+        },
+        // 정수리의 석류 꼭지 때문에 몸통이 C2보다 위로 50px 길다
+        FitBodyMesh = true,
+    };
+
+    // C2 솔 장식: 매듭(위 끝)이 뿌리, 술이 퍼지기 시작하는 30% 지점부터 끝 본이 맡는다
+    private static readonly ExtraBone[] C2TasselBones =
+    {
+        new ExtraBone { Name = "Tassel_L", ParentName = "Body_1", Start = new Vector2(643.1f, 420f), End = new Vector2(646.1f, 244f) },
+        new ExtraBone { Name = "Tassel_L_Tip", ParentName = "Tassel_L", Start = new Vector2(644.0f, 367.2f), End = new Vector2(646.1f, 244f) },
+        new ExtraBone { Name = "Tassel_R", ParentName = "Body_1", Start = new Vector2(1205.0f, 331f), End = new Vector2(1202.2f, 156f) },
+        new ExtraBone { Name = "Tassel_R_Tip", ParentName = "Tassel_R", Start = new Vector2(1204.1f, 278.5f), End = new Vector2(1202.2f, 156f) },
+    };
+
+    private static readonly BendPart[] C2TasselParts =
+    {
+        // 끝 본 시작점(매듭 아래) 조금 위부터 섞기 시작해 술의 가운데쯤부터 끝 본만 따라간다
+        new BendPart { SpriteName = "deco_L", RootBone = "Tassel_L", TipBone = "Tassel_L_Tip", BlendFrom = -21f, BlendTo = 62f },
+        new BendPart { SpriteName = "deco_R", RootBone = "Tassel_R", TipBone = "Tassel_R_Tip", BlendFrom = -21f, BlendTo = 62f },
+    };
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build B1 Rig")]
+    public static void BuildB1()
+    {
+        Build(B1);
+    }
 
     [MenuItem("Jamkkaebi/Dokkaebi/Build B2 Rig")]
     public static void BuildB2()
@@ -112,10 +184,11 @@ public static class DokkaebiRigSetup
         ISpriteEditorDataProvider template = OpenProvider(templatePath);
         ISpriteEditorDataProvider target = OpenProvider(psbPath);
 
-        // 1) 기준 본을 복사하고 추가 본을 붙인다
+        // 1) 기준 본 중 공통 본만 복사하고 추가 본을 붙인다.
+        // 기준(C2)에만 있는 본(솔 장식 등)은 다른 도깨비에 옮기지 않는다. 공통 본은 기준 목록의 앞쪽에 있다.
         SpriteBone[] templateBones = template.GetDataProvider<ICharacterDataProvider>().GetCharacterData().bones;
         var bones = new List<SpriteBone>();
-        foreach (SpriteBone source in templateBones)
+        foreach (SpriteBone source in templateBones.Where(b => BaseBoneNames.Contains(b.name)))
         {
             SpriteBone bone = source;
             bone.guid = GUID.Generate().ToString();
@@ -123,23 +196,7 @@ public static class DokkaebiRigSetup
         }
 
         foreach (ExtraBone extra in config.ExtraBones)
-        {
-            int parent = bones.FindIndex(b => b.name == extra.ParentName);
-            WorldBone parentWorld = ToWorld(bones)[parent];
-            Vector2 direction = extra.End - extra.Start;
-            float worldAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-            Vector2 local = Rotate(extra.Start - parentWorld.Position, -parentWorld.Angle);
-            bones.Add(new SpriteBone
-            {
-                name = extra.Name,
-                guid = GUID.Generate().ToString(),
-                position = local,
-                rotation = Quaternion.Euler(0f, 0f, worldAngle - parentWorld.Angle),
-                length = direction.magnitude,
-                parentId = parent,
-                color = bones[parent].color,
-            });
-        }
+            AddOrUpdateBone(bones, extra);
 
         WorldBone[] world = ToWorld(bones);
 
@@ -160,13 +217,17 @@ public static class DokkaebiRigSetup
         var meshProvider = target.GetDataProvider<ISpriteMeshDataProvider>();
         CharacterData character = characterProvider.GetCharacterData();
         SpriteRect[] rects = target.GetSpriteRects();
+        Texture2D texture = null;
         for (int i = 0; i < character.parts.Length; i++)
         {
             CharacterPart part = character.parts[i];
             SpriteRect rect = rects.First(r => r.spriteID == new GUID(part.spriteId));
             Vector2 spritePosition = part.spritePosition.position;
             bool isBody = rect.name == BodySpriteName;
-            List<string> names = isBody ? bodyBoneNames : new List<string> { BoneNameFor(config, rect.name) };
+            BendPart bend = config.BendParts.FirstOrDefault(b => b.SpriteName == rect.name);
+            List<string> names = isBody ? bodyBoneNames
+                : bend != null ? new List<string> { bend.RootBone, bend.TipBone }
+                : new List<string> { BoneNameFor(config, rect.name) };
             int[] indices = names.Select(n => bones.FindIndex(b => b.name == n)).ToArray();
             if (indices.Any(index => index < 0))
             {
@@ -174,41 +235,38 @@ public static class DokkaebiRigSetup
                 continue;
             }
 
-            // 스프라이트가 가진 본 목록은 스프라이트 기준 좌표로 적는다.
-            // 부모가 같은 목록에 있으면 부모 기준, 없으면 문서 좌표에서 스프라이트 위치를 뺀 값이다.
-            var spriteBones = new List<SpriteBone>();
-            for (int k = 0; k < indices.Length; k++)
-            {
-                SpriteBone bone = bones[indices[k]];
-                int parentInList = System.Array.IndexOf(indices, bone.parentId);
-                if (bone.parentId >= 0 && parentInList >= 0)
-                {
-                    bone.parentId = parentInList;
-                }
-                else
-                {
-                    bone.parentId = -1;
-                    bone.position = world[indices[k]].Position - spritePosition;
-                    bone.rotation = Quaternion.Euler(0f, 0f, world[indices[k]].Angle);
-                }
-
-                spriteBones.Add(bone);
-            }
-
-            boneProvider.SetBones(rect.spriteID, spriteBones);
+            boneProvider.SetBones(rect.spriteID, SpriteBonesFor(bones, world, indices, spritePosition));
             part.bones = indices;
             character.parts[i] = part;
 
             if (isBody)
             {
-                // 몸통 윤곽이 기준과 같으므로 메시와 가중치를 그대로 옮긴다. 스프라이트 위치 차이만큼만 민다.
+                // 기준 몸통 좌표에 이 값을 더하면 이 도깨비의 몸통 좌표가 된다
                 Vector2 offset = (Vector2)templateBodyPart.spritePosition.position - spritePosition;
-                Vertex2DMetaData[] vertices = bodyVertices
+                Vertex2DMetaData[] templateVertices = bodyVertices
                     .Select(v => new Vertex2DMetaData { position = v.position + offset, boneWeight = v.boneWeight })
                     .ToArray();
-                meshProvider.SetVertices(rect.spriteID, vertices);
-                meshProvider.SetIndices(rect.spriteID, bodyIndices);
-                meshProvider.SetEdges(rect.spriteID, bodyEdges);
+                if (config.FitBodyMesh)
+                {
+                    texture ??= target.GetDataProvider<ITextureDataProvider>().GetReadableTexture2D();
+                    BuildGridMesh(texture, rect.rect, p => SampleWeight(p, templateVertices, bodyIndices),
+                        out Vertex2DMetaData[] vertices, out int[] gridIndices, out Vector2Int[] gridEdges);
+                    meshProvider.SetVertices(rect.spriteID, vertices);
+                    meshProvider.SetIndices(rect.spriteID, gridIndices);
+                    meshProvider.SetEdges(rect.spriteID, gridEdges);
+                }
+                else
+                {
+                    // 몸통 윤곽이 기준과 같으므로 메시와 가중치를 그대로 옮긴다
+                    meshProvider.SetVertices(rect.spriteID, templateVertices);
+                    meshProvider.SetIndices(rect.spriteID, bodyIndices);
+                    meshProvider.SetEdges(rect.spriteID, bodyEdges);
+                }
+            }
+            else if (bend != null)
+            {
+                texture ??= target.GetDataProvider<ITextureDataProvider>().GetReadableTexture2D();
+                SetBendMesh(meshProvider, texture, rect, spritePosition, world[indices[1]], bend);
             }
             else
             {
@@ -225,6 +283,358 @@ public static class DokkaebiRigSetup
         var importer = (AssetImporter)target.targetObject;
         EditorUtility.SetDirty(importer);
         importer.SaveAndReimport();
+    }
+
+    /// <summary>
+    /// 기준 psb(C2)의 솔 장식 두 개에 뿌리·끝 본을 붙여 끝이 휘게 만듭니다.
+    /// </summary>
+    /// <remarks>
+    /// C2 프리팹은 전시관 카탈로그와 샌드박스 씬이 참조하므로 새로 만들지 않고,
+    /// 기존 프리팹 안에 본 오브젝트를 추가하고 솔 장식의 SpriteSkin 본 목록만 바꿉니다.
+    /// 다시 실행해도 같은 결과가 됩니다.
+    /// </remarks>
+    [MenuItem("Jamkkaebi/Dokkaebi/Add C2 Tassel Bend")]
+    public static void AddC2TasselBend()
+    {
+        string psbPath = PsbPath(TemplateCode);
+        ISpriteEditorDataProvider target = OpenProvider(psbPath);
+        var characterProvider = target.GetDataProvider<ICharacterDataProvider>();
+        var boneProvider = target.GetDataProvider<ISpriteBoneDataProvider>();
+        var meshProvider = target.GetDataProvider<ISpriteMeshDataProvider>();
+        CharacterData character = characterProvider.GetCharacterData();
+
+        // 기존 본의 순서는 그대로 두고 뒤에 붙인다. 다른 스프라이트가 가진 본 번호가 바뀌지 않는다
+        List<SpriteBone> bones = character.bones.ToList();
+        foreach (ExtraBone extra in C2TasselBones)
+            AddOrUpdateBone(bones, extra);
+        WorldBone[] world = ToWorld(bones);
+
+        SpriteRect[] rects = target.GetSpriteRects();
+        Texture2D texture = target.GetDataProvider<ITextureDataProvider>().GetReadableTexture2D();
+        for (int i = 0; i < character.parts.Length; i++)
+        {
+            CharacterPart part = character.parts[i];
+            SpriteRect rect = rects.First(r => r.spriteID == new GUID(part.spriteId));
+            BendPart bend = C2TasselParts.FirstOrDefault(b => b.SpriteName == rect.name);
+            if (bend == null)
+                continue;
+
+            int[] indices = { bones.FindIndex(b => b.name == bend.RootBone), bones.FindIndex(b => b.name == bend.TipBone) };
+            Vector2 spritePosition = part.spritePosition.position;
+            boneProvider.SetBones(rect.spriteID, SpriteBonesFor(bones, world, indices, spritePosition));
+            SetBendMesh(meshProvider, texture, rect, spritePosition, world[indices[1]], bend);
+            part.bones = indices;
+            character.parts[i] = part;
+        }
+
+        character.bones = bones.ToArray();
+        characterProvider.SetCharacterData(character);
+        target.Apply();
+        var importer = (AssetImporter)target.targetObject;
+        EditorUtility.SetDirty(importer);
+        importer.SaveAndReimport();
+
+        AddBonesToPrefab($"{PrefabFolder}/Dokkaebi_{TemplateCode}.prefab", C2TasselParts, bones);
+        EnsureExtraClipsAndLayers();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[DokkaebiRigSetup] Dokkaebi_C2 솔 장식에 휘는 본을 붙였습니다.");
+    }
+
+    /// <summary>
+    /// 기존 프리팹에 휘는 파츠의 본 오브젝트를 만들고(이미 있으면 위치만 맞춤) SpriteSkin이 그 본을 따라가게 합니다.
+    /// </summary>
+    private static void AddBonesToPrefab(string prefabPath, BendPart[] parts, List<SpriteBone> bones)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            foreach (BendPart part in parts)
+            {
+                Transform spriteObject = root.transform.Find(part.SpriteName);
+                SpriteSkin skin = spriteObject != null ? spriteObject.GetComponent<SpriteSkin>() : null;
+                if (skin == null)
+                {
+                    Debug.LogError($"[DokkaebiRigSetup] {prefabPath}: {part.SpriteName}의 SpriteSkin을 찾지 못했습니다.");
+                    continue;
+                }
+
+                float pixelsPerUnit = spriteObject.GetComponent<SpriteRenderer>().sprite.pixelsPerUnit;
+                Transform rootBone = EnsureBoneObject(root.transform, bones, part.RootBone, pixelsPerUnit);
+                Transform tipBone = EnsureBoneObject(root.transform, bones, part.TipBone, pixelsPerUnit);
+
+                // 본 목록 순서는 스프라이트가 가진 본 순서(뿌리, 끝)와 같아야 한다
+                var serialized = new SerializedObject(skin);
+                SerializedProperty boneTransforms = serialized.FindProperty("m_BoneTransforms");
+                boneTransforms.arraySize = 2;
+                boneTransforms.GetArrayElementAtIndex(0).objectReferenceValue = rootBone;
+                boneTransforms.GetArrayElementAtIndex(1).objectReferenceValue = tipBone;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    /// <summary>본 이름의 오브젝트를 부모 본 아래에 만들거나 찾아서, 본 데이터의 위치·각도로 맞춥니다.</summary>
+    private static Transform EnsureBoneObject(Transform root, List<SpriteBone> bones, string boneName, float pixelsPerUnit)
+    {
+        SpriteBone bone = bones.First(b => b.name == boneName);
+        Transform parent = FindDeep(root, bones[bone.parentId].name);
+        Transform child = parent.Find(boneName);
+        if (child == null)
+        {
+            child = new GameObject(boneName).transform;
+            child.SetParent(parent, false);
+        }
+
+        child.localPosition = (Vector3)(bone.position / pixelsPerUnit);
+        child.localRotation = bone.rotation;
+        child.localScale = Vector3.one;
+        return child;
+    }
+
+    private static Transform FindDeep(Transform parent, string name)
+    {
+        foreach (Transform child in parent)
+        {
+            if (child.name == name)
+                return child;
+            Transform found = FindDeep(child, name);
+            if (found != null)
+                return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>추가 본을 문서 좌표로 받아 부모 기준 값으로 바꿔 넣습니다. 같은 이름이 있으면 그 자리(와 guid)를 유지한 채 덮어씁니다.</summary>
+    private static void AddOrUpdateBone(List<SpriteBone> bones, ExtraBone extra)
+    {
+        int parent = bones.FindIndex(b => b.name == extra.ParentName);
+        WorldBone parentWorld = ToWorld(bones)[parent];
+        Vector2 direction = extra.End - extra.Start;
+        float worldAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        var bone = new SpriteBone
+        {
+            name = extra.Name,
+            guid = GUID.Generate().ToString(),
+            position = Rotate(extra.Start - parentWorld.Position, -parentWorld.Angle),
+            rotation = Quaternion.Euler(0f, 0f, worldAngle - parentWorld.Angle),
+            length = direction.magnitude,
+            parentId = parent,
+            color = bones[parent].color,
+        };
+
+        int existing = bones.FindIndex(b => b.name == extra.Name);
+        if (existing < 0)
+        {
+            bones.Add(bone);
+            return;
+        }
+
+        bone.guid = bones[existing].guid;
+        bones[existing] = bone;
+    }
+
+    /// <summary>
+    /// 스프라이트가 가진 본 목록을 만듭니다. 부모가 같은 목록에 있으면 부모 기준,
+    /// 없으면 문서 좌표에서 스프라이트 위치를 뺀 값으로 적습니다.
+    /// </summary>
+    private static List<SpriteBone> SpriteBonesFor(List<SpriteBone> bones, WorldBone[] world, int[] indices, Vector2 spritePosition)
+    {
+        var spriteBones = new List<SpriteBone>();
+        for (int k = 0; k < indices.Length; k++)
+        {
+            SpriteBone bone = bones[indices[k]];
+            int parentInList = System.Array.IndexOf(indices, bone.parentId);
+            if (bone.parentId >= 0 && parentInList >= 0)
+            {
+                bone.parentId = parentInList;
+            }
+            else
+            {
+                bone.parentId = -1;
+                bone.position = world[indices[k]].Position - spritePosition;
+                bone.rotation = Quaternion.Euler(0f, 0f, world[indices[k]].Angle);
+            }
+
+            spriteBones.Add(bone);
+        }
+
+        return spriteBones;
+    }
+
+    /// <summary>휘는 파츠에 격자 메시를 씌우고, 움직이는 본 쪽으로 멀수록 그 본을 따라가게 가중치를 줍니다.</summary>
+    private static void SetBendMesh(ISpriteMeshDataProvider meshProvider, Texture2D texture, SpriteRect rect, Vector2 spritePosition,
+        WorldBone tip, BendPart bend)
+    {
+        Vector2 axis = Rotate(Vector2.right, tip.Angle);
+        BuildGridMesh(texture, rect.rect, p => BendWeight(spritePosition + p, tip.Position, axis, bend.BlendFrom, bend.BlendTo),
+            out Vertex2DMetaData[] vertices, out int[] indices, out Vector2Int[] edges, 12);
+        meshProvider.SetVertices(rect.spriteID, vertices);
+        meshProvider.SetIndices(rect.spriteID, indices);
+        meshProvider.SetEdges(rect.spriteID, edges);
+    }
+
+    /// <summary>
+    /// 스프라이트의 불투명한 부분을 덮는 격자 메시를 만들고, 각 정점의 가중치를 <paramref name="weightAt"/>으로 정합니다.
+    /// </summary>
+    /// <param name="weightAt">스프라이트 기준 좌표를 받아 그 정점의 가중치를 돌려줍니다.</param>
+    private static void BuildGridMesh(Texture2D texture, Rect rect, System.Func<Vector2, BoneWeight> weightAt,
+        out Vertex2DMetaData[] vertices, out int[] indices, out Vector2Int[] edges, int step = 32)
+    {
+        int width = Mathf.RoundToInt(rect.width);
+        int height = Mathf.RoundToInt(rect.height);
+        Color32[] pixels = texture.GetPixels32();
+        int texWidth = texture.width;
+        int columns = Mathf.CeilToInt(width / (float)step);
+        int rows = Mathf.CeilToInt(height / (float)step);
+
+        var vertexIndex = new Dictionary<Vector2Int, int>();
+        var positions = new List<Vector2>();
+        var triangles = new List<int>();
+        var edgeCount = new Dictionary<Vector2Int, int>();
+
+        int GetVertex(int gx, int gy)
+        {
+            var key = new Vector2Int(gx, gy);
+            if (vertexIndex.TryGetValue(key, out int index))
+                return index;
+            index = positions.Count;
+            positions.Add(new Vector2(Mathf.Min(gx * step, width), Mathf.Min(gy * step, height)));
+            vertexIndex.Add(key, index);
+            return index;
+        }
+
+        void AddEdge(int a, int b)
+        {
+            var key = a < b ? new Vector2Int(a, b) : new Vector2Int(b, a);
+            edgeCount[key] = edgeCount.TryGetValue(key, out int count) ? count + 1 : 1;
+        }
+
+        for (int cy = 0; cy < rows; cy++)
+        {
+            for (int cx = 0; cx < columns; cx++)
+            {
+                if (!CellHasPixels(pixels, texWidth, rect, cx * step, cy * step, step, width, height))
+                    continue;
+                int v00 = GetVertex(cx, cy);
+                int v10 = GetVertex(cx + 1, cy);
+                int v01 = GetVertex(cx, cy + 1);
+                int v11 = GetVertex(cx + 1, cy + 1);
+                triangles.AddRange(new[] { v00, v01, v11, v00, v11, v10 });
+                AddEdge(v00, v10);
+                AddEdge(v10, v11);
+                AddEdge(v11, v01);
+                AddEdge(v01, v00);
+            }
+        }
+
+        // 한 칸에만 속한 변이 바깥 윤곽이다
+        edges = edgeCount.Where(e => e.Value == 1).Select(e => e.Key).ToArray();
+        indices = triangles.ToArray();
+        vertices = positions
+            .Select(p => new Vertex2DMetaData { position = p, boneWeight = weightAt(p) })
+            .ToArray();
+    }
+
+    /// <summary>
+    /// 휘는 파츠의 가중치. 움직이는 본 방향으로 잰 거리가 from에서 to로 가는 동안 고정 본(0번)에서 움직이는 본(1번)으로 넘어갑니다.
+    /// </summary>
+    /// <param name="point">문서 좌표의 정점 위치.</param>
+    /// <param name="tipPosition">움직이는 본 시작점의 문서 좌표.</param>
+    /// <param name="axis">움직이는 본 방향의 단위 벡터.</param>
+    /// <param name="from">이보다 가까우면 고정 본만 따라간다(본 시작점 기준 거리, 음수면 시작점 뒤쪽).</param>
+    /// <param name="to">이보다 멀면 움직이는 본만 따라간다.</param>
+    private static BoneWeight BendWeight(Vector2 point, Vector2 tipPosition, Vector2 axis, float from, float to)
+    {
+        float distance = Vector2.Dot(point - tipPosition, axis);
+        float tip = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, distance));
+        return new BoneWeight { boneIndex0 = 0, weight0 = 1f - tip, boneIndex1 = 1, weight1 = tip };
+    }
+
+    private static bool CellHasPixels(Color32[] pixels, int texWidth, Rect rect, int x0, int y0, int step, int width, int height)
+    {
+        int left = Mathf.RoundToInt(rect.x);
+        int bottom = Mathf.RoundToInt(rect.y);
+        for (int y = y0; y < Mathf.Min(y0 + step, height); y++)
+        {
+            for (int x = x0; x < Mathf.Min(x0 + step, width); x++)
+            {
+                if (pixels[(bottom + y) * texWidth + left + x].a > 0)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static BoneWeight SampleWeight(Vector2 p, Vertex2DMetaData[] template, int[] templateIndices)
+    {
+        var sum = new Dictionary<int, float>();
+
+        void Add(BoneWeight w, float factor)
+        {
+            Accumulate(sum, w.boneIndex0, w.weight0 * factor);
+            Accumulate(sum, w.boneIndex1, w.weight1 * factor);
+            Accumulate(sum, w.boneIndex2, w.weight2 * factor);
+            Accumulate(sum, w.boneIndex3, w.weight3 * factor);
+        }
+
+        bool inside = false;
+        for (int t = 0; t + 2 < templateIndices.Length && !inside; t += 3)
+        {
+            Vector2 a = template[templateIndices[t]].position;
+            Vector2 b = template[templateIndices[t + 1]].position;
+            Vector2 c = template[templateIndices[t + 2]].position;
+            float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+            if (Mathf.Abs(area) < 1e-6f)
+                continue;
+            float u = ((b.x - p.x) * (c.y - p.y) - (c.x - p.x) * (b.y - p.y)) / area;
+            float v = ((c.x - p.x) * (a.y - p.y) - (a.x - p.x) * (c.y - p.y)) / area;
+            float w = 1f - u - v;
+            if (u < -1e-4f || v < -1e-4f || w < -1e-4f)
+                continue;
+            Add(template[templateIndices[t]].boneWeight, u);
+            Add(template[templateIndices[t + 1]].boneWeight, v);
+            Add(template[templateIndices[t + 2]].boneWeight, w);
+            inside = true;
+        }
+
+        if (!inside)
+        {
+            foreach (Vertex2DMetaData near in template.OrderBy(v => (v.position - p).sqrMagnitude).Take(3))
+                Add(near.boneWeight, 1f / Mathf.Max((near.position - p).sqrMagnitude, 1f));
+        }
+
+        // 가장 큰 네 개만 남기고 합이 1이 되게 맞춘다
+        KeyValuePair<int, float>[] top = sum.Where(s => s.Value > 1e-4f).OrderByDescending(s => s.Value).Take(4).ToArray();
+        float total = top.Sum(s => s.Value);
+        var result = new BoneWeight();
+        for (int i = 0; i < top.Length; i++)
+        {
+            float weight = top[i].Value / total;
+            switch (i)
+            {
+                case 0: result.boneIndex0 = top[i].Key; result.weight0 = weight; break;
+                case 1: result.boneIndex1 = top[i].Key; result.weight1 = weight; break;
+                case 2: result.boneIndex2 = top[i].Key; result.weight2 = weight; break;
+                case 3: result.boneIndex3 = top[i].Key; result.weight3 = weight; break;
+            }
+        }
+
+        return result;
+    }
+
+    private static void Accumulate(Dictionary<int, float> sum, int bone, float value)
+    {
+        if (value <= 0f)
+            return;
+        sum[bone] = sum.TryGetValue(bone, out float current) ? current + value : value;
     }
 
     private static ISpriteEditorDataProvider OpenProvider(string assetPath)
@@ -310,7 +720,7 @@ public static class DokkaebiRigSetup
     // ---------- 추가 클립과 컨트롤러 레이어 ----------
 
     /// <summary>
-    /// 날개·구름 클립과 그 레이어가 없으면 만듭니다. 이미 있으면 건드리지 않습니다.
+    /// 날개·구름·꼬리·귀·솔 장식 클립과 그 레이어를 만듭니다. 클립이 이미 있으면 같은 에셋에 곡선만 이 코드대로 다시 적습니다.
     /// </summary>
     /// <remarks>
     /// 레이어는 Additive라서 클립에는 기본 자세에서 얼마나 움직이는지만 적습니다.
@@ -339,33 +749,155 @@ public static class DokkaebiRigSetup
                 new[] { new Vector2(0f, 0f), new Vector2(0.05f, 0.04f), new Vector2(0f, 0f), new Vector2(-0.03f, -0.04f), new Vector2(0f, 0f) });
         });
 
+        AnimationClip tailWag = EnsureClip("TailWag", 1.6f, clip =>
+        {
+            SetRotationOffset(clip, "Body/Body_1/Tail", new[] { 0f, 0.4f, 1.2f, 1.6f }, new[] { 0f, 7f, -7f, 0f });
+        });
+        AnimationClip earTwitch = EnsureClip("EarTwitch", 4f, clip =>
+        {
+            // 대부분 가만히 있다가 한 번 쫑긋. 귀 본은 이음선에서 돌고, 머리에 붙은 면은 메시 가중치로 고정되어 둥근 부분만 움직인다.
+            // 왼쪽 귀가 살짝 늦게 따라온다
+            SetRotationOffset(clip, "Body/Body_1/Ear_R", new[] { 0f, 2f, 2.08f, 2.2f, 2.32f, 4f }, new[] { 0f, 0f, 14f, -4f, 0f, 0f }, true);
+            SetRotationOffset(clip, "Body/Body_1/Ear_L", new[] { 0f, 2.05f, 2.13f, 2.25f, 2.37f, 4f }, new[] { 0f, 0f, -14f, 4f, 0f, 0f }, true);
+        });
+
         EnsureAdditiveLayer(controller, "Wing", wingFlap);
         EnsureAdditiveLayer(controller, "Cloud", cloudFloat);
+        EnsureAdditiveLayer(controller, "Tail", tailWag);
+        EnsureAdditiveLayer(controller, "Ear", earTwitch);
+
+        // 솔 장식은 걸음·들썩임에 맞춰 흔들려야 하므로 Base Layer에 동기화한 레이어에서 상태마다 다른 클립을 쓴다.
+        // 뿌리는 조금만, 끝은 조금 늦게 크게 흔들고, 두 배 빠른 성분을 더해 한 걸음마다 통통 튀게 한다.
+        AnimationClip tasselIdle = EnsureClip("TasselIdle", IdleLength, clip =>
+        {
+            SetTasselWave(clip, IdleLength, rootDegrees: 2f, tipDegrees: 6f, bounceDegrees: 3f);
+        });
+        AnimationClip tasselWalk = EnsureClip("TasselWalk", WalkLength, clip =>
+        {
+            SetTasselWave(clip, WalkLength, rootDegrees: 4f, tipDegrees: 12f, bounceDegrees: 7f);
+        });
+        EnsureSyncedLayer(controller, "Tassel", new Dictionary<string, AnimationClip>
+        {
+            { "Idle", tasselIdle },
+            { "Walk", tasselWalk },
+        });
+
+        // 예전 Walk는 deco_L·deco_R 오브젝트를 통째로 돌려서 매듭까지 몸에서 떨어져 움직였다. 이제 본으로 움직이므로 지운다
+        var walk = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{ClipFolder}/Walk.anim");
+        if (walk != null)
+        {
+            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(walk).Where(b => b.path == "deco_L" || b.path == "deco_R"))
+                AnimationUtility.SetEditorCurve(walk, binding, null);
+            EditorUtility.SetDirty(walk);
+        }
+    }
+
+    // Base Layer의 Idle·Walk 클립 길이. 솔 장식 클립이 같은 길이여야 동기화 레이어에서 박자가 맞는다
+    private const float IdleLength = 2.1666667f;
+    private const float WalkLength = 1f;
+
+    /// <summary>솔 장식 두 개의 뿌리·끝 본에 한 주기 흔들림을 적습니다. 두 솔은 같은 방향으로 흔들린다(관성).</summary>
+    private static void SetTasselWave(AnimationClip clip, float length, float rootDegrees, float tipDegrees, float bounceDegrees)
+    {
+        const int Samples = 24;
+        float[] times = Enumerable.Range(0, Samples + 1).Select(i => length * i / Samples).ToArray();
+        // 한 주기를 0~1로 둔 값. 끝은 뿌리보다 늦게 따라온다
+        float[] root = times.Select(t => rootDegrees * Mathf.Sin(2f * Mathf.PI * (t / length))).ToArray();
+        float[] tip = times.Select(t =>
+            tipDegrees * Mathf.Sin(2f * Mathf.PI * (t / length - 0.12f))
+            + bounceDegrees * Mathf.Sin(4f * Mathf.PI * (t / length - 0.18f))).ToArray();
+        foreach (string side in new[] { "L", "R" })
+        {
+            SetRotationOffset(clip, $"Body/Body_1/Tassel_{side}", times, root);
+            SetRotationOffset(clip, $"Body/Body_1/Tassel_{side}/Tassel_{side}_Tip", times, tip);
+        }
+    }
+
+    /// <summary>
+    /// Base Layer에 동기화한 Additive 레이어를 만들고, Base Layer 상태마다 쓸 클립을 지정합니다.
+    /// </summary>
+    private static void EnsureSyncedLayer(AnimatorController controller, string layerName, Dictionary<string, AnimationClip> motions)
+    {
+        AnimatorControllerLayer[] layers = controller.layers;
+        int index = System.Array.FindIndex(layers, l => l.name == layerName);
+        AnimatorControllerLayer layer = index >= 0 ? layers[index] : null;
+        if (layer == null)
+        {
+            var stateMachine = new AnimatorStateMachine { name = layerName, hideFlags = HideFlags.HideInHierarchy };
+            AssetDatabase.AddObjectToAsset(stateMachine, controller);
+            layer = new AnimatorControllerLayer
+            {
+                name = layerName,
+                defaultWeight = 1f,
+                blendingMode = AnimatorLayerBlendingMode.Additive,
+                stateMachine = stateMachine,
+                syncedLayerIndex = 0,
+                syncedLayerAffectsTiming = false,
+            };
+        }
+
+        foreach (ChildAnimatorState child in layers[0].stateMachine.states)
+        {
+            if (motions.TryGetValue(child.state.name, out AnimationClip clip))
+                layer.SetOverrideMotion(child.state, clip);
+        }
+
+        if (index >= 0)
+        {
+            layers[index] = layer;
+            controller.layers = layers;
+        }
+        else
+        {
+            controller.AddLayer(layer);
+        }
+
+        EditorUtility.SetDirty(controller);
     }
 
     private static AnimationClip EnsureClip(string name, float length, System.Action<AnimationClip> fill)
     {
         string path = $"{ClipFolder}/{name}.anim";
-        var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
-        if (existing != null)
-            return existing;
+        // 이미 있으면 같은 에셋(GUID)을 유지한 채 곡선만 코드 내용으로 다시 채운다
+        var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+        bool isNew = clip == null;
+        if (isNew)
+            clip = new AnimationClip { name = name, frameRate = ClipFrameRate };
+        else
+            clip.ClearCurves();
 
-        var clip = new AnimationClip { name = name, frameRate = ClipFrameRate };
         fill(clip);
         AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
         settings.loopTime = true;
         settings.stopTime = length;
         AnimationUtility.SetAnimationClipSettings(clip, settings);
-        AssetDatabase.CreateAsset(clip, path);
+        if (isNew)
+            AssetDatabase.CreateAsset(clip, path);
+        else
+            EditorUtility.SetDirty(clip);
         return clip;
     }
 
-    private static void SetRotationOffset(AnimationClip clip, string path, float[] times, float[] degrees)
+    private static void SetRotationOffset(AnimationClip clip, string path, float[] times, float[] degrees, bool holdAtZero = false)
     {
         // 오일러 곡선은 세 축을 모두 적어야 한다. x·y는 0으로 둔다.
         var zero = new AnimationCurve(times.Select(t => new Keyframe(t, 0f)).ToArray());
         var z = new AnimationCurve(times.Select((t, i) => new Keyframe(t, degrees[i])).ToArray());
         Smooth(z);
+        if (holdAtZero)
+        {
+            // 가만히 있는 구간이 출렁이지 않도록 0인 키는 기울기를 0으로 둔다
+            for (int i = 0; i < z.length; i++)
+            {
+                Keyframe key = z[i];
+                if (Mathf.Approximately(key.value, 0f))
+                {
+                    key.inTangent = 0f;
+                    key.outTangent = 0f;
+                    z.MoveKey(i, key);
+                }
+            }
+        }
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "localEulerAnglesRaw.x"), zero);
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "localEulerAnglesRaw.y"), zero);
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "localEulerAnglesRaw.z"), z);
