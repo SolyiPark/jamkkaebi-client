@@ -127,6 +127,30 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ExhibitionServerSnapshot.KoreanTime(null), Is.Null);
         }
 
+        [TestCase("2026-11-30")]
+        [TestCase("2026-11")]
+        [TestCase("21:34:10")]
+        [TestCase("11/30/2026 21:34:10")]
+        [TestCase("2026-11-30 21:34:10")]
+        [TestCase("")]
+        public void TimeWithoutBothDateAndTimeIsUnknown(string now)
+        {
+            // 느슨하게 읽으면 자정이나 기기의 오늘 날짜로 채워져 유효한 시각처럼 보이는 값들이다.
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue(now)), Is.Null);
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(JObject.Parse("{'now':'" + now + "'}")["now"]), Is.Null);
+        }
+
+        [Test]
+        public void TimeMayOmitSecondsOrCarryFractionsAndAnOffset()
+        {
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T21:34")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 0)));
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T21:34:10.123456")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 10).AddTicks(1234560)));
+            Assert.That(ExhibitionServerSnapshot.KoreanTime(new JValue("2026-11-30T12:34:10Z")),
+                Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 10)));
+        }
+
         [TestCase("0001-01-01T00:00:00")]
         [TestCase("9999-12-31T23:59:59Z")]
         public void TimeAtTheEdgeOfTheCalendarIsUnknownAndDoesNotRejectTheLayout(string now)
@@ -711,11 +735,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(sync.Loaded, Is.True, "배치는 불러온다");
             Assert.That(clock.Synced, Is.False, "시각이 없는 응답으로는 시계를 맞추지 않는다");
 
+            // 날짜만 적힌 now는 자정으로 읽지 않는다. 앞서 맞춘 시계를 덮어쓰지 않는다.
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:00:00", "달토끼")));
+            Drain(sync.Load());
+            _responses.Enqueue(Ok(ResponseAt("2026-12-05", "2026-12-05", "달토끼")));
+            Drain(sync.Load());
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 0, 0)));
+            Assert.That(clock.Today, Is.EqualTo(new DateTime(2026, 11, 30)));
+
             _responses.Enqueue(Error());
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
             Drain(sync.Load());
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
-            Assert.That(clock.Synced, Is.False);
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 0, 0)), "실패한 조회도 시계를 건드리지 않는다");
         }
 
         [Test]

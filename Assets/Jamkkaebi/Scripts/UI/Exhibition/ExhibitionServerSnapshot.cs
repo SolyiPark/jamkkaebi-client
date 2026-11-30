@@ -22,6 +22,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>서버가 정한 건물 한 변의 칸 수(2×2).</summary>
         public const int BuildingSize = 2;
 
+        // 서버 시각으로 받는 글의 형식. 초와 소수 초, 시간대 표시는 없어도 된다.
+        private static readonly string[] FullTimeFormats =
+            { "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", "yyyy-MM-dd'T'HH:mmK" };
+
         /// <summary>보유한 도깨비 전부. 놓이지 않은 것도 들어 있다.</summary>
         public IReadOnlyList<ExhibitionPlaceable> Spirits { get; }
 
@@ -124,6 +128,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal static DateTime? KoreanTime(JToken token)
         {
             if (token == null || token.Type == JTokenType.Null) return null;
+            // 날짜만 있거나("2026-11-30") 시각만 있는("21:34") 글도 느슨한 읽기는 받아들여 자정이나 기기의 오늘 날짜로 채운다.
+            // 그런 값이 게임 시계를 덮어쓰지 않도록 날짜와 시각이 모두 적힌 것만 받는다.
+            if (token.Type == JTokenType.String && !DateTime.TryParseExact((string)token, FullTimeFormats,
+                    CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _))
+                return null;
             try { return GameClock.ToKorea(WorkbenchServerMapper.ParseServerTime(token)); }
             // 달력 끝의 시각은 시간대를 옮기다 범위를 벗어난다. 형식이 다른 값과 똑같이 모르는 값으로 둔다.
             catch (Exception error) when (error is FormatException || error is ArgumentOutOfRangeException) { return null; }
