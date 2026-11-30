@@ -905,11 +905,7 @@ public static class DokkaebiRigSetup
         {
             SetTasselWave(clip, WalkLength, rootDegrees: 4f, tipDegrees: 12f, bounceDegrees: 7f);
         });
-        EnsureSyncedLayer(controller, "Tassel", new Dictionary<string, AnimationClip>
-        {
-            { "Idle", tasselIdle },
-            { "Walk", tasselWalk },
-        });
+        // 솔 장식 동기화 레이어는 Base Layer의 상태가 모두 생긴 뒤(이 메서드 끝)에 연결한다
 
         // 예전 Walk는 deco_L·deco_R 오브젝트를 통째로 돌려서 매듭까지 몸에서 떨어져 움직였다. 이제 본으로 움직이므로 지운다
         var walk = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{ClipFolder}/Walk.anim");
@@ -921,6 +917,15 @@ public static class DokkaebiRigSetup
         }
 
         EnsureThankful(controller);
+        EnsureStruggle(controller);
+
+        // 바둥거리는 동안에도 솔 장식이 걸을 때처럼 흔들리게 한다
+        EnsureSyncedLayer(controller, "Tassel", new Dictionary<string, AnimationClip>
+        {
+            { "Idle", tasselIdle },
+            { "Walk", tasselWalk },
+            { "Struggle", tasselWalk },
+        });
     }
 
     // ---------- Thankful(감사) ----------
@@ -1058,9 +1063,91 @@ public static class DokkaebiRigSetup
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalPosition.z"), z);
     }
 
+    /// <summary>Base Layer 클립용 회전(절대 각도). 곡선을 적는 방식은 Additive용과 같다.</summary>
     private static void SetRotation(AnimationClip clip, string path, float[] times, float[] degrees)
     {
         SetRotationOffset(clip, path, times, degrees);
+    }
+
+    private static void SetScale(AnimationClip clip, string path, float[] times, Vector2[] values)
+    {
+        var x = new AnimationCurve(times.Select((t, i) => new Keyframe(t, values[i].x)).ToArray());
+        var y = new AnimationCurve(times.Select((t, i) => new Keyframe(t, values[i].y)).ToArray());
+        var z = new AnimationCurve(times.Select(t => new Keyframe(t, 1f)).ToArray());
+        Smooth(x);
+        Smooth(y);
+        AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalScale.x"), x);
+        AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalScale.y"), y);
+        AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalScale.z"), z);
+    }
+
+    // ---------- Struggle(집혀서 바둥거림) ----------
+
+    private const string DraggedParameter = "IsDragged";
+    private const float StruggleLength = 0.6f;
+
+    /// <summary>
+    /// 집어 드는 동안 반복하는 바둥거림을 만듭니다. IsDragged가 true인 동안 Base Layer가 Struggle 상태에 머물고, false가 되면 Idle로 돌아갑니다.
+    /// </summary>
+    /// <remarks>
+    /// 정수리를 꼬집힌 것처럼 Body_1을 본 방향(위)으로 늘이고 옆으로 조금 줄여 머리가 늘어나 보이게 하고,
+    /// 다리는 걷기처럼 작게 서로 엇갈려 빠르게 차고 양손은 들어서 허우적거립니다. 몸통 아래쪽은 움직이지 않습니다.
+    /// </remarks>
+    private static void EnsureStruggle(AnimatorController controller)
+    {
+        if (!controller.parameters.Any(p => p.name == DraggedParameter))
+            controller.AddParameter(DraggedParameter, AnimatorControllerParameterType.Bool);
+
+        AnimationClip clip = EnsureClip("StruggleBody", StruggleLength, FillStruggleBody);
+        AnimatorStateMachine stateMachine = controller.layers.First(l => l.name == "Base Layer").stateMachine;
+        AnimatorState idle = stateMachine.states.Select(s => s.state).First(s => s.name == "Idle");
+        AnimatorState state = stateMachine.states.Select(s => s.state).FirstOrDefault(s => s.name == "Struggle");
+        if (state == null)
+        {
+            state = stateMachine.AddState("Struggle");
+            AnimatorStateTransition enter = stateMachine.AddAnyStateTransition(state);
+            enter.AddCondition(AnimatorConditionMode.If, 0f, DraggedParameter);
+            enter.canTransitionToSelf = false;
+            enter.hasExitTime = false;
+            enter.duration = 0.08f;
+            AnimatorStateTransition exit = state.AddTransition(idle);
+            exit.AddCondition(AnimatorConditionMode.IfNot, 0f, DraggedParameter);
+            exit.hasExitTime = false;
+            exit.duration = 0.15f;
+        }
+
+        state.motion = clip;
+        EditorUtility.SetDirty(controller);
+    }
+
+    private static void FillStruggleBody(AnimationClip clip)
+    {
+        float[] times = { 0f, 0.15f, 0.3f, 0.45f, StruggleLength };
+
+        // 머리가 아주 조금 늘어남: 위로 4% 늘이고 옆으로 2% 줄인다. 버둥거릴 때마다 살짝 출렁인다
+        SetScale(clip, "Body/Body_1", times, new[]
+        {
+            new Vector2(1.04f, 0.98f), new Vector2(1.03f, 0.985f), new Vector2(1.04f, 0.98f), new Vector2(1.03f, 0.985f), new Vector2(1.04f, 0.98f),
+        });
+        SetPosition(clip, "Body/Body_1", times, Enumerable.Repeat(Body1RestPosition, times.Length).ToArray());
+
+        // 몸통 아래쪽은 그대로 둔다(Body는 기본 자세)
+        SetPosition(clip, "Body", times, Enumerable.Repeat(BodyRestPosition, times.Length).ToArray());
+        SetRotation(clip, "Body", times, Enumerable.Repeat(BodyRestAngle, times.Length).ToArray());
+
+        // 다리는 걷기(Walk)와 같은 방식: 다리가 몸통 메시 안에 있어 본을 크게 움직이면 아랫배까지 휜다.
+        // 걷기(±5°, 좌우 0.1)보다 조금 크게, 네 배 빠르게 서로 엇갈려 찬다
+        var kick = new Vector2(0.1f, 0f);
+        SetPosition(clip, "Leg_L", times, new[] { -1f, 1f, -1f, 1f, -1f }.Select(s => LegLRestPosition + kick * s).ToArray());
+        SetPosition(clip, "Leg_R", times, new[] { 1f, -1f, 1f, -1f, 1f }.Select(s => LegRRestPosition + kick * s).ToArray());
+        SetRotation(clip, "Leg_L", times, new[] { -7f, 7f, -7f, 7f, -7f }.Select(d => LegLRestAngle + d).ToArray());
+        SetRotation(clip, "Leg_R", times, new[] { 7f, -7f, 7f, -7f, 7f }.Select(d => LegRRestAngle + d).ToArray());
+
+        // 양손은 들어 올린 채 위아래로 허우적거린다(왼손은 거울처럼 반대 방향, 박자는 엇갈림)
+        SetPosition(clip, "Hand_L", times, Enumerable.Repeat(HandLRestPosition, times.Length).ToArray());
+        SetPosition(clip, "Hand_R", times, Enumerable.Repeat(HandRRestPosition, times.Length).ToArray());
+        SetRotation(clip, "Hand_R", times, new[] { 35f, 70f, 35f, 70f, 35f }.Select(d => HandRRestAngle + d).ToArray());
+        SetRotation(clip, "Hand_L", times, new[] { 70f, 35f, 70f, 35f, 70f }.Select(d => HandLRestAngle - d).ToArray());
     }
 
     // Base Layer의 Idle·Walk 클립 길이. 솔 장식 클립이 같은 길이여야 동기화 레이어에서 박자가 맞는다
