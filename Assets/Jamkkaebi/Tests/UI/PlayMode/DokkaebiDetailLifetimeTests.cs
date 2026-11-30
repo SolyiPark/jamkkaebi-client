@@ -35,6 +35,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private MirrorSceneRoot _sceneRoot;
         private DokkaebiDetailScreen _screen;
         private DokkaebiWanderer _spirit;
+        private RecordingDialogueSource _dialogue;
         private readonly List<string> _log = new List<string>();
 
         private static void SetField(object target, string name, object value) =>
@@ -58,7 +59,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         private bool Logged(string part) => _log.Exists(line => line.Contains(part));
 
-        /// <summary>홈을 세우고 도깨비 한 마리를 놓는다. 대사는 실제 자리표시 구현이 잠깐 기다린 뒤 돌려준다.</summary>
+        /// <summary>홈을 세우고 도깨비 한 마리를 놓는다. 대사는 대역이 실제 프레임을 넘기며 잠깐 기다린 뒤 돌려준다.</summary>
         private IEnumerator BuildHome(bool ambientMovement)
         {
             _log.Clear();
@@ -91,7 +92,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _screen = _housing.DetailScreen;
             Assert.That(_screen, Is.Not.Null, "하우징이 상세 화면을 붙여야 한다");
             _screen.SetBackend(new HeldRelicDetailBackend(() => Now), () => Now);
-            _screen.SetDialogueSource(new PlaceholderSpiritDialogueSource(LineDelay));
+            _dialogue = new RecordingDialogueSource
+            {
+                DelaySeconds = LineDelay,
+                Reply = input => input == SpiritDialogueInput.Tap
+                    ? new SpiritDialogueLine("인사", SpiritDialogueAction.Positive)
+                    : new SpiritDialogueLine(input.ToString())
+            };
+            _screen.SetDialogueSource(_dialogue);
             _screen.SetWorkbenchNavigation(_ => true);
             Assert.That(_housing.TryAddSpirit(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 2, "달빛"), Cell), Is.True);
             _spirit = _housing.FindWanderer(2);
@@ -109,7 +117,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PlaceholderLineReplacesTheEllipsisAndUnlocksTheChoices()
+        public IEnumerator DelayedLineReplacesTheEllipsisAndUnlocksTheChoices()
         {
             yield return BuildHome(false);
 
@@ -117,18 +125,17 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_screen.View.BubbleLabel.text, Is.EqualTo(DokkaebiDetailView.WaitingText));
             Assert.That(_screen.View.AskStatusButton.interactable, Is.False);
 
-            yield return WaitFor(() => !_screen.WaitingForLine, "자리표시 인사");
-            Assert.That(_screen.View.BubbleLabel.text,
-                Is.EqualTo(PlaceholderSpiritDialogueSource.LineFor(SpiritDialogueInput.Tap).Text));
+            yield return WaitFor(() => !_screen.WaitingForLine, "늦게 온 인사");
+            Assert.That(_screen.View.BubbleLabel.text, Is.EqualTo("인사"));
             Assert.That(_screen.View.AskStatusButton.interactable, Is.True);
             Assert.That(Logged("행동 요청됨 relicId=2 행동=Positive, 애니메이터에 없어 재생 생략"), Is.True,
                 "재생할 동작이 없는 몸짓은 콘솔에 남는다");
 
             _screen.View.ListenStoryButton.onClick.Invoke();
             Assert.That(_screen.WaitingForLine, Is.True);
-            yield return WaitFor(() => !_screen.WaitingForLine, "자리표시 이야기");
-            Assert.That(_screen.View.BubbleLabel.text,
-                Is.EqualTo(PlaceholderSpiritDialogueSource.LineFor(SpiritDialogueInput.ListenStory).Text));
+            yield return WaitFor(() => !_screen.WaitingForLine, "늦게 온 이야기");
+            Assert.That(_screen.View.BubbleLabel.text, Is.EqualTo("ListenStory"));
+            Assert.That(_dialogue.Shown, Is.EqualTo(new[] { true, true }), "띄운 대사는 띄웠다고 답한다");
         }
 
         [UnityTest]

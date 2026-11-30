@@ -1,0 +1,35 @@
+using System;
+using System.Collections;
+
+namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
+{
+    /// <summary>
+    /// 대사 생성기가 없을 때 쓰는 빈 구현. 요청마다 대사 없는 반응을 그 자리에서 돌려주고, 들려줄 이야기는 없다고 답한다.
+    /// 셸 없이 홈 씬만 열었을 때 화면이 이것을 쓴다.
+    /// </summary>
+    public sealed class SilentSpiritDialogueSource : ISpiritDialogueSource
+    {
+        private static readonly SpiritDialogueLine NoLine = new SpiritDialogueLine(null);
+
+        public bool HasStories(int relicId) => false;
+
+        public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
+            Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            completed(NoLine);
+            return Done();
+        }
+
+        public void Cancel(int relicId)
+        {
+        }
+
+        private static IEnumerator Done()
+        {
+            yield break;
+        }
+    }
+}

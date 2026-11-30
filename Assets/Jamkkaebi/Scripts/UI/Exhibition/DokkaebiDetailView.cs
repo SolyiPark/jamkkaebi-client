@@ -23,6 +23,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>교감 요소(수치 요약과 버튼)가 시작하는 높이. 화면 위에서부터의 비율이다. 도깨비는 이 위에 선다.</summary>
         public const float ChoicesTop = .51f;
 
+        /// <summary>말풍선 글자 크기. 대사가 말풍선에 들어가는 동안은 이 크기다.</summary>
+        public const int BubbleFontSize = 24;
+
+        /// <summary>말풍선을 한도까지 늘려도 넘치는 대사에서 줄일 수 있는 가장 작은 글자 크기.</summary>
+        public const int MinBubbleFontSize = 18;
+
+        /// <summary>말풍선의 기본 높이. 화면 높이에 대한 비율이다(화면 위에서부터 8~18%).</summary>
+        public const float BubbleHeight = .10f;
+
+        /// <summary>긴 대사에서 말풍선이 늘어날 수 있는 높이의 한도(8~22%). 도깨비 머리(18%~) 위쪽을 조금 덮는 데서 멈춘다.</summary>
+        public const float MaxBubbleHeight = .14f;
+
+        private static readonly Vector2 BubblePadding = new Vector2(14, 6);
+
         private static readonly Color ButtonColor = new Color(.25f, .35f, .26f, .96f);
         private static readonly Color EmphasisColor = new Color(.75f, .49f, .19f, .98f);
         private static readonly Color CloseColor = new Color(.2f, .22f, .2f, .9f);
@@ -43,6 +57,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly RectTransform _panel;
         private readonly Image _badge;
         private readonly GameObject _bubble;
+        private readonly RectTransform _bubbleRect;
 
         public bool IsVisible => _root && _root.gameObject.activeSelf;
         public Text NameLabel { get; }
@@ -85,10 +100,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             ClarityLabel = UIFactory.Label("Label", _badge.rectTransform, font, "", 22, Color.white, Vector2.zero, Vector2.one);
 
             // 말풍선: 도깨비 머리 위.
-            var bubble = UIFactory.Image("Bubble", _root, BubbleColor, new Vector2(.15f, .82f), new Vector2(.85f, .92f));
+            var bubble = UIFactory.Image("Bubble", _root, BubbleColor, new Vector2(.15f, .92f - BubbleHeight), new Vector2(.85f, .92f));
             _bubble = bubble.gameObject;
-            BubbleLabel = UIFactory.Label("Line", bubble.rectTransform, font, "", 24, BubbleInk, Vector2.zero, Vector2.one,
-                new Vector2(14, 6), new Vector2(-14, -6));
+            _bubbleRect = bubble.rectTransform;
+            BubbleLabel = UIFactory.Label("Line", bubble.rectTransform, font, "", BubbleFontSize, BubbleInk, Vector2.zero, Vector2.one,
+                new Vector2(BubblePadding.x, BubblePadding.y), new Vector2(-BubblePadding.x, -BubblePadding.y));
+            // 대사는 일반 텍스트다. 닉네임에 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
+            BubbleLabel.supportRichText = false;
+            // 말풍선을 한도까지 늘려도 넘치는 대사는 글자를 줄여 넣는다. 들어가는 대사는 원래 크기 그대로다.
+            BubbleLabel.resizeTextForBestFit = true;
+            BubbleLabel.resizeTextMinSize = MinBubbleFontSize;
+            BubbleLabel.resizeTextMaxSize = BubbleFontSize;
 
             // 교감 요소: 판 배경 없이 수치 요약 글과 버튼만 띄운다.
             _panel = UIFactory.Rect("Choices", _root, Vector2.zero, new Vector2(1, 1 - ChoicesTop));
@@ -139,6 +161,26 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             bool visible = !string.IsNullOrEmpty(text);
             BubbleLabel.text = visible ? text : "";
             _bubble.SetActive(visible);
+            FitBubble();
+        }
+
+        /// <summary>
+        /// 말풍선 높이를 대사의 줄 수에 맞춘다. 위쪽(머리띠 아래)은 그대로 두고 아래로 늘리며, 도깨비 머리를 가리지 않게 한도를 둔다.
+        /// 한도까지 늘려도 넘치는 대사는 글자 크기 자동 맞춤이 줄여 넣는다.
+        /// </summary>
+        private void FitBubble()
+        {
+            float screenHeight = _root.rect.height;
+            float extra = 0;
+            if (BubbleLabel.text.Length > 0 && screenHeight > 0 && BubbleLabel.rectTransform.rect.width > 0)
+            {
+                // 원래 글자 크기로 몇 줄이 되는지 잰다. 자동 맞춤이 켜져 있으면 줄인 크기로 재므로 잠깐 끈다.
+                BubbleLabel.resizeTextForBestFit = false;
+                float needed = BubbleLabel.preferredHeight + BubblePadding.y * 2;
+                BubbleLabel.resizeTextForBestFit = true;
+                extra = Mathf.Clamp(needed - screenHeight * BubbleHeight, 0, screenHeight * (MaxBubbleHeight - BubbleHeight));
+            }
+            _bubbleRect.offsetMin = new Vector2(0, -extra);
         }
 
         /// <summary>대사를 요청하는 두 선택지를 누를 수 있게 하거나 잠근다. 닫기와 작업대 상세로는 늘 누를 수 있다.</summary>

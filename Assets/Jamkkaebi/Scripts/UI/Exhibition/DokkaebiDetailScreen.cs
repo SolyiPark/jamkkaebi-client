@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
+using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -16,7 +17,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>열려 있는 동안 홈의 선택·길게 누르기·목록·끌기를 잠그고, 하단 탭 줄을 숨기고, 그 도깨비를 제자리에 세운다.</item>
     /// <item>수치는 셸의 작업대 백엔드로 유물 상세를 한 번 조회해 채운다. API 클라이언트를 따로 만들지 않는다.
     /// 실패하면 모의 값으로 바꾸지 않고 모르는 값으로 둔다.</item>
-    /// <item>대사는 대사 요청 경계(<see cref="ISpiritDialogueSource"/>)에 요청한다. 지금은 자리표시 구현이 붙어 있다.</item>
+    /// <item>대사는 대사 요청 경계(<see cref="ISpiritDialogueSource"/>)에 요청한다. 셸이 NPC 대사 생성기를 붙여 둔다.
+    /// 첫 대사는 상세 조회가 끝난 뒤에 요청하고, 재봉인이면 인사 대신 안부(닦아 달라는 부탁)를 고른다.</item>
     /// <item>닫은 뒤에 온 상세 조회·대사는 버린다. 컴포넌트만 꺼져도 코루틴이 계속 돌므로 닫을 때 직접 멈춘다.</item>
     /// <item>화면에 보이지 않는 일은 <see cref="DokkaebiDetailLog"/>로 콘솔에 남긴다.</item>
     /// </list>
@@ -53,6 +55,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private int _session;
         // 대사를 요청할 때마다 올린다. 밀려난 요청의 늦은 대사를 가려낸다.
         private int _request;
+        // 대사 경계에 보낸 요청이 아직 응답을 받지 않았는지. 첫 대사는 상세 조회를 기다리는 동안에도 기다리는 중이지만
+        // 그때는 보낸 요청이 없다. 버릴 요청이 있을 때만 취소하려고 따로 둔다.
+        private bool _lineRequested;
         private Coroutine _detailRoutine;
         private Coroutine _lineRoutine;
         private float _openedAt;
@@ -86,7 +91,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.WorkbenchClicked += GoToWorkbench;
         }
 
-        /// <summary>대사 요청 경계를 바꾼다. NPC 대사 생성기를 연결할 때 자리표시 구현 대신 넣는다.</summary>
+        /// <summary>대사 요청 경계를 바꾼다. 넣지 않으면 셸의 것을 쓴다. 검증에서 대역을 넣을 때 쓴다.</summary>
         /// <exception cref="ArgumentNullException">source가 null인 경우.</exception>
         /// <exception cref="InvalidOperationException">화면이 열려 있는 경우. 진행 중 요청의 주인이 바뀌면 취소할 수 없다.</exception>
         public void SetDialogueSource(ISpiritDialogueSource source)
@@ -145,8 +150,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.SetReveal(Application.isPlaying ? 0 : 1);
             DokkaebiDetailLog.Write($"열림 relicId={RelicId}");
 
-            FetchDetail();
-            RequestLine(SpiritDialogueInput.Tap);
+            // 첫 대사는 유물 상세 조회가 끝난 뒤에 요청한다. 재봉인인지 알아야 인사 대신 부탁을 고를 수 있고,
+            // 인사가 잠깐 떴다 바뀌지 않는다. 그동안 말풍선은 말줄임이고 선택지는 잠근다.
+            WaitingForLine = true;
+            _view.ShowWaiting();
+            _view.SetChoicesInteractable(false);
+            if (!FetchDetail()) RequestLine(FirstInput(null));
             return true;
         }
 
@@ -160,6 +169,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _session++;
             _request++;
             WaitingForLine = false;
+            _lineRequested = false;
             Stop(ref _detailRoutine);
             Stop(ref _lineRoutine);
 
@@ -182,7 +192,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
         }
 
-        private ISpiritDialogueSource Dialogue => _dialogue ??= new PlaceholderSpiritDialogueSource();
+        /// <summary>대사 요청 경계. 따로 넣지 않았으면 셸의 것을 쓰고, 셸이 없으면(홈 씬만 열었을 때) 대사 없는 빈 구현을 쓴다.</summary>
+        private ISpiritDialogueSource Dialogue =>
+            _dialogue ??= SharedRecords.Current?.Dialogue ?? new SilentSpiritDialogueSource();
 
         private ExhibitionCameraController CameraController => _housing ? _housing.GetComponent<ExhibitionCameraController>() : null;
 
@@ -225,7 +237,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void Render()
         {
-            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, Today()));
+            // 들려줄 이야기가 없는 정령은 이야기 듣기를 내놓지 않는다. 자료가 있는지는 대사 경계가 안다.
+            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, Today(),
+                hasStories: Dialogue.HasStories(RelicId)));
         }
 
         /// <summary>오늘의 한국 달력 날짜. 셸의 게임 시계(서버 날짜)를 쓰고, 셸이 없으면 기기 시계로 센다.</summary>
@@ -235,13 +249,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return SharedRecords.Current?.GameClock?.Today ?? GameClock.ToKorea(DateTime.UtcNow).Date;
         }
 
-        private void FetchDetail()
+        /// <summary>유물 상세를 조회한다. 끝나면(성공이든 실패든) 첫 대사를 요청한다.</summary>
+        /// <returns>조회를 보냈으면 true. 백엔드가 없어 보내지 못했으면 false.</returns>
+        private bool FetchDetail()
         {
             var backend = _backend ?? SharedRecords.Current?.Workbench;
             if (backend == null)
             {
                 DokkaebiDetailLog.Write($"상세 조회 생략 relicId={RelicId} (셸의 작업대 백엔드가 없음)");
-                return;
+                return false;
             }
             int session = _session;
             int relicId = RelicId;
@@ -252,20 +268,38 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     _detail = detail;
                     Render();
                     DokkaebiDetailLog.Write($"상세 조회 반영 relicId={relicId} 선명도={_view.ClarityLabel.text}");
+                    RequestLine(FirstInput(detail));
                 },
                 error =>
                 {
                     if (session != _session) return;
                     // 모의 값으로 바꾸지 않고 다시 보내지도 않는다. 수치 요약은 모르는 값으로 남는다.
                     DokkaebiDetailLog.Write($"상세 조회 실패 relicId={relicId} {error}");
+                    RequestLine(FirstInput(null));
                 }));
+            return true;
         }
+
+        /// <summary>
+        /// 화면을 열 때 도깨비가 먼저 건네는 대사의 입력. 재봉인이면 인사 대신 닦아 달라는 부탁(안부)이고, 그 밖에는 탭 인사다.
+        /// </summary>
+        /// <param name="detail">유물 상세. 조회가 실패했거나 없으면 null이고 탭 인사를 고른다.</param>
+        internal static SpiritDialogueInput FirstInput(RelicDetail detail) =>
+            detail != null && detail.Status == RelicStatus.Completed && detail.Clarity == Clarity.Resealed
+                ? SpiritDialogueInput.AskStatus
+                : SpiritDialogueInput.Tap;
+
+        /// <summary>대사 요청에 함께 넘길, 화면이 아는 정령의 상태. 유물 상세가 없으면 모르는 값이다.</summary>
+        private SpiritDialogueState State() =>
+            _detail != null && _detail.Status == RelicStatus.Completed
+                ? new SpiritDialogueState(_detail.Clarity, _detail.LastPurifiedAt, _detail.CareCount)
+                : SpiritDialogueState.Unknown;
 
         private void RequestLine(SpiritDialogueInput input)
         {
             if (!IsOpen) return;
             // 같은 도깨비의 요청은 하나만 유지한다. 앞선 요청은 버린다.
-            if (WaitingForLine)
+            if (_lineRequested)
             {
                 Stop(ref _lineRoutine);
                 Dialogue.Cancel(RelicId);
@@ -273,20 +307,25 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             int request = ++_request;
             int relicId = RelicId;
             WaitingForLine = true;
+            // 응답이 그 자리에서 오면 아래 요청 안에서 OnLine이 이 표시를 내린다. 요청보다 먼저 올려 둔다.
+            _lineRequested = true;
             _view.ShowWaiting();
             _view.SetChoicesInteractable(false);
             DokkaebiDetailLog.Write($"대사 요청 relicId={relicId} 입력={input}");
-            _lineRoutine = Run(Dialogue.Request(relicId, input, line => OnLine(request, relicId, input, line)));
+            _lineRoutine = Run(Dialogue.Request(relicId, input, State(),
+                line => OnLine(request, relicId, input, line), text => OnThinking(request, text)));
         }
 
-        private void OnLine(int request, int relicId, SpiritDialogueInput input, SpiritDialogueLine line)
+        /// <returns>대사를 띄웠으면 true. 늦게 와서 버렸으면 false. 대사 경계가 띄운 것만 들려준 것으로 남긴다.</returns>
+        private bool OnLine(int request, int relicId, SpiritDialogueInput input, SpiritDialogueLine line)
         {
             if (request != _request || !IsOpen)
             {
                 DokkaebiDetailLog.Write($"늦은 대사 버림 relicId={relicId} 입력={input}");
-                return;
+                return false;
             }
             WaitingForLine = false;
+            _lineRequested = false;
             _lineRoutine = null;
             _view.ShowLine(line?.Text);
             _view.SetChoicesInteractable(true);
@@ -294,6 +333,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 ? $"대사 없음 relicId={relicId} 입력={input}"
                 : $"대사 표시 relicId={relicId} 입력={input}");
             if (line != null) PlayAction(relicId, line.Action);
+            return true;
+        }
+
+        /// <summary>대사를 만드느라 기다리는 동안 말줄임 대신 띄울 글("음...")을 받는다.</summary>
+        private void OnThinking(int request, string text)
+        {
+            // 지금 요청이 아직 응답을 받지 않았을 때만 반영한다. 늦게 온 알림이 띄운 대사를 덮지 않게 한다.
+            if (request != _request || !IsOpen || !_lineRequested || string.IsNullOrEmpty(text)) return;
+            _view.ShowLine(text);
         }
 
         private void PlayAction(int relicId, SpiritDialogueAction action)
