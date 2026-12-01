@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Jamkkaebi.Npc;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Memory;
+using UnityEngine;
+using Random = System.Random;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 {
@@ -15,7 +19,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     /// <list type="bullet">
     /// <item>지금은 모델 없이 규칙 기반 기본 대사만 낸다. 이야기는 검수한 고정 대사를 차례로 꺼낸다.</item>
     /// <item>날짜·시각·닉네임은 <see cref="GameClock"/>에서, 대화 기억은 기억 저장소에서 채운다. 화면은 선명도·마지막 정화 시각·관리 횟수만 넘긴다.</item>
-    /// <item>이야기 순서와 대화 기억은 앱이 켜져 있는 동안만 남는다.</item>
+    /// <item>이야기 순서와 대화 기억은 기기의 파일 하나에 남겨, 앱을 다시 켜도 이어진다. 계정이 달라도 같은 파일을 쓴다.
+    /// 기기를 바꾸거나 다시 설치하면 처음부터다.</item>
     /// </list>
     /// </remarks>
     public sealed class NpcDialogueService
@@ -30,36 +35,108 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private readonly GameClock _clock;
         private readonly NpcContextBuilder _builder;
         private readonly NpcRequestManager _manager;
+        private readonly StoryRotation _stories;
+        private readonly NpcMemoryArchive _archive;
+        // 들려준 이야기가 있는 정령. 이야기 순서는 정령 목록을 내주지 않아 따로 적어 둔다.
+        private readonly HashSet<int> _storyRelics = new HashSet<int>();
+        private bool _unsaved;
+
+        /// <summary>대화 기억을 남겨 두는 날 수. 이보다 오래된 기억은 저장할 때 버린다. 패키지가 꺼내 쓰는 7일보다 넉넉하다.</summary>
+        public const int MemoryKeepDays = 30;
 
         /// <summary>정령별 대화 기억.</summary>
         public NpcMemoryStore Memory { get; }
 
         /// <summary>패키지에 들어 있는 대사 자료로 만든다.</summary>
+        /// <param name="memoryFilePath">
+        /// 대화 기억과 이야기 순서를 남길 파일. Application.persistentDataPath 아래 경로를 준다.
+        /// 생략하면 남기지 않고 앱이 켜져 있는 동안만 기억한다.
+        /// </param>
         /// <exception cref="ArgumentNullException">clock이 null인 경우.</exception>
         /// <exception cref="InvalidOperationException">패키지의 대사 자료를 읽지 못한 경우.</exception>
-        public static NpcDialogueService Create(GameClock clock)
+        public static NpcDialogueService Create(GameClock clock, string memoryFilePath = null)
         {
+            NpcMemoryArchive archive = string.IsNullOrEmpty(memoryFilePath)
+                ? null
+                : new NpcMemoryArchive(new NpcLineFileStore(memoryFilePath));
             return new NpcDialogueService(Load<PersonaCatalog>(PersonasPath), Load<DefaultLineCatalog>(DefaultLinesPath),
-                Load<ActionCatalog>(ActionsPath), clock);
+                Load<ActionCatalog>(ActionsPath), clock, archive);
         }
 
-        /// <param name="memory">대화 기억 저장소. 생략하면 빈 저장소로 시작한다.</param>
-        /// <exception cref="ArgumentNullException">memory를 뺀 인자가 null인 경우.</exception>
+        /// <param name="archive">
+        /// 대화 기억과 이야기 순서를 남길 곳. 주면 만들 때 읽어 되살리고, 반응을 띄울 때마다 남긴다.
+        /// 생략하면 빈 상태로 시작하고 앱이 켜져 있는 동안만 기억한다.
+        /// </param>
+        /// <exception cref="ArgumentNullException">archive를 뺀 인자가 null인 경우.</exception>
         /// <exception cref="ArgumentException">기본 대사 자료에 공용 대사(fallback)가 없는 경우.</exception>
         public NpcDialogueService(PersonaCatalog personas, DefaultLineCatalog lines, ActionCatalog actions, GameClock clock,
-            NpcMemoryStore memory = null)
+            NpcMemoryArchive archive = null)
         {
             _personas = personas ?? throw new ArgumentNullException(nameof(personas));
             _lines = lines ?? throw new ArgumentNullException(nameof(lines));
             _actions = actions ?? throw new ArgumentNullException(nameof(actions));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             if (lines.fallback == null) throw new ArgumentException("기본 대사 자료에 공용 대사가 없습니다.", nameof(lines));
-            Memory = memory ?? new NpcMemoryStore();
+            _archive = archive;
 
             // 구성기와 규칙 기반 생성기가 같은 이야기 순서를 봐야 고른 이야기와 나오는 대사가 맞는다.
-            var stories = new StoryRotation();
-            _builder = new NpcContextBuilder(personas, stories);
-            _manager = new NpcRequestManager(null, new RuleBasedReactionGenerator(lines, new Random(), stories));
+            _stories = new StoryRotation();
+            Memory = Restore();
+            _builder = new NpcContextBuilder(personas, _stories);
+            _manager = new NpcRequestManager(null, new RuleBasedReactionGenerator(lines, new Random(), _stories));
+        }
+
+        /// <summary>
+        /// 남겨 둔 대화 기억과 이야기 순서를 되살린다. 남긴 것이 없으면 빈 상태다.
+        /// 읽지 못하면(깨진 파일, 읽기 오류) 빈 상태로 시작하고 콘솔에 남긴다. 게임 진행을 막지 않는다.
+        /// </summary>
+        private NpcMemoryStore Restore()
+        {
+            if (_archive == null) return new NpcMemoryStore();
+            try
+            {
+                if (_archive.TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> told))
+                {
+                    foreach (KeyValuePair<int, IReadOnlyList<int>> pair in told)
+                    {
+                        _stories.Restore(pair.Key, pair.Value);
+                        _storyRelics.Add(pair.Key);
+                    }
+                    return store;
+                }
+                Debug.LogWarning("도깨비 대화 기억 파일이 깨져 읽지 못했습니다. 빈 기억으로 시작합니다.");
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"도깨비 대화 기억 파일을 읽지 못했습니다. 빈 기억으로 시작합니다. {error.Message}");
+            }
+            return new NpcMemoryStore();
+        }
+
+        /// <summary>
+        /// 남길 것이 바뀌었으면 대화 기억과 이야기 순서를 남긴다. 반응을 띄운 뒤와 앱이 일시정지될 때 부른다.
+        /// 남기기 전에 <see cref="MemoryKeepDays"/>일이 지난 기억을 버린다. 들려준 이야기 번호는 버리지 않는다.
+        /// 쓰지 못하면 콘솔에 남기고 다음 차례에 다시 남긴다.
+        /// </summary>
+        /// <returns>파일에 남겼으면 true. 남길 곳이 없거나 바뀐 것이 없거나 쓰지 못했으면 false.</returns>
+        public bool Save()
+        {
+            if (_archive == null || !_unsaved) return false;
+
+            Memory.RemoveOlderThan(_clock.Today, MemoryKeepDays);
+            var told = new Dictionary<int, IReadOnlyList<int>>();
+            foreach (int relicId in _storyRelics) told[relicId] = _stories.History(relicId);
+            try
+            {
+                _archive.Save(Memory, told);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"도깨비 대화 기억을 남기지 못했습니다. {error.Message}");
+                return false;
+            }
+            _unsaved = false;
+            return true;
         }
 
         /// <summary>
@@ -137,7 +214,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (turn == null) throw new ArgumentNullException(nameof(turn));
             if (!turn.TryFinish()) return false;
-            return NpcMemoryRecorder.Record(Memory, turn.RelicId, turn.Context, shown, turn.Today);
+            bool changed = NpcMemoryRecorder.Record(Memory, turn.RelicId, turn.Context, shown, turn.Today);
+            // 이야기를 띄웠으면 기억도 함께 남으므로, 기억이 바뀐 때가 곧 이야기 순서가 바뀐 때다. 버려진 요청은 남기지 않는다.
+            if (changed)
+            {
+                if (turn.Context.StoryIndex >= 0) _storyRelics.Add(turn.RelicId);
+                _unsaved = true;
+                Save();
+            }
+            return changed;
         }
 
         /// <summary>그 정령의 진행 중 요청을 요청 관리자에서 취소한다.</summary>

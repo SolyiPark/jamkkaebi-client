@@ -41,6 +41,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private Camera _camera;
         private readonly List<string> _log = new List<string>();
         private bool _resolutionChanged;
+        private string _memoryPath;
         private uint _previousWidth;
         private uint _previousHeight;
 
@@ -83,6 +84,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _log.Clear();
             DokkaebiDetailLog.Sink = line => { _log.Add(line); Debug.Log(line); };
 
+            // 대화 기억은 실제 파일에 남는다. 개발자의 플레이 기록을 건드리지 않게 테스트용 파일로 돌린다.
+            _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
+            SharedRecords.DialogueMemoryPathOverride = _memoryPath;
+
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
             _host = Object.FindFirstObjectByType<TabHost>();
             Assert.That(_host, Is.Not.Null, "셸에 TabHost가 있어야 한다");
@@ -120,6 +125,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         public IEnumerator TearDown()
         {
             DokkaebiDetailLog.Sink = null;
+            SharedRecords.DialogueMemoryPathOverride = null;
+            if (!string.IsNullOrEmpty(_memoryPath))
+            {
+                File.Delete(_memoryPath);
+                File.Delete(_memoryPath + ".tmp");
+            }
+            _memoryPath = null;
 #if UNITY_EDITOR
             if (_resolutionChanged && _previousWidth > 0 && _previousHeight > 0)
             {
@@ -372,6 +384,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(_view.ListenStoryButton);
             yield return WaitFor(() => Logged("대사 표시 relicId=2 입력=ListenStory"), "이야기 대사");
             yield return Capture(_home, "4-clear-story");
+            Assert.That(File.Exists(_memoryPath), Is.True, "띄운 이야기는 대화 기억 파일에 바로 남는다");
+            Assert.That(File.ReadAllText(_memoryPath), Does.Contain("\"toldStories\":[").And.Contain("\"relicId\":2"));
             Assert.That(Logged("대사 표시 relicId=2 입력=AskStatus"), Is.True);
             yield return Press(_view.CloseButton);
             yield return WaitFor(() => !_screen.IsOpen && ToolbarVisible, "닫힘");

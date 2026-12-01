@@ -11,11 +11,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     {
         /// <summary>패키지에 들어 있는 대사 자료로 NPC 대사 생성기를 붙인 경계를 만든다.</summary>
         /// <param name="clock">대사에 쓸 날짜·시각·닉네임을 주는 게임 시계.</param>
+        /// <param name="memoryFilePath">
+        /// 대화 기억과 이야기 순서를 남길 파일. Application.persistentDataPath 아래 경로를 준다.
+        /// 있으면 읽어 되살리고 반응을 띄울 때마다 남긴다. 생략하면 앱이 켜져 있는 동안만 기억한다.
+        /// </param>
         /// <exception cref="ArgumentNullException">clock이 null인 경우.</exception>
         /// <exception cref="InvalidOperationException">패키지의 대사 자료를 읽지 못한 경우.</exception>
-        public static ISpiritDialogueSource CreateNpc(GameClock clock)
+        public static NpcSpiritDialogueSource CreateNpc(GameClock clock, string memoryFilePath = null)
         {
-            return new NpcSpiritDialogueSource(NpcDialogueService.Create(clock));
+            return new NpcSpiritDialogueSource(NpcDialogueService.Create(clock, memoryFilePath));
         }
     }
 }

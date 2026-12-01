@@ -7,12 +7,14 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
 {
     /// <summary>
-    /// 대화 기억을 글 한 덩이(JSON)로 남기고 되읽는다. 파일에 쓸 때는 대사 패키지의 NpcLineFileStore를 넘긴다
+    /// 대화 기억과 들려준 이야기 순서를 글 한 덩이(JSON)로 남기고 되읽는다. 파일에 쓸 때는 대사 패키지의 NpcLineFileStore를 넘긴다
     /// (임시 파일에 다 쓴 뒤 바꿔 넣는다). 경로는 Application.persistentDataPath 아래로 준다.
     /// </summary>
     public sealed class NpcMemoryArchive
     {
         private const string DateFormat = "yyyy-MM-dd";
+
+        private static readonly IReadOnlyDictionary<int, IReadOnlyList<int>> NoStories = new Dictionary<int, IReadOnlyList<int>>();
 
         private readonly INpcLineStore _file;
 
@@ -22,15 +24,26 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
             _file = file ?? throw new ArgumentNullException(nameof(file));
         }
 
-        /// <summary>남겨 둔 기억을 읽는다.</summary>
+        /// <summary>남겨 둔 기억을 읽는다. 들려준 이야기 순서는 읽지 않는다.</summary>
         /// <param name="store">읽은 저장소. 남긴 것이 없거나 읽지 못했으면 빈 저장소.</param>
         /// <returns>
         /// 남긴 것이 없거나 제대로 읽었으면 true. 글이 깨져 읽지 못했으면 false —
-        /// 이때 빈 저장소를 그대로 <see cref="Save"/>하면 남아 있던 파일을 덮어쓴다.
+        /// 이때 빈 저장소를 그대로 <see cref="Save(NpcMemoryStore)"/>하면 남아 있던 파일을 덮어쓴다.
         /// </returns>
-        public bool TryLoad(out NpcMemoryStore store)
+        public bool TryLoad(out NpcMemoryStore store) => TryLoad(out store, out _);
+
+        /// <summary>남겨 둔 기억과 들려준 이야기 순서를 읽는다.</summary>
+        /// <param name="store">읽은 저장소. 남긴 것이 없거나 읽지 못했으면 빈 저장소.</param>
+        /// <param name="toldStories">
+        /// 정령(relicId)마다 들려준 이야기 번호(오래된 것부터). 들려준 것이 없는 정령은 들어 있지 않다.
+        /// version 1 파일이거나 읽지 못했으면 비어 있다.
+        /// </param>
+        /// <returns>남긴 것이 없거나 제대로 읽었으면 true. 글이 깨져 읽지 못했으면 false.</returns>
+        public bool TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> toldStories)
         {
             store = new NpcMemoryStore();
+            var stories = new Dictionary<int, IReadOnlyList<int>>();
+            toldStories = stories;
             string text = _file.Read();
             if (string.IsNullOrWhiteSpace(text)) return true;
 
@@ -47,7 +60,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
 
             foreach (NpcMemorySaveData.Spirit spirit in data.spirits)
             {
-                if (spirit == null || spirit.memories == null) continue;
+                if (spirit == null) continue;
+                if (spirit.toldStories != null && spirit.toldStories.Count > 0)
+                {
+                    // 같은 정령이 두 번 적혀 있으면 뒤의 것을 쓴다.
+                    stories[spirit.relicId] = new List<int>(spirit.toldStories).AsReadOnly();
+                }
+                if (spirit.memories == null) continue;
                 foreach (NpcMemorySaveData.Entry entry in spirit.memories)
                 {
                     // 날짜를 읽을 수 없는 기억은 며칠 전인지 셀 수 없어 버린다.
@@ -58,14 +77,21 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
             return true;
         }
 
-        /// <summary>저장소 전체를 남긴다. 기억을 붙이거나 꺼냈음 표시를 바꾼 뒤에 부른다.</summary>
+        /// <summary>저장소 전체를 남긴다. 들려준 이야기 순서는 남기지 않는다.</summary>
         /// <exception cref="ArgumentNullException">store가 null인 경우.</exception>
-        public void Save(NpcMemoryStore store)
+        public void Save(NpcMemoryStore store) => Save(store, NoStories);
+
+        /// <summary>저장소 전체와 들려준 이야기 순서를 남긴다. 기억을 붙이거나 꺼냈음 표시를 바꾼 뒤에 부른다.</summary>
+        /// <param name="toldStories">정령(relicId)마다 들려준 이야기 번호(오래된 것부터). 기억이 없는 정령의 것도 남긴다.</param>
+        /// <exception cref="ArgumentNullException">store나 toldStories가 null인 경우.</exception>
+        public void Save(NpcMemoryStore store, IReadOnlyDictionary<int, IReadOnlyList<int>> toldStories)
         {
             if (store == null) throw new ArgumentNullException(nameof(store));
+            if (toldStories == null) throw new ArgumentNullException(nameof(toldStories));
 
-            var relicIds = new List<int>(store.RelicIds);
-            relicIds.Sort();
+            var relicIds = new SortedSet<int>(store.RelicIds);
+            foreach (KeyValuePair<int, IReadOnlyList<int>> told in toldStories)
+                if (told.Value != null && told.Value.Count > 0) relicIds.Add(told.Key);
 
             var data = new NpcMemorySaveData();
             foreach (int relicId in relicIds)
@@ -81,6 +107,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
                         recalled = record.Recalled
                     });
                 }
+                if (toldStories.TryGetValue(relicId, out IReadOnlyList<int> indices) && indices != null)
+                    spirit.toldStories.AddRange(indices);
+                // 정리로 기억이 모두 빠지고 들려준 이야기도 없는 정령은 적지 않는다.
+                if (spirit.memories.Count == 0 && spirit.toldStories.Count == 0) continue;
                 data.spirits.Add(spirit);
             }
             _file.Write(JsonUtility.ToJson(data));

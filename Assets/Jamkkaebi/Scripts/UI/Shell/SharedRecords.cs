@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.Gameplay.Data;
@@ -26,6 +27,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         [Tooltip("서버 기본 주소. 비우면 환경 변수 JAMKKAEBI_SERVER_URL을 쓰고, 그것도 없으면 모의 모드다. 토큰은 Inspector에 넣지 않는다.")]
         [SerializeField] private string _serverBaseUrl = "";
+
+        /// <summary>도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.</summary>
+        public const string DialogueMemoryFileName = "npc_memory.json";
+
+        /// <summary>검증용. 대화 기억 파일을 이 경로로 바꾼다. 테스트가 실제 플레이 기록을 읽거나 덮어쓰지 않게 한다.</summary>
+        internal static string DialogueMemoryPathOverride { get; set; }
 
         /// <summary>셸에 있는 공유 기록. 탭 씬만 단독으로 열었으면 null이다.</summary>
         public static SharedRecords Current { get; private set; }
@@ -93,11 +100,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (Current == this) Current = null;
         }
 
+        /// <summary>앱이 뒤로 내려갈 때 아직 남기지 못한 대화 기억을 남긴다. 모바일에서는 이 뒤에 앱이 그대로 꺼질 수 있다.</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveDialogue();
+        }
+
+        private void OnApplicationQuit() => SaveDialogue();
+
+        private void SaveDialogue() => (Dialogue as NpcSpiritDialogueSource)?.Save();
+
         private ISpiritDialogueSource CreateDialogue()
         {
             try
             {
-                return SpiritDialogueSources.CreateNpc(GameClock);
+                return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath());
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)
             {
@@ -107,6 +124,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
         }
         
+        /// <summary>
+        /// 대화 기억 파일의 경로. 기기당 하나이고 계정을 가리지 않는다. 편집 모드(에디터 테스트)에서는 파일을 쓰지 않는다.
+        /// </summary>
+        private static string DialogueMemoryPath()
+        {
+            if (!string.IsNullOrEmpty(DialogueMemoryPathOverride)) return DialogueMemoryPathOverride;
+            return Application.isPlaying ? Path.Combine(Application.persistentDataPath, DialogueMemoryFileName) : null;
+        }
+
         [ContextMenu("Dev/도감 기록 출력")]
         private void LogCollection()
         {
