@@ -712,6 +712,26 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.BubbleVisible, Is.False, "닫힌 뒤에 말풍선이 뜨면 안 된다");
         }
 
+        // ---------- 미리 읽기 ----------
+
+        [Test]
+        public void OpeningTellsTheSourceToPrepareThatSpiritBeforeTheDetailArrives()
+        {
+            _backend.Hold = true;
+
+            Tap(FadedCell);
+
+            Assert.That(_dialogue.Prepares, Is.EqualTo(new[] { 8 }), "상세 조회를 기다리는 동안 그 도깨비의 말투를 미리 읽혀 둔다");
+            Assert.That(_dialogue.Requests, Is.Empty);
+
+            _backend.Release();
+            _view.AskStatusButton.onClick.Invoke();
+            Assert.That(_dialogue.Prepares, Has.Count.EqualTo(1), "화면을 열 때 한 번만 알린다");
+
+            _screen.Close();
+            Assert.That(_dialogue.Cancels, Does.Contain(8), "닫을 때의 취소가 미리 읽기도 멈춘다");
+        }
+
         // ---------- 관리 뒤 감사 ----------
 
         [Test]

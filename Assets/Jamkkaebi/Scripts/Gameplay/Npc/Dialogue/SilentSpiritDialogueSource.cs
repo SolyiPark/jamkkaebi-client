@@ -22,6 +22,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public bool OwesThanks(int relicId) => false;
 
+        public void Prepare(int relicId)
+        {
+        }
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {

@@ -24,7 +24,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     /// <item>응답이 이미 준비돼 있으면 프레임을 넘기지 않고 그 자리에서 돌려준다. 규칙 기반 기본 대사가 그렇다.</item>
     /// </list>
     /// </remarks>
-    public sealed class NpcSpiritDialogueSource : ISpiritDialogueSource
+    public sealed class NpcSpiritDialogueSource : ISpiritDialogueSource, IDisposable
     {
         private readonly NpcDialogueService _service;
         private readonly Dictionary<int, Pending> _pending = new Dictionary<int, Pending>();
@@ -41,6 +41,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             _service.RememberCare(relicId, before, clarityAfter);
 
         public bool OwesThanks(int relicId) => _service.OwesThanks(relicId);
+
+        public void Prepare(int relicId) => _service.Prepare(relicId);
+
+        /// <summary>진행 중인 요청을 모두 버리고 모델을 내린다. 셸이 내려갈 때 부른다.</summary>
+        public void Dispose()
+        {
+            foreach (Pending pending in new List<Pending>(_pending.Values)) Settle(pending, null);
+            _service.Dispose();
+        }
 
         /// <summary>
         /// 아직 남기지 못한 대화 기억과 이야기 순서가 있으면 파일에 남긴다. 앱이 일시정지되거나 꺼질 때 셸이 부른다.

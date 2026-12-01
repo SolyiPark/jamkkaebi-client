@@ -155,6 +155,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             WaitingForLine = true;
             _view.ShowWaiting();
             _view.SetChoicesInteractable(false);
+            // 대사를 모델로 만드는 경우, 상세 조회를 기다리는 동안 그 도깨비의 말투를 미리 읽혀 둔다. 기다리지 않는다.
+            Dialogue.Prepare(RelicId);
             if (!FetchDetail()) RequestLine(FirstInput(null));
             return true;
         }

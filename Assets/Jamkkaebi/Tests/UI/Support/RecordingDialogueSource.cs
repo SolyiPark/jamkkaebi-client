@@ -81,6 +81,11 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public bool OwesThanks(int relicId) => Owing.Contains(relicId);
 
+        /// <summary>받은 미리 읽기 알림. 온 순서다.</summary>
+        public List<int> Prepares { get; } = new List<int>();
+
+        public void Prepare(int relicId) => Prepares.Add(relicId);
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {
