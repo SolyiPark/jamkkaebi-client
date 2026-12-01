@@ -1,4 +1,11 @@
 {
   "name": "Jamkkaebi.Gameplay",
-  "references": ["Unity.ugui", "Jamkkaebi.Npc"]
+  "references": ["Unity.ugui", "Jamkkaebi.Npc", "Jamkkaebi.Npc.Unity"],
+  "versionDefines": [
+    {
+      "name": "ai.undream.llm",
+      "expression": "[3.0.3,4.0.0)",
+      "define": "JAMKKAEBI_LLMUNITY"
+    }
+  ]
 }
