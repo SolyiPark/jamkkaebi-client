@@ -72,6 +72,16 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </summary>
         void Prepare(int relicId);
 
+        /// <summary>
+        /// 그 정령과 앞으로 이야기할 수 있음을 알린다. 가진 정령을 알게 됐을 때 셸이 부르고 기다리지 않는다.
+        /// 대사를 미리 만들어 두는 구현(기기 안의 모델)은 이때 그 정령의 인사·안부·감사 대사를 뒤에서 만들어 둔다.
+        /// <see cref="Prepare"/>는 화면을 여는 순간의 준비이고, 이것은 그보다 한참 앞의 준비다. 할 일이 없는 구현은 아무것도 하지 않는다.
+        /// </summary>
+        /// <param name="state">알고 있는 정령의 상태. 모르는 값은 null로 둔다.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        void Expect(int relicId, SpiritDialogueState state);
+
         /// <summary>대사를 요청한다. 돌려준 코루틴을 화면이 돌린다.</summary>
         /// <param name="relicId">도깨비가 깃든 유물의 relicId. 1부터 시작한다.</param>
         /// <param name="state">화면이 아는 정령의 상태. 모르면 <see cref="SpiritDialogueState.Unknown"/>.</param>

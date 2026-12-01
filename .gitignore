@@ -220,3 +220,7 @@ $RECYCLE.BIN/
 # 위 라이브러리만 들어 있는 동안에는 StreamingAssets 폴더 자체도 커밋할 것이 없다.
 # 이 폴더에 커밋할 파일(모델 등록 등)을 처음 넣을 때 아래 줄을 지우고 .meta를 함께 커밋한다.
 /Assets/StreamingAssets.meta
+
+# LLMUnity가 빌드하는 동안 쓰는 임시 폴더. 쓰지 않는 플랫폼의 라이브러리를 여기로 옮겼다가 빌드가 끝나면 되돌린다.
+# 빌드가 중간에 실패하면 남는데, 에디터를 다시 열면 LLMUnity가 되돌리고 지운다.
+/LLMUnityBuild/

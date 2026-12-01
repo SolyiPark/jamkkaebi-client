@@ -17,9 +17,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </param>
         /// <exception cref="ArgumentNullException">clock이 null인 경우.</exception>
         /// <exception cref="InvalidOperationException">패키지의 대사 자료를 읽지 못한 경우.</exception>
-        public static NpcSpiritDialogueSource CreateNpc(GameClock clock, string memoryFilePath = null)
+        /// <param name="device">기기 안의 대사 모델 설정. 생략하면 쓰지 않는다. 주어도 스위치와 기기 조건을 채웠을 때만 붙는다.</param>
+        public static NpcSpiritDialogueSource CreateNpc(GameClock clock, string memoryFilePath = null, NpcDeviceSetup device = null)
         {
-            return new NpcSpiritDialogueSource(NpcDialogueService.Create(clock, memoryFilePath));
+            return new NpcSpiritDialogueSource(NpcDialogueService.Create(clock, memoryFilePath, device));
         }
     }
 }

@@ -53,6 +53,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public void Prepare(int relicId) => _service.Prepare(relicId);
 
+        public void Expect(int relicId, SpiritDialogueState state) => _service.Expect(relicId, state);
+
         /// <summary>진행 중인 요청을 모두 버리고 모델을 내린다. 셸이 내려갈 때 부른다.</summary>
         public void Dispose()
         {
@@ -65,7 +67,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 띄운 반응은 그때마다 이미 남기므로, 보통은 앞서 쓰지 못한 것이 있을 때만 일을 한다.
         /// </summary>
         /// <returns>파일에 남겼으면 true.</returns>
-        public bool Save() => _service.Save();
+        public bool Save()
+        {
+            bool saved = _service.Save();
+            // 미리 만든 대사 파일이 붙어 있으면 함께 쓴다. 모바일에서는 일시정지 뒤에 앱이 그대로 꺼질 수 있다.
+            _service.SaveLines();
+            return saved;
+        }
 
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)

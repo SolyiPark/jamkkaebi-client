@@ -121,6 +121,11 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public void Prepare(int relicId) => Prepares.Add(relicId);
 
+        /// <summary>받은 "앞으로 이야기할 수 있음" 알림. 온 순서다.</summary>
+        public List<(int relicId, SpiritDialogueState state)> Expects { get; } = new List<(int, SpiritDialogueState)>();
+
+        public void Expect(int relicId, SpiritDialogueState state) => Expects.Add((relicId, state));
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {

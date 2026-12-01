@@ -1,0 +1,314 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Jamkkaebi.Npc;
+using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
+using NUnit.Framework;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.EditMode
+{
+    /// <summary>
+    /// 기기 안의 대사 모델(SLM)을 붙이는 길을 확인한다: 이 기기에서 쓸지의 판정, 모델 설정, 대사를 미리 만들어 두는 것과 그 파일.
+    /// 실제 모델과 LLMUnity는 돌리지 않는다. 모델 런타임과 파일은 테스트가 정하는 대역이다.
+    /// 기기에서 모델이 올라오는지, 미리 만든 대사가 얼마나 맞는지는 여기서 알 수 없다.
+    /// </summary>
+    public class NpcDeviceSlmTests
+    {
+        private const int PersonaRelic = 9;
+        private const int PlainRelic = 1;
+        private const int WaitMs = 20000;
+
+        private GameClock _clock;
+        private PersonaCatalog _personas;
+        private DefaultLineCatalog _lines;
+        private ActionCatalog _actions;
+        private ForbiddenCatalog _forbidden;
+        private FakeBackend _backend;
+        private TextStore _file;
+        private NpcDialogueService _service;
+        private GameObject _host;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _clock = new GameClock(() => new DateTime(2026, 12, 1, 3, 0, 0, DateTimeKind.Utc), () => TimeSpan.Zero);
+            _personas = NpcContentLoader.FromResources<PersonaCatalog>("Npc/personas");
+            _lines = NpcContentLoader.FromResources<DefaultLineCatalog>("Npc/default_lines");
+            _actions = NpcContentLoader.FromResources<ActionCatalog>("Npc/actions");
+            _forbidden = NpcContentLoader.FromResources<ForbiddenCatalog>("Npc/forbidden");
+            Assume.That(_personas.Find(PersonaRelic), Is.Not.Null);
+            Assume.That(_personas.Find(PlainRelic), Is.Null);
+            _backend = new FakeBackend();
+            _file = new TextStore();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _service?.Dispose();
+            if (_host) Object.DestroyImmediate(_host);
+        }
+
+        private static NpcDeviceSlmState ReadyState() => new NpcDeviceSlmState
+        {
+            Enabled = true,
+            RuntimeAvailable = true,
+            OnDevice = true,
+            MemoryMb = 7400,
+            ModelFileBytes = NpcDeviceSlm.ModelSizeBytes
+        };
+
+        private void Start(bool prefetches, INpcLineStore store)
+        {
+            NpcDialogueModel model = NpcDialogueModel.FromBackend(_backend, _personas, _actions, _forbidden,
+                TimeSpan.FromSeconds(30), "테스트 모델", prefetches);
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, store);
+            Assert.That(_service.ModelLoad.Wait(WaitMs), Is.True);
+        }
+
+        private static SpiritDialogueState ClearState() => new SpiritDialogueState(Clarity.Clear, null, 0);
+
+        private static bool WaitFor(Func<bool> condition, int milliseconds = WaitMs)
+        {
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(milliseconds);
+            while (!condition())
+            {
+                if (DateTime.UtcNow > deadline) return false;
+                Thread.Sleep(10);
+            }
+            return true;
+        }
+
+        // ---------- 이 기기에서 쓸지 ----------
+
+        [Test]
+        public void EveryConditionMustHoldAndTheFirstFailureIsReported()
+        {
+            Assert.That(NpcDeviceSlm.Decide(ReadyState()), Is.EqualTo(NpcDeviceSlmVerdict.Ready));
+
+            NpcDeviceSlmState state = ReadyState();
+            state.ModelFileBytes = null;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.ModelMissing), "모델 파일이 없으면 올리지 않는다");
+            state.ModelFileBytes = NpcDeviceSlm.ModelSizeBytes - 1;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.ModelMissing), "받다 만 파일은 없는 것과 같다");
+
+            state.MemoryMb = NpcDeviceSlm.MinMemoryMb - 1;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.LowMemory));
+            state.OnDevice = false;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.UnsupportedPlatform));
+            state.RuntimeAvailable = false;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.NoRuntime));
+            state.Enabled = false;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.SwitchedOff));
+
+            Assert.Throws<ArgumentNullException>(() => NpcDeviceSlm.Decide(null));
+        }
+
+        [Test]
+        public void SwitchOffWinsOverEverythingElse()
+        {
+            NpcDeviceSlmState state = ReadyState();
+            state.Enabled = false;
+
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.SwitchedOff));
+        }
+
+        [Test]
+        public void MemoryThresholdAcceptsEightGigabyteDevicesAndRejectsSixGigabyteOnes()
+        {
+            NpcDeviceSlmState state = ReadyState();
+
+            // 8GB 기기는 7.2~7.7GB쯤으로, 6GB 기기는 5.5GB쯤으로 알린다.
+            state.MemoryMb = 7300;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.Ready));
+            state.MemoryMb = 5600;
+            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.LowMemory));
+        }
+
+        [Test]
+        public void EditorIsNeverADeviceEvenWithTheSwitchOn()
+        {
+            NpcDeviceSlmState off = NpcDeviceSlm.Read(false);
+            NpcDeviceSlmState on = NpcDeviceSlm.Read(true);
+
+            Assert.That(NpcDeviceSlm.Decide(off), Is.EqualTo(NpcDeviceSlmVerdict.SwitchedOff));
+            Assert.That(on.RuntimeAvailable, Is.True, "LLMUnity 패키지가 설치돼 있다");
+            Assert.That(on.OnDevice, Is.False);
+            Assert.That(on.ModelFileBytes, Is.Null, "기기가 아니면 파일을 찾아보지 않는다");
+            Assert.That(NpcDeviceSlm.Decide(on), Is.EqualTo(NpcDeviceSlmVerdict.UnsupportedPlatform),
+                "에디터에서는 스위치를 켜도 기기 안의 모델을 올리지 않는다");
+        }
+
+        // ---------- 모델 설정 ----------
+
+        [Test]
+        public void ModelAddressIsPinnedToACommitOfTheTeamRepository()
+        {
+            Assert.That(NpcDeviceSlm.ModelUrl, Does.StartWith("https://huggingface.co/jamkkaebi-team/"));
+            Assert.That(NpcDeviceSlm.ModelUrl, Does.EndWith("/" + NpcDeviceSlm.ModelFileName));
+            Assert.That(NpcDeviceSlm.ModelUrl, Does.Match("/resolve/[0-9a-f]{40}/"), "브랜치 이름이 아니라 커밋에 고정한다");
+            Assert.That(NpcDeviceSlm.ModelUrl, Does.Not.Contain("/resolve/main/"));
+        }
+
+        [Test]
+        public void ModelListEntryCarriesTheFileNameAndAddressWithoutALocalFile()
+        {
+            Entry entry = JsonUtility.FromJson<Entry>(NpcDeviceSlm.ModelEntryJson());
+
+            Assert.That(entry.filename, Is.EqualTo(NpcDeviceSlm.ModelFileName));
+            Assert.That(entry.path, Is.EqualTo(NpcDeviceSlm.ModelFileName), "PC의 파일 경로를 담지 않는다");
+            Assert.That(entry.url, Is.EqualTo(NpcDeviceSlm.ModelUrl));
+            Assert.That(entry.includeInBuild, Is.True, "빌드의 모델 목록에 들어가야 기기에서 찾는다");
+            Assert.That(entry.lora, Is.False);
+        }
+
+        [Test]
+        public void DeviceModelIsBuiltWithoutLoadingAnything()
+        {
+            _host = new GameObject("Device SLM Test Host");
+
+            using (NpcDialogueModel model = NpcDialogueModel.Device(_host, _personas, _actions, _forbidden))
+            {
+                Assert.That(model.Prefetches, Is.True);
+                Assert.That(model.Timeout, Is.EqualTo(NpcDeviceSlm.Timeout));
+                Assert.That(model.Description, Does.Contain(NpcDeviceSlm.ModelFileName));
+                Assert.That(model.Generator.IsReady, Is.False, "만드는 것만으로는 모델을 올리지 않는다");
+                Assert.That(_host.transform.childCount, Is.EqualTo(0), "LLMUnity 오브젝트도 아직 만들지 않는다");
+            }
+            Assert.Throws<ArgumentNullException>(() => NpcDialogueModel.Device(null, _personas, _actions, _forbidden));
+        }
+
+        // ---------- 미리 만들기와 대사 파일 ----------
+
+        [Test]
+        public void ExpectedSpiritGetsLinesMadeAheadInTheBackground()
+        {
+            Start(prefetches: true, store: _file);
+
+            _service.Expect(PersonaRelic, ClearState());
+
+            Assert.That(WaitFor(() => _backend.Calls > 0), Is.True, "화면을 열기 전에 뒤에서 대사를 만들기 시작한다");
+        }
+
+        [Test]
+        public void SpiritWithoutPersonaIsNotMadeAhead()
+        {
+            Start(prefetches: true, store: _file);
+
+            _service.Expect(PlainRelic, ClearState());
+
+            Assert.That(WaitFor(() => _backend.Calls > 0, 1500), Is.False, "페르소나가 없는 정령은 모델을 쓰지 않는다");
+        }
+
+        [Test]
+        public void ModelThatDoesNotPrefetchIgnoresTheHint()
+        {
+            Start(prefetches: false, store: _file);
+
+            _service.Expect(PersonaRelic, ClearState());
+
+            Assert.That(WaitFor(() => _backend.Calls > 0, 1500), Is.False, "LM Studio 같은 그 자리 생성 모델은 미리 만들지 않는다");
+            Assert.That(_file.Reads, Is.EqualTo(0), "대사 파일도 읽지 않는다");
+            Assert.That(_service.SaveLines(), Is.False);
+            Assert.That(_file.Text, Is.Null);
+        }
+
+        [Test]
+        public void LinesFileIsReadAtStartAndWrittenOnDemandAndOnDispose()
+        {
+            Start(prefetches: true, store: _file);
+            Assert.That(_file.Reads, Is.EqualTo(1), "만들 때 한 번 읽어 되살린다");
+
+            Assert.That(_service.SaveLines(), Is.True);
+            Assert.That(_file.Text, Does.StartWith(NpcLineStoreFormat.Header));
+
+            _file.Text = null;
+            _service.Dispose();
+            Assert.That(_file.Text, Does.StartWith(NpcLineStoreFormat.Header), "정리할 때 마지막으로 한 번 쓴다");
+            Assert.That(_service.SaveLines(), Is.False, "정리한 뒤에는 쓰지 않는다");
+        }
+
+        [Test]
+        public void WithoutALinesFileThePrefetchingModelStillRuns()
+        {
+            Start(prefetches: true, store: null);
+
+            Assert.That(_service.SaveLines(), Is.False);
+            _service.Expect(PersonaRelic, ClearState());
+            Assert.That(WaitFor(() => _backend.Calls > 0), Is.True);
+        }
+
+        [Test]
+        public void ServiceWithoutAModelIgnoresTheHintAndRejectsBadArguments()
+        {
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock);
+
+            _service.Expect(PersonaRelic, ClearState());
+            Assert.That(_service.SaveLines(), Is.False);
+            Assert.Throws<ArgumentOutOfRangeException>(() => _service.Expect(0, ClearState()));
+            Assert.Throws<ArgumentNullException>(() => _service.Expect(PersonaRelic, null));
+
+            var silent = new SilentSpiritDialogueSource();
+            silent.Expect(PersonaRelic, ClearState());
+            Assert.Throws<ArgumentNullException>(() => silent.Expect(PersonaRelic, null));
+        }
+
+        /// <summary>LLMUnity의 모델 목록 항목 가운데 이 테스트가 보는 필드.</summary>
+        [Serializable]
+        private sealed class Entry
+        {
+            public string filename;
+            public string path;
+            public string url;
+            public bool includeInBuild;
+            public bool lora;
+        }
+
+        /// <summary>파일 대신 글을 들고 있는 대역.</summary>
+        private sealed class TextStore : INpcLineStore
+        {
+            private int _reads;
+
+            public string Text { get; set; }
+            public int Reads => Volatile.Read(ref _reads);
+
+            public string Read()
+            {
+                Interlocked.Increment(ref _reads);
+                return Text;
+            }
+
+            public void Write(string text) => Text = text;
+        }
+
+        /// <summary>늘 같은 답을 바로 돌려주는 모델 런타임 대역.</summary>
+        private sealed class FakeBackend : INpcModelBackend
+        {
+            private int _calls;
+            private volatile bool _loaded;
+
+            public int Calls => Volatile.Read(ref _calls);
+            public bool IsLoaded => _loaded;
+
+            public Task LoadAsync(CancellationToken ct)
+            {
+                _loaded = true;
+                return Task.CompletedTask;
+            }
+
+            public void Unload() => _loaded = false;
+
+            public Task<string> CompleteAsync(NpcPrompt prompt, CancellationToken ct)
+            {
+                Interlocked.Increment(ref _calls);
+                return Task.FromResult("{\"action\":\"greet\",\"target\":\"player\",\"line\":\"히힛, 왔구나!\"}");
+            }
+
+            public Task PrepareAsync(string system, CancellationToken ct) => Task.CompletedTask;
+        }
+    }
+}
