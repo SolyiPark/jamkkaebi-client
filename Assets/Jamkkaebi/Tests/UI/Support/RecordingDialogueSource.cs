@@ -98,6 +98,24 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public bool OwesAwakening(int relicId) => Awakened.Contains(relicId);
 
+        /// <summary>
+        /// 이름 짓기 반응을 보이지 못한 정령. 테스트가 직접 넣거나 <see cref="RememberNaming"/>으로 들어온다.
+        /// 화면이 그 대사를 띄웠다고 답하면 뺀다.
+        /// </summary>
+        public HashSet<int> Named { get; } = new HashSet<int>();
+
+        /// <summary>받은 이름 저장 알림. 온 순서다.</summary>
+        public List<(int relicId, string previousName, string name, string defaultName, bool reset)> Namings { get; } =
+            new List<(int, string, string, string, bool)>();
+
+        public void RememberNaming(int relicId, string previousName, string name, string defaultName, bool reset)
+        {
+            Namings.Add((relicId, previousName, name, defaultName, reset));
+            Named.Add(relicId);
+        }
+
+        public bool OwesNaming(int relicId) => Named.Contains(relicId);
+
         /// <summary>받은 미리 읽기 알림. 온 순서다.</summary>
         public List<int> Prepares { get; } = new List<int>();
 
@@ -128,6 +146,7 @@ namespace Jamkkaebi.Tests.UI.Support
             // 실제 구현처럼, 감사 대사를 화면이 띄웠을 때만 전한 것으로 친다.
             if (shown && input == SpiritDialogueInput.Care) Owing.Remove(relicId);
             if (shown && input == SpiritDialogueInput.Awaken) Awakened.Remove(relicId);
+            if (shown && input == SpiritDialogueInput.Name) Named.Remove(relicId);
         }
 
         /// <summary>null이 아니면 취소가 이 예외로 실패한다. 취소가 실패해도 화면이 잠금을 되돌리는지 볼 때 쓴다.</summary>

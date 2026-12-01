@@ -270,7 +270,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     _detail = detail;
                     Render();
                     DokkaebiDetailLog.Write($"상세 조회 반영 relicId={relicId} 선명도={_view.ClarityLabel.text}");
-                    RequestLine(FirstInput(detail, Dialogue.OwesThanks(relicId), Dialogue.OwesAwakening(relicId)));
+                    RequestLine(FirstInput(detail, Dialogue.OwesThanks(relicId), Dialogue.OwesAwakening(relicId),
+                        Dialogue.OwesNaming(relicId)));
                 },
                 error =>
                 {
@@ -284,7 +285,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 화면을 열 때 도깨비가 먼저 건네는 대사의 입력. 위에서부터 처음 맞는 것을 고른다:
-        /// 전하지 못한 처음 깨어남의 감사가 있으면 처음 깨어남, 전하지 못한 관리 감사가 있으면 감사,
+        /// 전하지 못한 처음 깨어남의 감사가 있으면 처음 깨어남, 보이지 못한 이름 짓기 반응이 있으면 이름 짓기 반응,
+        /// 전하지 못한 관리 감사가 있으면 감사,
         /// 재봉인이면 닦아 달라는 부탁(안부), 그 밖에는 탭 인사.
         /// </summary>
         /// <param name="detail">
@@ -296,10 +298,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 그 정령이 아직 전하지 못한 처음 깨어남의 감사가 있는지. 정해진 대사라 정령의 상태가 필요 없어 상세를 몰라도 전한다.
         /// 관리 감사와 함께 남아 있으면 이것을 먼저 전하고, 관리 감사는 다음에 화면을 열 때 전한다.
         /// </param>
-        internal static SpiritDialogueInput FirstInput(RelicDetail detail, bool owesThanks = false, bool owesAwakening = false)
+        /// <param name="owesNaming">
+        /// 그 정령이 아직 보이지 못한 이름 짓기 반응이 있는지. 관리 감사처럼 관리 횟수로 주인을 부르는 말이 정해져,
+        /// 상세를 모를 때는 보이지 않고 다음에 화면을 열 때로 미룬다. 관리 감사와 함께 남아 있으면 이것을 먼저 보인다.
+        /// </param>
+        internal static SpiritDialogueInput FirstInput(RelicDetail detail, bool owesThanks = false, bool owesAwakening = false,
+            bool owesNaming = false)
         {
             if (owesAwakening) return SpiritDialogueInput.Awaken;
             if (detail == null || detail.Status != RelicStatus.Completed) return SpiritDialogueInput.Tap;
+            if (owesNaming) return SpiritDialogueInput.Name;
             if (owesThanks) return SpiritDialogueInput.Care;
             return detail.Clarity == Clarity.Resealed ? SpiritDialogueInput.AskStatus : SpiritDialogueInput.Tap;
         }

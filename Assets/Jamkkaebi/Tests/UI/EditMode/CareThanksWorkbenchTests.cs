@@ -76,6 +76,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void MockDetailCarriesTheDefaultSpiritNameForTheNamingReaction()
+        {
+            Assert.That(Detail(ClearRelic).DefaultSpiritName, Is.EqualTo("향산이"), "모의 백엔드도 서버처럼 기본 이름을 알려 준다");
+
+            string saved = null;
+            Drain(_backend.RenameSpirit(ClearRelic, "솔바람", name => saved = name, error => Assert.Fail(error)));
+
+            Assert.That(saved, Is.EqualTo("솔바람"));
+            Assert.That(Detail(ClearRelic).SpiritName, Is.EqualTo("솔바람"));
+            Assert.That(Detail(ClearRelic).DefaultSpiritName, Is.EqualTo("향산이"), "이름을 지어도 기본 이름은 그대로다");
+        }
+
+        [Test]
         public void MidwayCarePlayThatStillNeedsMorePlaysAlsoEarnsThanks()
         {
             SettlementResult partial = Care(ResealedRelic, MinigameDifficulty.Normal, PlayResult.Success);

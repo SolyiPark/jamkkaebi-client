@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
@@ -42,7 +43,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
         private bool _initialized;
         private CollectionRecorder _recorder; // 셸이 없으면 null. 최초 정화를 마치면 도감에 등록한다.
-        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를 남긴다.
+        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를, 이름을 저장하면 이름 짓기 반응을 남긴다.
 
         private Func<DateTime> _clock;
         private int _relicId;                  // 상세·정화 중인 유물
@@ -51,6 +52,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private SpiritDialogueState _careBefore = SpiritDialogueState.Unknown; // 시작한 판의 관리 전 상태
         private MinigameDifficulty _difficulty = MinigameDifficulty.Normal; // 관리 플레이에서 고른 난이도
         private string _pendingDetailStatus;   // 다음에 상세를 그린 뒤 보일 문장(이름 저장 등)
+        // 이름 저장 응답을 기다리는 유물. 이 요청은 셸에서 돌아 화면을 숨겨도 끝까지 가므로 Busy와 따로 둔다.
+        // 같은 정령에 저장을 겹쳐 보내면 응답이 뒤바뀌어 올 때 이름 짓기 반응이 예전 이름으로 남는다.
+        private readonly HashSet<int> _renaming = new HashSet<int>();
         private PurificationSession _session;  // 시작한 판
         private MinigameLauncher _launcher;
         private PlayReport _reported;          // 보낸 보고. 보고가 실패하면 이것을 그대로 다시 보낸다(서버는 같은 내용이어야 정산을 돌려줌)
@@ -126,6 +130,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _lifetime++;
             Busy = false;
             _pendingStatus = null;
+            // 셸이 없으면 이름 저장도 이 화면의 코루틴이라 함께 멈췄다. 응답이 오지 않으니 잠금을 푼다.
+            if (!SharedRecords.Current) _renaming.Clear();
         }
 
         private void OnDestroy()
@@ -432,17 +438,34 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (Busy) return;
             // 서버에 보내기 전에 같은 규칙으로 먼저 걸러 바로 알려 준다(금칙어는 서버만 검사).
-            if (!SpiritNameRule.TryNormalize(name, out _, out string error))
+            if (!SpiritNameRule.TryNormalize(name, out string normalized, out string error))
             {
                 _detail.ShowStatus(error);
                 return;
             }
 
-            Busy = true;
             int relicId = _relicId;
+            // 앞선 저장의 응답이 아직 오지 않았다(저장 중에 탭을 떠났다 돌아온 경우). 겹쳐 보내지 않는다.
+            if (_renaming.Contains(relicId))
+            {
+                _detail.ShowStatus("앞서 보낸 이름을 저장하는 중이에요. 잠시 뒤에 다시 해 주세요.");
+                return;
+            }
+
+            Busy = true;
+            _renaming.Add(relicId);
             int sequence = _viewSequence;
+            // 이름 짓기 반응에 넘길 값. 저장을 누를 때 화면이 보여 주던 이름이 바꾸기 전의 이름이다.
+            string previousName = _spirit != null && _spirit.RelicId == relicId ? _spirit.SpiritName : null;
+            string defaultName = _spiritDetail != null && _spiritDetail.RelicId == relicId ? _spiritDetail.DefaultSpiritName : null;
+            bool reset = normalized == null;
             _detail.ShowStatus("저장하는 중…");
-            Request<string>((done, fail) => _backend.RenameSpirit(relicId, name, done, fail),
+            // 이름 저장은 정화와 달리 탭을 잠그지 않는다. 응답을 기다리는 사이 다른 탭으로 가면 이 화면의 코루틴은 멈추지만
+            // 서버는 이름을 저장한다. 그래서 요청을 셸에서 돌리고, 이름 짓기 반응은 화면이 숨겨졌어도 남긴다.
+            ISpiritDialogueSource dialogue = _dialogue;
+            RequestOnShell<string>((done, fail) => _backend.RenameSpirit(relicId, name, done, fail),
+                saved => dialogue?.RememberNaming(relicId, previousName, saved, defaultName, reset),
+                () => _renaming.Remove(relicId),
                 saved =>
                 {
                     Busy = false;
@@ -499,6 +522,33 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             StartCoroutine(call(
                 value => { if (lifetime == _lifetime) completed(value); },
                 error => { if (lifetime == _lifetime) failed(error); }));
+        }
+
+        /// <summary>
+        /// 백엔드 코루틴을 꺼지지 않는 셸에서 돌린다. 이 화면이 숨겨져도 요청은 끝까지 가고, 성공하면 recorded를 늘 부른다.
+        /// 화면을 바꾸는 completed·failed는 <see cref="Request{T}"/>처럼 시작한 뒤 화면이 숨겨졌으면 부르지 않는다.
+        /// 셸이 없으면(작업대 씬만 단독 실행) 이 컴포넌트에서 돌리고, 그때는 숨기면 요청도 멈춘다.
+        /// </summary>
+        /// <param name="recorded">성공하면 화면 상태와 상관없이 부른다. 화면을 건드리지 않는 기록만 한다.</param>
+        /// <param name="settled">성공이든 실패든 응답이 오면 화면 상태와 상관없이 부른다. recorded보다 뒤, completed·failed보다 앞이다.</param>
+        private void RequestOnShell<T>(Func<Action<T>, Action<string>, IEnumerator> call, Action<T> recorded, Action settled,
+            Action<T> completed, Action<string> failed)
+        {
+            int lifetime = _lifetime;
+            MonoBehaviour host = SharedRecords.Current ? SharedRecords.Current : (MonoBehaviour)this;
+            host.StartCoroutine(call(
+                value =>
+                {
+                    recorded(value);
+                    settled();
+                    // 이 화면이 그사이 파괴됐어도 수명 번호는 OnDisable에서 올라가 있어 화면을 건드리지 않는다.
+                    if (lifetime == _lifetime) completed(value);
+                },
+                error =>
+                {
+                    settled();
+                    if (lifetime == _lifetime) failed(error);
+                }));
         }
 
         private RectTransform CreateCanvas()

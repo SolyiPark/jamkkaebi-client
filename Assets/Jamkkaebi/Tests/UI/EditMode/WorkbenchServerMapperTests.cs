@@ -169,6 +169,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 'nextPlay':{'entryRoute':'CARE','phase':'RECALL','remainingPhases':['RECALL'],'difficulties':['NORMAL','HARD']}}"));
 
             Assert.AreEqual("솔이", detail.SpiritName);
+            Assert.IsNull(detail.DefaultSpiritName, "기본 이름이 없는 응답도 받아들인다");
             Assert.AreEqual(Clarity.Faded, detail.Clarity);
             Assert.AreEqual(5, detail.CareCount);
             Assert.AreEqual(new DateTime(2026, 11, 20, 12, 30, 0, DateTimeKind.Utc), detail.LastPurifiedAt);
@@ -177,6 +178,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(Clarity.Faded, detail.NextPlay.Clarity);
             CollectionAssert.AreEqual(new[] { MinigameDifficulty.Normal, MinigameDifficulty.Hard },
                 detail.NextPlay.AllowedDifficulties);
+        }
+
+        [Test]
+        public void Detail_ReadsTheDefaultSpiritNameOfACompletedRelicOnly()
+        {
+            RelicDetail spirit = WorkbenchServerMapper.Detail(Data(@"{
+                'relic':{'relicId':9,'spiritName':'돌이','spiritDefaultName':' 묘작이 '},
+                'status':'COMPLETED','careCount':0,'clarity':'RESEALED','lastPurifiedAt':'2026-11-01T10:00:00',
+                'nextPlay':{'entryRoute':'CARE','phase':'UNSEAL','remainingPhases':['UNSEAL','RECALL'],'difficulties':['NORMAL','HARD']}}"));
+            RelicDetail blank = WorkbenchServerMapper.Detail(Data(@"{
+                'relic':{'relicId':9,'spiritName':'돌이','spiritDefaultName':'  '},
+                'status':'COMPLETED','careCount':0,'clarity':'RESEALED','lastPurifiedAt':'2026-11-01T10:00:00',
+                'nextPlay':{'entryRoute':'CARE','phase':'UNSEAL','remainingPhases':['UNSEAL','RECALL'],'difficulties':['NORMAL','HARD']}}"));
+
+            Assert.AreEqual("묘작이", spirit.DefaultSpiritName);
+            Assert.IsNull(blank.DefaultSpiritName);
+            Assert.IsNull(new RelicDetail(1, RelicStatus.InProgress, null, null, null, null, 0, spirit.NextPlay, "묘작이").DefaultSpiritName,
+                "최초 정화 중인 유물의 기본 이름은 공개 전이라 버린다");
         }
 
         [Test]

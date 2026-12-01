@@ -48,6 +48,24 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         bool OwesAwakening(int relicId);
 
         /// <summary>
+        /// 정령의 이름을 저장했음을 알린다. 작업대가 이름 저장의 성공 응답을 받았을 때 부른다.
+        /// 그 정령은 상세 화면을 다음에 열 때 인사 대신 이름을 반긴다. 보이기 전에 다시 바꾸면 한 번의 반응으로 묶고,
+        /// 그 결과 처음 이름과 같아졌으면 보일 것이 없어 남기지 않는다.
+        /// </summary>
+        /// <param name="previousName">바꾸기 전에 보이던 이름. 모르면 null.</param>
+        /// <param name="name">저장된 이름. 기본 이름으로 되돌렸으면 기본 이름.</param>
+        /// <param name="defaultName">기본 이름. 모르면 null.</param>
+        /// <param name="reset">이름을 비워 보내 기본 이름으로 되돌렸는지.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        void RememberNaming(int relicId, string previousName, string name, string defaultName, bool reset);
+
+        /// <summary>
+        /// 그 정령이 아직 보이지 못한 이름 짓기 반응이 있는지. 있으면 화면이 첫 대사로
+        /// 이름 짓기 반응(<see cref="SpiritDialogueInput.Name"/>)을 청한다. 처음 깨어남의 감사보다는 뒤, 관리 감사보다는 앞이다.
+        /// </summary>
+        bool OwesNaming(int relicId);
+
+        /// <summary>
         /// 그 정령과 곧 이야기할 것임을 알린다. 화면을 열 때 부르고 기다리지 않는다. 대사를 모델로 만드는 구현은
         /// 이때 그 정령의 말투를 모델에 미리 읽혀, 이어지는 대사가 빨리 나오게 한다. 할 일이 없는 구현은 아무것도 하지 않는다.
         /// 실패해도 알리지 않는다. <see cref="Cancel"/>이 함께 멈춘다.

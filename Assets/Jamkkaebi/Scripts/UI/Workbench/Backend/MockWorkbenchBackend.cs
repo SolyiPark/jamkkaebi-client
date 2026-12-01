@@ -145,7 +145,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             try
             {
                 detail = new RelicDetail(relic.RelicId, relic.Status, spiritName, clarity, relic.LastPurifiedAt,
-                    changesAt, relic.CareCount, _planner.PlanFor(relic, now));
+                    changesAt, relic.CareCount, _planner.PlanFor(relic, now),
+                    relic.IsCompleted && _catalog.TryFind(relic.RelicId, out WorkbenchRelicInfo info) ? info.DefaultSpiritName : null);
             }
             catch (Exception e)
             {

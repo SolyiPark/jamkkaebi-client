@@ -871,6 +871,62 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Is.EqualTo(SpiritDialogueInput.Awaken));
         }
 
+        // ---------- 이름 짓기 반응 ----------
+
+        [Test]
+        public void NamedSpiritReactsOnceInsteadOfGreeting()
+        {
+            _dialogue.Named.Add(2);
+
+            Tap(ClearCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Name) }));
+            Assert.That(_dialogue.States[0].CareCount, Is.EqualTo(_backend.DetailOf(2).CareCount), "관리 횟수를 함께 넘긴다");
+            Assert.That(_dialogue.OwesNaming(2), Is.False, "띄웠으니 보인 것이다");
+
+            _screen.Close();
+            Tap(ClearCell);
+            Assert.That(_dialogue.Requests[1], Is.EqualTo((2, SpiritDialogueInput.Tap)), "다음에 열 때는 평소 인사다");
+        }
+
+        [Test]
+        public void WaitingReactionsAreGivenOnePerVisitInOrder()
+        {
+            _dialogue.Awakened.Add(9);
+            _dialogue.Named.Add(9);
+            _dialogue.Owing.Add(9);
+
+            Tap(ResealedCell);
+            _screen.Close();
+            Tap(ResealedCell);
+            _screen.Close();
+            Tap(ResealedCell);
+            _screen.Close();
+            Tap(ResealedCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[]
+            {
+                (9, SpiritDialogueInput.Awaken), (9, SpiritDialogueInput.Name), (9, SpiritDialogueInput.Care),
+                (9, SpiritDialogueInput.AskStatus)
+            }), "처음 깨어남, 이름 짓기 반응, 관리 감사 순으로 열 때마다 하나씩 전한다");
+            var resealed = _backend.DetailOf(9);
+            Assert.That(DokkaebiDetailScreen.FirstInput(resealed, owesThanks: true, owesAwakening: false, owesNaming: true),
+                Is.EqualTo(SpiritDialogueInput.Name));
+        }
+
+        [Test]
+        public void NamingReactionWaitsForAnotherVisitWhenTheDetailFailed()
+        {
+            _dialogue.Named.Add(2);
+            _backend.Failure = "서버에 닿지 못했어요.";
+
+            Tap(ClearCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Tap) }), "상세를 모르면 탭 인사를 한다");
+            Assert.That(_dialogue.OwesNaming(2), Is.True, "반응은 남겨 두었다가 다음에 보인다");
+            Assert.That(DokkaebiDetailScreen.FirstInput(null, owesNaming: true), Is.EqualTo(SpiritDialogueInput.Tap));
+        }
+
         // ---------- 들려줄 이야기가 없는 정령 ----------
 
         [Test]
