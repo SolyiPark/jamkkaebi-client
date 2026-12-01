@@ -28,6 +28,14 @@ public static class LoadingSetup
         var font = AssetDatabase.LoadAssetAtPath<Font>(FontPath);
         if (!font) throw new InvalidOperationException("글꼴이 없습니다: " + FontPath);
 
+        // 새 씬을 만들면 열려 있던 씬이 닫힌다. 메뉴로 돌렸을 때 저장하지 않은 작업이 말없이 사라지지 않게 먼저 묻는다.
+        // 취소하면 아무것도 하지 않는다. 배치 모드에는 물을 사람이 없고 열어 둔 작업도 없다.
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+        {
+            Debug.Log("[LoadingSetup] 열려 있는 씬의 저장을 취소해 로딩 씬을 만들지 않았습니다.");
+            return;
+        }
+
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         // 오버레이 캔버스만으로는 화면을 지우지 않는다. 배경 그림이 덮지 못한 곳이 생겨도 깨진 그림이 남지 않게 카메라를 둔다.
