@@ -801,6 +801,76 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(DokkaebiDetailScreen.FirstInput(null, owesThanks: true), Is.EqualTo(SpiritDialogueInput.Tap));
         }
 
+        // ---------- 처음 깨어남의 감사 ----------
+
+        [Test]
+        public void AwakenedSpiritThanksOnceInsteadOfGreeting()
+        {
+            _dialogue.Awakened.Add(2);
+
+            Tap(ClearCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Awaken) }));
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("Awaken"));
+            Assert.That(_dialogue.OwesAwakening(2), Is.False, "띄웠으니 전한 것이다");
+
+            _screen.Close();
+            Tap(ClearCell);
+            Assert.That(_dialogue.Requests[1], Is.EqualTo((2, SpiritDialogueInput.Tap)), "다음에 열 때는 평소 인사다");
+        }
+
+        [Test]
+        public void AwakeningComesBeforeCareThanksWhichWaitForTheNextVisit()
+        {
+            _dialogue.Awakened.Add(9);
+            _dialogue.Owing.Add(9);
+
+            Tap(ResealedCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (9, SpiritDialogueInput.Awaken) }));
+            Assert.That(_dialogue.OwesThanks(9), Is.True, "관리 감사는 남아 있다");
+
+            _screen.Close();
+            Tap(ResealedCell);
+            Assert.That(_dialogue.Requests[1], Is.EqualTo((9, SpiritDialogueInput.Care)), "다음에 열 때 관리 감사를 전한다");
+            Assert.That(DokkaebiDetailScreen.FirstInput(_backend.DetailOf(9), owesThanks: true, owesAwakening: true),
+                Is.EqualTo(SpiritDialogueInput.Awaken));
+        }
+
+        [Test]
+        public void AwakeningThatWasNotShownIsOfferedAgainNextTime()
+        {
+            _dialogue.Awakened.Add(2);
+            _dialogue.Hold = true;
+            Tap(ClearCell);
+            _screen.Close();
+
+            _dialogue.Release();
+
+            Assert.That(_dialogue.Shown, Is.EqualTo(new[] { false }));
+            Assert.That(_dialogue.OwesAwakening(2), Is.True, "닫은 뒤에 온 대사는 전한 것이 아니다");
+
+            _dialogue.Hold = false;
+            Tap(ClearCell);
+            Assert.That(_dialogue.Requests[1], Is.EqualTo((2, SpiritDialogueInput.Awaken)));
+            Assert.That(_dialogue.OwesAwakening(2), Is.False);
+        }
+
+        [Test]
+        public void AwakeningIsGivenEvenWhenTheDetailFailed()
+        {
+            _dialogue.Awakened.Add(2);
+            _backend.Failure = "서버에 닿지 못했어요.";
+
+            Tap(ClearCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Awaken) }),
+                "정해진 대사라 정령의 상태를 몰라도 전한다");
+            Assert.That(_dialogue.OwesAwakening(2), Is.False);
+            Assert.That(DokkaebiDetailScreen.FirstInput(null, owesThanks: true, owesAwakening: true),
+                Is.EqualTo(SpiritDialogueInput.Awaken));
+        }
+
         // ---------- 들려줄 이야기가 없는 정령 ----------
 
         [Test]

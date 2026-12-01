@@ -157,7 +157,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.SetChoicesInteractable(false);
             // 대사를 모델로 만드는 경우, 상세 조회를 기다리는 동안 그 도깨비의 말투를 미리 읽혀 둔다. 기다리지 않는다.
             Dialogue.Prepare(RelicId);
-            if (!FetchDetail()) RequestLine(FirstInput(null));
+            if (!FetchDetail()) RequestLine(FirstInput(null, false, Dialogue.OwesAwakening(RelicId)));
             return true;
         }
 
@@ -270,29 +270,35 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     _detail = detail;
                     Render();
                     DokkaebiDetailLog.Write($"상세 조회 반영 relicId={relicId} 선명도={_view.ClarityLabel.text}");
-                    RequestLine(FirstInput(detail, Dialogue.OwesThanks(relicId)));
+                    RequestLine(FirstInput(detail, Dialogue.OwesThanks(relicId), Dialogue.OwesAwakening(relicId)));
                 },
                 error =>
                 {
                     if (session != _session) return;
                     // 모의 값으로 바꾸지 않고 다시 보내지도 않는다. 수치 요약은 모르는 값으로 남는다.
                     DokkaebiDetailLog.Write($"상세 조회 실패 relicId={relicId} {error}");
-                    RequestLine(FirstInput(null));
+                    RequestLine(FirstInput(null, false, Dialogue.OwesAwakening(relicId)));
                 }));
             return true;
         }
 
         /// <summary>
         /// 화면을 열 때 도깨비가 먼저 건네는 대사의 입력. 위에서부터 처음 맞는 것을 고른다:
-        /// 전하지 못한 관리 감사가 있으면 감사, 재봉인이면 닦아 달라는 부탁(안부), 그 밖에는 탭 인사.
+        /// 전하지 못한 처음 깨어남의 감사가 있으면 처음 깨어남, 전하지 못한 관리 감사가 있으면 감사,
+        /// 재봉인이면 닦아 달라는 부탁(안부), 그 밖에는 탭 인사.
         /// </summary>
         /// <param name="detail">
-        /// 유물 상세. 조회가 실패했거나 없으면 null이고 탭 인사를 고른다. 감사는 관리 횟수를 알아야 주인을 어떻게 부를지 정해지므로,
+        /// 유물 상세. 조회가 실패했거나 없으면 null이다. 관리 감사는 관리 횟수를 알아야 주인을 어떻게 부를지 정해지므로,
         /// 상세를 모를 때는 전하지 않고 다음에 화면을 열 때로 미룬다.
         /// </param>
         /// <param name="owesThanks">그 정령이 아직 전하지 못한 관리 감사가 있는지.</param>
-        internal static SpiritDialogueInput FirstInput(RelicDetail detail, bool owesThanks = false)
+        /// <param name="owesAwakening">
+        /// 그 정령이 아직 전하지 못한 처음 깨어남의 감사가 있는지. 정해진 대사라 정령의 상태가 필요 없어 상세를 몰라도 전한다.
+        /// 관리 감사와 함께 남아 있으면 이것을 먼저 전하고, 관리 감사는 다음에 화면을 열 때 전한다.
+        /// </param>
+        internal static SpiritDialogueInput FirstInput(RelicDetail detail, bool owesThanks = false, bool owesAwakening = false)
         {
+            if (owesAwakening) return SpiritDialogueInput.Awaken;
             if (detail == null || detail.Status != RelicStatus.Completed) return SpiritDialogueInput.Tap;
             if (owesThanks) return SpiritDialogueInput.Care;
             return detail.Clarity == Clarity.Resealed ? SpiritDialogueInput.AskStatus : SpiritDialogueInput.Tap;

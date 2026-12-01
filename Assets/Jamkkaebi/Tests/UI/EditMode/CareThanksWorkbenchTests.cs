@@ -67,7 +67,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(WorkbenchScreenController.EarnsThanks(EntryRoute.Care, careDone), Is.True);
             Assert.That(WorkbenchScreenController.EarnsThanks(EntryRoute.Care, careFailed), Is.False, "실패한 판은 감사를 남기지 않는다");
             Assert.That(WorkbenchScreenController.EarnsThanks(EntryRoute.First, firstCompleted), Is.False,
-                "최초 정화의 완료는 '처음 깨어남' 대사가 패키지에 들어오기 전까지 남기지 않는다");
+                "최초 정화의 완료는 관리 감사가 아니라 처음 깨어남의 감사를 남긴다");
+            Assert.That(WorkbenchScreenController.EarnsAwakening(firstCompleted), Is.True);
+            Assert.That(WorkbenchScreenController.EarnsAwakening(careDone), Is.False, "관리 플레이는 처음 깨어남이 아니다");
+            Assert.That(WorkbenchScreenController.EarnsAwakening(careFailed), Is.False);
+            Assert.Throws<ArgumentNullException>(() => WorkbenchScreenController.EarnsAwakening(null));
             Assert.Throws<ArgumentNullException>(() => WorkbenchScreenController.EarnsThanks(EntryRoute.Care, null));
         }
 

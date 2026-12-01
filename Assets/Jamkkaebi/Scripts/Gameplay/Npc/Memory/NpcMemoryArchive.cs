@@ -20,6 +20,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
 
         private static readonly IReadOnlyDictionary<int, IReadOnlyList<int>> NoStories = new Dictionary<int, IReadOnlyList<int>>();
         private static readonly IReadOnlyDictionary<int, NpcCareThanks> NoThanks = new Dictionary<int, NpcCareThanks>();
+        private static readonly IReadOnlyCollection<int> NoAwakenings = new List<int>();
 
         private readonly INpcLineStore _file;
 
@@ -56,9 +57,23 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
         /// </param>
         /// <returns>남긴 것이 없거나 제대로 읽었으면 true. 글이 깨져 읽지 못했으면 false.</returns>
         public bool TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> toldStories,
-            out IReadOnlyDictionary<int, NpcCareThanks> thanks)
+            out IReadOnlyDictionary<int, NpcCareThanks> thanks) =>
+            TryLoad(out store, out toldStories, out thanks, out _);
+
+        /// <summary>남겨 둔 기억, 들려준 이야기 순서, 아직 전하지 못한 관리 감사와 처음 깨어남의 감사를 읽는다.</summary>
+        /// <param name="store">읽은 저장소. 남긴 것이 없거나 읽지 못했으면 빈 저장소.</param>
+        /// <param name="toldStories">정령(relicId)마다 들려준 이야기 번호(오래된 것부터). 들려준 것이 없는 정령은 들어 있지 않다.</param>
+        /// <param name="thanks">정령(relicId)마다 아직 전하지 못한 관리 감사. 전할 것이 없는 정령은 들어 있지 않다.</param>
+        /// <param name="awakenings">
+        /// 처음 깨어남의 감사를 아직 전하지 못한 정령(relicId). version 1~3 파일이거나 읽지 못했으면 비어 있다.
+        /// </param>
+        /// <returns>남긴 것이 없거나 제대로 읽었으면 true. 글이 깨져 읽지 못했으면 false.</returns>
+        public bool TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> toldStories,
+            out IReadOnlyDictionary<int, NpcCareThanks> thanks, out IReadOnlyCollection<int> awakenings)
         {
             store = new NpcMemoryStore();
+            var awakened = new SortedSet<int>();
+            awakenings = awakened;
             var stories = new Dictionary<int, IReadOnlyList<int>>();
             toldStories = stories;
             var owed = new Dictionary<int, NpcCareThanks>();
@@ -86,6 +101,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
                     stories[spirit.relicId] = new List<int>(spirit.toldStories).AsReadOnly();
                 }
                 if (TryReadThanks(spirit.thanks, out NpcCareThanks read)) owed[spirit.relicId] = read;
+                if (spirit.awakenThanks) awakened.Add(spirit.relicId);
                 if (spirit.memories == null) continue;
                 foreach (NpcMemorySaveData.Entry entry in spirit.memories)
                 {
@@ -112,17 +128,29 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
         /// <param name="thanks">정령(relicId)마다 아직 전하지 못한 관리 감사. 기억이 없는 정령의 것도 남긴다.</param>
         /// <exception cref="ArgumentNullException">인자가 null인 경우.</exception>
         public void Save(NpcMemoryStore store, IReadOnlyDictionary<int, IReadOnlyList<int>> toldStories,
-            IReadOnlyDictionary<int, NpcCareThanks> thanks)
+            IReadOnlyDictionary<int, NpcCareThanks> thanks) =>
+            Save(store, toldStories, thanks, NoAwakenings);
+
+        /// <summary>저장소 전체, 들려준 이야기 순서, 아직 전하지 못한 관리 감사와 처음 깨어남의 감사를 남긴다.</summary>
+        /// <param name="toldStories">정령(relicId)마다 들려준 이야기 번호(오래된 것부터). 기억이 없는 정령의 것도 남긴다.</param>
+        /// <param name="thanks">정령(relicId)마다 아직 전하지 못한 관리 감사. 기억이 없는 정령의 것도 남긴다.</param>
+        /// <param name="awakenings">처음 깨어남의 감사를 아직 전하지 못한 정령(relicId). 기억이 없는 정령의 것도 남긴다.</param>
+        /// <exception cref="ArgumentNullException">인자가 null인 경우.</exception>
+        public void Save(NpcMemoryStore store, IReadOnlyDictionary<int, IReadOnlyList<int>> toldStories,
+            IReadOnlyDictionary<int, NpcCareThanks> thanks, IReadOnlyCollection<int> awakenings)
         {
             if (store == null) throw new ArgumentNullException(nameof(store));
             if (toldStories == null) throw new ArgumentNullException(nameof(toldStories));
             if (thanks == null) throw new ArgumentNullException(nameof(thanks));
+            if (awakenings == null) throw new ArgumentNullException(nameof(awakenings));
 
             var relicIds = new SortedSet<int>(store.RelicIds);
             foreach (KeyValuePair<int, IReadOnlyList<int>> told in toldStories)
                 if (told.Value != null && told.Value.Count > 0) relicIds.Add(told.Key);
             foreach (KeyValuePair<int, NpcCareThanks> owed in thanks)
                 if (owed.Value != null) relicIds.Add(owed.Key);
+            var awakened = new HashSet<int>(awakenings);
+            relicIds.UnionWith(awakened);
 
             var data = new NpcMemorySaveData();
             foreach (int relicId in relicIds)
@@ -142,8 +170,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
                     spirit.toldStories.AddRange(indices);
                 bool owes = thanks.TryGetValue(relicId, out NpcCareThanks toThank) && toThank != null;
                 if (owes) spirit.thanks = WriteThanks(toThank);
+                spirit.awakenThanks = awakened.Contains(relicId);
                 // 정리로 기억이 모두 빠지고 들려준 이야기도, 전할 감사도 없는 정령은 적지 않는다.
-                if (spirit.memories.Count == 0 && spirit.toldStories.Count == 0 && !owes) continue;
+                if (spirit.memories.Count == 0 && spirit.toldStories.Count == 0 && !owes && !spirit.awakenThanks) continue;
                 data.spirits.Add(spirit);
             }
             _file.Write(JsonUtility.ToJson(data));
@@ -167,7 +196,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
         private static bool TryReadThanks(NpcMemorySaveData.Thanks saved, out NpcCareThanks thanks)
         {
             thanks = null;
-            // 종류를 모르는 감사는 어떤 대사로 전할지 알 수 없어 버린다.
+            // 종류를 모르는 감사는 어떤 대사로 전할지 알 수 없어 버린다. 처음 깨어남의 감사는 여기가 아니라 awakenThanks에 있다.
             if (saved == null || !saved.pending || saved.kind != CareKind) return false;
 
             DateTime? lastPurifiedAt = null;

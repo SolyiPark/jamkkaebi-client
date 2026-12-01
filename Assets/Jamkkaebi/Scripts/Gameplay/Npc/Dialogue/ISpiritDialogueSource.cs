@@ -35,6 +35,19 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         bool OwesThanks(int relicId);
 
         /// <summary>
+        /// 최초 정화를 마쳐 정령이 처음 깨어났음을 알린다. 작업대가 그 정산 결과를 받았을 때 부른다.
+        /// 그 정령은 상세 화면을 처음 열 때 인사 대신 깨워 준 감사를 전한다. 한 번 전하면 다시 전하지 않는다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        void RememberAwakening(int relicId);
+
+        /// <summary>
+        /// 그 정령이 아직 전하지 못한 처음 깨어남의 감사가 있는지. 있으면 화면이 첫 대사로
+        /// 처음 깨어남(<see cref="SpiritDialogueInput.Awaken"/>)을 청한다. 관리 감사도 함께 남아 있으면 이것을 먼저 전한다.
+        /// </summary>
+        bool OwesAwakening(int relicId);
+
+        /// <summary>
         /// 그 정령과 곧 이야기할 것임을 알린다. 화면을 열 때 부르고 기다리지 않는다. 대사를 모델로 만드는 구현은
         /// 이때 그 정령의 말투를 모델에 미리 읽혀, 이어지는 대사가 빨리 나오게 한다. 할 일이 없는 구현은 아무것도 하지 않는다.
         /// 실패해도 알리지 않는다. <see cref="Cancel"/>이 함께 멈춘다.

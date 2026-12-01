@@ -46,6 +46,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private readonly Dictionary<int, List<int>> _toldStories = new Dictionary<int, List<int>>();
         // 정령마다 아직 전하지 못한 관리 감사. 감사 대사를 띄우면 지운다.
         private readonly Dictionary<int, NpcCareThanks> _careThanks = new Dictionary<int, NpcCareThanks>();
+        // 처음 깨어남의 감사를 아직 전하지 못한 정령. 그 대사를 띄우면 뺀다. 관리 감사와 함께 남을 수 있고, 그때는 이것을 먼저 전한다.
+        private readonly HashSet<int> _awakenThanks = new HashSet<int>();
         private bool _unsaved;
         private readonly NpcDialogueModel _model;
         private readonly Task _modelLoad;
@@ -120,7 +122,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             try
             {
                 if (_archive.TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> told,
-                        out IReadOnlyDictionary<int, NpcCareThanks> thanks))
+                        out IReadOnlyDictionary<int, NpcCareThanks> thanks, out IReadOnlyCollection<int> awakenings))
                 {
                     foreach (KeyValuePair<int, IReadOnlyList<int>> pair in told)
                     {
@@ -129,6 +131,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                         _toldStories[pair.Key] = _stories.History(pair.Key);
                     }
                     foreach (KeyValuePair<int, NpcCareThanks> pair in thanks) _careThanks[pair.Key] = pair.Value;
+                    _awakenThanks.UnionWith(awakenings);
                     return store;
                 }
                 Debug.LogWarning("도깨비 대화 기억 파일이 깨져 읽지 못했습니다. 빈 기억으로 시작합니다.");
@@ -158,7 +161,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             foreach (KeyValuePair<int, List<int>> pair in _toldStories) told[pair.Key] = pair.Value;
             try
             {
-                _archive.Save(Memory, told, _careThanks);
+                _archive.Save(Memory, told, _careThanks, _awakenThanks);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
@@ -245,7 +248,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 띄우지 못했으면 고른 이야기를 "안 들려줌"으로 되돌린다. 같은 요청에 두 번째부터는 아무 일도 하지 않는다.
         /// </summary>
         /// <param name="shown">화면이 실제로 띄운 응답. 버려졌거나 취소됐으면 null.</param>
-        /// <returns>대화 기억이 바뀌었으면 true. 감사를 전한 것만으로는 true가 아니다.</returns>
+        /// <returns>대화 기억이 바뀌었으면 true. 감사(관리, 처음 깨어남)를 전한 것만으로는 true가 아니다.</returns>
         /// <exception cref="ArgumentNullException">turn이 null인 경우.</exception>
         public bool Finish(NpcDialogueTurn turn, NpcResponse shown)
         {
@@ -253,8 +256,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (!turn.TryFinish()) return false;
             bool changed = NpcMemoryRecorder.Record(Memory, turn.RelicId, turn.Context, shown, turn.Today);
             // 감사 대사를 실제로 띄웠으면 전한 것이다. 버려졌으면 남겨 두어 다음에 화면을 열 때 다시 전한다.
-            bool thanked = turn.Input == SpiritDialogueInput.Care && shown != null && shown.ShouldShow &&
-                           _careThanks.Remove(turn.RelicId);
+            // 처음 깨어남의 감사도 같다. 둘은 따로 지운다: 깨어남을 전해도 함께 남아 있던 관리 감사는 다음에 열 때 전한다.
+            bool displayed = shown != null && shown.ShouldShow;
+            bool thanked = displayed && (turn.Input == SpiritDialogueInput.Care && _careThanks.Remove(turn.RelicId) ||
+                                         turn.Input == SpiritDialogueInput.Awaken && _awakenThanks.Remove(turn.RelicId));
             // 이야기를 띄웠으면 기억도 함께 남으므로, 기억이 바뀐 때가 곧 이야기 순서가 바뀐 때다. 버려진 요청은 남기지 않는다.
             if (changed || thanked)
             {
@@ -287,6 +292,22 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         /// <summary>그 정령이 아직 전하지 못한 관리 감사가 있는지.</summary>
         public bool OwesThanks(int relicId) => _careThanks.ContainsKey(relicId);
+
+        /// <summary>
+        /// 최초 정화를 마쳐 그 정령이 처음 깨어났음을 적어 둔다. 상세 화면을 처음 열 때 인사 대신 깨워 준 감사를 전한다.
+        /// 이미 적혀 있으면 그대로 둔다. 앱을 다시 켜도 남도록 바로 저장한다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        public void RememberAwakening(int relicId)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (!_awakenThanks.Add(relicId)) return;
+            _unsaved = true;
+            Save();
+        }
+
+        /// <summary>그 정령이 아직 전하지 못한 처음 깨어남의 감사가 있는지.</summary>
+        public bool OwesAwakening(int relicId) => _awakenThanks.Contains(relicId);
 
         /// <summary>띄운 이야기를 기록의 맨 뒤에 둔다. 다 들려준 뒤 다시 들려준 이야기는 앞의 자리에서 빼 뒤로 옮긴다.</summary>
         private void MarkStoryTold(int relicId, int index)
@@ -399,6 +420,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 case SpiritDialogueInput.AskStatus: return NpcInputs.AskStatus;
                 case SpiritDialogueInput.Care: return NpcInputs.Care;
                 case SpiritDialogueInput.ListenStory: return NpcInputs.ListenStory;
+                case SpiritDialogueInput.Awaken: return NpcInputs.Awaken;
                 default: throw new ArgumentException($"입력 {input}은(는) 정의되지 않았습니다.", nameof(input));
             }
         }

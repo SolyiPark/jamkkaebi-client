@@ -11,14 +11,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
     /// <item>version 1: 정령마다 대화 기억(memories)만 있다.</item>
     /// <item>version 2: 정령마다 들려준 이야기 번호(toldStories)를 더했다.</item>
     /// <item>version 3: 정령마다 아직 전하지 못한 관리 감사(thanks)를 더했다.</item>
+    /// <item>version 4: 정령마다 아직 전하지 못한 처음 깨어남의 감사(awakenThanks)를 더했다.</item>
     /// <item>없는 필드는 기본값으로 읽힌다. recalled가 없는 예전 파일은 false로, toldStories가 없는 version 1 파일은 빈 목록으로,
-    /// thanks가 없는 version 1·2 파일은 감사할 것이 없는 것으로 읽힌다.</item>
+    /// thanks가 없는 version 1·2 파일과 awakenThanks가 없는 version 1~3 파일은 감사할 것이 없는 것으로 읽힌다.</item>
     /// </list>
     /// </remarks>
     [Serializable]
     public sealed class NpcMemorySaveData
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         public int version = CurrentVersion;
         public List<Spirit> spirits = new List<Spirit>();
@@ -34,6 +35,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
 
             /// <summary>아직 전하지 못한 관리 감사. 없으면 pending이 false다(JsonUtility는 없는 객체를 구분하지 못해 표시로 가린다).</summary>
             public Thanks thanks = new Thanks();
+
+            /// <summary>
+            /// 아직 전하지 못한 처음 깨어남의 감사가 있는지. 관리 감사(thanks)와 함께 남을 수 있어 그 안의 kind가 아니라 따로 둔다
+            /// (최초 정화를 마치고 상세 화면을 열기 전에 관리까지 한 경우).
+            /// </summary>
+            public bool awakenThanks;
         }
 
         [Serializable]
