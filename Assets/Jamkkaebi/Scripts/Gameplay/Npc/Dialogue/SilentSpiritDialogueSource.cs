@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Jamkkaebi.Scripts.Gameplay.Data;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 {
@@ -12,6 +13,14 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private static readonly SpiritDialogueLine NoLine = new SpiritDialogueLine(null);
 
         public bool HasStories(int relicId) => false;
+
+        public void RememberCare(int relicId, SpiritDialogueState before, Clarity? clarityAfter)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (before == null) throw new ArgumentNullException(nameof(before));
+        }
+
+        public bool OwesThanks(int relicId) => false;
 
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)

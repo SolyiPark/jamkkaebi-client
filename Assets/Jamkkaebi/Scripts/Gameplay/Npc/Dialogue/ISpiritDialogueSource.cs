@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Jamkkaebi.Scripts.Gameplay.Data;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 {
@@ -19,6 +20,19 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     {
         /// <summary>그 정령에게 들려줄 이야기가 있는지. 없으면 화면이 이야기 듣기를 내놓지 않는다.</summary>
         bool HasStories(int relicId);
+
+        /// <summary>
+        /// 관리 플레이가 성공했음을 알린다. 작업대가 정산 결과를 받았을 때 부른다.
+        /// 그 정령은 상세 화면을 다음에 열 때 인사 대신 감사를 전한다. 전하기 전에 다시 관리하면 한 번의 감사로 묶는다.
+        /// </summary>
+        /// <param name="before">정화를 시작할 때 알고 있던 정령의 상태(관리 전). 모르면 <see cref="SpiritDialogueState.Unknown"/>.</param>
+        /// <param name="clarityAfter">정산 결과의 선명도(관리 뒤). 모르면 null.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">before가 null인 경우.</exception>
+        void RememberCare(int relicId, SpiritDialogueState before, Clarity? clarityAfter);
+
+        /// <summary>그 정령이 아직 전하지 못한 관리 감사가 있는지. 있으면 화면이 첫 대사로 감사(<see cref="SpiritDialogueInput.Care"/>)를 청한다.</summary>
+        bool OwesThanks(int relicId);
 
         /// <summary>대사를 요청한다. 돌려준 코루틴을 화면이 돌린다.</summary>
         /// <param name="relicId">도깨비가 깃든 유물의 relicId. 1부터 시작한다.</param>

@@ -104,7 +104,7 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
-        public void SavedFileIsVersionTwoWithToldStoriesPerSpirit()
+        public void SavedFileIsTheCurrentVersionWithToldStoriesPerSpirit()
         {
             NpcDialogueService service = Start();
             Listen(service, StoryRelic);
@@ -113,7 +113,7 @@ namespace Jamkkaebi.Tests.EditMode
 
             NpcMemorySaveData data = Saved();
 
-            Assert.That(data.version, Is.EqualTo(2));
+            Assert.That(data.version, Is.EqualTo(NpcMemorySaveData.CurrentVersion));
             Assert.That(data.spirits.Select(spirit => spirit.relicId), Is.EqualTo(new[] { StoryRelic, OtherRelic }));
             Assert.That(data.spirits[0].toldStories, Has.Count.EqualTo(2));
             Assert.That(data.spirits[0].toldStories, Is.Unique);
@@ -207,7 +207,7 @@ namespace Jamkkaebi.Tests.EditMode
             var told = new List<string>();
             for (int i = 0; i < 3; i++) told.Add(Listen(service, StoryRelic));
             Assert.That(told, Is.EquivalentTo(_lines.Find(StoryRelic).stories));
-            Assert.That(Saved().version, Is.EqualTo(2), "다시 남길 때는 지금 형식으로 쓴다");
+            Assert.That(Saved().version, Is.EqualTo(NpcMemorySaveData.CurrentVersion), "다시 남길 때는 지금 형식으로 쓴다");
             Assert.That(Saved().spirits[0].memories[0].summary, Is.EqualTo("옛 기억"), "예전 기억을 잃지 않는다");
         }
 

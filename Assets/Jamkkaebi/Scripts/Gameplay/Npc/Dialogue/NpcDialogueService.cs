@@ -41,6 +41,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         // 이야기 순서(_stories)의 기록에는 요청을 만들며 예약만 해 둔, 아직 띄우지 않은 이야기도 들어 있다.
         // 그것을 남기면 다른 정령의 저장에 딸려 들어가, 그 요청이 취소된 뒤 앱을 다시 켰을 때 듣지 않은 이야기를 건너뛴다.
         private readonly Dictionary<int, List<int>> _toldStories = new Dictionary<int, List<int>>();
+        // 정령마다 아직 전하지 못한 관리 감사. 감사 대사를 띄우면 지운다.
+        private readonly Dictionary<int, NpcCareThanks> _careThanks = new Dictionary<int, NpcCareThanks>();
         private bool _unsaved;
 
         /// <summary>대화 기억을 남겨 두는 날 수. 이보다 오래된 기억은 저장할 때 버린다. 패키지가 꺼내 쓰는 7일보다 넉넉하다.</summary>
@@ -97,7 +99,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (_archive == null) return new NpcMemoryStore();
             try
             {
-                if (_archive.TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> told))
+                if (_archive.TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> told,
+                        out IReadOnlyDictionary<int, NpcCareThanks> thanks))
                 {
                     foreach (KeyValuePair<int, IReadOnlyList<int>> pair in told)
                     {
@@ -105,6 +108,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                         // 되살리며 음수와 겹친 번호가 걸러진다. 걸러진 결과를 띄운 기록으로 삼는다(이때는 예약이 없다).
                         _toldStories[pair.Key] = _stories.History(pair.Key);
                     }
+                    foreach (KeyValuePair<int, NpcCareThanks> pair in thanks) _careThanks[pair.Key] = pair.Value;
                     return store;
                 }
                 Debug.LogWarning("도깨비 대화 기억 파일이 깨져 읽지 못했습니다. 빈 기억으로 시작합니다.");
@@ -134,7 +138,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             foreach (KeyValuePair<int, List<int>> pair in _toldStories) told[pair.Key] = pair.Value;
             try
             {
-                _archive.Save(Memory, told);
+                _archive.Save(Memory, told, _careThanks);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
@@ -170,7 +174,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public NpcDialogueTurn Begin(int relicId, SpiritDialogueInput input, SpiritDialogueState state)
         {
             NpcContextInput contextInput = InputFor(relicId, input, state);
-            return new NpcDialogueTurn(relicId, contextInput.Today, _builder.Build(contextInput));
+            return new NpcDialogueTurn(relicId, input, contextInput.Today, _builder.Build(contextInput));
         }
 
         /// <summary>패키지의 컨텍스트 구성기에 넘길 입력. 날짜·시각은 한국 시간으로 채운다.</summary>
@@ -183,6 +187,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
             DateTime now = _clock.Now;
             DateTime today = _clock.Today;
+            // 감사는 관리 전의 값과 관리 뒤의 값으로 말한다. 화면이 아는 지금 값은 관리 뒤의 것이라, 작업대가 남겨 둔 값을 쓴다.
+            // 남겨 둔 감사가 없는데 감사를 청하면 화면의 값으로 대신하고, 관리 뒤는 비워 둔다(생성기가 선명으로 본다).
+            NpcCareThanks thanks = null;
+            if (input == SpiritDialogueInput.Care) _careThanks.TryGetValue(relicId, out thanks);
+            Clarity? clarity = thanks != null ? thanks.ClarityBefore ?? state.Clarity : state.Clarity;
+            DateTime? lastPurifiedAt = thanks != null ? thanks.LastPurifiedAtBefore : state.LastPurifiedAt;
             return new NpcContextInput
             {
                 RelicId = relicId,
@@ -191,9 +201,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 // 비우면 마지막 관리가 "0일 전"으로 계산돼 엉뚱한 안부가 나온다. 시계가 늘 값을 준다.
                 Today = today,
                 Now = now,
-                Clarity = state.Clarity.HasValue ? ClarityName(state.Clarity.Value) : null,
+                Clarity = clarity.HasValue ? ClarityName(clarity.Value) : null,
                 // 패키지는 한국 달력 날짜끼리 뺀다. UTC 그대로 넘기면 한국 시간 0~9시의 정화가 하루 앞선 날로 세어진다.
-                LastPurifiedAt = state.LastPurifiedAt.HasValue ? GameClock.ToKorea(state.LastPurifiedAt.Value) : (DateTime?)null,
+                LastPurifiedAt = lastPurifiedAt.HasValue ? GameClock.ToKorea(lastPurifiedAt.Value) : (DateTime?)null,
+                ClarityAfterCare = thanks != null && thanks.ClarityAfter.HasValue ? ClarityName(thanks.ClarityAfter.Value) : null,
                 CareCount = state.CareCount,
                 Nickname = _clock.Nickname,
                 Memory = Memory.For(relicId, today)
@@ -214,22 +225,48 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 띄우지 못했으면 고른 이야기를 "안 들려줌"으로 되돌린다. 같은 요청에 두 번째부터는 아무 일도 하지 않는다.
         /// </summary>
         /// <param name="shown">화면이 실제로 띄운 응답. 버려졌거나 취소됐으면 null.</param>
-        /// <returns>대화 기억이 바뀌었으면 true.</returns>
+        /// <returns>대화 기억이 바뀌었으면 true. 감사를 전한 것만으로는 true가 아니다.</returns>
         /// <exception cref="ArgumentNullException">turn이 null인 경우.</exception>
         public bool Finish(NpcDialogueTurn turn, NpcResponse shown)
         {
             if (turn == null) throw new ArgumentNullException(nameof(turn));
             if (!turn.TryFinish()) return false;
             bool changed = NpcMemoryRecorder.Record(Memory, turn.RelicId, turn.Context, shown, turn.Today);
+            // 감사 대사를 실제로 띄웠으면 전한 것이다. 버려졌으면 남겨 두어 다음에 화면을 열 때 다시 전한다.
+            bool thanked = turn.Input == SpiritDialogueInput.Care && shown != null && shown.ShouldShow &&
+                           _careThanks.Remove(turn.RelicId);
             // 이야기를 띄웠으면 기억도 함께 남으므로, 기억이 바뀐 때가 곧 이야기 순서가 바뀐 때다. 버려진 요청은 남기지 않는다.
-            if (changed)
+            if (changed || thanked)
             {
-                if (turn.Context.StoryIndex >= 0) MarkStoryTold(turn.RelicId, turn.Context.StoryIndex);
+                if (changed && turn.Context.StoryIndex >= 0) MarkStoryTold(turn.RelicId, turn.Context.StoryIndex);
                 _unsaved = true;
                 Save();
             }
             return changed;
         }
+
+        /// <summary>
+        /// 관리 플레이가 성공했음을 적어 둔다. 그 정령의 상세 화면을 다음에 열 때 인사 대신 감사를 전한다.
+        /// 감사를 전하기 전에 다시 관리했으면 한 번의 감사로 묶는다: 관리 전 값은 처음 것을 두고 관리 뒤 값만 바꾼다.
+        /// 앱을 다시 켜도 남도록 바로 저장한다.
+        /// </summary>
+        /// <param name="before">정화를 시작할 때 작업대가 알고 있던 정령의 상태(관리 전).</param>
+        /// <param name="clarityAfter">정산 결과의 선명도(관리 뒤). 모르면 null.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">before가 null인 경우.</exception>
+        public void RememberCare(int relicId, SpiritDialogueState before, Clarity? clarityAfter)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (before == null) throw new ArgumentNullException(nameof(before));
+            _careThanks[relicId] = _careThanks.TryGetValue(relicId, out NpcCareThanks owed)
+                ? owed.CaredAgain(clarityAfter)
+                : new NpcCareThanks(before.Clarity, before.LastPurifiedAt, clarityAfter);
+            _unsaved = true;
+            Save();
+        }
+
+        /// <summary>그 정령이 아직 전하지 못한 관리 감사가 있는지.</summary>
+        public bool OwesThanks(int relicId) => _careThanks.ContainsKey(relicId);
 
         /// <summary>띄운 이야기를 기록의 맨 뒤에 둔다. 다 들려준 뒤 다시 들려준 이야기는 앞의 자리에서 빼 뒤로 옮긴다.</summary>
         private void MarkStoryTold(int relicId, int index)

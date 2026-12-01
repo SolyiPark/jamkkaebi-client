@@ -268,7 +268,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     _detail = detail;
                     Render();
                     DokkaebiDetailLog.Write($"상세 조회 반영 relicId={relicId} 선명도={_view.ClarityLabel.text}");
-                    RequestLine(FirstInput(detail));
+                    RequestLine(FirstInput(detail, Dialogue.OwesThanks(relicId)));
                 },
                 error =>
                 {
@@ -281,13 +281,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 화면을 열 때 도깨비가 먼저 건네는 대사의 입력. 재봉인이면 인사 대신 닦아 달라는 부탁(안부)이고, 그 밖에는 탭 인사다.
+        /// 화면을 열 때 도깨비가 먼저 건네는 대사의 입력. 위에서부터 처음 맞는 것을 고른다:
+        /// 전하지 못한 관리 감사가 있으면 감사, 재봉인이면 닦아 달라는 부탁(안부), 그 밖에는 탭 인사.
         /// </summary>
-        /// <param name="detail">유물 상세. 조회가 실패했거나 없으면 null이고 탭 인사를 고른다.</param>
-        internal static SpiritDialogueInput FirstInput(RelicDetail detail) =>
-            detail != null && detail.Status == RelicStatus.Completed && detail.Clarity == Clarity.Resealed
-                ? SpiritDialogueInput.AskStatus
-                : SpiritDialogueInput.Tap;
+        /// <param name="detail">
+        /// 유물 상세. 조회가 실패했거나 없으면 null이고 탭 인사를 고른다. 감사는 관리 횟수를 알아야 주인을 어떻게 부를지 정해지므로,
+        /// 상세를 모를 때는 전하지 않고 다음에 화면을 열 때로 미룬다.
+        /// </param>
+        /// <param name="owesThanks">그 정령이 아직 전하지 못한 관리 감사가 있는지.</param>
+        internal static SpiritDialogueInput FirstInput(RelicDetail detail, bool owesThanks = false)
+        {
+            if (detail == null || detail.Status != RelicStatus.Completed) return SpiritDialogueInput.Tap;
+            if (owesThanks) return SpiritDialogueInput.Care;
+            return detail.Clarity == Clarity.Resealed ? SpiritDialogueInput.AskStatus : SpiritDialogueInput.Tap;
+        }
 
         /// <summary>대사 요청에 함께 넘길, 화면이 아는 정령의 상태. 유물 상세가 없으면 모르는 값이다.</summary>
         private SpiritDialogueState State() =>

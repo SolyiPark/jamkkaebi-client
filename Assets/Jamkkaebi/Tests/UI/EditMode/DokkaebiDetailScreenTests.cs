@@ -712,6 +712,75 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.BubbleVisible, Is.False, "닫힌 뒤에 말풍선이 뜨면 안 된다");
         }
 
+        // ---------- 관리 뒤 감사 ----------
+
+        [Test]
+        public void SpiritThatOwesThanksOpensWithThanksAndStopsOwingOnceShown()
+        {
+            _dialogue.Owing.Add(2);
+            _backend.Hold = true;
+
+            Tap(ClearCell);
+            Assert.That(_dialogue.Requests, Is.Empty, "감사도 상세 조회를 기다린다. 관리 횟수를 알아야 주인을 어떻게 부를지 정해진다");
+
+            _backend.Release();
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Care) }), "인사 대신 감사를 청한다");
+            Assert.That(_dialogue.States[0].CareCount, Is.EqualTo(_backend.DetailOf(2).CareCount));
+            Assert.That(_view.BubbleLabel.text, Is.EqualTo("Care"));
+            Assert.That(_dialogue.OwesThanks(2), Is.False, "띄웠으니 전한 것이다");
+
+            _backend.Hold = false;
+            _screen.Close();
+            Tap(ClearCell);
+            Assert.That(_dialogue.Requests[1], Is.EqualTo((2, SpiritDialogueInput.Tap)), "다음에 열 때는 평소 인사다");
+        }
+
+        [Test]
+        public void ThanksComeBeforeTheRequestForCareOfAResealedSpirit()
+        {
+            _dialogue.Owing.Add(9);
+
+            Tap(ResealedCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (9, SpiritDialogueInput.Care) }));
+            Assert.That(DokkaebiDetailScreen.FirstInput(_backend.DetailOf(9), owesThanks: true), Is.EqualTo(SpiritDialogueInput.Care));
+            Assert.That(DokkaebiDetailScreen.FirstInput(_backend.DetailOf(9), owesThanks: false), Is.EqualTo(SpiritDialogueInput.AskStatus));
+            Assert.That(DokkaebiDetailScreen.FirstInput(_backend.DetailOf(2), owesThanks: false), Is.EqualTo(SpiritDialogueInput.Tap));
+        }
+
+        [Test]
+        public void ThanksThatWereNotShownAreOfferedAgainNextTime()
+        {
+            _dialogue.Owing.Add(2);
+            _dialogue.Hold = true;
+            Tap(ClearCell);
+            _screen.Close();
+
+            _dialogue.Release();
+
+            Assert.That(_dialogue.Shown, Is.EqualTo(new[] { false }));
+            Assert.That(_dialogue.OwesThanks(2), Is.True, "닫은 뒤에 온 감사는 전한 것이 아니다");
+
+            _dialogue.Hold = false;
+            Tap(ClearCell);
+            Assert.That(_dialogue.Requests[1], Is.EqualTo((2, SpiritDialogueInput.Care)));
+            Assert.That(_dialogue.OwesThanks(2), Is.False);
+        }
+
+        [Test]
+        public void ThanksWaitForAnotherVisitWhenTheDetailFailed()
+        {
+            _dialogue.Owing.Add(2);
+            _backend.Failure = "서버에 닿지 못했어요.";
+
+            Tap(ClearCell);
+
+            Assert.That(_dialogue.Requests, Is.EqualTo(new[] { (2, SpiritDialogueInput.Tap) }), "상세를 모르면 탭 인사를 한다");
+            Assert.That(_dialogue.OwesThanks(2), Is.True, "감사는 남겨 두었다가 다음에 전한다");
+            Assert.That(DokkaebiDetailScreen.FirstInput(null, owesThanks: true), Is.EqualTo(SpiritDialogueInput.Tap));
+        }
+
         // ---------- 들려줄 이야기가 없는 정령 ----------
 
         [Test]
