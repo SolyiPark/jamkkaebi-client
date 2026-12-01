@@ -331,3 +331,13 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 경계: `ISpiritDialogueSource`에 `RememberNaming`·`OwesNaming`을, `SpiritDialogueInput`에 `Name`을 더했다.
 - 알려진 한계: 이름 저장의 응답을 받지 못하면(서버는 저장했는데 응답을 잃음) 표시를 남기지 못한다. 이 기능이 들어오기 전에 지은 이름에도 반응하지 않는다. 다른 기기에서 지은 이름도 마찬가지다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1083개 중 1080개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과(리뷰 반영 전 커밋 기준). 확인하지 않은 것: 작업대 화면에서 이름을 저장해 표시가 남는 실제 흐름과 저장 중에 탭을 옮겼을 때 표시가 남는 것(화면 컨트롤러의 저장 콜백에는 자동 테스트가 없다. 에디터 Play에서 이름을 바꾼 뒤 홈에서 그 도깨비를 탭해 확인한다), 실제 서버 응답의 `spiritDefaultName`, 모델이 이름을 부르는 대사(LM Studio), 기기 빌드.
+
+## LLMUnity 패키지 추가 (2026-12-01)
+
+- `Packages/manifest.json`에 LLMUnity(`ai.undream.llm`)를 git 태그 `v3.0.3`으로 고정해 넣었다. 기기 안에서 대사 모델을 돌릴 때 쓸 런타임(llama.cpp)이다. **이 변경만으로는 동작이 바뀌지 않는다.** 모델을 등록하거나 올리는 코드는 없고, 대사는 지금처럼 규칙 기반 기본 대사(에디터에서 환경 변수가 있으면 LM Studio)로 만든다.
+- `Jamkkaebi.Gameplay.asmdef`가 대사 패키지의 `Jamkkaebi.Npc.Unity`(LLMUnity 연결부, 자동 참조 꺼짐)를 참조한다. 같은 asmdef에 `versionDefines`를 두어, LLMUnity가 3.0.3 이상 4.0.0 미만일 때 `JAMKKAEBI_LLMUNITY` 심볼이 켜진다. 대사 패키지의 연결부도 같은 조건으로 컴파일된다.
+- 버전이 그 범위를 벗어나면 연결부가 컴파일 오류 없이 통째로 빠진다. 그 상태를 `NpcLlmUnityPackageTests`가 실패로 알린다. Gameplay 코드는 `NpcDialogueModel.LlmUnityAvailable`로 쓸 수 있는지 가린다(지금은 보는 곳이 없다).
+- **에디터를 처음 열 때 LLMUnity가 llama.cpp 네이티브 라이브러리를 `Assets/StreamingAssets/LlamaLib-v2.0.5/`에 내려받는다. 모든 플랫폼의 것이라 3.9GB다**(이 PC에서 잰 값. Windows·Linux가 1.7GB씩, Android arm64는 143MB). 이 폴더와 `Assets/StreamingAssets.meta`는 `.gitignore`에 넣어 커밋하지 않는다. 이 브랜치를 받은 사람은 에디터를 처음 열 때 그만큼 받는다.
+- `ProjectSettings`는 바뀌지 않았다. `Packages/packages-lock.json`에는 LLMUnity 항목만 더해졌다.
+- 의존 방향은 그대로다(`Jamkkaebi.UI` → `Jamkkaebi.Gameplay` → `Jamkkaebi.Npc`). UI 어셈블리는 LLMUnity를 참조하지 않는다.
+- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1085개 중 1082개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. **확인하지 않은 것: 빌드.** LLMUnity가 들어간 뒤의 Android 빌드 성공 여부, APK 크기, IL2CPP 빌드 시간, Windows 2D Animation 종료 우회와의 충돌은 보지 않았다. 모델을 올리지 않으므로 기기에서의 동작도 보지 않았다.

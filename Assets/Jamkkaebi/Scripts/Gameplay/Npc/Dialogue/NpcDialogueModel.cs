@@ -28,6 +28,19 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>에디터에서 모델의 답을 기다리는 한도. PC가 느려도 답을 보도록 넉넉히 둔다. 넘으면 기본 대사로 답한다.</summary>
         public static readonly TimeSpan LmStudioTimeout = TimeSpan.FromSeconds(30);
 
+        /// <summary>
+        /// 기기 안에서 모델을 돌리는 LLMUnity 연결부(대사 패키지의 <c>LlmUnityRuntime</c>)를 이 빌드에서 쓸 수 있는지.
+        /// LLMUnity 패키지(<c>ai.undream.llm</c>)가 3.0.3 이상 4.0.0 미만으로 설치돼 있을 때만 true다.
+        /// 버전이 이 범위를 벗어나면 연결부가 컴파일 오류 없이 통째로 빠지므로, 쓰기 전에 이것으로 가린다.
+        /// 지금은 이 값을 보는 코드가 없고, 기기 안의 모델은 뒤의 변경에서 더한다.
+        /// </summary>
+        public static bool LlmUnityAvailable =>
+#if JAMKKAEBI_LLMUNITY
+            true;
+#else
+            false;
+#endif
+
         private readonly IDisposable _resource;
 
         /// <summary>모델로 대사를 만드는 생성기.</summary>
