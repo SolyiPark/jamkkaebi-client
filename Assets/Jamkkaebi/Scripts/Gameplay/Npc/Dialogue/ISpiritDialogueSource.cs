@@ -34,6 +34,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>그 정령이 아직 전하지 못한 관리 감사가 있는지. 있으면 화면이 첫 대사로 감사(<see cref="SpiritDialogueInput.Care"/>)를 청한다.</summary>
         bool OwesThanks(int relicId);
 
+        /// <summary>
+        /// 그 정령과 곧 이야기할 것임을 알린다. 화면을 열 때 부르고 기다리지 않는다. 대사를 모델로 만드는 구현은
+        /// 이때 그 정령의 말투를 모델에 미리 읽혀, 이어지는 대사가 빨리 나오게 한다. 할 일이 없는 구현은 아무것도 하지 않는다.
+        /// 실패해도 알리지 않는다. <see cref="Cancel"/>이 함께 멈춘다.
+        /// </summary>
+        void Prepare(int relicId);
+
         /// <summary>대사를 요청한다. 돌려준 코루틴을 화면이 돌린다.</summary>
         /// <param name="relicId">도깨비가 깃든 유물의 relicId. 1부터 시작한다.</param>
         /// <param name="state">화면이 아는 정령의 상태. 모르면 <see cref="SpiritDialogueState.Unknown"/>.</param>

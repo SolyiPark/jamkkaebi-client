@@ -98,6 +98,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             if (Current == this) Current = null;
+            // 진행 중인 대사 요청을 버리고, 붙어 있는 모델이 있으면 내린다.
+            (Dialogue as IDisposable)?.Dispose();
         }
 
         /// <summary>앱이 뒤로 내려갈 때 아직 남기지 못한 대화 기억을 남긴다. 모바일에서는 이 뒤에 앱이 그대로 꺼질 수 있다.</summary>

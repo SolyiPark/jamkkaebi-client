@@ -70,6 +70,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_SERVER_URL")))
                 Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
+            // 모델이 붙으면 대사가 바로 오지 않고 내용도 정해져 있지 않다. 이 테스트는 규칙 기반 기본 대사를 전제로 한다.
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
+                Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
 #if UNITY_EDITOR
             // 배치 실행의 게임 화면은 가로로 넓다. 세로 화면으로 맞춰 실제 배치에 가깝게 본다.
             // 끝나면 원래 크기로 되돌린다(TearDown).

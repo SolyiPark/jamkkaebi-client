@@ -17,17 +17,20 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>지금은 모델 없이 규칙 기반 기본 대사만 낸다. 이야기는 검수한 고정 대사를 차례로 꺼낸다.</item>
+    /// <item>모델(<see cref="NpcDialogueModel"/>)을 받지 않으면 규칙 기반 기본 대사만 낸다. 받으면 인사·안부·감사를 모델로 만들어 보고,
+    /// 안 되면 기본 대사로 답한다. 이야기와 처음 깨어남은 어느 쪽이든 검수한 고정 대사다.</item>
+    /// <item>모델은 에디터에서 환경 변수가 있을 때만 붙는다(LM Studio). 그 밖에는 모델이 없다.</item>
     /// <item>날짜·시각·닉네임은 <see cref="GameClock"/>에서, 대화 기억은 기억 저장소에서 채운다. 화면은 선명도·마지막 정화 시각·관리 횟수만 넘긴다.</item>
     /// <item>이야기 순서와 대화 기억은 기기의 파일 하나에 남겨, 앱을 다시 켜도 이어진다. 계정이 달라도 같은 파일을 쓴다.
     /// 기기를 바꾸거나 다시 설치하면 처음부터다.</item>
     /// </list>
     /// </remarks>
-    public sealed class NpcDialogueService
+    public sealed class NpcDialogueService : IDisposable
     {
         private const string PersonasPath = "Npc/personas";
         private const string DefaultLinesPath = "Npc/default_lines";
         private const string ActionsPath = "Npc/actions";
+        private const string ForbiddenPath = "Npc/forbidden";
 
         private readonly PersonaCatalog _personas;
         private readonly DefaultLineCatalog _lines;
@@ -44,6 +47,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         // 정령마다 아직 전하지 못한 관리 감사. 감사 대사를 띄우면 지운다.
         private readonly Dictionary<int, NpcCareThanks> _careThanks = new Dictionary<int, NpcCareThanks>();
         private bool _unsaved;
+        private readonly NpcDialogueModel _model;
+        private readonly Task _modelLoad;
+        // 정리될 때 취소한다. 모델 올리기와 미리 읽기가 여기에 묶여 있다.
+        private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
+        private bool _disposed;
 
         /// <summary>대화 기억을 남겨 두는 날 수. 이보다 오래된 기억은 저장할 때 버린다. 패키지가 꺼내 쓰는 7일보다 넉넉하다.</summary>
         public const int MemoryKeepDays = 30;
@@ -63,18 +71,24 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             NpcMemoryArchive archive = string.IsNullOrEmpty(memoryFilePath)
                 ? null
                 : new NpcMemoryArchive(new NpcLineFileStore(memoryFilePath));
-            return new NpcDialogueService(Load<PersonaCatalog>(PersonasPath), Load<DefaultLineCatalog>(DefaultLinesPath),
-                Load<ActionCatalog>(ActionsPath), clock, archive);
+            var personas = Load<PersonaCatalog>(PersonasPath);
+            var actions = Load<ActionCatalog>(ActionsPath);
+            return new NpcDialogueService(personas, Load<DefaultLineCatalog>(DefaultLinesPath), actions, clock, archive,
+                EditorModel(personas, actions));
         }
 
         /// <param name="archive">
         /// 대화 기억과 이야기 순서를 남길 곳. 주면 만들 때 읽어 되살리고, 반응을 띄울 때마다 남긴다.
         /// 생략하면 빈 상태로 시작하고 앱이 켜져 있는 동안만 기억한다.
         /// </param>
-        /// <exception cref="ArgumentNullException">archive를 뺀 인자가 null인 경우.</exception>
+        /// <param name="model">
+        /// 대사를 만들 모델. 주면 바로 뒤에서 올리기 시작하고, 올라오기 전의 요청은 기본 대사로 답한다.
+        /// 생략하면 기본 대사만 낸다. 이 서비스가 정리(<see cref="Dispose"/>)될 때 함께 정리한다.
+        /// </param>
+        /// <exception cref="ArgumentNullException">archive와 model을 뺀 인자가 null인 경우.</exception>
         /// <exception cref="ArgumentException">기본 대사 자료에 공용 대사(fallback)가 없는 경우.</exception>
         public NpcDialogueService(PersonaCatalog personas, DefaultLineCatalog lines, ActionCatalog actions, GameClock clock,
-            NpcMemoryArchive archive = null)
+            NpcMemoryArchive archive = null, NpcDialogueModel model = null)
         {
             _personas = personas ?? throw new ArgumentNullException(nameof(personas));
             _lines = lines ?? throw new ArgumentNullException(nameof(lines));
@@ -87,7 +101,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             _stories = new StoryRotation();
             Memory = Restore();
             _builder = new NpcContextBuilder(personas, _stories);
-            _manager = new NpcRequestManager(null, new RuleBasedReactionGenerator(lines, new Random(), _stories));
+            _model = model;
+            _manager = new NpcRequestManager(model?.Generator, new RuleBasedReactionGenerator(lines, new Random(), _stories));
+            if (model != null)
+            {
+                _manager.SlmTimeout = model.Timeout;
+                _modelLoad = LoadModelAsync();
+            }
         }
 
         /// <summary>
@@ -278,6 +298,70 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             }
             told.Remove(index);
             told.Add(index);
+        }
+
+        /// <summary>
+        /// 모델을 올리는 일. 모델이 없으면 이미 끝난 일이다. 올리지 못해도 실패하지 않고 끝난다(콘솔에 남기고 기본 대사로 답한다).
+        /// </summary>
+        public Task ModelLoad => _modelLoad ?? Task.CompletedTask;
+
+        /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>
+        public bool ModelReady => _model != null && _model.Generator.IsReady;
+
+        /// <summary>
+        /// 그 정령의 시스템 프롬프트를 모델에 미리 읽혀 둔다. 도깨비 상세 화면을 열 때 부르고 기다리지 않는다.
+        /// 이어지는 인사와 선택지의 대사가 그만큼 빨리 나온다. 모델이 없거나 준비되지 않았거나 페르소나가 없는 정령이면 아무 일도 하지 않는다.
+        /// 화면을 닫을 때의 <see cref="Cancel"/>이 함께 멈춘다.
+        /// </summary>
+        public void Prepare(int relicId)
+        {
+            if (_model == null || _disposed) return;
+            // 요청 관리자의 미리 읽기는 예외를 던지지 않는다. 결과를 기다리지 않는다.
+            _ = _manager.PrepareAsync(relicId, _shutdown.Token);
+        }
+
+        private async Task LoadModelAsync()
+        {
+            try
+            {
+                await _model.Generator.LoadAsync(_shutdown.Token).ConfigureAwait(false);
+                Debug.Log($"NPC 대사 모델을 준비했습니다. {_model.Description}");
+            }
+            catch (OperationCanceledException)
+            {
+                // 올리는 중에 정리됐다.
+            }
+            catch (Exception error)
+            {
+                // LM Studio가 꺼져 있거나 그 이름의 모델이 없는 경우다. 화면은 달라지지 않고 기본 대사가 나온다.
+                Debug.LogWarning($"NPC 대사 모델을 준비하지 못해 기본 대사로 답합니다. {_model.Description}: {error.Message}");
+            }
+        }
+
+        /// <summary>진행 중인 요청과 미리 읽기를 모두 버리고 모델을 내린다. 셸이 내려갈 때 부른다. 두 번 불러도 된다.</summary>
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            // 앞서 쓰지 못한 기억이 있으면 마지막으로 남긴다.
+            Save();
+            _shutdown.Cancel();
+            _manager.CancelAll();
+            _model?.Dispose();
+        }
+
+        /// <summary>
+        /// 에디터에서 환경 변수(<see cref="NpcDialogueModel.LmStudioModelVariable"/>)에 모델 이름이 있으면 LM Studio 모델을, 없으면 null을 돌려준다.
+        /// 빌드에서는 늘 null이다. 프로젝트가 암호화 없는 HTTP를 막고 있고, 개발 빌드를 가르는 관례도 없다.
+        /// </summary>
+        private static NpcDialogueModel EditorModel(PersonaCatalog personas, ActionCatalog actions)
+        {
+#if UNITY_EDITOR
+            string modelName = Environment.GetEnvironmentVariable(NpcDialogueModel.LmStudioModelVariable);
+            if (!string.IsNullOrWhiteSpace(modelName))
+                return NpcDialogueModel.LmStudio(modelName, personas, actions, Load<ForbiddenCatalog>(ForbiddenPath));
+#endif
+            return null;
         }
 
         /// <summary>그 정령의 진행 중 요청을 요청 관리자에서 취소한다.</summary>
