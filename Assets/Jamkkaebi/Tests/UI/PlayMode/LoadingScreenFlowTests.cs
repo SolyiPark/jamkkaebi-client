@@ -83,6 +83,16 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 File.Delete(_memoryPath + ".tmp");
             }
             _memoryPath = null;
+            LoadingScreen.SituationOverride = null;
+            LoadingScreen.TransportOverride = null;
+            LoadingScreen.ModelPathOverride = null;
+            LoadingScreen.ModelSizeOverride = null;
+            ModelDownloadOffer.ChoiceReader = null;
+            ModelDownloadOffer.ChoiceWriter = null;
+            // 받는 오브젝트는 씬이 바뀌어도 남는다. 다음 테스트에 넘어가지 않게 지운다.
+            if (ModelDownloader.Current) Object.Destroy(ModelDownloader.Current.gameObject);
+            if (!string.IsNullOrEmpty(_modelFolder) && Directory.Exists(_modelFolder)) Directory.Delete(_modelFolder, true);
+            _modelFolder = null;
 #if UNITY_EDITOR
             if (_resolutionChanged && _previousWidth > 0 && _previousHeight > 0)
             {
@@ -146,6 +156,128 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(SharedRecords.Current, Is.Not.Null, "셸이 평소처럼 공유 기록을 만든다");
             Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.EqualTo(1),
                 "로딩 씬의 AudioListener가 셸의 것과 겹쳐 남지 않는다");
+            Assert.That(ModelDownloader.Current, Is.Null, "스위치가 꺼진 기본 상태에서는 아무것도 받지 않는다");
+        }
+
+        // ---------- 대사 모델을 받을지 묻기 ----------
+
+        private ModelDownloadChoice _savedChoice;
+        private string _modelFolder;
+
+        /// <summary>조건을 채운 기기인 것처럼 꾸민다. 선택은 기기 대신 테스트가 들고, 받는 길은 네트워크 없이 파일만 쓴다.</summary>
+        private FileTransport OfferOnEligibleDevice(ModelDownloadChoice choice, bool mobileData = false)
+        {
+            _savedChoice = choice;
+            ModelDownloadOffer.ChoiceReader = () => _savedChoice;
+            ModelDownloadOffer.ChoiceWriter = value => _savedChoice = value;
+            LoadingScreen.SituationOverride = () => new ModelDownloadSituation
+            {
+                Verdict = Jamkkaebi.Scripts.Gameplay.Npc.Dialogue.NpcDeviceSlmVerdict.ModelMissing,
+                Choice = _savedChoice,
+                FreeBytes = null,
+                Online = true,
+                MobileData = mobileData
+            };
+            _modelFolder = Path.Combine(Application.temporaryCachePath, "model-test-" + Guid.NewGuid().ToString("N"));
+            LoadingScreen.ModelPathOverride = Path.Combine(_modelFolder, "model.gguf");
+            // 실제 모델(1.5GB)을 쓰지 않도록 기대 크기도 대역이 쓰는 크기로 맞춘다.
+            LoadingScreen.ModelSizeOverride = FileTransport.Bytes;
+            var transport = new FileTransport();
+            LoadingScreen.TransportOverride = transport;
+            return transport;
+        }
+
+        [UnityTest]
+        public IEnumerator EligibleDeviceIsAskedAndLaterEntersTheGameWithoutDownloading()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided, mobileData: true);
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return null;
+
+            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Ask));
+            Assert.That(screen.Asking, Is.True, "받을지 묻는 창이 뜬다");
+            Text[] labels = screen.GetComponentsInChildren<Text>();
+            Assert.That(Array.Exists(labels, label => label.text.Contains("1.5GB") && label.text.Contains("모바일 데이터")), Is.True,
+                "용량과 모바일 데이터 사용을 알린다");
+            Assert.That(screen.GetComponentsInChildren<Button>().Length, Is.EqualTo(3), "받기, 나중에, 다시 묻지 않기");
+            Assert.That(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>(), Is.Not.Null, "물을 때는 입력을 받는다");
+            yield return Shot("loading-ask");
+
+            // 답하기 전에는 가장 짧은 표시 시간이 지나도 넘어가지 않는다.
+            float until = Time.realtimeSinceStartup + LoadingScreen.MinimumSeconds + 0.5f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "물음에 답하기 전에는 셸로 넘어가지 않는다");
+
+            screen.PostponeDownload();
+
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
+            Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Undecided), "나중에는 남기지 않는다. 다음에 다시 묻는다");
+            Assert.That(transport.Calls, Is.EqualTo(0), "받겠다고 하기 전에는 한 바이트도 받지 않는다");
+            Assert.That(ModelDownloader.Current, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator AcceptingStartsTheDownloadWhichContinuesAfterEnteringTheGame()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided);
+            transport.Hold = true;
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return null;
+            Assume.That(screen.Asking, Is.True);
+
+            screen.AcceptDownload();
+
+            Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Accepted), "받기로 한 것을 남겨, 끊겨도 다음에 묻지 않고 이어 받는다");
+            Assert.That(screen.Asking, Is.False);
+            Assert.That(ModelDownloader.Current, Is.Not.Null);
+            yield return WaitFor(() => transport.Calls == 1, "받기 시작");
+
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
+            Assert.That(ModelDownloader.Current, Is.Not.Null, "셸로 넘어간 뒤에도 받는 일이 남아 있다");
+            Assert.That(ModelDownloader.Current.Job.Finished, Is.False);
+
+            transport.Hold = false;
+            yield return WaitFor(() => ModelDownloader.Current.Job.Finished, "받기 끝");
+            Assert.That(ModelDownloader.Current.Job.Succeeded, Is.True, ModelDownloader.Current.Job.Failure);
+            Assert.That(new FileInfo(LoadingScreen.ModelPathOverride).Length, Is.EqualTo(FileTransport.Bytes),
+                "다 받은 파일이 모델 자리에 놓인다");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerWhoAcceptedBeforeIsNotAskedAgainAndNeverAskStaysQuiet()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Accepted);
+            transport.Hold = true;
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return null;
+
+            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Resume));
+            Assert.That(screen.Asking, Is.False, "받기로 한 플레이어에게는 다시 묻지 않는다");
+            Assert.That(ModelDownloader.Current, Is.Not.Null, "묻지 않고 이어 받는다");
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
+        }
+
+        /// <summary>네트워크 없이 파일에 조금 써 주는 대역. 붙잡아 두면 놓을 때까지 끝나지 않는다.</summary>
+        private sealed class FileTransport : IModelDownloadTransport
+        {
+            /// <summary>이 대역이 쓰는 파일 크기. 테스트는 모델의 기대 크기를 이 값으로 바꿔 둔다.</summary>
+            public const int Bytes = 16;
+
+            public bool Hold;
+            public int Calls;
+
+            public IEnumerator Download(string url, string partPath, long resumeFrom, Action<long> received,
+                Action<ModelTransferResult> done)
+            {
+                Calls++;
+                while (Hold) yield return null;
+                File.WriteAllBytes(partPath, new byte[Bytes]);
+                received(Bytes);
+                done(ModelTransferResult.Done());
+            }
         }
     }
 }
