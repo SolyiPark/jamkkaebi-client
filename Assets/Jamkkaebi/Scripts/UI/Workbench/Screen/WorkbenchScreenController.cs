@@ -446,12 +446,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             string defaultName = _spiritDetail != null && _spiritDetail.RelicId == relicId ? _spiritDetail.DefaultSpiritName : null;
             bool reset = normalized == null;
             _detail.ShowStatus("저장하는 중…");
-            Request<string>((done, fail) => _backend.RenameSpirit(relicId, name, done, fail),
+            // 이름 저장은 정화와 달리 탭을 잠그지 않는다. 응답을 기다리는 사이 다른 탭으로 가면 이 화면의 코루틴은 멈추지만
+            // 서버는 이름을 저장한다. 그래서 요청을 셸에서 돌리고, 이름 짓기 반응은 화면이 숨겨졌어도 남긴다.
+            ISpiritDialogueSource dialogue = _dialogue;
+            RequestOnShell<string>((done, fail) => _backend.RenameSpirit(relicId, name, done, fail),
+                saved => dialogue?.RememberNaming(relicId, previousName, saved, defaultName, reset),
                 saved =>
                 {
                     Busy = false;
-                    // 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 화면이 바뀌었어도 이름은 저장됐다.
-                    _dialogue?.RememberNaming(relicId, previousName, saved, defaultName, reset);
                     if (sequence != _viewSequence) return;
                     _pendingDetailStatus = $"이름을 '{saved}'(으)로 저장했어요.";
                     OpenDetail(relicId);
@@ -504,6 +506,27 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int lifetime = _lifetime;
             StartCoroutine(call(
                 value => { if (lifetime == _lifetime) completed(value); },
+                error => { if (lifetime == _lifetime) failed(error); }));
+        }
+
+        /// <summary>
+        /// 백엔드 코루틴을 꺼지지 않는 셸에서 돌린다. 이 화면이 숨겨져도 요청은 끝까지 가고, 성공하면 recorded를 늘 부른다.
+        /// 화면을 바꾸는 completed·failed는 <see cref="Request{T}"/>처럼 시작한 뒤 화면이 숨겨졌으면 부르지 않는다.
+        /// 셸이 없으면(작업대 씬만 단독 실행) 이 컴포넌트에서 돌리고, 그때는 숨기면 요청도 멈춘다.
+        /// </summary>
+        /// <param name="recorded">성공하면 화면 상태와 상관없이 부른다. 화면을 건드리지 않는 기록만 한다.</param>
+        private void RequestOnShell<T>(Func<Action<T>, Action<string>, IEnumerator> call, Action<T> recorded,
+            Action<T> completed, Action<string> failed)
+        {
+            int lifetime = _lifetime;
+            MonoBehaviour host = SharedRecords.Current ? SharedRecords.Current : (MonoBehaviour)this;
+            host.StartCoroutine(call(
+                value =>
+                {
+                    recorded(value);
+                    // 이 화면이 그사이 파괴됐어도 수명 번호는 OnDisable에서 올라가 있어 화면을 건드리지 않는다.
+                    if (lifetime == _lifetime) completed(value);
+                },
                 error => { if (lifetime == _lifetime) failed(error); }));
         }
 
