@@ -249,7 +249,8 @@ namespace Jamkkaebi.Tests.EditMode
         public void MemoriesOlderThanThirtyDaysAreDroppedWhenSavingButToldStoriesStay()
         {
             Assume.That(NpcDialogueService.MemoryKeepDays, Is.EqualTo(30));
-            // 오늘은 2026-11-29다. 10-30이 30일 전, 10-29가 31일 전이다.
+            // 서버가 알려 준 오늘은 2026-11-29다. 10-30이 30일 전, 10-29가 31일 전이다.
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
             _file.Text = FileWith(
                 "{\"relicId\":2,\"memories\":[" + Memory("2026-10-29", "31일 전") + "," + Memory("2026-10-30", "30일 전") + "," +
                 Memory("2026-11-20", "9일 전") + "],\"toldStories\":[0]}," +
@@ -267,6 +268,30 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(data.spirits[1].relicId, Is.EqualTo(OtherRelic));
             Assert.That(data.spirits[1].memories, Is.Empty, "기억이 모두 빠진 정령도");
             Assert.That(data.spirits[1].toldStories, Is.EqualTo(new[] { 1, 0 }), "들려준 이야기 번호는 버리지 않는다");
+        }
+
+        [Test]
+        public void NothingIsDroppedByTheDeviceClockBeforeTheServerDateArrives()
+        {
+            _file.Text = FileWith("{\"relicId\":2,\"memories\":[" + Memory("2026-10-01", "오래전") + "," +
+                Memory("2026-11-27", "이틀 전") + "],\"toldStories\":[0]}");
+            // 기기 시계가 두 달 앞서 있다. 서버 날짜는 아직 받지 못했다.
+            _device = new DateTime(2027, 1, 29, 3, 0, 0, DateTimeKind.Utc);
+            NpcDialogueService service = Start();
+
+            Listen(service, StoryRelic);
+
+            Assert.That(Saved().spirits[0].memories.Select(entry => entry.summary).Take(2), Is.EqualTo(new[] { "오래전", "이틀 전" }),
+                "앞선 기기 날짜로는 기억을 버리지 않는다. 저장은 그대로 한다");
+            Assert.That(Saved().spirits[0].toldStories, Has.Count.EqualTo(2));
+
+            // 서버 날짜를 받은 뒤의 저장에서 그 날짜 기준으로 정리한다. 이틀 전의 기억은 남아 있다.
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
+            Listen(service, StoryRelic);
+
+            List<string> kept = Saved().spirits[0].memories.Select(entry => entry.summary).ToList();
+            Assert.That(kept, Does.Not.Contain("오래전"));
+            Assert.That(kept, Does.Contain("이틀 전"), "기기 시계가 앞서 있던 동안에도 최근 기억을 잃지 않았다");
         }
 
         [Test]

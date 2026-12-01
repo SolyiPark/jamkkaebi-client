@@ -118,7 +118,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         /// <summary>
         /// 남길 것이 바뀌었으면 대화 기억과 이야기 순서를 남긴다. 반응을 띄운 뒤와 앱이 일시정지될 때 부른다.
-        /// 남기기 전에 <see cref="MemoryKeepDays"/>일이 지난 기억을 버린다. 들려준 이야기 번호는 버리지 않는다.
+        /// 서버 날짜를 받은 뒤라면 남기기 전에 <see cref="MemoryKeepDays"/>일이 지난 기억을 버린다. 들려준 이야기 번호는 버리지 않는다.
+        /// 서버 날짜를 받은 적이 없으면(모의 모드, 조회 전) 기억을 버리지 않고 그대로 남긴다.
         /// 쓰지 못하면 콘솔에 남기고 다음 차례에 다시 남긴다.
         /// </summary>
         /// <returns>파일에 남겼으면 true. 남길 곳이 없거나 바뀐 것이 없거나 쓰지 못했으면 false.</returns>
@@ -126,7 +127,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (_archive == null || !_unsaved) return false;
 
-            Memory.RemoveOlderThan(_clock.Today, MemoryKeepDays);
+            // 오래된 기억은 서버 날짜를 받은 뒤에만 버린다. 그 전의 오늘은 기기 시계라, 시계가 한 달 넘게 앞서 있으면
+            // 며칠 전의 기억까지 지워지고 나중에 서버 날짜로 바로잡혀도 되돌릴 수 없다. 저장 자체는 미루지 않는다.
+            if (_clock.Synced) Memory.RemoveOlderThan(_clock.Today, MemoryKeepDays);
             var told = new Dictionary<int, IReadOnlyList<int>>();
             foreach (KeyValuePair<int, List<int>> pair in _toldStories) told[pair.Key] = pair.Value;
             try
