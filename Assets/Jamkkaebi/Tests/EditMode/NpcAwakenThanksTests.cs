@@ -188,7 +188,7 @@ namespace Jamkkaebi.Tests.EditMode
 
             Assert.That(Saved(Relic).awakenThanks, Is.True, "정산을 받은 그 자리에서 남긴다. 정화하고 앱을 꺼도 감사를 본다");
             Assert.That(Saved(Relic).thanks.pending, Is.False, "관리 감사 자리에는 적지 않는다");
-            Assert.That(JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).version, Is.EqualTo(4));
+            Assert.That(JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).version, Is.EqualTo(NpcMemorySaveData.CurrentVersion));
 
             Restart();
 

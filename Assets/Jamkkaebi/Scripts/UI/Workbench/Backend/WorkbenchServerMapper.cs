@@ -94,6 +94,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             Clarity? clarity = completed ? Enum<Clarity>(root, "clarity") : (Clarity?)null;
             string spiritName = completed ? DisplayName.Clean(String(relic, "spiritName")) : null;
+            // 기본 이름은 이름 짓기 반응이 "처음 지어 줌·바꿈·되돌림"을 가르는 데만 쓴다. 없는 서버 응답도 받아들인다.
+            string defaultSpiritName = completed ? OptionalName(relic, "spiritDefaultName") : null;
             DateTime? lastPurifiedAt = completed ? Time(root, "lastPurifiedAt") : null;
             // 재봉인이면 더 떨어질 선명도가 없다.
             DateTime? changesAt = completed && clarity != Clarity.Resealed ? Time(root, "clarityChangesAt") : null;
@@ -101,7 +103,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             PlayPlan nextPlay = Plan(Object(root["nextPlay"], "다음 판"), clarity);
 
             return Build(() => new RelicDetail(Int(relic, "relicId"), status, spiritName, clarity,
-                lastPurifiedAt, changesAt, careCount, nextPlay));
+                lastPurifiedAt, changesAt, careCount, nextPlay, defaultSpiritName));
         }
 
         /// <summary>POST /api/box/open. 중복 보상과 구매 지출은 없으면 0이다.</summary>
@@ -333,6 +335,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (token?.Type != JTokenType.Integer) throw new FormatException($"{key} 값이 정수가 아닙니다.");
             try { return (long)token; }
             catch (OverflowException) { throw new FormatException($"{key} 값이 범위를 벗어났습니다."); }
+        }
+
+        /// <summary>있으면 다듬은 이름, 없거나 글이 아니거나 비어 있으면 null.</summary>
+        private static string OptionalName(JObject root, string key)
+        {
+            JToken token = root[key];
+            if (token?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)token)) return null;
+            return DisplayName.Clean((string)token);
         }
 
         private static string String(JObject root, string key)

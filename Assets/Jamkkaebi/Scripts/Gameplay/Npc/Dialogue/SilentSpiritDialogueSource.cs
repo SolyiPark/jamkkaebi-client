@@ -29,6 +29,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public bool OwesAwakening(int relicId) => false;
 
+        public void RememberNaming(int relicId, string previousName, string name, string defaultName, bool reset)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+        }
+
+        public bool OwesNaming(int relicId) => false;
+
         public void Prepare(int relicId)
         {
         }

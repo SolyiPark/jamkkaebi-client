@@ -42,7 +42,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
         private bool _initialized;
         private CollectionRecorder _recorder; // 셸이 없으면 null. 최초 정화를 마치면 도감에 등록한다.
-        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를 남긴다.
+        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를, 이름을 저장하면 이름 짓기 반응을 남긴다.
 
         private Func<DateTime> _clock;
         private int _relicId;                  // 상세·정화 중인 유물
@@ -432,7 +432,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (Busy) return;
             // 서버에 보내기 전에 같은 규칙으로 먼저 걸러 바로 알려 준다(금칙어는 서버만 검사).
-            if (!SpiritNameRule.TryNormalize(name, out _, out string error))
+            if (!SpiritNameRule.TryNormalize(name, out string normalized, out string error))
             {
                 _detail.ShowStatus(error);
                 return;
@@ -441,11 +441,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Busy = true;
             int relicId = _relicId;
             int sequence = _viewSequence;
+            // 이름 짓기 반응에 넘길 값. 저장을 누를 때 화면이 보여 주던 이름이 바꾸기 전의 이름이다.
+            string previousName = _spirit != null && _spirit.RelicId == relicId ? _spirit.SpiritName : null;
+            string defaultName = _spiritDetail != null && _spiritDetail.RelicId == relicId ? _spiritDetail.DefaultSpiritName : null;
+            bool reset = normalized == null;
             _detail.ShowStatus("저장하는 중…");
             Request<string>((done, fail) => _backend.RenameSpirit(relicId, name, done, fail),
                 saved =>
                 {
                     Busy = false;
+                    // 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 화면이 바뀌었어도 이름은 저장됐다.
+                    _dialogue?.RememberNaming(relicId, previousName, saved, defaultName, reset);
                     if (sequence != _viewSequence) return;
                     _pendingDetailStatus = $"이름을 '{saved}'(으)로 저장했어요.";
                     OpenDetail(relicId);

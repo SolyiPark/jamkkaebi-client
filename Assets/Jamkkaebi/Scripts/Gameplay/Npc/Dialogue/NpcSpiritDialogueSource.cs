@@ -46,6 +46,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public bool OwesAwakening(int relicId) => _service.OwesAwakening(relicId);
 
+        public void RememberNaming(int relicId, string previousName, string name, string defaultName, bool reset) =>
+            _service.RememberNaming(relicId, previousName, name, defaultName, reset);
+
+        public bool OwesNaming(int relicId) => _service.OwesNaming(relicId);
+
         public void Prepare(int relicId) => _service.Prepare(relicId);
 
         /// <summary>진행 중인 요청을 모두 버리고 모델을 내린다. 셸이 내려갈 때 부른다.</summary>

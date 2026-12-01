@@ -117,6 +117,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.Care), Is.EqualTo("care"));
             Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.ListenStory), Is.EqualTo("listen_story"));
             Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.Awaken), Is.EqualTo("awaken"));
+            Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.Name), Is.EqualTo("name"));
             Assert.That(NpcDialogueService.ClarityName(Clarity.Clear), Is.EqualTo("CLEAR"));
             Assert.That(NpcDialogueService.ClarityName(Clarity.Faded), Is.EqualTo("FADED"));
             Assert.That(NpcDialogueService.ClarityName(Clarity.Resealed), Is.EqualTo("RESEALED"));

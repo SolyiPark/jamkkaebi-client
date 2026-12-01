@@ -22,6 +22,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 처음 깨어남. 최초 정화를 마친 도깨비를 처음 만났을 때의 감사다. 생성기 입력 awaken.
         /// 관리 감사(<see cref="Care"/>)와 달리 정해진 대사만 쓰고 정령의 상태를 보지 않는다.
         /// </summary>
-        Awaken = 4
+        Awaken = 4,
+
+        /// <summary>
+        /// 이름 짓기 반응. 작업대에서 이름을 지어 준(바꾼, 되돌린) 뒤 도깨비를 처음 만났을 때 그 이름을 반긴다. 생성기 입력 name.
+        /// 이름은 화면이 넘기지 않고 작업대가 남겨 둔 값을 쓴다.
+        /// </summary>
+        Name = 5
     }
 }

@@ -48,6 +48,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private readonly Dictionary<int, NpcCareThanks> _careThanks = new Dictionary<int, NpcCareThanks>();
         // 처음 깨어남의 감사를 아직 전하지 못한 정령. 그 대사를 띄우면 뺀다. 관리 감사와 함께 남을 수 있고, 그때는 이것을 먼저 전한다.
         private readonly HashSet<int> _awakenThanks = new HashSet<int>();
+        // 정령마다 아직 보이지 못한 이름 짓기 반응. 그 대사를 띄우면 지운다.
+        private readonly Dictionary<int, NpcNamingReaction> _namings = new Dictionary<int, NpcNamingReaction>();
         private bool _unsaved;
         private readonly NpcDialogueModel _model;
         private readonly Task _modelLoad;
@@ -75,8 +77,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 : new NpcMemoryArchive(new NpcLineFileStore(memoryFilePath));
             var personas = Load<PersonaCatalog>(PersonasPath);
             var actions = Load<ActionCatalog>(ActionsPath);
+            var forbidden = Load<ForbiddenCatalog>(ForbiddenPath);
             return new NpcDialogueService(personas, Load<DefaultLineCatalog>(DefaultLinesPath), actions, clock, archive,
-                EditorModel(personas, actions));
+                EditorModel(personas, actions, forbidden), forbidden);
         }
 
         /// <param name="archive">
@@ -87,10 +90,14 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 대사를 만들 모델. 주면 바로 뒤에서 올리기 시작하고, 올라오기 전의 요청은 기본 대사로 답한다.
         /// 생략하면 기본 대사만 낸다. 이 서비스가 정리(<see cref="Dispose"/>)될 때 함께 정리한다.
         /// </param>
-        /// <exception cref="ArgumentNullException">archive와 model을 뺀 인자가 null인 경우.</exception>
+        /// <param name="forbidden">
+        /// 공통 금칙어. 주면 이름 짓기 반응에서 지어 준 이름을 대사에 넣어도 되는지 이것으로 본다(해로운 말 묶음).
+        /// 서버가 같은 묶음으로 이름을 거절하므로 보통은 걸리지 않고, 목록이 어긋났을 때의 방어다. 생략하면 글자만 본다.
+        /// </param>
+        /// <exception cref="ArgumentNullException">archive, model, forbidden을 뺀 인자가 null인 경우.</exception>
         /// <exception cref="ArgumentException">기본 대사 자료에 공용 대사(fallback)가 없는 경우.</exception>
         public NpcDialogueService(PersonaCatalog personas, DefaultLineCatalog lines, ActionCatalog actions, GameClock clock,
-            NpcMemoryArchive archive = null, NpcDialogueModel model = null)
+            NpcMemoryArchive archive = null, NpcDialogueModel model = null, ForbiddenCatalog forbidden = null)
         {
             _personas = personas ?? throw new ArgumentNullException(nameof(personas));
             _lines = lines ?? throw new ArgumentNullException(nameof(lines));
@@ -103,6 +110,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             _stories = new StoryRotation();
             Memory = Restore();
             _builder = new NpcContextBuilder(personas, _stories);
+            if (forbidden != null) _builder.NameFilter = new NpcLineFilter(forbidden);
             _model = model;
             _manager = new NpcRequestManager(model?.Generator, new RuleBasedReactionGenerator(lines, new Random(), _stories));
             if (model != null)
@@ -122,7 +130,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             try
             {
                 if (_archive.TryLoad(out NpcMemoryStore store, out IReadOnlyDictionary<int, IReadOnlyList<int>> told,
-                        out IReadOnlyDictionary<int, NpcCareThanks> thanks, out IReadOnlyCollection<int> awakenings))
+                        out IReadOnlyDictionary<int, NpcCareThanks> thanks, out IReadOnlyCollection<int> awakenings,
+                        out IReadOnlyDictionary<int, NpcNamingReaction> namings))
                 {
                     foreach (KeyValuePair<int, IReadOnlyList<int>> pair in told)
                     {
@@ -132,6 +141,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                     }
                     foreach (KeyValuePair<int, NpcCareThanks> pair in thanks) _careThanks[pair.Key] = pair.Value;
                     _awakenThanks.UnionWith(awakenings);
+                    foreach (KeyValuePair<int, NpcNamingReaction> pair in namings) _namings[pair.Key] = pair.Value;
                     return store;
                 }
                 Debug.LogWarning("도깨비 대화 기억 파일이 깨져 읽지 못했습니다. 빈 기억으로 시작합니다.");
@@ -161,7 +171,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             foreach (KeyValuePair<int, List<int>> pair in _toldStories) told[pair.Key] = pair.Value;
             try
             {
-                _archive.Save(Memory, told, _careThanks, _awakenThanks);
+                _archive.Save(Memory, told, _careThanks, _awakenThanks, _namings);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
@@ -214,6 +224,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // 남겨 둔 감사가 없는데 감사를 청하면 화면의 값으로 대신하고, 관리 뒤는 비워 둔다(생성기가 선명으로 본다).
             NpcCareThanks thanks = null;
             if (input == SpiritDialogueInput.Care) _careThanks.TryGetValue(relicId, out thanks);
+            NpcNamingReaction naming = null;
+            if (input == SpiritDialogueInput.Name) _namings.TryGetValue(relicId, out naming);
             Clarity? clarity = thanks != null ? thanks.ClarityBefore ?? state.Clarity : state.Clarity;
             DateTime? lastPurifiedAt = thanks != null ? thanks.LastPurifiedAtBefore : state.LastPurifiedAt;
             return new NpcContextInput
@@ -230,7 +242,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 ClarityAfterCare = thanks != null && thanks.ClarityAfter.HasValue ? ClarityName(thanks.ClarityAfter.Value) : null,
                 CareCount = state.CareCount,
                 Nickname = _clock.Nickname,
-                Memory = Memory.For(relicId, today)
+                Memory = Memory.For(relicId, today),
+                // 이름 짓기 반응은 작업대가 남겨 둔 이름으로 말한다. 남겨 둔 것이 없으면 비워 두고, 생성기는 바뀐 것이 없다고 보아 아무것도 띄우지 않는다.
+                SpiritName = naming?.Name,
+                PreviousSpiritName = naming?.PreviousName,
+                DefaultSpiritName = naming?.DefaultName,
+                SpiritNameReset = naming != null && naming.Reset
             };
         }
 
@@ -259,7 +276,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // 처음 깨어남의 감사도 같다. 둘은 따로 지운다: 깨어남을 전해도 함께 남아 있던 관리 감사는 다음에 열 때 전한다.
             bool displayed = shown != null && shown.ShouldShow;
             bool thanked = displayed && (turn.Input == SpiritDialogueInput.Care && _careThanks.Remove(turn.RelicId) ||
-                                         turn.Input == SpiritDialogueInput.Awaken && _awakenThanks.Remove(turn.RelicId));
+                                         turn.Input == SpiritDialogueInput.Awaken && _awakenThanks.Remove(turn.RelicId) ||
+                                         turn.Input == SpiritDialogueInput.Name && _namings.Remove(turn.RelicId));
             // 이야기를 띄웠으면 기억도 함께 남으므로, 기억이 바뀐 때가 곧 이야기 순서가 바뀐 때다. 버려진 요청은 남기지 않는다.
             if (changed || thanked)
             {
@@ -308,6 +326,46 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         /// <summary>그 정령이 아직 전하지 못한 처음 깨어남의 감사가 있는지.</summary>
         public bool OwesAwakening(int relicId) => _awakenThanks.Contains(relicId);
+
+        /// <summary>
+        /// 그 정령의 이름을 저장했음을 적어 둔다. 상세 화면을 다음에 열 때 인사 대신 이름을 반긴다.
+        /// 반응을 보이기 전에 다시 바꿨으면 한 번의 반응으로 묶는다: 바꾸기 전 이름은 처음 것을 두고 지금 이름만 바꾼다.
+        /// 그 결과 바뀐 것이 없으면(같은 이름을 다시 저장, 바꿨다가 처음 이름으로 돌아옴) 보일 것이 없어 남기지 않는다.
+        /// 앱을 다시 켜도 남도록 바로 저장한다.
+        /// </summary>
+        /// <param name="previousName">바꾸기 전에 보이던 이름. 모르면 null.</param>
+        /// <param name="name">저장된 이름. 기본 이름으로 되돌렸으면 기본 이름.</param>
+        /// <param name="defaultName">기본 이름. 모르면 null이고, 페르소나의 이름을 기본 이름으로 본다.</param>
+        /// <param name="reset">이름을 비워 보내 기본 이름으로 되돌렸는지.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        public void RememberNaming(int relicId, string previousName, string name, string defaultName, bool reset)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            bool owed = _namings.TryGetValue(relicId, out NpcNamingReaction before);
+            NpcNamingReaction naming = owed
+                ? before.RenamedAgain(name, defaultName, reset)
+                : new NpcNamingReaction(previousName, name, defaultName, reset);
+            if (Changes(relicId, naming)) _namings[relicId] = naming;
+            else if (!owed) return;
+            else _namings.Remove(relicId);
+            _unsaved = true;
+            Save();
+        }
+
+        /// <summary>
+        /// 그 정령이 아직 보이지 못한 이름 짓기 반응이 있는지. 남겨 둔 것이 있어도 생성기가 바뀐 것이 없다고 볼 값이면 없다고 답한다
+        /// (그런 값으로 청하면 아무것도 띄우지 못해 끝내 지워지지 않는다).
+        /// </summary>
+        public bool OwesNaming(int relicId) =>
+            _namings.TryGetValue(relicId, out NpcNamingReaction naming) && Changes(relicId, naming);
+
+        /// <summary>대사 생성기가 이 이름 바꾸기에 반응하는지. 생성기의 컨텍스트 구성기와 같은 판정을 쓴다.</summary>
+        private bool Changes(int relicId, NpcNamingReaction naming)
+        {
+            string defaultName = naming.DefaultName ?? _personas.Find(relicId)?.name;
+            string applied = naming.Name ?? (naming.Reset ? defaultName : null);
+            return NpcNaming.Change(applied, naming.PreviousName, defaultName, naming.Reset) != null;
+        }
 
         /// <summary>띄운 이야기를 기록의 맨 뒤에 둔다. 다 들려준 뒤 다시 들려준 이야기는 앞의 자리에서 빼 뒤로 옮긴다.</summary>
         private void MarkStoryTold(int relicId, int index)
@@ -375,12 +433,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 에디터에서 환경 변수(<see cref="NpcDialogueModel.LmStudioModelVariable"/>)에 모델 이름이 있으면 LM Studio 모델을, 없으면 null을 돌려준다.
         /// 빌드에서는 늘 null이다. 프로젝트가 암호화 없는 HTTP를 막고 있고, 개발 빌드를 가르는 관례도 없다.
         /// </summary>
-        private static NpcDialogueModel EditorModel(PersonaCatalog personas, ActionCatalog actions)
+        private static NpcDialogueModel EditorModel(PersonaCatalog personas, ActionCatalog actions, ForbiddenCatalog forbidden)
         {
 #if UNITY_EDITOR
             string modelName = Environment.GetEnvironmentVariable(NpcDialogueModel.LmStudioModelVariable);
             if (!string.IsNullOrWhiteSpace(modelName))
-                return NpcDialogueModel.LmStudio(modelName, personas, actions, Load<ForbiddenCatalog>(ForbiddenPath));
+                return NpcDialogueModel.LmStudio(modelName, personas, actions, forbidden);
 #endif
             return null;
         }
@@ -421,6 +479,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 case SpiritDialogueInput.Care: return NpcInputs.Care;
                 case SpiritDialogueInput.ListenStory: return NpcInputs.ListenStory;
                 case SpiritDialogueInput.Awaken: return NpcInputs.Awaken;
+                case SpiritDialogueInput.Name: return NpcInputs.Name;
                 default: throw new ArgumentException($"입력 {input}은(는) 정의되지 않았습니다.", nameof(input));
             }
         }
