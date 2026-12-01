@@ -503,7 +503,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             Save();
             _shutdown.Cancel();
             // 뒤에서 만들던 것을 멈추고 지금 내용을 한 번 쓴 뒤 파일을 뗀다. 늦게 끝난 저장이 다음 실행의 파일을 덮지 않게 한다.
-            if (_linesAttached) _manager.CloseStore(true, LinesCloseWait);
+            // 파일을 붙이지 않았어도 미리 만드는 모델이면 부른다. 뒤에서 만들던 일꾼을 여기서 멈추지 않으면 모델을 내린 뒤에도 남는다.
+            if (_model != null && _model.Prefetches) _manager.CloseStore(_linesAttached, LinesCloseWait);
             _manager.CancelAll();
             _model?.Dispose();
         }

@@ -75,6 +75,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public const long ModelSizeBytes = 1522796736L;
 
         /// <summary>
+        /// 모델이 받는 최대 컨텍스트 길이(토큰). 모델 파일(GGUF)의 context_length 값이고, LLMUnity가 파일에서 읽어 모델 목록에 적는 값과 같다.
+        /// LLMUnity는 모델을 올릴 때 컨텍스트 크기를 이 값 아래로 맞춘다. 0 이하로 적으면 컨텍스트 크기가 그 값이 되어 모델이 올라오지 않는다.
+        /// 모델 파일 없이 등록하므로 여기에 적어 둔다. 모델을 바꾸면 함께 바꾼다.
+        /// </summary>
+        public const int ModelContextLength = 32768;
+
+        /// <summary>
         /// 쓸 기기의 메모리 기준(MB). 기획의 기준은 "RAM 8GB 이상"인데, 기기가 알려 주는 값은 공시 용량보다 작다
         /// (8GB 기기가 7.2~7.7GB쯤으로 알린다). 8GB 기기를 받아들이도록 7000으로 둔다. 6GB 기기(5.5GB쯤)는 걸러진다.
         /// </summary>
@@ -131,7 +138,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public static string ModelEntryJson() =>
             "{\"label\":\"" + ModelFileName + "\",\"filename\":\"" + ModelFileName + "\",\"path\":\"" + ModelFileName + "\"," +
             "\"lora\":false,\"url\":\"" + ModelUrl + "\",\"embeddingOnly\":false,\"embeddingLength\":0," +
-            "\"includeInBuild\":true,\"contextLength\":-1}";
+            "\"includeInBuild\":true,\"contextLength\":" + ModelContextLength + "}";
 
         private static long? FileBytes(string path)
         {

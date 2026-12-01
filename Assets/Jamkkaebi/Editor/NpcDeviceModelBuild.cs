@@ -52,6 +52,25 @@ public sealed class NpcDeviceModelBuild : IPreprocessBuildWithReport
             if (entry.url != NpcDeviceSlm.ModelUrl) LLMManager.SetURL(entry, NpcDeviceSlm.ModelUrl);
             if (!entry.includeInBuild) LLMManager.SetIncludeInBuild(entry, true);
         }
+        entry = LLMManager.Get(NpcDeviceSlm.ModelFileName);
+        if (entry == null) throw new BuildFailedException($"LLMUnity 모델 목록에 {NpcDeviceSlm.ModelFileName}을(를) 등록하지 못했습니다.");
+        else if (entry.contextLength <= 0)
+        {
+            // 예전 판의 이 훅이 길이 없이 등록한 항목이다. 길이가 0 이하이면 기기에서 모델이 올라오지 않는다.
+            entry.contextLength = NpcDeviceSlm.ModelContextLength;
+            LLMManager.Save();
+        }
+
+        // 이 PC의 모델 목록에 다른 모델이 있으면 빌드에서 뺀다. "시작할 때 내려받기"는 목록 전체에 걸리는 설정이라,
+        // 그대로 두면 기기에서 대사 모델을 올리는 순간 LLMUnity가 그 모델들도 묻지 않고 내려받는다.
+        // 게임이 쓰는 모델은 이것 하나다. 목록에서 지우지는 않고 "빌드에 포함"만 끈다.
+        foreach (ModelEntry other in LLMManager.modelEntries.ToArray())
+        {
+            if (other.filename == NpcDeviceSlm.ModelFileName || !other.includeInBuild) continue;
+            LLMManager.SetIncludeInBuild(other, false);
+            Debug.LogWarning($"[NpcDeviceModelBuild] LLMUnity 모델 목록의 {other.filename}을(를) 빌드에서 뺐습니다. 게임이 쓰지 않는 모델입니다.");
+        }
+
         if (!LLMManager.downloadOnStart) LLMManager.SetDownloadOnStart(true);
         Debug.Log($"[NpcDeviceModelBuild] LLMUnity 모델 목록에 {NpcDeviceSlm.ModelFileName}을(를) 등록했습니다. 모델 파일은 빌드에 넣지 않습니다.");
     }

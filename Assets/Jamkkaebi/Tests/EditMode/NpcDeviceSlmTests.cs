@@ -164,6 +164,9 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(entry.url, Is.EqualTo(NpcDeviceSlm.ModelUrl));
             Assert.That(entry.includeInBuild, Is.True, "빌드의 모델 목록에 들어가야 기기에서 찾는다");
             Assert.That(entry.lora, Is.False);
+            Assert.That(entry.contextLength, Is.EqualTo(NpcDeviceSlm.ModelContextLength));
+            Assert.That(entry.contextLength, Is.GreaterThanOrEqualTo(2048),
+                "LLMUnity는 컨텍스트 크기를 이 값 아래로 맞춘다. 0 이하이거나 쓰는 크기(2048)보다 작으면 모델이 올라오지 않는다");
         }
 
         [Test]
@@ -243,6 +246,19 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void DisposeStopsMakingAheadEvenWithoutALinesFile()
+        {
+            Start(prefetches: true, store: null);
+            _service.Expect(PersonaRelic, ClearState());
+            Assume.That(WaitFor(() => _backend.Calls > 0), Is.True);
+
+            _service.Dispose();
+            int callsAtDispose = _backend.Calls;
+
+            Assert.That(WaitFor(() => _backend.Calls > callsAtDispose, 1500), Is.False, "정리한 뒤에는 뒤에서 더 만들지 않는다");
+        }
+
+        [Test]
         public void ServiceWithoutAModelIgnoresTheHintAndRejectsBadArguments()
         {
             _service = new NpcDialogueService(_personas, _lines, _actions, _clock);
@@ -266,6 +282,7 @@ namespace Jamkkaebi.Tests.EditMode
             public string url;
             public bool includeInBuild;
             public bool lora;
+            public int contextLength;
         }
 
         /// <summary>파일 대신 글을 들고 있는 대역.</summary>
