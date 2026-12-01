@@ -61,6 +61,9 @@ public static class DokkaebiRigSetup
         public string TipBone;
         public float BlendFrom;
         public float BlendTo;
+        // 끝부분이 움직이는 본을 따라가는 최대 비율(1이면 본만큼, 0.5면 절반만 움직임).
+        // 같은 클립을 쓰는 도깨비 가운데 하나만 움직임을 줄이고 싶을 때 쓴다
+        public float Strength = 1f;
     }
 
     /// <summary>도깨비 한 종의 리그 설정.</summary>
@@ -138,6 +141,45 @@ public static class DokkaebiRigSetup
         // 안경·모자(등껍질)는 기본 규칙대로 Body_1에 붙어 몸과 함께 움직인다. 몸통 윤곽은 C2와 같아 기준 메시를 그대로 쓴다
     };
 
+    private static readonly RigConfig C1 = new RigConfig
+    {
+        Code = "C1",
+        ExtraBones = new[]
+        {
+            // 날개는 몸통 뒤에 있다. 몸통 윤곽이 날개를 가로지르는 이음선 가운데가 관절, 가장 먼 깃 끝이 본의 끝.
+            // 이름을 B2와 같게 두어 WingFlap 클립(Body/Body_1/Wing_L·Wing_R)을 그대로 쓴다
+            new ExtraBone { Name = "Wing_L", ParentName = "Body_1", Start = new Vector2(670.9f, 634.0f), End = new Vector2(543.0f, 571.0f) },
+            new ExtraBone { Name = "Wing_R", ParentName = "Body_1", Start = new Vector2(1285.8f, 534.5f), End = new Vector2(1468.0f, 447.0f) },
+        },
+        BendParts = new[]
+        {
+            // 날개를 통째로 돌리지 않고, 몸통 뒤의 뿌리(이음선 안쪽)는 Body_1에 고정한 채
+            // 깃 끝으로 갈수록 날개 본을 더 따라가게 해 뿌리부터 부드럽게 휘며 펄럭이게 한다(깃 끝까지 왼쪽 143px, 오른쪽 202px)
+            new BendPart { SpriteName = "deco_L", RootBone = "Body_1", TipBone = "Wing_L", BlendFrom = 0f, BlendTo = 135f },
+            new BendPart { SpriteName = "deco_R", RootBone = "Body_1", TipBone = "Wing_R", BlendFrom = 0f, BlendTo = 190f },
+        },
+        // 왕관(hat)과 리본(bow)은 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
+    };
+
+    private static readonly RigConfig B3 = new RigConfig
+    {
+        Code = "B3",
+        ExtraBones = new[]
+        {
+            // 귀 본은 B1과 같은 방법으로 잡는다. 왼쪽 귀는 몸통 뒤(머리 윤곽이 이음선), 오른쪽 귀는 머리 위에 그려져 귀의 안쪽 가장자리가 이음선이다
+            new ExtraBone { Name = "Ear_L", ParentName = "Body_1", Start = new Vector2(706.4f, 699.0f), End = new Vector2(620.5f, 755.8f) },
+            new ExtraBone { Name = "Ear_R", ParentName = "Body_1", Start = new Vector2(1134.3f, 617.3f), End = new Vector2(1309.9f, 663.2f) },
+        },
+        BendParts = new[]
+        {
+            // 귀 끝까지 거리: 왼쪽 103px, 오른쪽 181px. 머리에 붙은 면은 고정하고 끝으로 갈수록 귀 본을 더 따라간다.
+            // B3 귀는 B1보다 커서 같은 EarTwitch(14도)로는 너무 튕기므로 귀 본 움직임의 60%만 따라간다
+            new BendPart { SpriteName = "ear_L", RootBone = "Body_1", TipBone = "Ear_L", BlendFrom = 0f, BlendTo = 90f, Strength = 0.6f },
+            new BendPart { SpriteName = "ear_R", RootBone = "Body_1", TipBone = "Ear_R", BlendFrom = 15f, BlendTo = 160f, Strength = 0.6f },
+        },
+        // 자개 뿔(antler)·잎(leaf)은 단단한 장식이라 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
+    };
+
     // C2 솔 장식: 매듭(위 끝)이 뿌리, 술이 퍼지기 시작하는 30% 지점부터 끝 본이 맡는다
     private static readonly ExtraBone[] C2TasselBones =
     {
@@ -170,6 +212,18 @@ public static class DokkaebiRigSetup
     public static void BuildB2()
     {
         Build(B2);
+    }
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build B3 Rig")]
+    public static void BuildB3()
+    {
+        Build(B3);
+    }
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build C1 Rig")]
+    public static void BuildC1()
+    {
+        Build(C1);
     }
 
     private static void Build(RigConfig config)
@@ -600,7 +654,7 @@ public static class DokkaebiRigSetup
         WorldBone tip, BendPart bend)
     {
         Vector2 axis = Rotate(Vector2.right, tip.Angle);
-        BuildGridMesh(texture, rect.rect, p => BendWeight(spritePosition + p, tip.Position, axis, bend.BlendFrom, bend.BlendTo),
+        BuildGridMesh(texture, rect.rect, p => BendWeight(spritePosition + p, tip.Position, axis, bend.BlendFrom, bend.BlendTo, bend.Strength),
             out Vertex2DMetaData[] vertices, out int[] indices, out Vector2Int[] edges, 12);
         meshProvider.SetVertices(rect.spriteID, vertices);
         meshProvider.SetIndices(rect.spriteID, indices);
@@ -676,11 +730,12 @@ public static class DokkaebiRigSetup
     /// <param name="tipPosition">움직이는 본 시작점의 문서 좌표.</param>
     /// <param name="axis">움직이는 본 방향의 단위 벡터.</param>
     /// <param name="from">이보다 가까우면 고정 본만 따라간다(본 시작점 기준 거리, 음수면 시작점 뒤쪽).</param>
-    /// <param name="to">이보다 멀면 움직이는 본만 따라간다.</param>
-    private static BoneWeight BendWeight(Vector2 point, Vector2 tipPosition, Vector2 axis, float from, float to)
+    /// <param name="to">이보다 멀면 움직이는 본을 <paramref name="strength"/>만큼 따라간다.</param>
+    /// <param name="strength">움직이는 본을 따라가는 최대 비율.</param>
+    private static BoneWeight BendWeight(Vector2 point, Vector2 tipPosition, Vector2 axis, float from, float to, float strength)
     {
         float distance = Vector2.Dot(point - tipPosition, axis);
-        float tip = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, distance));
+        float tip = strength * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, distance));
         return new BoneWeight { boneIndex0 = 0, weight0 = 1f - tip, boneIndex1 = 1, weight1 = tip };
     }
 
