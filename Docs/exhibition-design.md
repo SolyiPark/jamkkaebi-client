@@ -297,7 +297,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 기다리는 한도는 30초다(`NpcDialogueModel.LmStudioTimeout`). 넘으면 기본 대사로 답한다. 모델 이름에 `kanana`가 들어 있으면 JSON 스키마를 넘기지 않는다(기기에서 스키마 없이 도는 것과 같은 조건으로 본다).
 - LM Studio가 꺼져 있거나 그 이름의 모델이 없으면 콘솔에 경고를 남기고 기본 대사로 답한다. 화면은 달라지지 않는다. 한 번 실패하면 그 Play 세션 동안은 다시 붙지 않는다.
 - 모델을 기다리는 동안 말풍선의 말줄임이 "음..."으로 바뀐다. 앞의 변경에서 길만 만들어 둔 것이 여기서 처음 쓰인다. 이야기와 페르소나 없는 정령은 모델을 쓰지 않아 지금처럼 바로 답한다.
-- 상세 화면을 열면 그 도깨비의 시스템 프롬프트를 모델에 미리 읽혀 둔다(`ISpiritDialogueSource.Prepare` → 패키지의 `PrepareAsync`). 기다리지 않는다. 닫을 때의 `Cancel`이 미리 읽기와 진행 중인 생성을 함께 멈춘다.
+- 상세 화면을 열면 그 도깨비의 시스템 프롬프트를 모델에 미리 읽혀 둔다(`ISpiritDialogueSource.Prepare` → 패키지의 `PrepareAsync`). 기다리지 않는다. 닫을 때의 `Cancel`이 미리 읽기와 진행 중인 생성을 함께 멈춘다. 상세 조회를 기다리는 중이라 보낸 대사 요청이 없을 때도 멈춘다.
 - 셸이 내려갈 때(`SharedRecords.OnDestroy`) 진행 중인 요청을 버리고 모델을 내린다. LM Studio에 올라가 있는 모델 자체는 내리지 않는다.
 - 구조: `NpcDialogueModel`(모델 하나: 생성기, 기다리는 한도, 정리할 것)을 `NpcDialogueService`에 넘긴다. 기기 안에서 도는 모델도 뒤에 같은 자리로 넣는다.
-- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1042개 중 1039개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. 모델 런타임과 LM Studio의 HTTP 응답은 테스트가 정하는 대역이다. **확인하지 않은 것: 실제 LM Studio와 실제 모델.** 이 PC에 LM Studio가 없어 에디터 Play에서 "음..."이 뜨고 모델의 대사가 나오는 것, 프로젝트의 HTTP 차단 설정이 에디터의 이 연결을 막지 않는 것, 응답 시간을 보지 못했다.
+- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1043개 중 1040개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과(리뷰 반영 전 커밋 기준). 모델 런타임과 LM Studio의 HTTP 응답은 테스트가 정하는 대역이다. **확인하지 않은 것: 실제 LM Studio와 실제 모델.** 이 PC에 LM Studio가 없어 에디터 Play에서 "음..."이 뜨고 모델의 대사가 나오는 것, 프로젝트의 HTTP 차단 설정이 에디터의 이 연결을 막지 않는 것, 응답 시간을 보지 못했다.

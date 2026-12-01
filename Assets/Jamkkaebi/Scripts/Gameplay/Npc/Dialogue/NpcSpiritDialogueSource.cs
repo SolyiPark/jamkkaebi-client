@@ -76,9 +76,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public void Cancel(int relicId)
         {
-            if (!_pending.TryGetValue(relicId, out Pending pending)) return;
-            Settle(pending, null);
-            pending.Cancellation.Cancel();
+            if (_pending.TryGetValue(relicId, out Pending pending))
+            {
+                Settle(pending, null);
+                pending.Cancellation.Cancel();
+            }
+            // 보낸 요청이 없어도 알린다. 상세 조회를 기다리는 중에 화면을 닫으면 요청은 없지만
+            // 화면을 열며 시작한 미리 읽기는 돌고 있다. 요청 관리자의 취소가 그것도 멈춘다.
             _service.Cancel(relicId);
         }
 

@@ -261,6 +261,27 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void ClosingBeforeAnyRequestStillStopsThePrepare()
+        {
+            // 화면을 열어 미리 읽기는 시작했지만, 상세 조회가 끝나기 전이라 대사 요청은 아직 보내지 않았다.
+            _backend.PrepareGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Start();
+            _source.Prepare(PersonaRelic);
+            Assume.That(WaitFor(() => _backend.Prepared.Count > 0), Is.True);
+            Assume.That(_backend.PrepareGate.Task.IsCompleted, Is.False);
+
+            // 다른 정령을 닫는 것으로는 멈추지 않는다.
+            _source.Cancel(PlainRelic);
+            Thread.Sleep(30);
+            Assert.That(_backend.PrepareGate.Task.IsCompleted, Is.False);
+
+            _source.Cancel(PersonaRelic);
+
+            Assert.That(WaitFor(() => _backend.PrepareGate.Task.IsCanceled), Is.True,
+                "보낸 요청이 없어도 닫을 때의 취소가 미리 읽기를 멈춘다");
+        }
+
+        [Test]
         public void PrepareDoesNothingWithoutAModelOrBeforeItIsReady()
         {
             _backend.LoadFailure = new InvalidOperationException("꺼져 있음");
@@ -430,10 +451,16 @@ namespace Jamkkaebi.Tests.EditMode
                 return gate.Task;
             }
 
+            /// <summary>정해 두면 미리 읽기가 이것이 끝날 때까지 끝나지 않는다. 취소되면 함께 취소된다.</summary>
+            public TaskCompletionSource<bool> PrepareGate;
+
             public Task PrepareAsync(string system, CancellationToken ct)
             {
                 lock (Prepared) Prepared.Add(system);
-                return Task.CompletedTask;
+                TaskCompletionSource<bool> gate = PrepareGate;
+                if (gate == null) return Task.CompletedTask;
+                ct.Register(() => gate.TrySetCanceled());
+                return gate.Task;
             }
         }
 
