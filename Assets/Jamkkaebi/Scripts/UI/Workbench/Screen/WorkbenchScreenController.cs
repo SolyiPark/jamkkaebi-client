@@ -42,7 +42,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
         private bool _initialized;
         private CollectionRecorder _recorder; // 셸이 없으면 null. 최초 정화를 마치면 도감에 등록한다.
-        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 관리 플레이가 성공하면 그 정령이 전할 감사를 남긴다.
+        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를 남긴다.
 
         private Func<DateTime> _clock;
         private int _relicId;                  // 상세·정화 중인 유물
@@ -310,8 +310,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 settlement =>
                 {
                     Busy = false;
-                    // 아래 둘은 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 다른 화면으로 옮겼어도 남아야 한다.
+                    // 아래 셋은 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 다른 화면으로 옮겼어도 남아야 한다.
                     if (settlement.CompletedNow) _recorder?.RegisterCompleted(relicId, false);
+                    if (EarnsAwakening(settlement)) _dialogue?.RememberAwakening(relicId);
                     if (EarnsThanks(route, settlement)) _dialogue?.RememberCare(relicId, careBefore, settlement.Clarity);
                     if (sequence != _viewSequence) return;
                     _session = null;
@@ -330,15 +331,27 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 이 정산으로 정령이 주인에게 감사를 전하게 되는지. 관리 플레이의 성공만 해당한다.
-        /// 최초 정화의 완료는 "처음 깨어남" 전용 대사가 대사 패키지에 들어오기 전까지 남기지 않는다.
-        /// 기존 감사 대사는 "관리해 주었다"는 상황이라 처음 만난 사이에 맞지 않는다.
+        /// 이 정산으로 정령이 주인에게 관리 감사를 전하게 되는지. 관리 플레이의 성공만 해당한다.
+        /// 최초 정화의 완료는 여기가 아니라 <see cref="EarnsAwakening"/>이 가린다. 관리 감사 대사는 "관리해 주었다"는 상황이라
+        /// 처음 만난 사이에 맞지 않는다.
         /// </summary>
         /// <exception cref="ArgumentNullException">settlement가 null인 경우.</exception>
         internal static bool EarnsThanks(EntryRoute route, SettlementResult settlement)
         {
             if (settlement == null) throw new ArgumentNullException(nameof(settlement));
             return route == EntryRoute.Care && settlement.Result == PlayResult.Success;
+        }
+
+        /// <summary>
+        /// 이 정산으로 정령이 처음 깨어나, 깨워 준 감사를 전하게 되는지. 최초 정화의 마지막 페이즈를 성공한 정산만 해당한다
+        /// (도감 등록과 같은 조건). 정산 응답을 잃은 판은 남기지 못한다: 작업대 조회의 정령 목록으로 알아낼 수는 있지만,
+        /// 그렇게 하면 이미 정령을 갖고 시작한 계정의 정령이 한꺼번에 감사를 전한다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">settlement가 null인 경우.</exception>
+        internal static bool EarnsAwakening(SettlementResult settlement)
+        {
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            return settlement.CompletedNow;
         }
 
         /// <summary>관리 전의 정령 상태. 정화를 시작할 때 보고 있던 정령 상세에서 얻고, 그 정령의 것이 아니면 모르는 값이다.</summary>

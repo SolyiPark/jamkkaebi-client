@@ -217,7 +217,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(saved.kind, Is.EqualTo(NpcMemoryArchive.CareKind));
             Assert.That(saved.clarityBefore, Is.EqualTo("RESEALED"));
             Assert.That(saved.clarityAfter, Is.EqualTo("FADED"));
-            Assert.That(JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).version, Is.EqualTo(3));
+            Assert.That(JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).version, Is.EqualTo(NpcMemorySaveData.CurrentVersion));
 
             Restart();
 
