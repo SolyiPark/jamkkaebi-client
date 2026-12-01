@@ -224,3 +224,9 @@ $RECYCLE.BIN/
 # LLMUnity가 빌드하는 동안 쓰는 임시 폴더. 쓰지 않는 플랫폼의 라이브러리를 여기로 옮겼다가 빌드가 끝나면 되돌린다.
 # 빌드가 중간에 실패하면 남는데, 에디터를 다시 열면 LLMUnity가 되돌리고 지운다.
 /LLMUnityBuild/
+
+# LLMUnity가 Android 빌드 동안 만드는 파일. 빌드가 끝나고 에디터를 다시 열면 지워지고, 빌드가 중간에 실패하면 남는다.
+/Assets/Plugins/Android/LLMUnity/
+/Assets/Plugins/Android/LLMUnity.meta
+/Assets/StreamingAssets/LLMManager.json
+/Assets/StreamingAssets/LLMManager.json.meta
