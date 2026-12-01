@@ -56,6 +56,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         // 정리될 때 취소한다. 모델 올리기와 미리 읽기가 여기에 묶여 있다.
         private readonly CancellationTokenSource _shutdown = new CancellationTokenSource();
         private bool _disposed;
+        // 미리 만든 대사 파일을 요청 관리자에 붙였는지.
+        private bool _linesAttached;
+        // 정리할 때 뒤에서 만들던 대사가 멈추기를 기다리는 한도. 셸이 내려가는 화면 스레드에서 기다리므로 짧게 둔다.
+        private static readonly TimeSpan LinesCloseWait = TimeSpan.FromMilliseconds(500);
 
         /// <summary>대화 기억을 남겨 두는 날 수. 이보다 오래된 기억은 저장할 때 버린다. 패키지가 꺼내 쓰는 7일보다 넉넉하다.</summary>
         public const int MemoryKeepDays = 30;
@@ -70,7 +74,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </param>
         /// <exception cref="ArgumentNullException">clock이 null인 경우.</exception>
         /// <exception cref="InvalidOperationException">패키지의 대사 자료를 읽지 못한 경우.</exception>
-        public static NpcDialogueService Create(GameClock clock, string memoryFilePath = null)
+        /// <param name="device">
+        /// 기기 안의 모델 설정. 주면 스위치와 기기 조건을 보고(<see cref="NpcDeviceSlm.Decide"/>) 조건을 채웠을 때만 모델을 붙인다.
+        /// 생략하면 기기 안의 모델을 쓰지 않는다. 에디터에서 LM Studio 환경 변수가 있으면 그쪽이 먼저다.
+        /// </param>
+        public static NpcDialogueService Create(GameClock clock, string memoryFilePath = null, NpcDeviceSetup device = null)
         {
             NpcMemoryArchive archive = string.IsNullOrEmpty(memoryFilePath)
                 ? null
@@ -78,8 +86,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             var personas = Load<PersonaCatalog>(PersonasPath);
             var actions = Load<ActionCatalog>(ActionsPath);
             var forbidden = Load<ForbiddenCatalog>(ForbiddenPath);
+            NpcDialogueModel model = EditorModel(personas, actions, forbidden) ?? DeviceModel(device, personas, actions, forbidden);
+            INpcLineStore lineStore = model != null && model.Prefetches && !string.IsNullOrEmpty(device?.LinesFilePath)
+                ? new NpcLineFileStore(device.LinesFilePath)
+                : null;
             return new NpcDialogueService(personas, Load<DefaultLineCatalog>(DefaultLinesPath), actions, clock, archive,
-                EditorModel(personas, actions, forbidden), forbidden);
+                model, forbidden, lineStore);
         }
 
         /// <param name="archive">
@@ -94,10 +106,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 공통 금칙어. 주면 이름 짓기 반응에서 지어 준 이름을 대사에 넣어도 되는지 이것으로 본다(해로운 말 묶음).
         /// 서버가 같은 묶음으로 이름을 거절하므로 보통은 걸리지 않고, 목록이 어긋났을 때의 방어다. 생략하면 글자만 본다.
         /// </param>
-        /// <exception cref="ArgumentNullException">archive, model, forbidden을 뺀 인자가 null인 경우.</exception>
+        /// <param name="lineStore">
+        /// 미리 만든 대사와 최근 띄운 대사를 남길 곳. 미리 만드는 모델(<see cref="NpcDialogueModel.Prefetches"/>)일 때만 쓴다.
+        /// 주면 만들 때 읽어 되살리고, 대사를 만들거나 쓸 때마다 요청 관리자가 뒤에서 고쳐 쓴다. 생략하면 앱이 켜져 있는 동안만 둔다.
+        /// </param>
+        /// <exception cref="ArgumentNullException">archive, model, forbidden, lineStore를 뺀 인자가 null인 경우.</exception>
         /// <exception cref="ArgumentException">기본 대사 자료에 공용 대사(fallback)가 없는 경우.</exception>
         public NpcDialogueService(PersonaCatalog personas, DefaultLineCatalog lines, ActionCatalog actions, GameClock clock,
-            NpcMemoryArchive archive = null, NpcDialogueModel model = null, ForbiddenCatalog forbidden = null)
+            NpcMemoryArchive archive = null, NpcDialogueModel model = null, ForbiddenCatalog forbidden = null,
+            INpcLineStore lineStore = null)
         {
             _personas = personas ?? throw new ArgumentNullException(nameof(personas));
             _lines = lines ?? throw new ArgumentNullException(nameof(lines));
@@ -116,6 +133,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (model != null)
             {
                 _manager.SlmTimeout = model.Timeout;
+                if (model.Prefetches) AttachLineStore(lineStore, forbidden);
                 _modelLoad = LoadModelAsync();
             }
         }
@@ -400,6 +418,49 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </summary>
         public Task ModelLoad => _modelLoad ?? Task.CompletedTask;
 
+        /// <summary>
+        /// 미리 만드는 모델의 준비: 쓴 만큼 뒤에서 다시 만들게 하고, 남겨 둔 대사 파일이 있으면 읽어 되살린다.
+        /// 파일의 버전에는 대사 자료 넷의 버전과 모델을 넣는다. 하나라도 바뀌면 미리 만든 대사는 버리고 새로 만든다.
+        /// </summary>
+        private void AttachLineStore(INpcLineStore lineStore, ForbiddenCatalog forbidden)
+        {
+            _manager.RefillAfterUse = true;
+            if (lineStore == null) return;
+            string version = NpcLineStoreFormat.VersionOf(_personas.contentVersion, _actions.contentVersion, _lines.contentVersion,
+                forbidden?.contentVersion, _model.Description);
+            try
+            {
+                _manager.LoadStore(lineStore, version);
+                _linesAttached = true;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"미리 만든 도깨비 대사 파일을 읽지 못했습니다. 이번 실행에서는 파일 없이 돕니다. {error.Message}");
+            }
+        }
+
+        /// <summary>미리 만든 대사 파일을 지금 내용으로 쓴다. 앱이 일시정지될 때 부른다. 파일을 붙이지 않았으면 아무 일도 하지 않는다.</summary>
+        /// <returns>썼으면 true.</returns>
+        public bool SaveLines() => _linesAttached && !_disposed && _manager.SaveStore();
+
+        /// <summary>
+        /// 그 정령과 앞으로 이야기할 수 있음을 알린다. 미리 만드는 모델이면 그 정령의 인사·안부·감사 대사를 뒤에서 만들어 둔다.
+        /// 기다리지 않는다. 모델이 아직 올라오지 않았으면 올라온 뒤에 만든다. 미리 만들지 않는 모델, 페르소나가 없는 정령이면 아무 일도 하지 않는다.
+        /// 이미 만들어 둔 것은 다시 만들지 않는다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        public void Expect(int relicId, SpiritDialogueState state)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            if (_model == null || !_model.Prefetches || _disposed || _personas.Find(relicId) == null) return;
+
+            // 견본의 시간대·닉네임은 패키지가 채우고, 만든 대사에서는 칸으로 남는다. 선명도처럼 어떤 말을 할지 정하는 값은 지금 값을 쓴다.
+            foreach (ReactionRequest template in _builder.PrefetchTemplates(InputFor(relicId, SpiritDialogueInput.Tap, state)))
+                _manager.PrefetchTemplate(template, NpcDeviceSlm.PrefetchPerSituation);
+        }
+
         /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>
         public bool ModelReady => _model != null && _model.Generator.IsReady;
 
@@ -441,6 +502,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // 앞서 쓰지 못한 기억이 있으면 마지막으로 남긴다.
             Save();
             _shutdown.Cancel();
+            // 뒤에서 만들던 것을 멈추고 지금 내용을 한 번 쓴 뒤 파일을 뗀다. 늦게 끝난 저장이 다음 실행의 파일을 덮지 않게 한다.
+            // 파일을 붙이지 않았어도 미리 만드는 모델이면 부른다. 뒤에서 만들던 일꾼을 여기서 멈추지 않으면 모델을 내린 뒤에도 남는다.
+            if (_model != null && _model.Prefetches) _manager.CloseStore(_linesAttached, LinesCloseWait);
             _manager.CancelAll();
             _model?.Dispose();
         }
@@ -449,6 +513,21 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 에디터에서 환경 변수(<see cref="NpcDialogueModel.LmStudioModelVariable"/>)에 모델 이름이 있으면 LM Studio 모델을, 없으면 null을 돌려준다.
         /// 빌드에서는 늘 null이다. 프로젝트가 암호화 없는 HTTP를 막고 있고, 개발 빌드를 가르는 관례도 없다.
         /// </summary>
+        /// <summary>
+        /// 스위치가 켜져 있고 이 기기가 조건을 채웠으면 기기 안의 모델을, 아니면 null을 돌려준다.
+        /// 스위치를 켰는데 쓰지 못하면 이유를 콘솔에 한 번 남긴다. 꺼져 있으면(기본값) 아무것도 남기지 않는다.
+        /// </summary>
+        private static NpcDialogueModel DeviceModel(NpcDeviceSetup device, PersonaCatalog personas, ActionCatalog actions,
+            ForbiddenCatalog forbidden)
+        {
+            if (device == null) return null;
+            NpcDeviceSlmVerdict verdict = NpcDeviceSlm.Decide(NpcDeviceSlm.Read(device.Enabled));
+            if (verdict == NpcDeviceSlmVerdict.Ready) return NpcDialogueModel.Device(device.Host, personas, actions, forbidden);
+            if (verdict != NpcDeviceSlmVerdict.SwitchedOff)
+                Debug.Log($"기기 안의 NPC 대사 모델을 쓰지 않고 기본 대사로 답합니다. 이유: {verdict}");
+            return null;
+        }
+
         private static NpcDialogueModel EditorModel(PersonaCatalog personas, ActionCatalog actions, ForbiddenCatalog forbidden)
         {
 #if UNITY_EDITOR

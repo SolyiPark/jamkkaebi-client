@@ -28,6 +28,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("서버 기본 주소. 비우면 환경 변수 JAMKKAEBI_SERVER_URL을 쓰고, 그것도 없으면 모의 모드다. 토큰은 Inspector에 넣지 않는다.")]
         [SerializeField] private string _serverBaseUrl = "";
 
+        [Tooltip("기기 안의 대사 모델(SLM)을 쓴다. 꺼 두면 도깨비는 기본 대사로만 말한다. " +
+                 "켜도 Android 기기에서 메모리 기준을 채우고 모델 파일이 이미 기기에 있을 때만 모델을 올린다. 모델을 내려받지는 않는다.")]
+        [SerializeField] private bool _deviceSlmEnabled;
+
         /// <summary>도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.</summary>
         public const string DialogueMemoryFileName = "npc_memory.json";
 
@@ -91,7 +95,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private IEnumerator Start()
         {
             yield return Workbench.GetWorkbench(
-                snapshot => Recorder.SyncCompleted(snapshot.Spirits.Select(spirit => spirit.RelicId)),
+                snapshot =>
+                {
+                    Recorder.SyncCompleted(snapshot.Spirits.Select(spirit => spirit.RelicId));
+                    // 가진 정령을 대사 쪽에 알린다. 대사를 미리 만드는 구현(기기 안의 모델)만 일을 한다.
+                    // 마지막 정화 시각은 이 조회에 없어 모르는 값으로 둔다.
+                    foreach (WorkbenchSpirit spirit in snapshot.Spirits)
+                        Dialogue.Expect(spirit.RelicId, new SpiritDialogueState(spirit.Clarity, null, spirit.CareCount));
+                },
                 error => { Debug.LogWarning($"작업대를 조회하지 못했습니다. {error}", this); });
         }
 
@@ -116,7 +127,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             try
             {
-                return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath());
+                // 모델 오브젝트는 앱이 켜져 있는 동안 남는 이 셸 오브젝트에 붙는다.
+                var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled, DialogueLinesPath());
+                return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(), device);
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)
             {
@@ -133,6 +146,17 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!string.IsNullOrEmpty(DialogueMemoryPathOverride)) return DialogueMemoryPathOverride;
             return Application.isPlaying ? Path.Combine(Application.persistentDataPath, DialogueMemoryFileName) : null;
+        }
+
+        /// <summary>
+        /// 미리 만든 대사 파일의 경로. 기기 안의 모델을 쓸 때만 읽고 쓴다. 대화 기억 파일을 테스트용 경로로 바꿨으면 그 옆에 두고,
+        /// 편집 모드에서는 파일을 쓰지 않는다.
+        /// </summary>
+        private static string DialogueLinesPath()
+        {
+            if (!string.IsNullOrEmpty(DialogueMemoryPathOverride))
+                return Path.Combine(Path.GetDirectoryName(DialogueMemoryPathOverride) ?? "", NpcDeviceSlm.LinesFileName);
+            return Application.isPlaying ? Path.Combine(Application.persistentDataPath, NpcDeviceSlm.LinesFileName) : null;
         }
 
         [ContextMenu("Dev/도감 기록 출력")]

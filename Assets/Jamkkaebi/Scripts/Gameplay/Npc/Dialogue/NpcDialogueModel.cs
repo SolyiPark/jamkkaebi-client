@@ -1,6 +1,7 @@
 using System;
 using System.Net.Http;
 using Jamkkaebi.Npc;
+using UnityEngine;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 {
@@ -9,8 +10,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     /// 안 되면(준비 안 됨, 시간 초과, 검사 실패) 기본 대사로 답한다. 넘기지 않으면 기본 대사만 낸다.
     /// </summary>
     /// <remarks>
-    /// 지금 있는 것은 PC의 LM Studio 서버에 붙는 개발용 모델뿐이고, 에디터에서 환경 변수가 있을 때만 쓴다
-    /// (<see cref="LmStudioModelVariable"/>). 기기 안에서 도는 모델은 뒤의 변경에서 더한다.
+    /// 둘이 있다. PC의 LM Studio 서버에 붙는 개발용 모델은 에디터에서 환경 변수가 있을 때만 쓴다(<see cref="LmStudioModelVariable"/>).
+    /// 기기 안에서 도는 모델(<see cref="Device"/>)은 셸의 스위치를 켠 빌드에서, 조건을 채운 기기에서만 쓴다(<see cref="NpcDeviceSlm"/>).
     /// </remarks>
     public sealed class NpcDialogueModel : IDisposable
     {
@@ -32,7 +33,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 기기 안에서 모델을 돌리는 LLMUnity 연결부(대사 패키지의 <c>LlmUnityRuntime</c>)를 이 빌드에서 쓸 수 있는지.
         /// LLMUnity 패키지(<c>ai.undream.llm</c>)가 3.0.3 이상 4.0.0 미만으로 설치돼 있을 때만 true다.
         /// 버전이 이 범위를 벗어나면 연결부가 컴파일 오류 없이 통째로 빠지므로, 쓰기 전에 이것으로 가린다.
-        /// 지금은 이 값을 보는 코드가 없고, 기기 안의 모델은 뒤의 변경에서 더한다.
+        /// 기기 안의 모델을 쓸지 정할 때 본다(<see cref="NpcDeviceSlm.Read"/>).
         /// </summary>
         public static bool LlmUnityAvailable =>
 #if JAMKKAEBI_LLMUNITY
@@ -52,6 +53,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>콘솔에 남길 때 쓰는 모델 설명. 주소와 모델 이름처럼 비밀이 아닌 것만 담는다.</summary>
         public string Description { get; }
 
+        /// <summary>
+        /// 대사를 미리 만들어 두고 파일에 남기는 모델인지. 기기 안의 모델은 그 자리 생성이 한도보다 훨씬 느려 미리 만든 대사로 답한다.
+        /// 에디터의 LM Studio는 그 자리에서 만들어도 되어 미리 만들지 않는다.
+        /// </summary>
+        public bool Prefetches { get; private set; }
+
         /// <param name="resource">모델을 다 쓴 뒤 정리할 것(연결 등). 없으면 null.</param>
         /// <exception cref="ArgumentNullException">generator가 null인 경우.</exception>
         /// <exception cref="ArgumentOutOfRangeException">timeout이 0 이하인 경우.</exception>
@@ -67,8 +74,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>모델 런타임 하나를 프롬프트 조립기·출력 검사기와 묶어 대사 모델로 만든다.</summary>
         /// <param name="backend">모델 런타임. IDisposable이면 <see cref="Dispose"/>에서 함께 정리한다.</param>
         /// <exception cref="ArgumentNullException">인자가 null인 경우.</exception>
+        /// <param name="prefetches">대사를 미리 만들어 두고 파일에 남길지(<see cref="Prefetches"/>).</param>
         public static NpcDialogueModel FromBackend(INpcModelBackend backend, PersonaCatalog personas, ActionCatalog actions,
-            ForbiddenCatalog forbidden, TimeSpan timeout, string description)
+            ForbiddenCatalog forbidden, TimeSpan timeout, string description, bool prefetches = false)
         {
             if (backend == null) throw new ArgumentNullException(nameof(backend));
             if (personas == null) throw new ArgumentNullException(nameof(personas));
@@ -78,7 +86,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // 페르소나를 넘겨야 출력 검사기가 자기 이름 부르기와 존댓말·반말 섞기를 거른다.
             var generator = new SlmReactionGenerator(backend, new PromptAssembler(personas, actions),
                 new NpcOutputValidator(new NpcLineFilter(forbidden), personas));
-            return new NpcDialogueModel(generator, timeout, description, backend as IDisposable);
+            return new NpcDialogueModel(generator, timeout, description, backend as IDisposable) { Prefetches = prefetches };
         }
 
         /// <summary>같은 PC의 LM Studio 서버에 붙는 개발용 모델.</summary>
@@ -100,6 +108,32 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             };
             var backend = handler != null ? new LmStudioModelBackend(options, handler) : new LmStudioModelBackend(options);
             return FromBackend(backend, personas, actions, forbidden, LmStudioTimeout, $"LM Studio {LmStudioUrl} {name}");
+        }
+
+        /// <summary>
+        /// 기기 안에서 도는 모델(LLMUnity). Unity 메인 스레드에서 만든다. 만드는 것만으로는 모델을 올리지 않는다.
+        /// 모델 파일이 기기에 있는지는 부르는 쪽이 먼저 확인한다(<see cref="NpcDeviceSlm.Decide"/>). 파일이 없는 채로 올리면
+        /// LLMUnity가 묻지 않고 내려받기를 시작한다.
+        /// </summary>
+        /// <param name="host">LLMUnity의 모델 오브젝트를 붙일 GameObject. 앱이 켜져 있는 동안 남는 것이어야 한다.</param>
+        /// <exception cref="ArgumentNullException">인자가 null인 경우.</exception>
+        /// <exception cref="InvalidOperationException">이 빌드에 LLMUnity 연결부가 없는 경우(<see cref="LlmUnityAvailable"/>가 false).</exception>
+        public static NpcDialogueModel Device(GameObject host, PersonaCatalog personas, ActionCatalog actions, ForbiddenCatalog forbidden)
+        {
+            if (!host) throw new ArgumentNullException(nameof(host));
+#if JAMKKAEBI_LLMUNITY
+            var options = new LlmUnityOptions
+            {
+                Model = NpcDeviceSlm.ModelFileName,
+                // Android는 GPU 가속 없이 CPU로 돈다. 실기기 시험과 같은 값이다.
+                NumGpuLayers = 0
+            };
+            var backend = new LlmUnityModelBackend(new LlmUnityRuntime(host), options);
+            return FromBackend(backend, personas, actions, forbidden, NpcDeviceSlm.Timeout,
+                $"LLMUnity {NpcDeviceSlm.ModelFileName}", prefetches: true);
+#else
+            throw new InvalidOperationException("이 빌드에는 LLMUnity 연결부가 없어 기기 안의 모델을 쓸 수 없습니다.");
+#endif
         }
 
         /// <summary>
