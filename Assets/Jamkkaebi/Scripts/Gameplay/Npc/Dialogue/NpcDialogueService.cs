@@ -37,8 +37,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private readonly NpcRequestManager _manager;
         private readonly StoryRotation _stories;
         private readonly NpcMemoryArchive _archive;
-        // 들려준 이야기가 있는 정령. 이야기 순서는 정령 목록을 내주지 않아 따로 적어 둔다.
-        private readonly HashSet<int> _storyRelics = new HashSet<int>();
+        // 정령마다 실제로 띄운 이야기의 번호(오래된 것부터). 파일에는 이것을 남긴다.
+        // 이야기 순서(_stories)의 기록에는 요청을 만들며 예약만 해 둔, 아직 띄우지 않은 이야기도 들어 있다.
+        // 그것을 남기면 다른 정령의 저장에 딸려 들어가, 그 요청이 취소된 뒤 앱을 다시 켰을 때 듣지 않은 이야기를 건너뛴다.
+        private readonly Dictionary<int, List<int>> _toldStories = new Dictionary<int, List<int>>();
         private bool _unsaved;
 
         /// <summary>대화 기억을 남겨 두는 날 수. 이보다 오래된 기억은 저장할 때 버린다. 패키지가 꺼내 쓰는 7일보다 넉넉하다.</summary>
@@ -100,7 +102,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                     foreach (KeyValuePair<int, IReadOnlyList<int>> pair in told)
                     {
                         _stories.Restore(pair.Key, pair.Value);
-                        _storyRelics.Add(pair.Key);
+                        // 되살리며 음수와 겹친 번호가 걸러진다. 걸러진 결과를 띄운 기록으로 삼는다(이때는 예약이 없다).
+                        _toldStories[pair.Key] = _stories.History(pair.Key);
                     }
                     return store;
                 }
@@ -125,7 +128,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
             Memory.RemoveOlderThan(_clock.Today, MemoryKeepDays);
             var told = new Dictionary<int, IReadOnlyList<int>>();
-            foreach (int relicId in _storyRelics) told[relicId] = _stories.History(relicId);
+            foreach (KeyValuePair<int, List<int>> pair in _toldStories) told[pair.Key] = pair.Value;
             try
             {
                 _archive.Save(Memory, told);
@@ -218,11 +221,23 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // 이야기를 띄웠으면 기억도 함께 남으므로, 기억이 바뀐 때가 곧 이야기 순서가 바뀐 때다. 버려진 요청은 남기지 않는다.
             if (changed)
             {
-                if (turn.Context.StoryIndex >= 0) _storyRelics.Add(turn.RelicId);
+                if (turn.Context.StoryIndex >= 0) MarkStoryTold(turn.RelicId, turn.Context.StoryIndex);
                 _unsaved = true;
                 Save();
             }
             return changed;
+        }
+
+        /// <summary>띄운 이야기를 기록의 맨 뒤에 둔다. 다 들려준 뒤 다시 들려준 이야기는 앞의 자리에서 빼 뒤로 옮긴다.</summary>
+        private void MarkStoryTold(int relicId, int index)
+        {
+            if (!_toldStories.TryGetValue(relicId, out List<int> told))
+            {
+                told = new List<int>();
+                _toldStories.Add(relicId, told);
+            }
+            told.Remove(index);
+            told.Add(index);
         }
 
         /// <summary>그 정령의 진행 중 요청을 요청 관리자에서 취소한다.</summary>

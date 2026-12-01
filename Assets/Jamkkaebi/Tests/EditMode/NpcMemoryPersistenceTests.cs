@@ -121,6 +121,50 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(data.spirits[1].toldStories, Has.Count.EqualTo(1));
         }
 
+        [Test]
+        public void StoryOnlyReservedForOneSpiritIsNotSavedWhenAnotherSpiritIsShown()
+        {
+            List<string> stories = _lines.Find(StoryRelic).stories;
+            NpcDialogueService service = Start();
+            var source = new NpcSpiritDialogueSource(service);
+            string first = null;
+            source.Request(StoryRelic, SpiritDialogueInput.ListenStory, SpiritDialogueState.Unknown,
+                line => { first = line.Text; return true; }).MoveNext();
+
+            // 정령 2의 다음 이야기를 요청만 해 두었다(예약). 화면은 아직 띄우지 않았다.
+            source.Request(StoryRelic, SpiritDialogueInput.ListenStory, SpiritDialogueState.Unknown, _ => true);
+            // 그 사이 정령 8의 이야기를 띄워 파일을 남긴다.
+            source.Request(OtherRelic, SpiritDialogueInput.ListenStory, SpiritDialogueState.Unknown, _ => true).MoveNext();
+
+            NpcMemorySaveData.Spirit saved = Saved().spirits.Single(spirit => spirit.relicId == StoryRelic);
+            Assert.That(saved.toldStories, Has.Count.EqualTo(1), "예약만 한 이야기는 들려준 것으로 남기지 않는다");
+            Assert.That(stories[saved.toldStories[0]], Is.EqualTo(first));
+
+            // 정령 2의 요청은 화면을 닫아 취소됐고, 앱을 다시 켰다.
+            source.Cancel(StoryRelic);
+            NpcDialogueService restarted = Start();
+            string[] rest = { Listen(restarted, StoryRelic), Listen(restarted, StoryRelic) };
+
+            Assert.That(rest, Is.EquivalentTo(stories.Where(story => story != first)),
+                "듣지 못한 이야기를 건너뛰지 않는다");
+        }
+
+        [Test]
+        public void RetoldStoryMovesToTheEndOfTheSavedOrder()
+        {
+            List<string> stories = _lines.Find(StoryRelic).stories;
+            NpcDialogueService service = Start();
+            var told = new List<string>();
+            for (int i = 0; i < 4; i++) told.Add(Listen(service, StoryRelic));
+            Assume.That(told[3], Is.EqualTo(told[0]), "다 들려준 뒤에는 가장 오래전에 들려준 것부터 다시 들려준다");
+
+            List<int> saved = Saved().spirits[0].toldStories;
+
+            Assert.That(saved, Is.EqualTo(new[] { stories.IndexOf(told[1]), stories.IndexOf(told[2]), stories.IndexOf(told[0]) }),
+                "번호는 겹치지 않고, 다시 들려준 이야기가 맨 뒤로 간다");
+            Assert.That(Listen(Start(), StoryRelic), Is.EqualTo(told[1]), "다시 켠 뒤에도 가장 오래전 것부터 이어진다");
+        }
+
         // ---------- 저장하는 때 ----------
 
         [Test]
