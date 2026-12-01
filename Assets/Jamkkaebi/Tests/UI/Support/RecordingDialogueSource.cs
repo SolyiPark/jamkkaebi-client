@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using UnityEngine;
 
@@ -65,6 +66,21 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public bool HasStories(int relicId) => !WithoutStories.Contains(relicId);
 
+        /// <summary>감사를 전하지 못한 정령. 테스트가 직접 넣거나 <see cref="RememberCare"/>로 들어온다. 화면이 감사 대사를 띄웠다고 답하면 뺀다.</summary>
+        public HashSet<int> Owing { get; } = new HashSet<int>();
+
+        /// <summary>받은 관리 알림. 온 순서다.</summary>
+        public List<(int relicId, SpiritDialogueState before, Clarity? clarityAfter)> Cares { get; } =
+            new List<(int, SpiritDialogueState, Clarity?)>();
+
+        public void RememberCare(int relicId, SpiritDialogueState before, Clarity? clarityAfter)
+        {
+            Cares.Add((relicId, before, clarityAfter));
+            Owing.Add(relicId);
+        }
+
+        public bool OwesThanks(int relicId) => Owing.Contains(relicId);
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {
@@ -78,9 +94,17 @@ namespace Jamkkaebi.Tests.UI.Support
                 float until = Time.realtimeSinceStartup + DelaySeconds;
                 while (Time.realtimeSinceStartup < until) yield return null;
             }
-            if (Hold) _pending.Add(() => Shown.Add(completed(line)));
-            else Shown.Add(completed(line));
+            if (Hold) _pending.Add(() => Deliver(relicId, input, line, completed));
+            else Deliver(relicId, input, line, completed);
             yield break;
+        }
+
+        private void Deliver(int relicId, SpiritDialogueInput input, SpiritDialogueLine line, Func<SpiritDialogueLine, bool> completed)
+        {
+            bool shown = completed(line);
+            Shown.Add(shown);
+            // 실제 구현처럼, 감사 대사를 화면이 띄웠을 때만 전한 것으로 친다.
+            if (shown && input == SpiritDialogueInput.Care) Owing.Remove(relicId);
         }
 
         /// <summary>null이 아니면 취소가 이 예외로 실패한다. 취소가 실패해도 화면이 잠금을 되돌리는지 볼 때 쓴다.</summary>

@@ -199,7 +199,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     throw new FormatException($"다음 행동 {action}을 처리할 수 없습니다.");
             }
 
-            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed));
+            // 정산 뒤의 선명도. 관리 뒤 감사 대사가 "어디까지 맑아졌는지"를 말할 때 쓴다.
+            // 다음 계획을 세우는 데 꼭 필요한 경우(위)에는 없으면 형식 오류로 보고, 여기서는 없으면 모르는 값으로 둔다.
+            // 최초 정화 중인 유물은 공개 전이라 서버가 보내도 버린다.
+            Clarity? settled = status == RelicStatus.Completed ? OptionalEnum<Clarity>(root, "clarity") : null;
+            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled));
         }
 
         /// <summary>PATCH /api/relics/{relicId}/spirit-name. 서버가 풀어 준 이름(사용자 이름 또는 기본 이름).</summary>

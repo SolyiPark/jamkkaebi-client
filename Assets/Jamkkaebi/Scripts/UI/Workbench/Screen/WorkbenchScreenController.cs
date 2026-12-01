@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -41,10 +42,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
         private bool _initialized;
         private CollectionRecorder _recorder; // 셸이 없으면 null. 최초 정화를 마치면 도감에 등록한다.
+        private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 관리 플레이가 성공하면 그 정령이 전할 감사를 남긴다.
 
         private Func<DateTime> _clock;
         private int _relicId;                  // 상세·정화 중인 유물
         private SpiritDetailData _spirit;      // 보고 있는 정령 상세(난이도를 고를 때 다시 그린다)
+        private RelicDetail _spiritDetail;     // 보고 있는 정령 상세의 원래 값. 관리 전의 선명도와 정화 시각을 여기서 얻는다.
+        private SpiritDialogueState _careBefore = SpiritDialogueState.Unknown; // 시작한 판의 관리 전 상태
         private MinigameDifficulty _difficulty = MinigameDifficulty.Normal; // 관리 플레이에서 고른 난이도
         private string _pendingDetailStatus;   // 다음에 상세를 그린 뒤 보일 문장(이름 저장 등)
         private PurificationSession _session;  // 시작한 판
@@ -68,7 +72,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>화면을 만든다. 씬의 WorkbenchPresenter가 Awake에서 부른다.</summary>
         /// <param name="clock">지금 시각. 백엔드와 같은 시계를 써야 경과일이 맞는다. 생략하면 UTC 현재 시각.</param>
         /// <param name="recorder">최초 정화를 마친 유물을 도감에 등록한다. 생략하면(셸 없이 단독 실행) 등록하지 않는다.</param>
-        public void Initialize(MirrorSceneRoot root, Font font, IWorkbenchBackend backend = null, Func<DateTime> clock = null, CollectionRecorder recorder = null)
+        /// <param name="dialogue">관리 플레이가 성공하면 그 정령이 전할 감사를 남겨 둘 곳. 생략하면(셸 없이 단독 실행) 남기지 않는다.</param>
+        public void Initialize(MirrorSceneRoot root, Font font, IWorkbenchBackend backend = null, Func<DateTime> clock = null,
+            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null)
         {
             if (_initialized) return;
             _root = root ? root : throw new ArgumentNullException(nameof(root));
@@ -76,6 +82,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             _clock = clock ?? (() => DateTime.UtcNow);
             _recorder = recorder;
+            _dialogue = dialogue;
             _backend = backend ?? WorkbenchDemo.CreateBackend(_clock);
             _builder = new WorkbenchViewDataBuilder(WorkbenchRelicSeed.Instance, IntimacyPolicy.Default, RestorePolicy.Default);
             _canvas = CreateCanvas();
@@ -218,12 +225,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     if (detail.Status == RelicStatus.InProgress)
                     {
                         _spirit = null;
+                        _spiritDetail = null;
                         SetPage(Page.RelicDetail, keepSequence: true);
                         _detail.RenderRelic(_builder.RelicDetail(detail));
                     }
                     else
                     {
                         _spirit = _builder.SpiritDetail(detail, _clock());
+                        _spiritDetail = detail;
                         _difficulty = ChooseDifficulty(_spirit, _difficulty);
                         SetPage(Page.SpiritDetail, keepSequence: true);
                         _detail.RenderSpirit(_spirit, _difficulty);
@@ -256,6 +265,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 시작을 기다리는 동안 화면을 떠났으면 이 판은 쓰지 않는다(같은 유물로 새 판을 시작하면 대체된다).
                     if (sequence != _viewSequence) return;
                     _session = session;
+                    // 정화를 시작할 때 화면이 보여 주던 값이 관리 전의 값이다. 정산 뒤에는 어느 응답에서도 얻을 수 없다.
+                    _careBefore = CareStateBefore(session.RelicId, _spiritDetail);
                     SetPage(Page.Playing);
                     _playingTitle = WorkbenchText.PhaseName(session.Phase)
                         + (session.Route == EntryRoute.Care ? " · 관리 플레이" : "");
@@ -291,13 +302,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _reported = report;
             string token = _session.SessionToken;
             int relicId = _session.RelicId;
+            EntryRoute route = _session.Route;
+            SpiritDialogueState careBefore = _careBefore;
             int sequence = _viewSequence;
             _detail.ShowStatus("결과를 보내는 중…");
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
                 {
                     Busy = false;
+                    // 아래 둘은 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 다른 화면으로 옮겼어도 남아야 한다.
                     if (settlement.CompletedNow) _recorder?.RegisterCompleted(relicId, false);
+                    if (EarnsThanks(route, settlement)) _dialogue?.RememberCare(relicId, careBefore, settlement.Clarity);
                     if (sequence != _viewSequence) return;
                     _session = null;
                     _settlement = _builder.Settlement(relicId, settlement);
@@ -312,6 +327,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     SetPage(Page.ReportRetry);
                     _detail.RenderRetry("결과를 보내지 못했어요.\n" + error);
                 });
+        }
+
+        /// <summary>
+        /// 이 정산으로 정령이 주인에게 감사를 전하게 되는지. 관리 플레이의 성공만 해당한다.
+        /// 최초 정화의 완료는 "처음 깨어남" 전용 대사가 대사 패키지에 들어오기 전까지 남기지 않는다.
+        /// 기존 감사 대사는 "관리해 주었다"는 상황이라 처음 만난 사이에 맞지 않는다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">settlement가 null인 경우.</exception>
+        internal static bool EarnsThanks(EntryRoute route, SettlementResult settlement)
+        {
+            if (settlement == null) throw new ArgumentNullException(nameof(settlement));
+            return route == EntryRoute.Care && settlement.Result == PlayResult.Success;
+        }
+
+        /// <summary>관리 전의 정령 상태. 정화를 시작할 때 보고 있던 정령 상세에서 얻고, 그 정령의 것이 아니면 모르는 값이다.</summary>
+        internal static SpiritDialogueState CareStateBefore(int relicId, RelicDetail detail)
+        {
+            return detail != null && detail.RelicId == relicId && detail.Status == RelicStatus.Completed
+                ? new SpiritDialogueState(detail.Clarity, detail.LastPurifiedAt, detail.CareCount)
+                : SpiritDialogueState.Unknown;
         }
 
         private void RetryReport()

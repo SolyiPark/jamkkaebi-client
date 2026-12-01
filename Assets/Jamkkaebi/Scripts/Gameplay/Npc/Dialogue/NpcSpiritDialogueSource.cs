@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Jamkkaebi.Npc;
+using Jamkkaebi.Scripts.Gameplay.Data;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 {
@@ -35,6 +36,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         }
 
         public bool HasStories(int relicId) => _service.HasStories(relicId);
+
+        public void RememberCare(int relicId, SpiritDialogueState before, Clarity? clarityAfter) =>
+            _service.RememberCare(relicId, before, clarityAfter);
+
+        public bool OwesThanks(int relicId) => _service.OwesThanks(relicId);
 
         /// <summary>
         /// 아직 남기지 못한 대화 기억과 이야기 순서가 있으면 파일에 남긴다. 앱이 일시정지되거나 꺼질 때 셸이 부른다.

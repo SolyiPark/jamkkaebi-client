@@ -377,6 +377,56 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { MinigameDifficulty.Hard }, result.NextPlan.AllowedDifficulties);
         }
 
+        // ---------- 정산 뒤의 선명도 (관리 뒤 감사 대사가 쓴다) ----------
+
+        [Test]
+        public void Settlement_Care_AlwaysCarriesTheClarityAfterThePlay()
+        {
+            SettlementResult done = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':true,'relic':{'relicId':2},
+                'status':'COMPLETED','careCount':3,'clarity':'CLEAR','next':{'action':'DONE'}}"),
+                CareSession(Phase.Guard, MinigameDifficulty.Easy));
+            SettlementResult partial = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':false,'relic':{'relicId':2},'status':'COMPLETED','careCount':1,
+                'clarity':'FADED','next':{'action':'CONTINUE_RESTORE','phase':'RECALL','remainingPhases':['RECALL']}}"),
+                CareSession(Phase.Unseal, MinigameDifficulty.Normal));
+            SettlementResult failed = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'FAILURE','perfect':false,'relic':{'relicId':2},'status':'COMPLETED','careCount':1,
+                'clarity':'RESEALED','next':{'action':'RETRY'}}"), CareSession(Phase.Unseal, MinigameDifficulty.Hard));
+
+            // 완료(DONE)일 때도 읽는다. 전에는 다음 계획을 세울 때만 읽어, 다 맑아진 판의 선명도를 알 수 없었다.
+            Assert.AreEqual(Clarity.Clear, done.Clarity);
+            Assert.AreEqual(Clarity.Faded, partial.Clarity);
+            Assert.AreEqual(Clarity.Resealed, failed.Clarity);
+        }
+
+        [Test]
+        public void Settlement_CareDoneWithoutClarity_IsUnknownInsteadOfAnError()
+        {
+            SettlementResult result = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':true,'relic':{'relicId':2},
+                'status':'COMPLETED','careCount':3,'next':{'action':'DONE'}}"),
+                CareSession(Phase.Guard, MinigameDifficulty.Easy));
+
+            Assert.AreEqual(NextAction.Done, result.Next, "선명도가 없다고 정산 결과까지 못 읽으면 안 된다");
+            Assert.IsNull(result.Clarity);
+        }
+
+        [Test]
+        public void Settlement_First_HasNoClarityUntilTheRelicIsCompleted()
+        {
+            SettlementResult inProgress = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':false,'relic':{'relicId':3},
+                'status':'IN_PROGRESS','revealed':'FORM','clarity':'CLEAR',
+                'next':{'action':'NEXT_PHASE','phase':'RECALL','remainingPhases':['RECALL','GUARD']}}"), FirstSession());
+            SettlementResult completed = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':false,'relic':{'relicId':3},
+                'status':'COMPLETED','careCount':0,'clarity':'CLEAR','next':{'action':'DONE'}}"), FirstSession(Phase.Guard));
+
+            Assert.IsNull(inProgress.Clarity, "최초 정화 중인 유물은 공개 전이라 서버가 보내도 버린다");
+            Assert.AreEqual(Clarity.Clear, completed.Clarity);
+        }
+
         [Test]
         public void Settlement_CareFailureAfterResealDuringPlay_RetriesFromUnseal()
         {

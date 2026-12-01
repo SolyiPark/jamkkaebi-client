@@ -22,8 +22,14 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
         /// <summary>이번 판으로 오른 공개 단계. 최초 정화 성공일 때만 값이 있다.</summary>
         public RevealLevel? Revealed { get; }
 
+        /// <summary>
+        /// 이번 판을 정산한 뒤의 선명도. 관리 플레이의 성공이면 이번 판으로 오른 선명도이고, 실패면 정산 시점의 선명도다.
+        /// 백엔드가 알려 주지 않았거나 최초 정화 중이라 선명도가 없으면 null.
+        /// </summary>
+        public Clarity? Clarity { get; }
+
         public SettlementResult(PlayResult result, NextAction next, PlayPlan nextPlan,
-            bool completedNow, RevealLevel? revealed)
+            bool completedNow, RevealLevel? revealed, Clarity? clarity = null)
         {
             if ((next == NextAction.Done) ^ (nextPlan == null))
                 throw new ArgumentException("최초 정화 또는 관리가 모두 완료되었다면 다음 계획이 존재하지 않아야 합니다.", nameof(nextPlan));
@@ -32,6 +38,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
                 throw new ArgumentException("존재하지 않는 결과입니다.", nameof(result));
             if (!Enum.IsDefined(typeof(NextAction), next))
                 throw new ArgumentException("존재하지 않는 다음 행동입니다.", nameof(next));
+            if (clarity.HasValue && !Enum.IsDefined(typeof(Clarity), clarity.Value))
+                throw new ArgumentException("존재하지 않는 선명도입니다.", nameof(clarity));
             // 실패면 재시도만, 성공이면 재시도가 아닌 행동만
             if ((result == PlayResult.Failure) ^ (next == NextAction.Retry))
                 throw new ArgumentException("실패한 판만 다음 행동이 재시도이고, 성공한 판은 재시도일 수 없습니다.", nameof(next));
@@ -43,6 +51,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             NextPlan = nextPlan;
             CompletedNow = completedNow;
             Revealed = revealed;
+            Clarity = clarity;
         }
     }
 }

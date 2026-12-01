@@ -52,7 +52,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
 
             if (result == PlayResult.Failure)
             {
-                return new SettlementResult(result, NextAction.Retry, _planner.PlanFor(relic, now), false, null);
+                // 실패한 판은 선명도를 바꾸지 않는다. 정산 시점의 선명도를 그대로 알린다.
+                PlayPlan retry = _planner.PlanFor(relic, now);
+                return new SettlementResult(result, NextAction.Retry, retry, false, null, retry.Clarity);
             }
 
             return plan.Route == EntryRoute.First
@@ -86,8 +88,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
 
             // 선명이 되면 복구가 끝난다.
             return reached == Clarity.Clear
-                ? new SettlementResult(PlayResult.Success, NextAction.Done, null, false, null)
-                : new SettlementResult(PlayResult.Success, NextAction.ContinueRestore, _planner.PlanFor(relic, now), false, null);
+                ? new SettlementResult(PlayResult.Success, NextAction.Done, null, false, null, reached)
+                : new SettlementResult(PlayResult.Success, NextAction.ContinueRestore, _planner.PlanFor(relic, now), false, null, reached);
         }
     }
 }
