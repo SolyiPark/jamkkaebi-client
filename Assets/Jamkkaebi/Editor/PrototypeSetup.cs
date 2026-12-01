@@ -8,6 +8,9 @@ using UnityEngine;
 public static class PrototypeSetup
 {
     public const string Shell = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
+
+    /// <summary>빌드의 첫 씬. 로딩 화면을 보인 뒤 셸을 읽는다. 씬은 LoadingSetup.Apply가 만든다.</summary>
+    public const string Loading = "Assets/Jamkkaebi/Scenes/Loading.unity";
     public const string CatalogPath = "Assets/Jamkkaebi/Configuration/MainTabs.asset";
 
     [MenuItem("Prototype/Sync Build Scenes From Catalog")]
@@ -18,7 +21,9 @@ public static class PrototypeSetup
         var existingStates = EditorBuildSettings.scenes
             .GroupBy(scene => scene.path)
             .ToDictionary(group => group.Key, group => group.First().enabled);
-        var paths = new[] { Shell }.Concat(catalog.tabs.Select(t => t.scenePath))
+        // 로딩 씬이 있으면 맨 앞에 둔다. 빌드는 목록의 첫 씬에서 시작한다. 아직 만들지 않은 체크아웃에서는 셸이 첫 씬이다.
+        var first = File.Exists(Loading) ? new[] { Loading, Shell } : new[] { Shell };
+        var paths = first.Concat(catalog.tabs.Select(t => t.scenePath))
             .Concat(new[] { "Assets/Jamkkaebi/Scenes/Minigame.unity" })
             .Concat(EditorBuildSettings.scenes.Where(s => File.Exists(s.path)).Select(s => s.path))
             .Distinct().ToArray();

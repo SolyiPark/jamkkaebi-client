@@ -45,8 +45,10 @@ public static class ReviewRegressionChecks
                 "scene synchronization removes duplicate paths");
             Check(!synced.Single(entry => entry.path == originalMinigame).enabled,
                 "disabled scene remains disabled after repeated synchronization");
-            Check(synced[0].path == PrototypeSetup.Shell && synced[0].enabled,
-                "shell remains enabled and first");
+            Check(synced[0].path == PrototypeSetup.Loading && synced[0].enabled,
+                "loading scene is enabled and first");
+            Check(synced[1].path == PrototypeSetup.Shell && synced[1].enabled,
+                "shell remains enabled and follows the loading scene");
             var catalog = AssetDatabase.LoadAssetAtPath<TabCatalog>(PrototypeSetup.CatalogPath);
             Check(catalog.tabs.All(tab => synced.Any(entry => entry.path == tab.scenePath && entry.enabled)),
                 "new catalog scenes included and enabled");
