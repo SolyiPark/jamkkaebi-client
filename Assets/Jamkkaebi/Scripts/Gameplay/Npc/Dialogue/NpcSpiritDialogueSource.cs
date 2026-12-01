@@ -36,6 +36,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public bool HasStories(int relicId) => _service.HasStories(relicId);
 
+        /// <summary>
+        /// 아직 남기지 못한 대화 기억과 이야기 순서가 있으면 파일에 남긴다. 앱이 일시정지되거나 꺼질 때 셸이 부른다.
+        /// 띄운 반응은 그때마다 이미 남기므로, 보통은 앞서 쓰지 못한 것이 있을 때만 일을 한다.
+        /// </summary>
+        /// <returns>파일에 남겼으면 true.</returns>
+        public bool Save() => _service.Save();
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {

@@ -10,7 +10,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
     /// 대사 패키지의 컨텍스트 구성기가 이 순서로 꺼낼 기억을 정한다.
     /// </summary>
     /// <remarks>
-    /// 파일 저장은 <see cref="NpcMemoryArchive"/>가 맡는다. 7일이 지난 기억도 지우지 않는다(구성기가 7일 안의 것만 본다).
+    /// 파일 저장은 <see cref="NpcMemoryArchive"/>가 맡는다. 7일이 지난 기억도 스스로 지우지 않는다(구성기가 7일 안의 것만 본다).
+    /// 오래된 기억은 저장하는 쪽이 <see cref="RemoveOlderThan"/>으로 버린다.
     /// </remarks>
     public sealed class NpcMemoryStore
     {
@@ -75,6 +76,30 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
 
             record.MarkRecalled();
             return true;
+        }
+
+        /// <summary>
+        /// 오래된 기억을 버린다. 저장한 날이 today에서 keepDays일보다 더 지난 기억을 지운다. 남은 기억의 순서는 그대로다.
+        /// 구성기가 꺼내 쓰는 것은 7일 안의 기억뿐이라, 그보다 넉넉한 기간을 주면 대사에는 영향이 없고 파일만 끝없이 커지지 않는다.
+        /// </summary>
+        /// <param name="today">오늘의 한국 달력 날짜.</param>
+        /// <param name="keepDays">남겨 둘 날 수. 딱 이만큼 지난 기억은 남긴다.</param>
+        /// <returns>버린 기억의 수.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">keepDays가 음수인 경우.</exception>
+        public int RemoveOlderThan(DateTime today, int keepDays)
+        {
+            if (keepDays < 0) throw new ArgumentOutOfRangeException(nameof(keepDays), "남겨 둘 날 수는 0 이상이어야 합니다.");
+
+            DateTime oldest = today.Date.AddDays(-keepDays);
+            int removed = 0;
+            var emptied = new List<int>();
+            foreach (KeyValuePair<int, List<NpcMemoryRecord>> pair in _records)
+            {
+                removed += pair.Value.RemoveAll(record => record.SavedOn < oldest);
+                if (pair.Value.Count == 0) emptied.Add(pair.Key);
+            }
+            foreach (int relicId in emptied) _records.Remove(relicId);
+            return removed;
         }
 
         /// <summary>파일에서 읽은 기억을 저장돼 있던 순서대로 되살릴 때 쓴다.</summary>
