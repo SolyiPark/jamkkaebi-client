@@ -204,6 +204,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
                 ulong lastBytes = 0;
                 float lastProgressAt = Time.realtimeSinceStartup;
+                float lastLoopAt = lastProgressAt;
                 string stalled = null;
                 ModelResponseKind kind = ModelResponseKind.Unknown;
                 while (!operation.isDone)
@@ -216,15 +217,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
                         request.Abort();
                         break;
                     }
+                    // 앱이 뒤로 내려가 있던 시간은 "받은 것이 없는 시간"으로 세지 않는다.
+                    float clock = Time.realtimeSinceStartup;
+                    lastProgressAt = AfterPause(lastProgressAt, lastLoopAt, clock);
+                    lastLoopAt = clock;
                     ulong now = request.downloadedBytes;
                     if (now != lastBytes)
                     {
                         lastBytes = now;
-                        lastProgressAt = Time.realtimeSinceStartup;
+                        lastProgressAt = clock;
                         // 상태 줄을 아직 모르는 동안에는 알리지 않는다. 오류 본문의 크기가 진행률로 보이지 않게 한다.
                         if (kind == ModelResponseKind.Content) received?.Invoke(resumeFrom + (long)now);
                     }
-                    else if (Time.realtimeSinceStartup - lastProgressAt > StallSeconds)
+                    else if (clock - lastProgressAt > StallSeconds)
                     {
                         stalled = $"{StallSeconds:0}초 동안 받은 것이 없어 그만두었습니다.";
                         request.Abort();
@@ -272,6 +277,17 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 result = ModelTransferResult.Failed(result.Error, true);
             done(result);
         }
+
+        /// <summary>
+        /// 앱이 멈춰 있던 동안을 끊김으로 세지 않도록, 마지막으로 받은 시각을 고쳐 준다. 이 반복은 화면이 도는 동안에만 돈다.
+        /// 앞 반복과 이번 반복 사이가 <see cref="PauseGapSeconds"/>보다 길면 앱이 뒤로 내려가 있었던 것으로 보고, 돌아온 지금부터 다시 센다.
+        /// 그 사이 연결이 실제로 끊겼으면 요청이 오류로 끝나거나, 돌아온 뒤 30초를 더 기다려 끊김으로 본다.
+        /// </summary>
+        public static float AfterPause(float lastProgressAt, float lastLoopAt, float now) =>
+            now - lastLoopAt > PauseGapSeconds ? now : lastProgressAt;
+
+        /// <summary>반복 사이가 이보다 길면 앱이 멈춰 있었던 것으로 본다(초).</summary>
+        public const float PauseGapSeconds = 5f;
 
         /// <summary>응답의 상태 줄로, 지금 오는 본문이 모델의 내용인지 가린다.</summary>
         /// <param name="resume">이어 받기를 청했는지.</param>

@@ -316,6 +316,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(UnityWebRequestModelTransport.RestorePart(Path.Combine(_folder, "none.part"), 300), Is.False);
         }
 
+        [Test]
+        public void TimeSpentInTheBackgroundIsNotCountedAsAStall()
+        {
+            // 평소: 앞 반복이 방금 전이면 마지막으로 받은 시각은 그대로다.
+            Assert.That(UnityWebRequestModelTransport.AfterPause(100f, 119.98f, 120f), Is.EqualTo(100f));
+            // 앱이 10분 동안 뒤에 있다 돌아왔다. 돌아온 지금부터 다시 센다.
+            Assert.That(UnityWebRequestModelTransport.AfterPause(100f, 120f, 720f), Is.EqualTo(720f),
+                "뒤에 있던 시간 때문에 돌아오자마자 끊김으로 보지 않는다");
+            Assert.That(UnityWebRequestModelTransport.PauseGapSeconds, Is.LessThan(UnityWebRequestModelTransport.StallSeconds));
+        }
+
         // ---------- 두 스위치 ----------
 
         [Test]
