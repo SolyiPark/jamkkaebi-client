@@ -38,6 +38,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
         public NpcNamingReaction RenamedAgain(string name, string defaultName, bool reset) =>
             new NpcNamingReaction(PreviousName, name, Blank(defaultName) ?? DefaultName, reset);
 
+        /// <summary>담긴 값이 모두 같은지. 같은 이름을 다시 저장해 달라진 것이 없는 반응을 가려낼 때 쓴다.</summary>
+        public bool SameAs(NpcNamingReaction other) =>
+            other != null && PreviousName == other.PreviousName && Name == other.Name && DefaultName == other.DefaultName &&
+            Reset == other.Reset;
+
         private static string Blank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 }

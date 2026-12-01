@@ -259,6 +259,23 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(_source.OwesNaming(Relic), Is.False, "새 이름의 대사를 띄우면 지운다");
         }
 
+        [Test]
+        public void SavingTheSameNameAgainWhileTheLineIsBeingMadeStillClearsTheReaction()
+        {
+            _source.RememberNaming(Relic, DefaultName, "솔바람", DefaultName, false);
+            NpcDialogueTurn turn = _service.Begin(Relic, SpiritDialogueInput.Name, SpiritDialogueState.Unknown);
+            NpcResponse made = _service.RequestAsync(turn, System.Threading.CancellationToken.None, null).Result;
+            Assume.That(made.ShouldShow, Is.True);
+            string saved = _file.Text;
+            // 대사를 만드는 사이 같은 이름을 한 번 더 저장했다. 달라진 것이 없다.
+            _source.RememberNaming(Relic, "솔바람", "솔바람", DefaultName, false);
+            Assert.That(_file.Text, Is.EqualTo(saved), "달라진 것이 없으면 다시 쓰지 않는다");
+
+            _service.Finish(turn, made);
+
+            Assert.That(_source.OwesNaming(Relic), Is.False, "이미 보인 반응을 다음에 또 보이지 않는다");
+        }
+
         // ---------- 감사와 함께 ----------
 
         [Test]

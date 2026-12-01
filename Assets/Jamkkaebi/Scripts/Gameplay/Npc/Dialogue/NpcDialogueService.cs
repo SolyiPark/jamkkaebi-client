@@ -348,6 +348,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             NpcNamingReaction naming = owed
                 ? before.RenamedAgain(name, defaultName, reset)
                 : new NpcNamingReaction(previousName, name, defaultName, reset);
+            // 같은 이름을 다시 저장해 달라진 것이 없으면 남겨 둔 것을 그대로 둔다. 새것으로 바꾸면 그 반응의 대사를 만들던 요청이
+            // 자기 것이 아니라고 보아, 띄운 뒤에도 지우지 못하고 다음에 같은 반응을 또 보인다.
+            if (owed && naming.SameAs(before)) return;
             if (Changes(relicId, naming)) _namings[relicId] = naming;
             else if (!owed) return;
             else _namings.Remove(relicId);
