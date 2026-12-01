@@ -192,6 +192,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Action<ModelTransferResult> done)
         {
             bool resume = resumeFrom > 0;
+            ModelTransferResult result;
+            // 응답이 모델의 내용이 아니면(오류 본문 등) 요청을 닫은 뒤 받던 파일을 요청 전의 길이로 되돌린다.
+            bool restorePart = false;
             using (var request = UnityWebRequest.Get(url))
             {
                 // 끊겨도 받던 파일을 지우지 않는다. 다음에 이어 받는다.
@@ -201,15 +204,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
                 ulong lastBytes = 0;
                 float lastProgressAt = Time.realtimeSinceStartup;
-                string aborted = null;
-                bool unusable = false;
+                string stalled = null;
+                ModelResponseKind kind = ModelResponseKind.Unknown;
                 while (!operation.isDone)
                 {
-                    // 이어 받기를 청했는데 서버가 전체(200)를 보내면, 받던 파일 뒤에 전체가 덧붙어 파일이 깨진다. 바로 그만둔다.
-                    if (resume && request.responseCode == 200)
+                    // 상태 줄이 오면 바로 가린다. 모델의 내용이 아닌 응답은 더 받지 않는다.
+                    // 파일에 쓰는 처리기는 오류 응답의 본문도 그대로 파일에 쓰기 때문이다.
+                    kind = Classify(resume, request.responseCode);
+                    if (kind != ModelResponseKind.Unknown && kind != ModelResponseKind.Content)
                     {
-                        aborted = "서버가 이어 받기를 받아 주지 않았습니다.";
-                        unusable = true;
                         request.Abort();
                         break;
                     }
@@ -218,42 +221,119 @@ namespace Jamkkaebi.Scripts.UI.Shell
                     {
                         lastBytes = now;
                         lastProgressAt = Time.realtimeSinceStartup;
-                        received?.Invoke(resumeFrom + (long)now);
+                        // 상태 줄을 아직 모르는 동안에는 알리지 않는다. 오류 본문의 크기가 진행률로 보이지 않게 한다.
+                        if (kind == ModelResponseKind.Content) received?.Invoke(resumeFrom + (long)now);
                     }
                     else if (Time.realtimeSinceStartup - lastProgressAt > StallSeconds)
                     {
-                        aborted = $"{StallSeconds:0}초 동안 받은 것이 없어 그만두었습니다.";
+                        stalled = $"{StallSeconds:0}초 동안 받은 것이 없어 그만두었습니다.";
                         request.Abort();
                         break;
                     }
                     yield return null;
                 }
+                // 짧은 응답은 위의 반복을 한 번도 돌지 않고 끝난다. 끝난 뒤의 상태로 다시 가린다.
+                if (kind == ModelResponseKind.Unknown) kind = Classify(resume, request.responseCode);
 
-                if (aborted != null)
+                switch (kind)
                 {
-                    done(ModelTransferResult.Failed(aborted, unusable));
-                    yield break;
+                    case ModelResponseKind.Content:
+                        if (stalled != null) result = ModelTransferResult.Failed(stalled);
+                        else if (request.result != UnityWebRequest.Result.Success)
+                            result = ModelTransferResult.Failed($"HTTP {request.responseCode} {request.error}");
+                        else
+                        {
+                            received?.Invoke(resumeFrom + (long)request.downloadedBytes);
+                            result = ModelTransferResult.Done();
+                        }
+                        break;
+                    case ModelResponseKind.AlreadyComplete:
+                        // 받던 파일이 이미 끝까지 차 있다. 크기 검사는 부른 쪽이 한다. 이 응답의 본문은 파일에서 걷어 낸다.
+                        restorePart = true;
+                        result = ModelTransferResult.Done();
+                        break;
+                    case ModelResponseKind.WholeInsteadOfRange:
+                        // 받던 파일 뒤에 전체가 덧붙으면 파일이 깨진다. 지우고 다음에 처음부터 받는다.
+                        result = ModelTransferResult.Failed("서버가 이어 받기를 받아 주지 않았습니다.", true);
+                        break;
+                    case ModelResponseKind.Error:
+                        restorePart = true;
+                        result = ModelTransferResult.Failed($"HTTP {request.responseCode} {request.error}");
+                        break;
+                    default:
+                        // 상태 줄도 받지 못했다(연결 실패, 멈춤). 파일에 쓴 것이 없으므로 받던 것은 그대로다.
+                        result = ModelTransferResult.Failed(stalled ?? $"연결하지 못했습니다. {request.error}");
+                        break;
                 }
-                // 받던 파일이 이미 끝까지 차 있으면 서버가 416을 준다. 크기 검사는 부른 쪽이 한다.
-                if (resume && request.responseCode == 416)
+            }
+
+            // 요청을 닫아 파일을 놓은 뒤에 되돌린다.
+            if (restorePart && !RestorePart(partPath, resumeFrom) && !result.Success)
+                result = ModelTransferResult.Failed(result.Error, true);
+            done(result);
+        }
+
+        /// <summary>응답의 상태 줄로, 지금 오는 본문이 모델의 내용인지 가린다.</summary>
+        /// <param name="resume">이어 받기를 청했는지.</param>
+        /// <param name="responseCode">HTTP 상태. 아직 받지 못했으면 0.</param>
+        public static ModelResponseKind Classify(bool resume, long responseCode)
+        {
+            if (responseCode <= 0) return ModelResponseKind.Unknown;
+            if (resume)
+            {
+                if (responseCode == 206) return ModelResponseKind.Content;
+                if (responseCode == 200) return ModelResponseKind.WholeInsteadOfRange;
+                if (responseCode == 416) return ModelResponseKind.AlreadyComplete;
+                return ModelResponseKind.Error;
+            }
+            return responseCode == 200 ? ModelResponseKind.Content : ModelResponseKind.Error;
+        }
+
+        /// <summary>
+        /// 받던 파일을 요청 전의 길이로 되돌린다. 오류 응답의 본문이 파일 끝에 붙은 채로 남으면, 다음에 그 길이부터 이어 받아
+        /// 크기는 맞지만 내용이 깨진 모델이 놓인다.
+        /// </summary>
+        /// <returns>되돌렸으면 true. 되돌리지 못했으면 false이고, 부른 쪽은 그 파일을 쓰지 못하는 것으로 다룬다.</returns>
+        public static bool RestorePart(string partPath, long lengthBefore)
+        {
+            try
+            {
+                if (lengthBefore <= 0)
                 {
-                    done(ModelTransferResult.Done());
-                    yield break;
+                    File.Delete(partPath);
+                    return true;
                 }
-                if (request.result != UnityWebRequest.Result.Success)
+                using (var stream = new FileStream(partPath, FileMode.Open, FileAccess.Write))
                 {
-                    done(ModelTransferResult.Failed($"HTTP {request.responseCode} {request.error}"));
-                    yield break;
+                    if (stream.Length < lengthBefore) return false;
+                    stream.SetLength(lengthBefore);
                 }
-                if (resume && request.responseCode != 206)
-                {
-                    done(ModelTransferResult.Failed("서버가 이어 받기를 받아 주지 않았습니다.", true));
-                    yield break;
-                }
-                received?.Invoke(resumeFrom + (long)request.downloadedBytes);
-                done(ModelTransferResult.Done());
+                return true;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return false;
             }
         }
+    }
+
+    /// <summary>모델을 청한 요청에 온 응답의 갈래.</summary>
+    public enum ModelResponseKind
+    {
+        /// <summary>상태 줄을 아직 받지 못했다.</summary>
+        Unknown = 0,
+
+        /// <summary>모델의 내용이 온다(처음부터 받을 때 200, 이어 받을 때 206).</summary>
+        Content = 1,
+
+        /// <summary>이어 받기를 청했는데 전체가 온다(200). 받던 파일은 쓸 수 없다.</summary>
+        WholeInsteadOfRange = 2,
+
+        /// <summary>이어 받을 것이 없다(416). 받던 파일이 이미 끝까지 차 있다.</summary>
+        AlreadyComplete = 3,
+
+        /// <summary>오류 응답이다. 본문은 모델의 내용이 아니다.</summary>
+        Error = 4
     }
 
     /// <summary>

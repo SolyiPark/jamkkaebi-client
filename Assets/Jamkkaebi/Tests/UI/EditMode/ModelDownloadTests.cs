@@ -268,6 +268,54 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ModelDownloadJob.PartBytesOf(_target), Is.EqualTo(0), "받던 파일이 없으면 0이다");
         }
 
+        // ---------- 응답 가리기 ----------
+
+        [Test]
+        public void OnlyTheExpectedStatusCountsAsModelContent()
+        {
+            Assert.That(UnityWebRequestModelTransport.Classify(false, 0), Is.EqualTo(ModelResponseKind.Unknown), "상태 줄을 받기 전");
+            Assert.That(UnityWebRequestModelTransport.Classify(false, 200), Is.EqualTo(ModelResponseKind.Content));
+            Assert.That(UnityWebRequestModelTransport.Classify(true, 206), Is.EqualTo(ModelResponseKind.Content));
+
+            Assert.That(UnityWebRequestModelTransport.Classify(true, 200), Is.EqualTo(ModelResponseKind.WholeInsteadOfRange),
+                "이어 받기를 청했는데 전체가 오면 받던 파일 뒤에 덧붙어 깨진다");
+            Assert.That(UnityWebRequestModelTransport.Classify(true, 416), Is.EqualTo(ModelResponseKind.AlreadyComplete));
+
+            // 오류 응답의 본문은 모델의 내용이 아니다. 파일에 남으면 다음에 그 뒤부터 이어 받아 깨진 모델이 놓인다.
+            foreach (long status in new long[] { 403, 404, 429, 500, 503 })
+            {
+                Assert.That(UnityWebRequestModelTransport.Classify(false, status), Is.EqualTo(ModelResponseKind.Error), $"HTTP {status}");
+                Assert.That(UnityWebRequestModelTransport.Classify(true, status), Is.EqualTo(ModelResponseKind.Error), $"HTTP {status} (이어 받기)");
+            }
+            Assert.That(UnityWebRequestModelTransport.Classify(false, 206), Is.EqualTo(ModelResponseKind.Error),
+                "처음부터 청했는데 일부만 오면 받지 않는다");
+            Assert.That(UnityWebRequestModelTransport.Classify(false, 416), Is.EqualTo(ModelResponseKind.Error));
+        }
+
+        [Test]
+        public void ErrorBodyIsTakenBackOutOfThePartFile()
+        {
+            // 300바이트를 받아 둔 뒤, 오류 응답의 본문 80바이트가 뒤에 붙은 상황.
+            WritePart(380);
+
+            Assert.That(UnityWebRequestModelTransport.RestorePart(Part, 300), Is.True);
+            Assert.That(new FileInfo(Part).Length, Is.EqualTo(300), "요청 전의 길이로 되돌린다");
+
+            // 처음부터 받던 중이었으면 남길 것이 없다.
+            Assert.That(UnityWebRequestModelTransport.RestorePart(Part, 0), Is.True);
+            Assert.That(File.Exists(Part), Is.False);
+            Assert.That(UnityWebRequestModelTransport.RestorePart(Part, 0), Is.True, "파일이 없어도 된다");
+        }
+
+        [Test]
+        public void PartShorterThanBeforeCannotBeRestored()
+        {
+            WritePart(100);
+
+            Assert.That(UnityWebRequestModelTransport.RestorePart(Part, 300), Is.False, "받아 둔 것이 사라졌으면 그 파일은 쓰지 못한다");
+            Assert.That(UnityWebRequestModelTransport.RestorePart(Path.Combine(_folder, "none.part"), 300), Is.False);
+        }
+
         // ---------- 두 스위치 ----------
 
         [Test]
