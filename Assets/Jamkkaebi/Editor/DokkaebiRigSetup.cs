@@ -180,6 +180,34 @@ public static class DokkaebiRigSetup
         // 자개 뿔(antler)·잎(leaf)은 단단한 장식이라 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
     };
 
+    private static readonly RigConfig A3 = new RigConfig
+    {
+        Code = "A3",
+        // 개구리 모자(hat)는 기본 규칙대로 Body_1에 붙는다. 추가 본이 없고 몸통 윤곽은 C2와 같다. 원본에 빛(glow) 레이어가 없다
+    };
+
+    private static readonly RigConfig C3 = new RigConfig
+    {
+        Code = "C3",
+        ExtraBones = new[]
+        {
+            // 귀 본은 B1·B3와 같은 방법. 왼쪽 귀는 몸통 뒤(머리 윤곽이 이음선), 오른쪽 귀는 머리 위에 그려져 귀의 안쪽 가장자리가 이음선
+            new ExtraBone { Name = "Ear_L", ParentName = "Body_1", Start = new Vector2(780.2f, 785.4f), End = new Vector2(711.8f, 857.7f) },
+            new ExtraBone { Name = "Ear_R", ParentName = "Body_1", Start = new Vector2(1095.8f, 702.3f), End = new Vector2(1209.3f, 811.4f) },
+            // 꼬리는 몸통 뒤에서 나와 위로 휘어 올라간다. 이음선 가운데에서 꼬리 끝으로 향한다
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(1262.5f, 245.0f), End = new Vector2(1387.0f, 448.0f) },
+        },
+        BendParts = new[]
+        {
+            // 귀 끝까지 거리: 왼쪽 100px, 오른쪽 157px. B3처럼 귀가 커서 귀 본 움직임의 60%만 따라간다
+            new BendPart { SpriteName = "ear_L", RootBone = "Body_1", TipBone = "Ear_L", BlendFrom = 0f, BlendTo = 90f, Strength = 0.6f },
+            new BendPart { SpriteName = "ear_R", RootBone = "Body_1", TipBone = "Ear_R", BlendFrom = 15f, BlendTo = 140f, Strength = 0.6f },
+            // 이음선이 꼬리 본 방향과 비스듬해서 이음선 양 끝이 본 방향으로 ±33px까지 퍼진다. 그 안은 고정하고 끝(238px)으로 갈수록 꼬리 본을 따라간다
+            new BendPart { SpriteName = "tail", RootBone = "Body_1", TipBone = "Tail", BlendFrom = 35f, BlendTo = 220f },
+        },
+        // 수염(whisker)·잎(leaf)·배의 발바닥(paw)은 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
+    };
+
     // C2 솔 장식: 매듭(위 끝)이 뿌리, 술이 퍼지기 시작하는 30% 지점부터 끝 본이 맡는다
     private static readonly ExtraBone[] C2TasselBones =
     {
@@ -200,6 +228,18 @@ public static class DokkaebiRigSetup
     public static void BuildA1()
     {
         Build(A1);
+    }
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build A3 Rig")]
+    public static void BuildA3()
+    {
+        Build(A3);
+    }
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build C3 Rig")]
+    public static void BuildC3()
+    {
+        Build(C3);
     }
 
     [MenuItem("Jamkkaebi/Dokkaebi/Build B1 Rig")]
