@@ -66,7 +66,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (completed == null) throw new ArgumentNullException(nameof(completed));
 
             // 같은 정령의 앞선 요청을 먼저 마무리한다. 그 요청이 고른 이야기를 되돌린 뒤에 새 요청이 이야기를 고르게 한다.
-            Cancel(relicId);
+            // 요청 관리자에는 취소를 알리지 않는다. 그 취소는 화면을 열며 시작한 미리 읽기까지 멈추는데,
+            // 첫 대사 요청은 그 미리 읽기에 이어서 읽어야 빨라진다. 앞선 요청은 새 요청이 오면 요청 관리자가 스스로 버린다.
+            DropPending(relicId);
 
             var pending = new Pending(_service.Begin(relicId, input, state));
             _pending[relicId] = pending;
@@ -76,14 +78,18 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public void Cancel(int relicId)
         {
-            if (_pending.TryGetValue(relicId, out Pending pending))
-            {
-                Settle(pending, null);
-                pending.Cancellation.Cancel();
-            }
+            DropPending(relicId);
             // 보낸 요청이 없어도 알린다. 상세 조회를 기다리는 중에 화면을 닫으면 요청은 없지만
             // 화면을 열며 시작한 미리 읽기는 돌고 있다. 요청 관리자의 취소가 그것도 멈춘다.
             _service.Cancel(relicId);
+        }
+
+        /// <summary>그 정령의 진행 중인 요청이 있으면 띄우지 못한 것으로 마무리하고 그 요청의 생성을 멈춘다. 미리 읽기는 건드리지 않는다.</summary>
+        private void DropPending(int relicId)
+        {
+            if (!_pending.TryGetValue(relicId, out Pending pending)) return;
+            Settle(pending, null);
+            pending.Cancellation.Cancel();
         }
 
         private IEnumerator Wait(Pending pending, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)

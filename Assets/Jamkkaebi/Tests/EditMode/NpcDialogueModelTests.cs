@@ -282,6 +282,33 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void FirstRequestDoesNotCancelThePrepare()
+        {
+            // 화면을 열며 시작한 미리 읽기가 아직 돌고 있는데 상세 조회가 끝나 첫 대사를 요청했다.
+            _backend.PrepareGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Start();
+            _source.Prepare(PersonaRelic);
+            Assume.That(WaitFor(() => _backend.Prepared.Count > 0), Is.True);
+            SpiritDialogueLine received = null;
+
+            IEnumerator routine = _source.Request(PersonaRelic, SpiritDialogueInput.Tap, ClearState(),
+                line => { received = line; return true; });
+            // 요청을 보낸 뒤에도 미리 읽기가 그대로 도는지 본다. 줄을 세우는 것은 모델 런타임의 일이라 이 대역은 기다리게 하지 않는다.
+            for (int i = 0; i < 10 && routine.MoveNext(); i++) Thread.Sleep(5);
+            Thread.Sleep(50);
+
+            Assert.That(_backend.PrepareGate.Task.IsCanceled, Is.False,
+                "첫 대사 요청이 미리 읽기를 멈추면 미리 읽혀 둔 것이 쓸모없어진다");
+
+            _backend.PrepareGate.SetResult(true);
+
+            Assert.That(Finish(routine), Is.True);
+            Assert.That(received, Is.Not.Null);
+            Assert.That(received.IsSilent, Is.False);
+            Assert.That(_backend.PrepareGate.Task.IsCanceled, Is.False, "대사를 띄운 뒤에도 미리 읽기를 멈춘 적이 없다");
+        }
+
+        [Test]
         public void PrepareDoesNothingWithoutAModelOrBeforeItIsReady()
         {
             _backend.LoadFailure = new InvalidOperationException("꺼져 있음");
