@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
@@ -51,6 +52,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private SpiritDialogueState _careBefore = SpiritDialogueState.Unknown; // 시작한 판의 관리 전 상태
         private MinigameDifficulty _difficulty = MinigameDifficulty.Normal; // 관리 플레이에서 고른 난이도
         private string _pendingDetailStatus;   // 다음에 상세를 그린 뒤 보일 문장(이름 저장 등)
+        // 이름 저장 응답을 기다리는 유물. 이 요청은 셸에서 돌아 화면을 숨겨도 끝까지 가므로 Busy와 따로 둔다.
+        // 같은 정령에 저장을 겹쳐 보내면 응답이 뒤바뀌어 올 때 이름 짓기 반응이 예전 이름으로 남는다.
+        private readonly HashSet<int> _renaming = new HashSet<int>();
         private PurificationSession _session;  // 시작한 판
         private MinigameLauncher _launcher;
         private PlayReport _reported;          // 보낸 보고. 보고가 실패하면 이것을 그대로 다시 보낸다(서버는 같은 내용이어야 정산을 돌려줌)
@@ -126,6 +130,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _lifetime++;
             Busy = false;
             _pendingStatus = null;
+            // 셸이 없으면 이름 저장도 이 화면의 코루틴이라 함께 멈췄다. 응답이 오지 않으니 잠금을 푼다.
+            if (!SharedRecords.Current) _renaming.Clear();
         }
 
         private void OnDestroy()
@@ -438,8 +444,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 return;
             }
 
-            Busy = true;
             int relicId = _relicId;
+            // 앞선 저장의 응답이 아직 오지 않았다(저장 중에 탭을 떠났다 돌아온 경우). 겹쳐 보내지 않는다.
+            if (_renaming.Contains(relicId))
+            {
+                _detail.ShowStatus("앞서 보낸 이름을 저장하는 중이에요. 잠시 뒤에 다시 해 주세요.");
+                return;
+            }
+
+            Busy = true;
+            _renaming.Add(relicId);
             int sequence = _viewSequence;
             // 이름 짓기 반응에 넘길 값. 저장을 누를 때 화면이 보여 주던 이름이 바꾸기 전의 이름이다.
             string previousName = _spirit != null && _spirit.RelicId == relicId ? _spirit.SpiritName : null;
@@ -451,6 +465,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ISpiritDialogueSource dialogue = _dialogue;
             RequestOnShell<string>((done, fail) => _backend.RenameSpirit(relicId, name, done, fail),
                 saved => dialogue?.RememberNaming(relicId, previousName, saved, defaultName, reset),
+                () => _renaming.Remove(relicId),
                 saved =>
                 {
                     Busy = false;
@@ -515,7 +530,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 셸이 없으면(작업대 씬만 단독 실행) 이 컴포넌트에서 돌리고, 그때는 숨기면 요청도 멈춘다.
         /// </summary>
         /// <param name="recorded">성공하면 화면 상태와 상관없이 부른다. 화면을 건드리지 않는 기록만 한다.</param>
-        private void RequestOnShell<T>(Func<Action<T>, Action<string>, IEnumerator> call, Action<T> recorded,
+        /// <param name="settled">성공이든 실패든 응답이 오면 화면 상태와 상관없이 부른다. recorded보다 뒤, completed·failed보다 앞이다.</param>
+        private void RequestOnShell<T>(Func<Action<T>, Action<string>, IEnumerator> call, Action<T> recorded, Action settled,
             Action<T> completed, Action<string> failed)
         {
             int lifetime = _lifetime;
@@ -524,10 +540,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 value =>
                 {
                     recorded(value);
+                    settled();
                     // 이 화면이 그사이 파괴됐어도 수명 번호는 OnDisable에서 올라가 있어 화면을 건드리지 않는다.
                     if (lifetime == _lifetime) completed(value);
                 },
-                error => { if (lifetime == _lifetime) failed(error); }));
+                error =>
+                {
+                    settled();
+                    if (lifetime == _lifetime) failed(error);
+                }));
         }
 
         private RectTransform CreateCanvas()

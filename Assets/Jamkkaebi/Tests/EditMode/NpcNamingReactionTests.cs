@@ -238,6 +238,27 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(input.PreviousSpiritName, Is.EqualTo("솔바람"), "이미 보인 반응의 값이 다음 반응에 섞이지 않는다");
         }
 
+        [Test]
+        public void RenameWhileTheLineIsBeingMadeKeepsTheNewerReaction()
+        {
+            _source.RememberNaming(Relic, DefaultName, "솔바람", DefaultName, false);
+            // 대사를 만드는 사이(화면이 띄우기 전) 작업대의 늦은 저장 응답이 도착한 경우.
+            NpcDialogueTurn turn = _service.Begin(Relic, SpiritDialogueInput.Name, SpiritDialogueState.Unknown);
+            NpcResponse made = _service.RequestAsync(turn, System.Threading.CancellationToken.None, null).Result;
+            Assume.That(made.ShouldShow, Is.True);
+            _source.RememberNaming(Relic, "솔바람", "달무리", DefaultName, false);
+
+            _service.Finish(turn, made);
+
+            Assert.That(_source.OwesNaming(Relic), Is.True, "예전 이름의 대사를 띄운 것으로 새 이름의 반응까지 지우지 않는다");
+            NpcContextInput input = _service.InputFor(Relic, SpiritDialogueInput.Name, SpiritDialogueState.Unknown);
+            Assert.That(input.SpiritName, Is.EqualTo("달무리"));
+            Assert.That(Saved(Relic).naming.name, Is.EqualTo("달무리"), "파일에도 새 이름의 반응이 남아 있다");
+
+            Ask(Relic, SpiritDialogueInput.Name);
+            Assert.That(_source.OwesNaming(Relic), Is.False, "새 이름의 대사를 띄우면 지운다");
+        }
+
         // ---------- 감사와 함께 ----------
 
         [Test]

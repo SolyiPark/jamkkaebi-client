@@ -207,7 +207,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public NpcDialogueTurn Begin(int relicId, SpiritDialogueInput input, SpiritDialogueState state)
         {
             NpcContextInput contextInput = InputFor(relicId, input, state);
-            return new NpcDialogueTurn(relicId, input, contextInput.Today, _builder.Build(contextInput));
+            // InputFor가 방금 읽은 것과 같은 이름 바꾸기를 요청에 묶어 둔다(사이에 다른 일이 끼지 않는다).
+            NpcNamingReaction naming = null;
+            if (input == SpiritDialogueInput.Name) _namings.TryGetValue(relicId, out naming);
+            return new NpcDialogueTurn(relicId, input, contextInput.Today, _builder.Build(contextInput), naming);
         }
 
         /// <summary>패키지의 컨텍스트 구성기에 넘길 입력. 날짜·시각은 한국 시간으로 채운다.</summary>
@@ -277,7 +280,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             bool displayed = shown != null && shown.ShouldShow;
             bool thanked = displayed && (turn.Input == SpiritDialogueInput.Care && _careThanks.Remove(turn.RelicId) ||
                                          turn.Input == SpiritDialogueInput.Awaken && _awakenThanks.Remove(turn.RelicId) ||
-                                         turn.Input == SpiritDialogueInput.Name && _namings.Remove(turn.RelicId));
+                                         turn.Input == SpiritDialogueInput.Name && ForgetNaming(turn));
             // 이야기를 띄웠으면 기억도 함께 남으므로, 기억이 바뀐 때가 곧 이야기 순서가 바뀐 때다. 버려진 요청은 남기지 않는다.
             if (changed || thanked)
             {
@@ -358,6 +361,16 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </summary>
         public bool OwesNaming(int relicId) =>
             _namings.TryGetValue(relicId, out NpcNamingReaction naming) && Changes(relicId, naming);
+
+        /// <summary>
+        /// 띄운 이름 짓기 반응을 지운다. 그 요청이 말한 이름 바꾸기가 지금 남아 있는 것과 같을 때만 지운다.
+        /// 대사를 만드는 사이 이름을 또 저장했으면(작업대의 이름 저장은 탭을 떠나도 끝까지 간다) 남아 있는 것은 새것이라 그대로 둔다.
+        /// </summary>
+        private bool ForgetNaming(NpcDialogueTurn turn)
+        {
+            if (turn.Naming == null || !_namings.TryGetValue(turn.RelicId, out NpcNamingReaction owed)) return false;
+            return ReferenceEquals(owed, turn.Naming) && _namings.Remove(turn.RelicId);
+        }
 
         /// <summary>대사 생성기가 이 이름 바꾸기에 반응하는지. 생성기의 컨텍스트 구성기와 같은 판정을 쓴다.</summary>
         private bool Changes(int relicId, NpcNamingReaction naming)
