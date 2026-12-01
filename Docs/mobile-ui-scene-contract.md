@@ -2,7 +2,7 @@
 
 프로젝트 루트는 이 저장소입니다. Unity 6000.3.23f1, URP, uGUI, Both 입력 설정을 기준으로 합니다.
 
-- 시작 씬: `Assets/Jamkkaebi/Scenes/UIPrototype.unity`.
+- 시작 씬: `Assets/Jamkkaebi/Scenes/UIPrototype.unity`. (2026-12-01부터 **빌드의 첫 씬은 `Loading.unity`**이고, 로딩 화면이 셸인 `UIPrototype.unity`를 읽어 넘어간다. 에디터에서 Play할 때와 테스트는 지금처럼 셸 씬을 직접 연다. 아래 "2026-12-01 로딩 씬" 단락.)
 - 탭 설정: `Assets/Jamkkaebi/Configuration/MainTabs.asset`.
 - 홈·작업대·도감·친구: `Assets/Jamkkaebi/Scenes` 안의 각 씬.
 - 기존 게임 코드: `Jamkkaebi.Scripts.*`, UI 연결 코드: `Jamkkaebi.Scripts.UI`.
@@ -28,3 +28,10 @@
 2026-11-19 후속 변경: 좌우 스와이프 탭 전환을 제거했습니다. 탭은 하단 탭 버튼으로만 바꾸며, 버튼 전환은 기존처럼 수평 이동 연출(`TabTransition.Play`)과 홈 배경 시차를 씁니다. 공통 뷰포트는 프로필 영역까지 포함한 고정 크기이고, 프로필 바를 표시하는 탭(`showProfile`)은 화면 이미지만 위쪽을 `headerHeight`만큼 비웁니다. 렌더 텍스처는 탭마다 자기 표시 영역 크기로 한 번 만들고, 화면 크기나 탭 잠금으로 영역이 바뀔 때만 다시 만듭니다. 예전에는 프로필 표시가 다른 탭으로 옮길 때마다 뷰포트 높이가 바뀌어 모든 탭의 텍스처를 다시 만들었고, 이것이 전환 직후 끊김의 원인이었습니다. `MirrorInput`은 뷰포트가 아니라 활성 탭 이미지(`TabHost.DisplayRect`) 기준으로 좌표를 변환하며, 프로필 영역의 누름은 콘텐츠에 전달하지 않습니다. 같은 날 작업대 탭도 `showProfile`을 켜서 홈·작업대·도감이 공통 프로필 바(닉네임)를 표시하고, 친구만 끕니다. 정화 중 탭 잠금은 하단 바만 숨기고 프로필 바는 유지합니다.
 
 2026-11-29 후속: 홈의 도깨비 상세 화면도 열려 있는 동안 같은 탭 잠금(`SetNavigationLocked`)을 겁니다. 콘텐츠가 잠금을 풀자마자 다른 탭으로 넘어가야 할 때는 `TabHost.SelectTab`이 아니라 `TabHost.SelectTabWhenUnlocked`를 씁니다. 잠금 해제는 다음 `LateUpdate`에서 하단 바와 렌더 텍스처 크기에 반영되는데, 그 전에 전환을 시작하면 전환이 끝날 때까지 `LateUpdate`가 배치를 갱신하지 않아 하단 바가 숨겨진 채 전환이 재생되기 때문입니다. 탭 씬끼리는 서로를 모르므로, 한 탭이 다른 탭의 특정 화면을 열어 달라고 할 때는 셸의 `ShellNavigator`를 거칩니다(지금은 작업대의 유물 상세 하나).
+
+## 2026-12-01 로딩 씬
+
+- 빌드 씬은 7개가 됐다: `Loading`, `UIPrototype`(셸), 탭 넷, `Minigame`. 빌드는 목록의 첫 씬 `Loading.unity`에서 시작한다.
+- `Loading.unity`에는 화면을 지우는 카메라(AudioListener 포함)와 `LoadingScreen` 하나만 있다. `LoadingScreen`이 오버레이 Canvas를 실행 중에 만들고, 셸 씬을 `LoadSceneMode.Single`로 뒤에서 읽은 뒤 넘어간다. 넘어가면 로딩 씬은 통째로 내려가므로 셸의 공용 EventSystem·AudioListener·Overlay Canvas와 겹치지 않는다. 로딩 화면에는 EventSystem이 없고 입력을 받지 않는다.
+- 셸은 로딩 화면이 있었는지 알지 못한다. 셸 씬을 직접 열어 Play하거나 테스트가 셸을 직접 읽어도 동작이 같다.
+- 씬은 `LoadingSetup.Apply`(메뉴 `Jamkkaebi > Loading > Build Scene`)가 만든다. 씬 전체를 새로 만들어 덮어쓰므로 다시 돌려도 되지만, 씬에 손으로 넣은 것은 사라진다. `PrototypeSetup.SyncBuildScenes`는 로딩 씬이 있으면 목록의 맨 앞에, 셸을 그다음에 둔다.
