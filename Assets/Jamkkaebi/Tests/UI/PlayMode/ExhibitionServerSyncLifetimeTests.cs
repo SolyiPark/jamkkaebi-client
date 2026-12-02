@@ -27,6 +27,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     {
         private const float Interval = .05f;
         private const float Timeout = 5f;
+        // 테스트가 도는 동안 정기 차례가 오지 않는 간격.
+        private const float LongInterval = 3600f;
         private static readonly Vector2Int OldBuildingCell = new Vector2Int(5, 0);
         private static readonly Vector2Int NewBuildingCell = new Vector2Int(0, 0);
 
@@ -89,7 +91,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private int Puts => _sent.FindAll(request => request.method == "PUT").Count;
 
         /// <summary>홈을 세우고 맞춤 컴포넌트를 붙인다. 도깨비는 걷지 않게 해 배치가 테스트가 바꿀 때만 달라지게 한다.</summary>
-        private IEnumerator BuildHome()
+        private IEnumerator BuildHome(float interval = Interval)
         {
             _sent.Clear(); _responses.Clear(); _holding = false; _delivered = 0;
             _grid = ScriptableObject.CreateInstance<ExhibitionGrid>();
@@ -117,7 +119,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_housing.ServerSync, Is.Null, "셸이 없으므로 하우징이 스스로 붙이지 않는다");
 
             _sync = _root.AddComponent<ExhibitionServerSync>();
-            _sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => true, Interval);
+            _sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => true, interval);
         }
 
         /// <summary>서버 배치를 불러온 홈. 2번은 1,1에, 8번은 4,4에 서 있고 건물은 5,0에 있다.</summary>
@@ -232,6 +234,106 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)));
             Assert.That(_housing.FindWanderer(8).PlacementCell, Is.EqualTo(new Vector2Int(4, 4)));
             Assert.That(Puts, Is.Zero, "불러오기만 했고 배치가 그대로라 보내지 않는다");
+        }
+
+        // ---------- 앱이 뒤로 내려갈 때 ----------
+
+        /// <summary>정기 차례가 오지 않는 긴 간격의 홈. 첫 차례의 불러오기만 한다.</summary>
+        private IEnumerator BuildLoadedHomeThatNeverTakesATurn()
+        {
+            yield return BuildHome(LongInterval);
+            _responses.Enqueue(Ok(Response()));
+            yield return WaitFor(() => _sync.Loaded, "서버 배치 불러오기");
+        }
+
+        /// <summary>Unity가 앱이 뒤로 내려가거나 돌아올 때 보내는 알림을 흉내 낸다.</summary>
+        private void Pause(bool paused) => _root.SendMessage("OnApplicationPause", paused, SendMessageOptions.DontRequireReceiver);
+
+        [UnityTest]
+        public IEnumerator PausingTheAppSendsTheChangedLayoutWithoutWaitingForTheTurn()
+        {
+            yield return BuildLoadedHomeThatNeverTakesATurn();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            yield return Frames(10);
+            Assert.That(_sent.Count, Is.EqualTo(1), "차례가 아니라 아직 보내지 않았다");
+
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response();
+            saved["spirits"][0]["position"] = new JObject { ["x"] = 0, ["y"] = 3 };
+            _responses.Enqueue(Ok(saved));
+            Pause(true);
+            yield return WaitFor(() => Puts == 1, "뒤로 내려갈 때의 저장");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+
+            Assert.That(_sent.Count, Is.EqualTo(3), "조회 1번과 저장 1번이 더 나갔다");
+            Assert.That(_sync.LastError, Is.Null);
+
+            // 돌아올 때와, 이미 보낸 뒤에 다시 내려갈 때는 보내지 않는다.
+            Pause(false);
+            Pause(true);
+            yield return Frames(10);
+            Assert.That(_sent.Count, Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator PausingTheAppSendsNothingWhenTheLayoutIsUnchangedOrNotLoaded()
+        {
+            yield return BuildHome(LongInterval);
+            // 불러오기 응답을 기다리는 중에 내려갔다. 빈 홈을 보내면 서버 배치가 통째로 내려간다.
+            _holding = true;
+            _responses.Enqueue(Ok(Response()));
+            yield return WaitFor(() => _sent.Count == 1, "첫 조회");
+            Pause(true);
+            yield return Frames(5);
+            Assert.That(_sent.Count, Is.EqualTo(1), "불러오기 전에는 보내지 않는다");
+
+            _holding = false;
+            yield return WaitFor(() => _sync.Loaded, "서버 배치 불러오기");
+            Pause(true);
+            yield return Frames(10);
+            Assert.That(_sent.Count, Is.EqualTo(1), "배치가 그대로면 보내지 않는다");
+            Assert.That(Puts, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator PausingTheAppWhileASaveIsInFlightDoesNotSendASecondOne()
+        {
+            yield return BuildLoadedHomeThatNeverTakesATurn();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            _holding = true;
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response();
+            saved["spirits"][0]["position"] = new JObject { ["x"] = 0, ["y"] = 3 };
+            _responses.Enqueue(Ok(saved));
+            Pause(true);
+            yield return WaitFor(() => _sent.Count == 2, "저장용 조회");
+
+            // 조회 응답을 기다리는 사이 다시 내려갔다(잠깐 돌아왔다가 다시 내려간 경우).
+            Pause(false);
+            Pause(true);
+            yield return Frames(5);
+            Assert.That(_sent.Count, Is.EqualTo(2), "나가 있는 저장이 있으면 또 보내지 않는다");
+
+            _holding = false;
+            yield return WaitFor(() => Puts == 1, "저장");
+            yield return Frames(10);
+            Assert.That(_sent.Count, Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator FailedPauseSaveIsNotRepeatedOnTheSpot()
+        {
+            yield return BuildLoadedHomeThatNeverTakesATurn();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            _responses.Enqueue(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("전시관 배치를 저장하지 못했습니다"));
+            Pause(true);
+            yield return WaitFor(() => _sync.LastError != null, "저장 실패");
+            yield return Frames(10);
+
+            Assert.That(_sent.Count, Is.EqualTo(2), "실패해도 그 자리에서 다시 보내지 않는다");
+            Assert.That(Puts, Is.Zero);
+            Assert.That(_sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"), "맞춘 것으로 치지 않는다");
         }
 
         [UnityTest]

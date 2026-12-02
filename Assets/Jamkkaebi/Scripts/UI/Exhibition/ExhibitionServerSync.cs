@@ -10,7 +10,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
     /// 홈의 도깨비 배치를 서버와 맞춘다. 홈을 열 때 서버 배치를 불러오고, 그 뒤로는 3분에 한 번
-    /// 인터넷 연결이 확인되고 배치가 달라졌을 때 전체 배치를 보낸다. 서버 주소가 있을 때만 하우징이 붙인다.
+    /// 인터넷 연결이 확인되고 배치가 달라졌을 때 전체 배치를 보낸다. 앱이 뒤로 내려갈 때는 차례를 기다리지 않고
+    /// 달라진 배치를 바로 보낸다. 서버 주소가 있을 때만 하우징이 붙인다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
@@ -19,6 +20,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>서버 배치를 불러오기 전에는 보내지 않는다.</item>
     /// <item>홈이 그리지 않는 서버의 건물 배치는 그대로 보존한다.</item>
     /// <item>꺼졌다 켜지면 앞선 요청의 늦은 응답을 버린다.</item>
+    /// <item>뒤로 내려갈 때의 송신은 이 컴포넌트가 직접 한다. 홈 탭은 다른 탭을 보는 동안에도 계속 도는 설정
+    /// (<c>ContinueRunning</c>)이라 그때도 켜져 있다. 홈이 꺼져 있으면(설정을 바꾼 경우) 보내지 않는다.</item>
+    /// <item>뒤로 내려간 뒤에는 조회 응답을 받아 저장을 내보낼 프레임이 돌지 않을 수 있다. 그때 저장은 앱이 돌아온 뒤에 나가고,
+    /// 그 전에 앱이 꺼지면 나가지 않는다. 그 경우를 메우는 것은 이 컴포넌트의 일이 아니다.</item>
     /// <item>전시관 응답을 받을 때마다 그 안의 서버 날짜·시각·닉네임으로 셸의 게임 시계를 맞춘다.</item>
     /// </list>
     /// </remarks>
@@ -114,6 +119,32 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 case ExhibitionSyncSchedule.Step.Load: StartCoroutine(Load()); break;
                 case ExhibitionSyncSchedule.Step.Send: StartCoroutine(Send()); break;
             }
+        }
+
+        /// <summary>
+        /// 차례를 기다리지 않고 지금 보낼 것이 있는지. 서버 배치를 불러온 뒤이고, 나가 있는 요청이 없고,
+        /// 인터넷 연결이 확인되고, 배치가 마지막으로 맞춘 것과 다를 때만이다.
+        /// </summary>
+        internal bool HasUnsentChanges =>
+            _schedule != null && !_busy && _housing && _housing.Layout != null && _schedule.Loaded && _reachable()
+            && SignatureOf(_housing.Wanderers) != _schedule.SyncedSignature;
+
+        /// <summary>
+        /// 달라진 배치가 있으면 3분 차례를 기다리지 않고 지금 보낸다. 앱이 뒤로 내려갈 때 부른다.
+        /// 정기 차례는 건드리지 않는다. 실패해도 여기서 다시 보내지 않고, 다음 차례가 그때의 배치로 다시 판단한다.
+        /// </summary>
+        /// <returns>송신을 시작했으면 true. 보낼 것이 없거나 지금은 보낼 수 없으면 false.</returns>
+        public bool Flush()
+        {
+            if (!isActiveAndEnabled || !HasUnsentChanges) return false;
+            StartCoroutine(Send());
+            return true;
+        }
+
+        /// <summary>앱이 뒤로 내려가면 달라진 배치를 바로 보낸다. 3분 차례 전에 앱이 꺼져 잃는 변경을 줄인다.</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) Flush();
         }
 
         /// <summary>서버 배치를 불러와 홈에 세운다. Update가 차례에 맞춰 돌린다(테스트는 직접 돌린다).</summary>
