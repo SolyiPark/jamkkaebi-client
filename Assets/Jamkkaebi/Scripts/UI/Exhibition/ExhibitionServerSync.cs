@@ -35,6 +35,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private static readonly IReadOnlyDictionary<string, int> NoBuildingBindings = new Dictionary<string, int>();
         // ExhibitionLayoutWrapper가 보내기 전 검증에 걸린 배치에 붙이는 코드.
         private const string LayoutRejectedCode = "LAYOUT_REJECTED";
+        // JamkkaebiApiClient가 응답 본문을 읽지 못했을 때 붙이는 코드. HTTP 200이어도 이 코드가 나온다.
+        private const string UnreadableResponseCode = "INVALID_RESPONSE";
 
         private ExhibitionHousing _housing;
         private JamkkaebiApiClient _client;
@@ -282,10 +284,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 Fail("전시관 배치를 저장하지 못했습니다.", result);
                 // 보내기 전 검증에 걸린 배치는 다음 실행에 다시 세워도 또 걸린다. 남긴 것을 버린다.
                 if (result != null && result.Code == LayoutRejectedCode) _pending?.Delete();
-                // 저장(PUT)을 내보냈는데 응답을 받지 못했으면(HTTP 상태 없음) 서버가 저장했는지 알 수 없다. 맞춘 기준을 비워,
-                // 배치가 앞 기준과 같아도 다음 차례가 다시 보내고 그때까지 남긴 파일을 지우지 않게 한다.
-                // 서버가 오류로 답한 저장은 반영되지 않은 것으로 보고 기준을 그대로 둔다.
-                else if (result != null && result.Status == 0 && _wrapper.LastPackage != null) _schedule.MarkSent(null);
+                // 저장(PUT)을 내보냈는데 응답을 받지 못했거나(HTTP 상태 없음) 받은 응답을 읽지 못했으면 서버가 저장했는지
+                // 알 수 없다. 맞춘 기준을 비워, 배치가 앞 기준과 같아도 다음 차례가 다시 보내고 그때까지 남긴 파일을 지우지 않게 한다.
+                // 서버가 읽을 수 있는 오류로 답한 저장은 반영되지 않은 것으로 보고 기준을 그대로 둔다.
+                else if (result != null && _wrapper.LastPackage != null
+                         && (result.Status == 0 || result.Code == UnreadableResponseCode)) _schedule.MarkSent(null);
                 yield break;
             }
 
@@ -394,6 +397,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             StopAllCoroutines();
             _generation++;
             _busy = false;
+            // 저장(PUT)을 내보낸 뒤에 끊겼으면 서버가 저장했는지 알 수 없다. 맞춘 기준을 비워 다시 켜진 뒤에 다시 보내게 한다.
+            // 저장용 조회만 나가 있던 때는 서버가 그대로이므로 기준을 둔다.
+            if (_sending && _wrapper != null && _wrapper.LastPackage != null) _schedule?.MarkSent(null);
             _sending = false;
             // 시각을 새로 묻던 조회가 끊겼으면 답을 받지 못한 것이다. 다시 켜진 뒤에 한 번 더 묻는다.
             if (_refreshingClock)

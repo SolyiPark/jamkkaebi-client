@@ -374,6 +374,21 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void UnreadableReplyToThePutAlsoClearsTheSyncedLayout()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            _responses.Enqueue(Ok(Response()));
+            // 서버는 200으로 답했지만 본문을 읽지 못했다. 저장됐을 수 있다.
+            _responses.Enqueue(new ServerApiResult(false, "INVALID_RESPONSE", "서버 응답을 읽을 수 없어요.", status: 200));
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Send()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+
+            Assert.That(sync.SyncedSignature, Is.Null);
+        }
+
+        [Test]
         public void FailureBeforeThePutLeavesTheSyncedLayoutAsItWas()
         {
             var sync = BuildLoadedSync();
