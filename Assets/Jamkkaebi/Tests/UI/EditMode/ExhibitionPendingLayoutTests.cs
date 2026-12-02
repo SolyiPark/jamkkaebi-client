@@ -1,0 +1,435 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Shell;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Jamkkaebi.Tests.UI.EditMode
+{
+    /// <summary>
+    /// 보내지 못한 홈 배치를 기기 파일에 남기고 다음 실행에 되살려 보내는 흐름을 확인한다.
+    /// 파일은 테스트마다 만드는 임시 폴더에 두고, 전송은 API 클라이언트의 전송 경계를 바꿔 끼운 것이다(실제 HTTP가 아니다).
+    /// </summary>
+    public sealed class ExhibitionPendingLayoutTests
+    {
+        private static readonly Vector2Int Grid = new Vector2Int(7, 7);
+        // 서버 응답의 지금. 남긴 때는 이것과 견준다.
+        private static readonly DateTime ServerNow = new DateTime(2026, 11, 28, 21, 0, 0);
+
+        private static JObject Response() => JObject.Parse(@"{
+            'grid':{'width':7,'height':7},
+            'spirits':[
+                {'relicId':2,'spiritName':'달빛','displayed':true,'hidden':false,'position':{'x':1,'y':1}},
+                {'relicId':8,'displayed':true,'hidden':true,'position':{'x':4,'y':4}},
+                {'relicId':9,'spiritName':'새벽','displayed':false,'hidden':false}],
+            'buildings':[{'buildingId':1,'displayed':true,'position':{'x':5,'y':0}}],
+            'today':'2026-11-28','now':'2026-11-28T21:00:00','nickname':'발굴자'}");
+
+        private readonly List<(string method, string path, JObject body)> _sent = new List<(string, string, JObject)>();
+        private readonly Queue<ServerApiResult> _responses = new Queue<ServerApiResult>();
+        private Action<string> _whileWaiting;
+        private string _directory;
+        private ExhibitionPendingFile _file;
+        private GameObject _root;
+        private ExhibitionGrid _grid;
+        private ExhibitionHousing _housing;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _directory = Path.Combine(Path.GetTempPath(), "jamkkaebi-pending-" + Guid.NewGuid().ToString("N"));
+            _file = new ExhibitionPendingFile(Path.Combine(_directory, "exhibition_pending_test.json"));
+            _sent.Clear(); _responses.Clear(); _whileWaiting = null;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_root) UnityEngine.Object.DestroyImmediate(_root);
+            if (_grid) UnityEngine.Object.DestroyImmediate(_grid);
+            if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+        }
+
+        private static void SetField(object target, string name, object value) =>
+            target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+
+        private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
+        {
+            _sent.Add((method, path, body));
+            _whileWaiting?.Invoke(method);
+            completed(_responses.Dequeue());
+            yield break;
+        }
+
+        private static ServerApiResult Ok(JToken data) => new ServerApiResult(true, "OK", "성공", data, 200);
+
+        private static void Drain(IEnumerator routine)
+        {
+            while (routine.MoveNext())
+                if (routine.Current is IEnumerator inner) Drain(inner);
+        }
+
+        private int Puts => _sent.FindAll(request => request.method == "PUT").Count;
+
+        private static List<string> Items(JObject body)
+        {
+            var items = new List<string>();
+            foreach (var item in (JArray)body["items"]) items.Add($"{item["type"]}:{item["id"]}@{item["x"]},{item["y"]}");
+            return items;
+        }
+
+        private ExhibitionServerSync BuildSync(bool online = true)
+        {
+            _grid = ScriptableObject.CreateInstance<ExhibitionGrid>();
+            _root = new GameObject("Home");
+            var cameraObject = new GameObject("Camera"); cameraObject.transform.SetParent(_root.transform, false);
+            var camera = cameraObject.AddComponent<Camera>(); camera.orthographic = true;
+            _root.AddComponent<MirrorSceneRoot>().sceneCamera = camera;
+            var surfaceObject = new GameObject("Surface"); surfaceObject.transform.SetParent(_root.transform, false);
+            var surface = surfaceObject.AddComponent<ExhibitionSurface>();
+            SetField(surface, "_grid", _grid);
+            var content = new GameObject("Content"); content.transform.SetParent(surfaceObject.transform, false);
+            _housing = _root.AddComponent<ExhibitionHousing>();
+            SetField(_housing, "_surface", surface);
+            SetField(_housing, "_content", content.transform);
+            typeof(ExhibitionHousing).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_housing, null);
+
+            // 기기 시계는 서버보다 이틀 늦다. 남긴 지 하루가 넘었는지는 서버 응답으로 맞춘 시계로 재야 한다.
+            var clock = new GameClock(() => new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc), () => TimeSpan.FromSeconds(50));
+            var sync = _root.AddComponent<ExhibitionServerSync>();
+            sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => online,
+                clock: clock, pending: _file);
+            return sync;
+        }
+
+        private ExhibitionServerSync BuildLoadedSync()
+        {
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            Drain(sync.Load());
+            Assert.That(sync.Loaded, Is.True);
+            return sync;
+        }
+
+        private static ExhibitionPendingLayout Layout(DateTime savedAt, params (int id, int x, int y)[] spirits)
+        {
+            var cells = new Dictionary<int, Vector2Int>();
+            foreach (var (id, x, y) in spirits) cells[id] = new Vector2Int(x, y);
+            return new ExhibitionPendingLayout(savedAt, Grid, cells);
+        }
+
+        private static JObject Saved(params (int id, int x, int y)[] spirits)
+        {
+            var response = Response();
+            foreach (JObject spirit in (JArray)response["spirits"])
+            {
+                spirit["displayed"] = false; spirit.Remove("position");
+                foreach (var (id, x, y) in spirits)
+                    if ((int)spirit["relicId"] == id) { spirit["displayed"] = true; spirit["position"] = new JObject { ["x"] = x, ["y"] = y }; }
+            }
+            return response;
+        }
+
+        // ---------- 남기는 글 ----------
+
+        [Test]
+        public void LayoutSurvivesARoundTripThroughItsText()
+        {
+            var layout = Layout(new DateTime(2026, 11, 28, 20, 30, 15), (8, 4, 4), (2, 0, 3));
+
+            var read = ExhibitionPendingLayout.Parse(layout.ToJson());
+
+            Assert.That(read.SavedAt, Is.EqualTo(layout.SavedAt));
+            Assert.That(read.GridSize, Is.EqualTo(Grid));
+            Assert.That(read.Cells, Has.Count.EqualTo(2));
+            Assert.That(read.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(read.Cells[8], Is.EqualTo(new Vector2Int(4, 4)));
+            Assert.That(layout.ToJson(), Does.Not.Contain("access").And.Not.Contain("token"), "계정을 알아볼 값은 담지 않는다");
+        }
+
+        [TestCase("")]
+        [TestCase("{")]
+        [TestCase("{'version':2,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[]}")]
+        [TestCase("{'version':1,'savedAt':'어제','grid':{'width':7,'height':7},'spirits':[]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':0,'height':7},'spirits':[]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7}}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':2,'x':7,'y':0}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':2,'x':1,'y':1},{'relicId':2,'x':2,'y':2}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':'2','x':1,'y':1}]}")]
+        public void BrokenTextIsRejected(string text)
+        {
+            Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(text));
+        }
+
+        [Test]
+        public void LayoutIsFreshForOneDayEitherWay()
+        {
+            var layout = Layout(ServerNow);
+            Assert.That(layout.IsFresh(ServerNow), Is.True);
+            Assert.That(layout.IsFresh(ServerNow.AddDays(1)), Is.True);
+            Assert.That(layout.IsFresh(ServerNow.AddDays(1).AddSeconds(1)), Is.False, "하루가 넘으면 쓰지 않는다");
+            Assert.That(layout.IsFresh(ServerNow.AddDays(-1).AddSeconds(-1)), Is.False, "남긴 때가 하루 넘게 앞서 있어도 쓰지 않는다");
+        }
+
+        // ---------- 기기 파일 ----------
+
+        [Test]
+        public void FileWritesReadsOverwritesAndDeletes()
+        {
+            Assert.That(_file.TryRead(out _), Is.False, "남긴 것이 없다");
+            _file.Delete();
+
+            Assert.That(_file.Write(Layout(ServerNow, (2, 1, 1))), Is.True);
+            Assert.That(_file.Write(Layout(ServerNow, (2, 0, 3))), Is.True, "덮어쓴다");
+            Assert.That(_file.TryRead(out var read), Is.True);
+            Assert.That(read.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1), "임시 파일을 남기지 않는다");
+
+            _file.Delete();
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void BrokenFileIsDeletedWhenRead()
+        {
+            Directory.CreateDirectory(_directory);
+            File.WriteAllText(Path.Combine(_directory, "exhibition_pending_test.json"), "{ 깨진 글");
+            LogAssert.ignoreFailingMessages = true;
+            try { Assert.That(_file.TryRead(out _), Is.False); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void FileNameIsKeyedByAccountAndAbsentWithoutOne()
+        {
+            string Token(string subject)
+            {
+                string Encode(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text))
+                    .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+                return Encode("{\"alg\":\"HS256\"}") + "." + Encode("{\"sub\":\"" + subject + "\"}") + ".signature";
+            }
+            string first = ExhibitionPendingFile.FileNameFor(new JamkkaebiApiClient("http://127.0.0.1:1", Token("AAAA1111"), Transport));
+            string second = ExhibitionPendingFile.FileNameFor(new JamkkaebiApiClient("http://127.0.0.1:1", Token("BBBB2222"), Transport));
+
+            Assert.That(first, Does.Match("^exhibition_pending_[0-9a-f]{16}\\.json$"));
+            Assert.That(first, Does.Not.Contain("AAAA1111"), "친구 코드가 파일 이름에 드러나지 않는다");
+            Assert.That(second, Is.Not.EqualTo(first));
+            Assert.That(ExhibitionPendingFile.FileNameFor(new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport)), Is.Null);
+            Assert.That(ExhibitionPendingFile.FileNameFor(null), Is.Null);
+            Assert.That(ExhibitionPendingFile.For(new JamkkaebiApiClient("http://127.0.0.1:1", Token("AAAA1111"), Transport)), Is.Null,
+                "편집 모드에서는 파일을 두지 않는다");
+        }
+
+        // ---------- 남기기 ----------
+
+        [Test]
+        public void KeepingWritesOnlyALoadedLayoutThatDiffersFromTheServer()
+        {
+            var sync = BuildSync();
+            sync.KeepPending();
+            Assert.That(_file.Exists, Is.False, "서버 배치를 불러오기 전에는 남기지 않는다");
+
+            _responses.Enqueue(Ok(Response()));
+            Drain(sync.Load());
+            sync.KeepPending();
+            Assert.That(_file.Exists, Is.False, "서버와 같으면 남기지 않는다");
+
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            sync.KeepPending();
+            Assert.That(_file.TryRead(out var kept), Is.True);
+            Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(kept.Cells[8], Is.EqualTo(new Vector2Int(4, 4)));
+            Assert.That(kept.SavedAt, Is.EqualTo(ServerNow), "남긴 때는 서버 응답으로 맞춘 게임 시계다");
+
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(1, 1));
+            sync.KeepPending();
+            Assert.That(_file.Exists, Is.False, "되돌려 서버와 같아졌으면 남긴 것을 지운다");
+        }
+
+        [Test]
+        public void KeepingDoesNotTouchAFileLeftByAnEarlierRunBeforeLoading()
+        {
+            _file.Write(Layout(ServerNow.AddHours(-1), (2, 0, 3)));
+            var sync = BuildSync();
+
+            sync.KeepPending();
+
+            Assert.That(_file.TryRead(out var kept), Is.True);
+            Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
+        }
+
+        [Test]
+        public void SuccessfulSendDeletesWhatWasKeptAndAFailedOneLeavesIt()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            sync.KeepPending();
+
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Send()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+            Assert.That(_file.Exists, Is.True, "보내지 못했으면 둔다");
+
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 3), (8, 4, 4))));
+            Drain(sync.Send());
+            Assert.That(sync.LastError, Is.Null);
+            Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void LayoutKeptWhileASendIsOutSurvivesThatSendWhenItIsNewer()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            // 저장(PUT)이 나가 있는 사이에 배치가 또 바뀌고 앱이 뒤로 내려가 남겼다.
+            _whileWaiting = method =>
+            {
+                if (method != "PUT") return;
+                _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 5));
+                sync.KeepPending();
+            };
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 3), (8, 4, 4))));
+
+            Drain(sync.Send());
+
+            Assert.That(_file.TryRead(out var kept), Is.True, "보낸 것보다 새로운 배치는 지우지 않는다");
+            Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(0, 5)));
+        }
+
+        [Test]
+        public void LayoutRejectedBeforeSendingIsDiscarded()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            sync.KeepPending();
+            // 저장용 조회의 격자가 홈과 다르면 보내기 전 검증에 걸린다.
+            var otherGrid = Response(); otherGrid["grid"]["width"] = 20; otherGrid["grid"]["height"] = 20;
+            _responses.Enqueue(Ok(otherGrid));
+
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Send()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+
+            Assert.That(Puts, Is.EqualTo(0));
+            Assert.That(sync.LastError, Does.Contain("LAYOUT_REJECTED"));
+            Assert.That(_file.Exists, Is.False, "검증에 걸린 배치는 버린다");
+        }
+
+        // ---------- 다음 실행에 되살리기 ----------
+
+        [Test]
+        public void NextRunStandsTheKeptLayoutOnTheServerLayoutAndSendsItAtOnce()
+        {
+            // 2번은 옮겼고, 8번은 회수했고, 9번은 새로 놓았다. 77번은 이제 갖고 있지 않다.
+            _file.Write(Layout(ServerNow.AddHours(-23), (2, 0, 3), (9, 6, 6), (77, 3, 3)));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 3), (9, 6, 6))));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(_housing.FindWanderer(9).PlacementCell, Is.EqualTo(new Vector2Int(6, 6)));
+            Assert.That(_housing.FindWanderer(8), Is.Null, "남긴 배치에 없는 도깨비는 세우지 않는다");
+            Assert.That(_housing.FindWanderer(77), Is.Null, "서버가 모르는 도깨비는 세우지 않는다");
+            Assert.That(_sent, Has.Count.EqualTo(3), "불러오기 1번, 저장용 조회 1번, 저장 1번");
+            Assert.That(_sent[2].method, Is.EqualTo("PUT"));
+            var items = Items(_sent[2].body);
+            Assert.That(items, Does.Contain("SPIRIT:2@0,3").And.Contain("SPIRIT:9@6,6"));
+            Assert.That(items, Has.None.StartsWith("SPIRIT:8@").And.None.StartsWith("SPIRIT:77@"));
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@0,3;9@6,6;"));
+            Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void KeptLayoutOlderThanADayByTheServerClockIsDiscarded()
+        {
+            // 기기 시계(26일)로는 미래지만 서버 시각(28일 21시)으로는 하루가 넘었다.
+            _file.Write(Layout(ServerNow.AddDays(-1).AddMinutes(-1), (2, 0, 3)));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)), "서버 배치 그대로다");
+            Assert.That(_housing.FindWanderer(8), Is.Not.Null);
+            Assert.That(_sent, Has.Count.EqualTo(1));
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void KeptLayoutForAnotherGridIsDiscarded()
+        {
+            _file.Write(new ExhibitionPendingLayout(ServerNow, new Vector2Int(20, 20),
+                new Dictionary<int, Vector2Int> { [2] = new Vector2Int(0, 3) }));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)));
+            Assert.That(_sent, Has.Count.EqualTo(1));
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void KeptLayoutEqualToTheServerIsDeletedWithoutSending()
+        {
+            _file.Write(Layout(ServerNow.AddMinutes(-5), (2, 1, 1), (8, 4, 4)));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+
+            Drain(sync.Load());
+
+            Assert.That(_sent, Has.Count.EqualTo(1), "앞 실행의 저장이 닿아 있었으면 다시 보내지 않는다");
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void KeptLayoutStaysWhenItsSendFailsAndWhenThereIsNoInternet()
+        {
+            _file.Write(Layout(ServerNow.AddMinutes(-5), (2, 0, 3), (8, 4, 4)));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(new ServerApiResult(false, "E500", "서버 오류", status: 500));
+
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Load()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+
+            Assert.That(Puts, Is.EqualTo(1), "그 자리에서 다시 보내지 않는다");
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)), "홈은 남긴 배치로 서 있다");
+            Assert.That(sync.HasUnsentChanges, Is.True, "다음 차례가 다시 보낸다");
+            Assert.That(_file.Exists, Is.True, "다음 실행도 다시 쓸 수 있게 둔다");
+        }
+
+        [Test]
+        public void KeptLayoutIsStoodButNotSentWithoutInternet()
+        {
+            _file.Write(Layout(ServerNow.AddMinutes(-5), (2, 0, 3), (8, 4, 4)));
+            var sync = BuildSync(online: false);
+            _responses.Enqueue(Ok(Response()));
+
+            Drain(sync.Load());
+
+            Assert.That(_sent, Has.Count.EqualTo(1));
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(_file.Exists, Is.True);
+        }
+    }
+}

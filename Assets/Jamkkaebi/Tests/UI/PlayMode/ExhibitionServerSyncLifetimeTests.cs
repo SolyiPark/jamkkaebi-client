@@ -42,6 +42,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private ExhibitionBehaviorPolicy _policy;
         private ExhibitionHousing _housing;
         private ExhibitionServerSync _sync;
+        // 보내지 못한 배치를 남길 파일. 테스트가 정해 두면 홈을 세울 때 넘긴다.
+        private ExhibitionPendingFile _pending;
+        private string _pendingDirectory;
 
         private static JObject Response() => JObject.Parse(@"{
             'grid':{'width':7,'height':7},
@@ -119,7 +122,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_housing.ServerSync, Is.Null, "셸이 없으므로 하우징이 스스로 붙이지 않는다");
 
             _sync = _root.AddComponent<ExhibitionServerSync>();
-            _sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => true, interval);
+            _sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => true, interval, pending: _pending);
         }
 
         /// <summary>서버 배치를 불러온 홈. 2번은 1,1에, 8번은 4,4에 서 있고 건물은 5,0에 있다.</summary>
@@ -179,6 +182,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (_grid) Object.Destroy(_grid);
             if (_policy) Object.Destroy(_policy);
             yield return null;
+            _pending = null;
+            ExhibitionPendingFile.DirectoryOverride = null;
+            if (_pendingDirectory != null && System.IO.Directory.Exists(_pendingDirectory)) System.IO.Directory.Delete(_pendingDirectory, true);
+            _pendingDirectory = null;
         }
 
         [UnityTest]
@@ -334,6 +341,96 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_sent.Count, Is.EqualTo(2), "실패해도 그 자리에서 다시 보내지 않는다");
             Assert.That(Puts, Is.Zero);
             Assert.That(_sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"), "맞춘 것으로 치지 않는다");
+        }
+
+        // ---------- 보내지 못한 배치를 기기에 남기기 ----------
+
+        private void UsePendingFile()
+        {
+            _pendingDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "jamkkaebi-pending-" + Guid.NewGuid().ToString("N"));
+            _pending = new ExhibitionPendingFile(System.IO.Path.Combine(_pendingDirectory, "exhibition_pending_test.json"));
+        }
+
+        [UnityTest]
+        public IEnumerator PausingKeepsTheChangedLayoutOnTheDeviceUntilItsSaveArrives()
+        {
+            UsePendingFile();
+            yield return BuildLoadedHomeThatNeverTakesATurn();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response();
+            saved["spirits"][0]["position"] = new JObject { ["x"] = 0, ["y"] = 3 };
+            _responses.Enqueue(Ok(saved));
+            _holding = true;
+            Pause(true);
+            yield return WaitFor(() => _sent.Count == 2, "뒤로 내려갈 때의 저장용 조회");
+
+            Assert.That(_pending.TryRead(out var kept), Is.True, "응답을 기다리는 동안에는 기기에 남아 있다");
+            Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
+
+            _holding = false;
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+            Assert.That(_pending.Exists, Is.False, "보낸 것이 닿으면 지운다");
+        }
+
+        [UnityTest]
+        public IEnumerator QuittingKeepsTheChangedLayoutWithoutSending()
+        {
+            UsePendingFile();
+            yield return BuildLoadedHomeThatNeverTakesATurn();
+            _root.SendMessage("OnApplicationQuit", SendMessageOptions.DontRequireReceiver);
+            Assert.That(_pending.Exists, Is.False, "서버와 같으면 남기지 않는다");
+
+            _housing.FindWanderer(8).TryMoveAnchor(new Vector2Int(3, 3));
+            _root.SendMessage("OnApplicationQuit", SendMessageOptions.DontRequireReceiver);
+            yield return Frames(10);
+
+            Assert.That(_pending.TryRead(out var kept), Is.True);
+            Assert.That(kept.Cells[8], Is.EqualTo(new Vector2Int(3, 3)));
+            Assert.That(_sent.Count, Is.EqualTo(1), "꺼질 때는 보내지 않는다");
+        }
+
+        [UnityTest]
+        public IEnumerator NextRunSendsTheKeptLayoutRightAfterLoading()
+        {
+            UsePendingFile();
+            _pending.Write(new ExhibitionPendingLayout(DateTime.UtcNow + TimeSpan.FromHours(9), new Vector2Int(7, 7),
+                new Dictionary<int, Vector2Int> { [2] = new Vector2Int(0, 3), [8] = new Vector2Int(4, 4) }));
+            yield return BuildHome(LongInterval);
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response();
+            saved["spirits"][0]["position"] = new JObject { ["x"] = 0, ["y"] = 3 };
+            _responses.Enqueue(Ok(saved));
+
+            yield return WaitFor(() => Puts == 1, "남긴 배치의 저장");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+
+            Assert.That(_sent.Count, Is.EqualTo(3), "차례를 기다리지 않고 불러온 직후에 보낸다");
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(_pending.Exists, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator PendingFileOfTheRunningGameIsNamedByTheAccountInTheGivenFolder()
+        {
+            _pendingDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "jamkkaebi-pending-" + Guid.NewGuid().ToString("N"));
+            ExhibitionPendingFile.DirectoryOverride = _pendingDirectory;
+            string Encode(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            string token = Encode("{\"alg\":\"HS256\"}") + "." + Encode("{\"sub\":\"AAAA1111\"}") + ".signature";
+
+            var file = ExhibitionPendingFile.For(new JamkkaebiApiClient("http://127.0.0.1:1", token, Transport));
+            Assert.That(file, Is.Not.Null);
+            Assert.That(ExhibitionPendingFile.For(new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport)), Is.Null,
+                "계정을 알 수 없으면 남기지 않는다");
+
+            file.Write(new ExhibitionPendingLayout(DateTime.UtcNow, new Vector2Int(7, 7), new Dictionary<int, Vector2Int>()));
+            string[] files = System.IO.Directory.GetFiles(_pendingDirectory);
+            Assert.That(files, Has.Length.EqualTo(1));
+            Assert.That(System.IO.Path.GetFileName(files[0]), Does.Match("^exhibition_pending_[0-9a-f]{16}\\.json$"));
+            yield return null;
         }
 
         [UnityTest]

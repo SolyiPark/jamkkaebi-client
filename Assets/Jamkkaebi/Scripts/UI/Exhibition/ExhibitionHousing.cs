@@ -147,7 +147,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (records != null && records.Api != null)
             {
                 ServerSync = gameObject.AddComponent<ExhibitionServerSync>();
-                ServerSync.Configure(this, records.Api, clock: records.GameClock);
+                ServerSync.Configure(this, records.Api, clock: records.GameClock, pending: ExhibitionPendingFile.For(records.Api));
             }
         }
 

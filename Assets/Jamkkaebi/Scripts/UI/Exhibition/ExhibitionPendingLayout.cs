@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Jamkkaebi.Scripts.UI.Exhibition
+{
+    /// <summary>
+    /// 서버에 보내지 못한 채 남긴 홈의 도깨비 배치. 남긴 때와 격자 크기, 도깨비마다의 기준 칸을 담는다.
+    /// </summary>
+    /// <remarks>
+    /// 서버의 전시관 응답·요청에는 변경 시각이 없어 서버 배치와 어느 쪽이 새것인지 비교하지 못한다.
+    /// 그래서 남긴 것을 최근으로 보되, 남긴 지 <see cref="Lifetime"/>이 넘은 것은 쓰지 않는다.
+    /// 계정을 알아볼 값(친구 코드, 토큰)은 담지 않는다.
+    /// </remarks>
+    public sealed class ExhibitionPendingLayout
+    {
+        /// <summary>파일 형식의 판. 다른 판은 읽지 않는다.</summary>
+        public const int Version = 1;
+
+        /// <summary>남긴 배치를 쓰는 기한. 하루.</summary>
+        public static readonly TimeSpan Lifetime = TimeSpan.FromDays(1);
+
+        private const string TimeFormat = "yyyy-MM-ddTHH:mm:ss";
+
+        /// <summary>남긴 때. 게임 시계의 한국 시간이다.</summary>
+        public DateTime SavedAt { get; }
+
+        /// <summary>남길 때의 홈 격자 크기. 지금 격자와 다르면 쓰지 않는다.</summary>
+        public Vector2Int GridSize { get; }
+
+        /// <summary>놓여 있던 도깨비의 기준 칸(relicId → 칸).</summary>
+        public IReadOnlyDictionary<int, Vector2Int> Cells { get; }
+
+        /// <exception cref="ArgumentNullException">cells가 null인 경우.</exception>
+        public ExhibitionPendingLayout(DateTime savedAt, Vector2Int gridSize, IReadOnlyDictionary<int, Vector2Int> cells)
+        {
+            if (cells == null) throw new ArgumentNullException(nameof(cells));
+            SavedAt = savedAt;
+            GridSize = gridSize;
+            Cells = Copy(cells);
+        }
+
+        private static Dictionary<int, Vector2Int> Copy(IReadOnlyDictionary<int, Vector2Int> cells)
+        {
+            var copy = new Dictionary<int, Vector2Int>();
+            foreach (var pair in cells) copy[pair.Key] = pair.Value;
+            return copy;
+        }
+
+        /// <summary>지금 홈에 놓인 도깨비의 배치를 담는다.</summary>
+        /// <exception cref="ArgumentNullException">wanderers가 null인 경우.</exception>
+        public static ExhibitionPendingLayout Capture(DateTime savedAt, Vector2Int gridSize, IEnumerable<DokkaebiWanderer> wanderers)
+        {
+            if (wanderers == null) throw new ArgumentNullException(nameof(wanderers));
+            var cells = new Dictionary<int, Vector2Int>();
+            foreach (var wanderer in wanderers)
+                if (wanderer) cells[wanderer.RelicId] = wanderer.PlacementCell;
+            return new ExhibitionPendingLayout(savedAt, gridSize, cells);
+        }
+
+        /// <summary>
+        /// 남긴 지 하루 안인지. 남긴 때가 지금보다 하루 넘게 앞서 있어도(시계가 어긋난 채 남김) 쓰지 않는다.
+        /// </summary>
+        /// <param name="now">게임 시계의 지금(한국 시간).</param>
+        public bool IsFresh(DateTime now) => (now - SavedAt).Duration() <= Lifetime;
+
+        /// <summary>파일에 쓸 글.</summary>
+        public string ToJson()
+        {
+            var spirits = new JArray();
+            var ids = new List<int>(Cells.Keys);
+            ids.Sort();
+            foreach (int id in ids)
+                spirits.Add(new JObject { ["relicId"] = id, ["x"] = Cells[id].x, ["y"] = Cells[id].y });
+            return new JObject
+            {
+                ["version"] = Version,
+                ["savedAt"] = SavedAt.ToString(TimeFormat, CultureInfo.InvariantCulture),
+                ["grid"] = new JObject { ["width"] = GridSize.x, ["height"] = GridSize.y },
+                ["spirits"] = spirits
+            }.ToString(Formatting.None);
+        }
+
+        /// <summary>파일의 글을 읽는다.</summary>
+        /// <exception cref="FormatException">글이 깨졌거나 판이 다르거나, 칸이 격자 밖이거나 같은 도깨비가 두 번 적힌 경우.</exception>
+        public static ExhibitionPendingLayout Parse(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) throw new FormatException("남긴 배치가 비어 있습니다.");
+            JObject root;
+            try
+            {
+                // 날짜 모양의 글을 날짜형으로 바꿔 읽지 않게 한다. 남긴 때는 정해 둔 형식의 글로만 받는다.
+                root = JsonConvert.DeserializeObject<JObject>(json, new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+            }
+            catch (JsonException error) { throw new FormatException("남긴 배치를 읽지 못했습니다.", error); }
+            if (root == null) throw new FormatException("남긴 배치가 비어 있습니다.");
+
+            if (Int(root["version"], "version") != Version) throw new FormatException("남긴 배치의 형식 판이 다릅니다.");
+            JToken saved = root["savedAt"];
+            if (saved == null || saved.Type != JTokenType.String
+                || !DateTime.TryParseExact((string)saved, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime savedAt))
+                throw new FormatException("남긴 때를 읽지 못했습니다.");
+            if (!(root["grid"] is JObject grid)) throw new FormatException("격자 크기가 없습니다.");
+            var size = new Vector2Int(Int(grid["width"], "grid.width"), Int(grid["height"], "grid.height"));
+            if (size.x <= 0 || size.y <= 0) throw new FormatException("격자 크기가 올바르지 않습니다.");
+            if (!(root["spirits"] is JArray spirits)) throw new FormatException("도깨비 목록이 없습니다.");
+
+            var cells = new Dictionary<int, Vector2Int>();
+            foreach (JToken spirit in spirits)
+            {
+                if (!(spirit is JObject row)) throw new FormatException("도깨비 항목이 올바르지 않습니다.");
+                int id = Int(row["relicId"], "relicId");
+                var cell = new Vector2Int(Int(row["x"], "x"), Int(row["y"], "y"));
+                if (cell.x < 0 || cell.y < 0 || cell.x >= size.x || cell.y >= size.y) throw new FormatException("격자 밖의 칸이 적혀 있습니다.");
+                if (cells.ContainsKey(id)) throw new FormatException("같은 도깨비가 두 번 적혀 있습니다.");
+                cells[id] = cell;
+            }
+            return new ExhibitionPendingLayout(savedAt, size, cells);
+        }
+
+        private static int Int(JToken token, string name)
+        {
+            if (token == null || token.Type != JTokenType.Integer) throw new FormatException($"{name} 값이 정수가 아닙니다.");
+            long value = (long)token;
+            if (value < int.MinValue || value > int.MaxValue) throw new FormatException($"{name} 값이 너무 큽니다.");
+            return (int)value;
+        }
+    }
+}
