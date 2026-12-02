@@ -791,6 +791,40 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void SaveAnswerThatSyncsTheClockCancelsTheExtraQuery()
+        {
+            BuildHousing();
+            _sent.Clear(); _responses.Clear();
+            _uptime = TimeSpan.FromSeconds(50);
+            var clock = new GameClock(() => new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), () => _uptime);
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport) { MarkSend = clock.MarkRequest };
+            var sync = _root.AddComponent<ExhibitionServerSync>();
+            sync.Configure(_housing, client, () => true, clock: clock);
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T21:00:00", "달토끼")));
+            Drain(sync.Load());
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+
+            // 저장용 조회만 앱이 뒤로 내려간 구간에 걸쳤다. 그 뒤에 나간 저장의 응답은 새것이다.
+            int requests = 0;
+            _whileWaiting = () =>
+            {
+                if (requests++ > 0) return;
+                clock.Suspend();
+                _uptime += TimeSpan.FromHours(8);
+                clock.Resume();
+            };
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T22:00:00", "달토끼")));
+            _responses.Enqueue(Ok(ResponseAt("2026-12-01", "2026-12-01T06:00:00", "달토끼")));
+            try { Drain(sync.Send()); }
+            finally { _whileWaiting = null; }
+
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)), "저장 응답의 시각으로 맞춘다");
+            var missed = typeof(ExhibitionServerSync).GetField("_clockMissed",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(missed.GetValue(sync), Is.False, "이미 맞췄으므로 시각을 다시 묻지 않는다");
+        }
+
+        [Test]
         public void SyncWithoutAGameClockStillLoads()
         {
             var sync = BuildLoadedSync();

@@ -362,6 +362,21 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void Sync_AcceptsAnAnswerToARequestSentRightAfterResume_WhenUptimeDidNotMove()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+            _device = _device.AddHours(8);
+            _clock.Resume();
+
+            // 실행 시간이 멈춘 채 돌아와, 새 요청의 실행 시간이 내려갈 때와 같다. 그래도 돌아온 뒤에 보낸 요청이다.
+            GameClock.RequestMark requested = _clock.MarkRequest();
+
+            Assert.That(_clock.Sync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 1, 6, 0, 0), null, requested), Is.True);
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)));
+        }
+
+        [Test]
         public void Sync_AcceptsAnAnswerToARequestSentWhileInTheBackground()
         {
             SyncAtTenAtNight();

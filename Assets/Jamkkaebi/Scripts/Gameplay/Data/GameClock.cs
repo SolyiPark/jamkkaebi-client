@@ -36,9 +36,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         private DateTime _suspendedUtc;
         private TimeSpan _suspendedUptime;
         private bool _suspended;
-        // 마지막으로 뒤로 내려간 때의 실행 시간. 그보다 먼저 보낸 요청의 응답은 언제 만든 것인지 믿을 수 없다.
-        private bool _everSuspended;
-        private TimeSpan _lastSuspendUptime;
+        // 뒤로 내려간 횟수. 요청을 보낼 때의 값과 다르면 그 요청 뒤에 내려간 적이 있어, 응답이 언제 만든 것인지 믿을 수 없다.
+        private int _suspendCount;
         // 뒤에 있던 동안 실행 시간이 세지 못한 시간. 서버 값을 다시 받으면 0으로 돌아간다.
         private TimeSpan _lostWhileSuspended;
 
@@ -86,16 +85,18 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         {
             internal readonly DateTime Utc;
             internal readonly TimeSpan Uptime;
+            internal readonly int SuspendCount;
 
-            internal RequestMark(DateTime utc, TimeSpan uptime)
+            internal RequestMark(DateTime utc, TimeSpan uptime, int suspendCount)
             {
                 Utc = utc;
                 Uptime = uptime;
+                SuspendCount = suspendCount;
             }
         }
 
         /// <summary>서버에 시각을 묻는 요청을 실제로 내보내기 직전에 부른다. 인증을 갱신하고 다시 보내면 그때 다시 부른다.</summary>
-        public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime());
+        public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime(), _suspendCount);
 
         /// <summary>서버가 방금 알려 준 날짜와 시각으로 맞춘다. 닉네임도 그 응답의 값으로 바꾼다.</summary>
         /// <remarks>
@@ -117,7 +118,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         {
             if (requested.HasValue)
             {
-                if (_everSuspended && _lastSuspendUptime >= requested.Value.Uptime) return false;
+                if (_suspendCount != requested.Value.SuspendCount) return false;
                 TimeSpan deviceElapsed = _utcNow() - requested.Value.Utc;
                 TimeSpan uptimeElapsed = _uptime() - requested.Value.Uptime;
                 if (deviceElapsed - uptimeElapsed >= MinResumeCorrection) return false;
@@ -153,8 +154,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             _suspendedUtc = _utcNow();
             _suspendedUptime = _uptime();
             _suspended = true;
-            _everSuspended = true;
-            _lastSuspendUptime = _suspendedUptime;
+            _suspendCount++;
         }
 
         /// <summary>
