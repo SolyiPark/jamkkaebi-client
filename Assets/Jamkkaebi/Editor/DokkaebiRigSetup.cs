@@ -35,6 +35,11 @@ public static class DokkaebiRigSetup
     private const string SadLabel = "Sad";
     private const string SadSuffix = "_sad";
     private const string MouthCategory = "mouth";
+    // 눈 말고도 *_sad 짝이 있으면 시무룩할 때 바뀌는 파츠(입, A3 개구리 모자)
+    private static readonly string[] SadSwapParts = { MouthCategory, "hat" };
+    // 시무룩할 때 머리에서 떨어지다 사라지는 잎(C3). 이 본이 있는 도깨비만 전용 오버라이드 컨트롤러를 쓴다
+    private const string LeafSpriteName = "leaf";
+    private const string LeafBonePath = "Body/Body_1/Leaf";
     private const string ThankfulTrigger = "Thankful";
     private const string NegativeTrigger = "Negative";
     private const float ClipFrameRate = 60f;
@@ -201,6 +206,12 @@ public static class DokkaebiRigSetup
             new ExtraBone { Name = "Ear_R", ParentName = "Body_1", Start = new Vector2(1095.8f, 702.3f), End = new Vector2(1209.3f, 811.4f) },
             // 꼬리는 몸통 뒤에서 나와 위로 휘어 올라간다. 이음선 가운데에서 꼬리 끝으로 향한다
             new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(1262.5f, 245.0f), End = new Vector2(1387.0f, 448.0f) },
+            // 머리 위 잎은 시무룩할 때 떨어지므로 잎 가운데에 본을 둔다(잎이 본을 중심으로 흔들리며 떨어진다)
+            new ExtraBone { Name = "Leaf", ParentName = "Body_1", Start = new Vector2(866f, 715f), End = new Vector2(930f, 715f) },
+        },
+        SpriteBones = new Dictionary<string, string>
+        {
+            { LeafSpriteName, "Leaf" },
         },
         BendParts = new[]
         {
@@ -210,7 +221,7 @@ public static class DokkaebiRigSetup
             // 이음선이 꼬리 본 방향과 비스듬해서 이음선 양 끝이 본 방향으로 ±33px까지 퍼진다. 그 안은 고정하고 끝(238px)으로 갈수록 꼬리 본을 따라간다
             new BendPart { SpriteName = "tail", RootBone = "Body_1", TipBone = "Tail", BlendFrom = 35f, BlendTo = 220f },
         },
-        // 수염(whisker)·잎(leaf)·배의 발바닥(paw)은 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
+        // 수염(whisker)·배의 발바닥(paw)은 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
     };
 
     // ---------- 뒷모습 ----------
@@ -466,6 +477,7 @@ public static class DokkaebiRigSetup
         SpriteLibraryAsset library = BuildSpriteLibrary(config.Code, psbPath);
         EnsureExtraClipsAndLayers();
         BuildPrefab(config.Code, psbPath, library);
+        EnsureLeafFall(config.Code);
         AssetDatabase.SaveAssets();
         Debug.Log($"[DokkaebiRigSetup] Dokkaebi_{config.Code} 리그·스프라이트 라이브러리·프리팹을 만들었습니다.");
     }
@@ -690,8 +702,9 @@ public static class DokkaebiRigSetup
     }
 
     /// <summary>
-    /// 슬픈 표정(눈·입)을 9종 모두에 붙입니다. psb의 *_sad 레이어를 Body_1에 묶고, 스프라이트 라이브러리의
-    /// 눈·입 카테고리에 Sad 라벨을 더하고, 입에 SpriteResolver를 붙입니다. Negative 클립이 이 라벨을 씁니다.
+    /// 슬픈 표정(눈·입, A3 모자)을 9종 모두에 붙입니다. psb의 *_sad 레이어를 Body_1에 묶고, 스프라이트 라이브러리의
+    /// 해당 카테고리에 Sad 라벨을 더하고, 입·모자에 SpriteResolver를 붙입니다. Negative 클립이 이 라벨을 씁니다.
+    /// 잎 본이 있는 도깨비(C3)에는 잎이 떨어지는 전용 Negative 얼굴 클립도 만듭니다.
     /// </summary>
     /// <remarks>psb에 eye_L_sad·eye_R_sad·mouth_sad 레이어가 먼저 들어 있어야 합니다. 다시 실행해도 같은 결과가 됩니다.</remarks>
     [MenuItem("Jamkkaebi/Dokkaebi/Add Sad Face (A1, A2, A3, B1, B2, B3, C1, C2, C3)")]
@@ -700,10 +713,12 @@ public static class DokkaebiRigSetup
         foreach (string code in new[] { "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3" })
         {
             if (AddExpressionSprites(code, SadSuffix, SadLabel))
-                EnsureMouthResolver($"{PrefabFolder}/Dokkaebi_{code}.prefab");
+                EnsureSadResolvers(code);
         }
 
         EnsureExtraClipsAndLayers();
+        foreach (string code in new[] { "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3" })
+            EnsureLeafFall(code);
         AssetDatabase.SaveAssets();
         Debug.Log("[DokkaebiRigSetup] 9종에 슬픈 표정을 붙였습니다.");
     }
@@ -806,24 +821,35 @@ public static class DokkaebiRigSetup
         }
     }
 
-    /// <summary>입이 Sad 라벨로 바뀔 수 있게 입 오브젝트에 SpriteResolver를 붙이고 기본 라벨(mouth)을 고릅니다.</summary>
-    private static void EnsureMouthResolver(string prefabPath)
+    /// <summary>눈이 아닌 파츠(입·모자) 가운데 Sad 라벨이 있는 것에 SpriteResolver를 붙이고 기본 라벨(파츠 이름)을 고릅니다.</summary>
+    private static void EnsureSadResolvers(string code)
     {
+        var library = AssetDatabase.LoadAssetAtPath<SpriteLibraryAsset>($"{LibraryFolder}/{code}_Lib.spriteLib");
+        string prefabPath = $"{PrefabFolder}/Dokkaebi_{code}.prefab";
         GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
         try
         {
-            Transform mouth = root.transform.Find(MouthCategory);
-            if (mouth == null)
+            // 이미 SpriteResolver가 있으면 그대로 두고, 새로 붙였을 때만 저장한다(다시 실행해도 프리팹이 바뀌지 않게)
+            bool changed = false;
+            foreach (string category in SadSwapParts)
             {
-                Debug.LogError($"[DokkaebiRigSetup] {prefabPath}: 입 오브젝트({MouthCategory})가 없습니다.");
-                return;
+                if (!library.GetCategoryNames().Contains(category) || !library.GetCategoryLabelNames(category).Contains(SadLabel))
+                    continue;
+                Transform part = root.transform.Find(category);
+                if (part == null)
+                {
+                    Debug.LogError($"[DokkaebiRigSetup] {prefabPath}: {category} 오브젝트가 없습니다.");
+                    continue;
+                }
+
+                if (part.GetComponent<SpriteResolver>() != null)
+                    continue;
+                part.gameObject.AddComponent<SpriteResolver>().SetCategoryAndLabel(category, category);
+                changed = true;
             }
 
-            SpriteResolver resolver = mouth.GetComponent<SpriteResolver>();
-            if (resolver == null)
-                resolver = mouth.gameObject.AddComponent<SpriteResolver>();
-            resolver.SetCategoryAndLabel(MouthCategory, MouthCategory);
-            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            if (changed)
+                PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
         }
         finally
         {
@@ -1513,7 +1539,93 @@ public static class DokkaebiRigSetup
         float[] times = { 0f, NegativeFaceReturnTime };
         foreach (string eye in new[] { "eye_L", "eye_R" })
             SetSpriteKey(clip, eye, times, new[] { SadLabel, OpenLabel }, eye);
-        SetSpriteKey(clip, MouthCategory, times, new[] { SadLabel, MouthCategory }, MouthCategory);
+        // 입·모자는 Sad 라벨이 있는 도깨비에서만 SpriteResolver가 있어 바뀐다
+        foreach (string part in SadSwapParts)
+            SetSpriteKey(clip, part, times, new[] { SadLabel, part }, part);
+    }
+
+    // ---------- Negative: 떨어지는 잎(C3) ----------
+
+    /// <summary>
+    /// 잎 본(Body/Body_1/Leaf)이 있는 도깨비에 잎이 떨어지다 사라지는 Negative 얼굴 클립과 오버라이드 컨트롤러를 만들고 프리팹에 붙입니다.
+    /// </summary>
+    /// <remarks>
+    /// B1에도 같은 이름(leaf)의 스프라이트가 있어서 공용 클립에 잎 투명도를 적으면 B1 잎까지 사라진다.
+    /// 그래서 공용 컨트롤러의 NegativeFace만 이 도깨비 전용 클립으로 바꾼 오버라이드 컨트롤러를 쓴다.
+    /// 잎 본이 없는 도깨비에서는 아무 일도 하지 않습니다.
+    /// </remarks>
+    private static void EnsureLeafFall(string code)
+    {
+        string prefabPath = $"{PrefabFolder}/Dokkaebi_{code}.prefab";
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        Transform leafBone = prefab != null ? prefab.transform.Find(LeafBonePath) : null;
+        if (leafBone == null)
+            return;
+
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        var baseFace = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{ClipFolder}/NegativeFace.anim");
+        if (controller == null || baseFace == null)
+        {
+            Debug.LogError("[DokkaebiRigSetup] 공용 컨트롤러나 NegativeFace 클립이 없습니다. Negative를 먼저 만드세요.");
+            return;
+        }
+
+        // 화면 기준 아래·옆 이동을 부모(Body_1) 공간으로 옮긴다. Face 레이어는 덮어쓰기라 절댓값을 적는다
+        Vector3 restPosition = leafBone.localPosition;
+        float restAngle = leafBone.localEulerAngles.z;
+        Quaternion toLocal = Quaternion.Inverse(leafBone.parent.rotation);
+        Vector3 parentScale = leafBone.parent.lossyScale;
+        AnimationClip face = EnsureClip($"NegativeFace{code}", NegativeLength, clip =>
+        {
+            FillNegativeFace(clip);
+
+            // 잠깐 붙어 있다가 좌우로 흔들리며 떨어지고, 떨어지는 동안 흐려져 사라진다.
+            // 사라진 뒤 제자리로 돌아와 끝날 무렵 다시 나타난다(얼굴이 돌아오는 때와 맞춤)
+            float[] t = { 0f, 0.25f, 0.55f, 0.85f, 1.15f, 1.5f, 1.6f, NegativeFaceReturnTime - 0.2f, NegativeLength };
+            float[] fall = { 0f, 0f, 0.4f, 0.8f, 1.2f, 1.6f, 0f, 0f, 0f };
+            float[] sway = { 0f, 0f, 0.18f, -0.14f, 0.16f, -0.06f, 0f, 0f, 0f };
+            float[] tilt = { 0f, 0f, 18f, -14f, 16f, -6f, 0f, 0f, 0f };
+            Vector2[] positions = t.Select((_, i) =>
+            {
+                Vector3 local = toLocal * new Vector3(sway[i], -fall[i], 0f);
+                return (Vector2)(restPosition + new Vector3(local.x / parentScale.x, local.y / parentScale.y, 0f));
+            }).ToArray();
+            SetPosition(clip, LeafBonePath, t, positions);
+            SetRotation(clip, LeafBonePath, t, tilt.Select(d => restAngle + d).ToArray());
+
+            float[] alphaTimes = { 0f, 0.85f, 1.5f, NegativeFaceReturnTime - 0.2f, NegativeLength };
+            float[] alpha = { 1f, 1f, 0f, 0f, 1f };
+            var alphaCurve = new AnimationCurve(alphaTimes.Select((time, i) => new Keyframe(time, alpha[i])).ToArray());
+            for (int i = 0; i < alphaCurve.length; i++)
+            {
+                AnimationUtility.SetKeyLeftTangentMode(alphaCurve, i, AnimationUtility.TangentMode.Linear);
+                AnimationUtility.SetKeyRightTangentMode(alphaCurve, i, AnimationUtility.TangentMode.Linear);
+            }
+            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(LeafSpriteName, typeof(SpriteRenderer), "m_Color.a"), alphaCurve);
+        }, loop: false);
+
+        string overridePath = $"{System.IO.Path.GetDirectoryName(ControllerPath)}/Dokkaebi_{code}.overrideController";
+        var overrideController = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(overridePath);
+        if (overrideController == null)
+        {
+            overrideController = new AnimatorOverrideController(controller) { name = $"Dokkaebi_{code}" };
+            AssetDatabase.CreateAsset(overrideController, overridePath);
+        }
+
+        overrideController.runtimeAnimatorController = controller;
+        overrideController[baseFace] = face;
+        EditorUtility.SetDirty(overrideController);
+
+        GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            root.GetComponent<Animator>().runtimeAnimatorController = overrideController;
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 
     // ---------- Struggle(집혀서 바둥거림) ----------
