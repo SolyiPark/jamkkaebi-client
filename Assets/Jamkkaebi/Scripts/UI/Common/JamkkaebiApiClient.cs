@@ -28,6 +28,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 서명을 검증한 값이 아니므로 기기 파일을 계정별로 가르는 데만 쓴다.
         /// </summary>
         public string AccountSubject => ServerAccount.SubjectOf(_accessToken) ?? ServerAccount.SubjectOf(_refreshToken);
+        /// <summary>
+        /// 메모리의 토큰이 실제로 바뀐 직후에 알린다(재발급, 로그인 교환, 로그아웃, A003·A004·A005로 지워짐).
+        /// 토큰 값은 싣지 않는다. 요청 코루틴 안에서 불리므로 듣는 쪽은 예외를 던지지 않아야 한다.
+        /// </summary>
+        public event Action TokensChanged;
         /// <summary>HTTP 기본 주소를 검증하고 메모리 토큰으로 API 클라이언트를 초기화합니다.</summary>
         public JamkkaebiApiClient(string baseUrl, string accessToken = null, string refreshToken = null)
         {
@@ -46,7 +51,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         }
         /// <summary>인증 토큰을 메모리에만 교체하며 null을 전달하면 해당 토큰을 제거합니다.</summary>
         public void SetTokens(string accessToken, string refreshToken)
-        { _accessToken = accessToken; _refreshToken = refreshToken; }
+        {
+            bool changed = _accessToken != accessToken || _refreshToken != refreshToken;
+            _accessToken = accessToken; _refreshToken = refreshToken;
+            if (changed) TokensChanged?.Invoke();
+        }
         /// <summary>인증 HTTP 요청을 보내고 만료 시 공유 갱신을 거쳐 한 번 재요청한 결과를 전달합니다.</summary>
         public IEnumerator Send(string method, string path, JObject body, Action<ServerApiResult> completed, bool authenticated = true)
         {

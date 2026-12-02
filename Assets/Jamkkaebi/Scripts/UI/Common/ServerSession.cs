@@ -1,0 +1,161 @@
+using System;
+using System.Collections;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Jamkkaebi.Scripts.UI.Common
+{
+    /// <summary>
+    /// 프로세스가 켜져 있는 동안의 서버 세션. 공용 API 클라이언트 하나와 지금 계정을 들고 있고 씬에 속하지 않는다.
+    /// 시작 씬을 다시 불러와도 토큰과 계정이 남는다.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>클라이언트는 하나다. 셸은 여기 것이 있으면 그것을 쓰고, 없을 때만 만들어 넣는다(회전하는 refresh 토큰을 둘이 나눠 쓰지 않는다).</item>
+    /// <item>토큰은 클라이언트의 메모리에만 있다. 여기서 기기에 남기지 않고, 토큰과 친구 코드를 기록하지 않는다.</item>
+    /// <item>모의 모드에는 클라이언트도 계정도 없다.</item>
+    /// <item>정적 값이라 에디터에서 도메인을 다시 올리지 않고 Play에 들어가도 앞 실행의 것이 남지 않게 Play 진입 때 비운다.</item>
+    /// </list>
+    /// </remarks>
+    public static class ServerSession
+    {
+        /// <summary>공용 서버 API 클라이언트. 모의 모드이거나 아직 넣지 않았으면 null.</summary>
+        public static JamkkaebiApiClient Api { get; private set; }
+
+        /// <summary>
+        /// 지금 계정. 토큰이 없거나 토큰에서 계정을 읽지 못했고 프로필도 받지 못했으면 null.
+        /// 닉네임의 원본은 이것 하나다.
+        /// </summary>
+        public static AccountIdentity Account { get; private set; }
+
+        /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림, 로그아웃).</summary>
+        public static event Action AccountChanged;
+
+        /// <summary>
+        /// 세션의 클라이언트를 정한다. 앞의 클라이언트는 내려놓고, 새 클라이언트의 토큰에서 계정을 읽는다.
+        /// </summary>
+        /// <param name="api">공용 클라이언트. null이면 세션을 비운다(<see cref="Close"/>).</param>
+        public static void Open(JamkkaebiApiClient api)
+        {
+            if (ReferenceEquals(Api, api)) return;
+            if (Api != null) Api.TokensChanged -= OnTokensChanged;
+            Api = api;
+            if (Api != null) Api.TokensChanged += OnTokensChanged;
+            string subject = Api?.AccountSubject;
+            SetAccount(subject == null ? null : new AccountIdentity(subject));
+        }
+
+        /// <summary>세션을 비운다. 클라이언트의 토큰은 건드리지 않는다.</summary>
+        public static void Close() => Open(null);
+
+        /// <summary>
+        /// <c>GET /api/users/me</c>로 지금 계정의 닉네임과 프로필 그림을 받아 세션에 넣는다. 실패하면 세션을 그대로 두고 다시 보내지 않는다.
+        /// </summary>
+        /// <param name="completed">응답. 클라이언트가 없으면 부르지 않는다.</param>
+        public static IEnumerator LoadProfile(Action<ServerApiResult> completed = null)
+        {
+            JamkkaebiApiClient api = Api;
+            if (api == null) yield break;
+            ServerApiResult result = null;
+            yield return api.Send("GET", "/api/users/me", null, value => result = value);
+            // 기다리는 사이 세션의 클라이언트가 바뀌었으면 이 응답은 앞 세션의 것이다.
+            if (!ReferenceEquals(api, Api)) yield break;
+            if (result != null && result.Success) ApplyProfile(result.Data);
+            completed?.Invoke(result);
+        }
+
+        /// <summary>프로필 응답(<c>friendCode</c>, <c>nickname</c>, <c>spiritId</c>)을 지금 계정에 넣는다.</summary>
+        /// <remarks>
+        /// <c>spiritId</c>는 고르지 않았으면 null이거나 키가 없다. 둘 다 "기본 그림"으로 읽는다.
+        /// 응답의 친구 코드가 토큰의 계정과 다르면 다른 계정의 프로필이므로 넣지 않고 경고를 남긴다.
+        /// </remarks>
+        /// <returns>넣었으면 true. 응답을 읽지 못했거나 토큰의 계정과 달라 넣지 않았으면 false.</returns>
+        public static bool ApplyProfile(JToken data)
+        {
+            if (Api == null) return false;
+            string friendCode = Text(data, "friendCode");
+            if (string.IsNullOrWhiteSpace(friendCode))
+            {
+                Debug.LogWarning("[Server] 프로필 응답에 친구 코드가 없어 반영하지 않습니다.");
+                return false;
+            }
+
+            string subject = Api.AccountSubject;
+            if (subject != null && !string.Equals(subject, friendCode, StringComparison.Ordinal))
+            {
+                Debug.LogWarning("[Server] 프로필 응답의 계정이 토큰의 계정과 달라 반영하지 않습니다.");
+                return false;
+            }
+
+            string nickname = Text(data, "nickname");
+            SetAccount(new AccountIdentity(friendCode,
+                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data)));
+            return true;
+        }
+
+        /// <summary>
+        /// 다른 응답(전시관)에 실려 온 내 닉네임을 세션에 알리고, 부른 쪽이 쓸 닉네임을 돌려준다.
+        /// 닉네임을 쓰는 곳이 모두 세션의 값 하나를 보게 하려는 것이다.
+        /// </summary>
+        /// <param name="source">그 응답을 받은 클라이언트. 세션의 클라이언트가 아니면 세션을 건드리지 않는다.</param>
+        /// <param name="nickname">응답의 닉네임(이미 다듬은 값). 없으면 null이고 세션의 닉네임을 지우지 않는다.</param>
+        /// <returns>세션에 계정이 있으면 세션의 닉네임, 없으면 받은 값 그대로.</returns>
+        public static string ObserveNickname(JamkkaebiApiClient source, string nickname)
+        {
+            if (source == null || !ReferenceEquals(source, Api) || Account == null) return nickname;
+            if (!string.IsNullOrWhiteSpace(nickname) && !string.Equals(Account.Nickname, nickname, StringComparison.Ordinal))
+                SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId));
+            return Account.Nickname;
+        }
+
+        /// <summary>
+        /// 클라이언트의 토큰이 바뀌었다(재발급·교환·로그아웃·A003/A005). 계정이 달라졌을 때만 지금 계정을 갈아 끼운다.
+        /// 같은 계정의 재발급이면 닉네임과 프로필 그림을 그대로 둔다. 토큰을 기기에 남기지 않는다.
+        /// </summary>
+        private static void OnTokensChanged()
+        {
+            if (Api == null) return;
+            if (!Api.Authenticated)
+            {
+                SetAccount(null);
+                return;
+            }
+
+            string subject = Api.AccountSubject;
+            // 계정을 읽을 수 없는 토큰이면 프로필 응답으로 알게 된 계정을 그대로 둔다.
+            if (subject == null || (Account != null && string.Equals(Account.FriendCode, subject, StringComparison.Ordinal))) return;
+            SetAccount(new AccountIdentity(subject));
+        }
+
+        private static void SetAccount(AccountIdentity account)
+        {
+            if (ReferenceEquals(Account, account)) return;
+            Account = account;
+            AccountChanged?.Invoke();
+        }
+
+        private static string Text(JToken data, string key)
+        {
+            JToken value = data is JObject ? data[key] : null;
+            return value != null && value.Type == JTokenType.String ? (string)value : null;
+        }
+
+        private static int? SpiritIdOf(JToken data)
+        {
+            JToken value = data is JObject ? data["spiritId"] : null;
+            if (value == null || value.Type != JTokenType.Integer) return null;
+            long id = (long)value;
+            return id > 0 && id <= int.MaxValue ? (int)id : (int?)null;
+        }
+
+        /// <summary>Play에 들어갈 때 앞 실행의 세션과 구독을 버린다(도메인을 다시 올리지 않는 에디터 설정 대비).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnPlay()
+        {
+            if (Api != null) Api.TokensChanged -= OnTokensChanged;
+            Api = null;
+            Account = null;
+            AccountChanged = null;
+        }
+    }
+}

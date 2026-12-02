@@ -1224,6 +1224,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.SharedRecords
   _collectionCatalog: {fileID: 11400000, guid: 22828c1a012011741b19400997c6af8e, type: 2}
+  _profile: {fileID: 2096634579}
 --- !u!4 &1925573399
 Transform:
   m_ObjectHideFlags: 0

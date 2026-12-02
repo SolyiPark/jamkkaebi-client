@@ -198,10 +198,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         private void SyncClock(ExhibitionServerSnapshot snapshot, GameClock.RequestMark? requested)
         {
+            // 닉네임의 원본은 서버 세션의 지금 계정이다. 응답의 닉네임을 세션에 알리고 시계에는 세션의 값을 넣는다.
+            // 셸의 공용 클라이언트가 아니면(테스트, 홈 씬만 연 경우) 응답의 값을 그대로 쓴다.
+            string nickname = ServerSession.ObserveNickname(_client, snapshot.Nickname);
             // 시각을 읽지 못한 응답으로는 시계를 건드리지 않는다. 앞서 맞춘 값이나 기기 시계가 그대로 쓰인다.
             if (_clock == null || !snapshot.Now.HasValue) return;
             // 맞췄으면 앞서 받지 않은 응답 때문에 예약해 둔 재조회도 필요 없다(저장용 조회는 묵었지만 저장 응답은 새것인 경우).
-            _clockMissed = !_clock.Sync(snapshot.Today ?? snapshot.Now.Value.Date, snapshot.Now.Value, snapshot.Nickname, requested);
+            _clockMissed = !_clock.Sync(snapshot.Today ?? snapshot.Now.Value.Date, snapshot.Now.Value, nickname, requested);
         }
 
         /// <summary>

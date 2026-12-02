@@ -66,6 +66,17 @@ Tools/serve-workbench-contract.sh ~/path/to/jamkkaebi-server
 - 2026-11-28: 서버 PR #33(`feat/clarity-step-restore`)이 `main`에 머지됐다. 클라이언트 PR #44도 `main`에 머지됐다. 이제 로컬 검증 서버는 서버 `main` 체크아웃으로 띄운다. 머지한 결과로 서버 테스트 259개가 통과했다. Unity 쪽 HTTP 테스트를 머지된 서버 `main`으로 다시 돌리지는 않았다.
 - 배포 DB에는 서버의 `db/manual/2026-11-25_clarity_step_restore.sql`을 한 번 실행해야 한다(`clarity_anchor_at` 추가·이관, 옛 복구 컬럼 삭제).
 
+## 서버 세션과 프로필 바 (2026-12-03)
+
+- **세션**: `Scripts/UI/Common/ServerSession.cs`(정적)가 프로세스가 켜져 있는 동안 공용 API 클라이언트 하나와 지금 계정(`AccountIdentity`: 친구 코드, 닉네임, 프로필 그림으로 고른 도깨비의 유물 번호)을 든다. 씬에 속하지 않는다. `SharedRecords.Awake`는 세션에 클라이언트가 있으면 그것을 쓰고, 없을 때만 `ServerConnection.Create`로 만들어 세션에 넣는다. 그래서 셸 씬을 다시 불러와도 토큰과 계정이 남는다. "클라이언트 하나" 계약은 그대로다. 모의 모드에는 클라이언트도 계정도 없다. 에디터에서 도메인을 다시 올리지 않고 Play에 들어가도 앞 실행의 세션을 쓰지 않도록 Play 진입 때(`SubsystemRegistration`) 비운다.
+- **계정**: 계정은 토큰의 `sub`(친구 코드)로만 가르고 서버 주소는 보지 않는다. 서명은 검증하지 않는다(`ServerAccount`).
+- **토큰 변경 알림**: `JamkkaebiApiClient.TokensChanged`가 메모리의 토큰이 실제로 바뀐 직후에 한 번 알린다(재발급, 교환, 로그아웃, A003·A004·A005로 지워짐). 토큰 값은 싣지 않는다. 지금은 세션만 듣고, 토큰의 계정이 달라졌을 때 지금 계정을 갈아 끼운다(같은 계정의 재발급이면 닉네임을 그대로 둔다). 토큰을 기기에 남기지는 않는다.
+- **프로필 바**: 서버 모드의 셸은 `Start`에서 `GET /api/users/me`를 한 번 보내 세션의 지금 계정에 넣고(`ServerSession.LoadProfile`), 계정이 바뀔 때마다 `ProfileDataSource.SetProfile`로 닉네임과 그림을 넣는다(`AccountProfile.Create`, 셸 씬의 `SharedRecords._profile`). 실패하면 씬의 글자를 그대로 두고 다시 보내지 않으며 모의 값으로 바꾸지 않는다. 응답의 친구 코드가 토큰의 계정과 다르면 넣지 않고 경고를 남긴다. 모의 모드는 씬의 더미 값("닉네임", 12일)을 그대로 둔다. 연속 일수 칸은 서버에 값이 없어 건드리지 않는다.
+- **프로필 그림**: 응답의 `spiritId`는 프로필 그림으로 고른 도깨비의 유물 번호다(서버 `PATCH /api/users/me/avatar`, 최초 정화를 마친 도깨비만 고를 수 있고 null이면 기본 그림). 고르지 않았으면 값이 null이거나 키가 없고, 둘 다 "기본 그림"으로 읽는다. 번호는 `WorkbenchRelicSeed`로 도감 종류 ID로 바꿔 `CollectionCatalog.asset`의 도깨비 그림(`SpiritIllustration`)을 찾는다. **지금 카탈로그의 9종은 모두 도깨비 그림이 비어 있어**, 도깨비를 골라 둔 계정도 그림이 들어올 때까지 기본 그림으로 보인다.
+- **닉네임의 원본**: 세션의 지금 계정 하나다. 전시관 응답의 닉네임은 `ExhibitionServerSync`가 세션에 알리고(`ServerSession.ObserveNickname`) 게임 시계에는 세션의 값을 넣는다. 셸은 계정이 바뀔 때 `GameClock.SetNickname`으로 대사가 부르는 이름을 같은 값으로 맞춘다. 셸의 공용 클라이언트가 아닌 클라이언트(홈 씬만 열었을 때, 테스트)의 응답은 세션을 건드리지 않는다.
+- **자동 재발급의 겹침(코드로 확인)**: A004를 받은 요청들은 클라이언트 하나의 `_refreshing` 표시로 재발급을 한 번만 내보내고, 그 사이 A004를 받은 요청은 기다렸다가 새 토큰으로 다시 보낸다. 재발급이 끝난 뒤에 도착한 옛 토큰의 A004는 다시 재발급하지 않는다. 막혀 있지 않은 곳: 재발급을 내보낸 코루틴이 응답 전에 멈추면(탭이 꺼지거나 씬이 내려감) 서버는 이미 토큰을 돌렸는데 클라이언트는 옛 refresh 토큰을 들고 있어 다음 재발급이 재사용으로 거절될 수 있고, `StopCoroutine`으로 멈춘 코루틴의 `finally`가 도는지는 확인하지 않았다. 클라이언트가 씬보다 오래 살게 됐으므로 로그인 흐름을 넣을 때 재발급을 꺼지지 않는 주체에서 돌리도록 고쳐야 한다. 이번에는 고치지 않았다.
+- 검증(Unity 6000.3.23f1 배치 실행, 서버 없음): `ServerSessionTests`(EditMode)와 `ServerSessionShellTests`(PlayMode)가 전송을 바꿔 끼운 클라이언트와 지어낸 토큰으로 위 규칙을 본다. 실제 서버의 `GET /api/users/me`와 재발급은 이 PC에서 확인하지 않았다.
+
 ## 남은 일
 
 - 로그인 화면이 없어 토큰은 환경 변수와 에디터 세션 파일로만 받는다. 빌드에서는 서버 주소·토큰이 없어 모의 모드로 동작한다.
