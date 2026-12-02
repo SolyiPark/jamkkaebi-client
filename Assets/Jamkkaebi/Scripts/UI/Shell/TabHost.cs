@@ -427,6 +427,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             if (textures == null) return;
+            // 셸이 탭 씬보다 먼저 내려갈 수 있다(로그아웃으로 로딩 씬을 다시 부를 때). 카메라에 걸린 채로 해제하면 오류가 나므로 먼저 뗀다.
+            for (int i = 0; i < textures.Length; i++)
+            {
+                Camera camera = roots != null && roots[i] ? roots[i].sceneCamera : null;
+                if (camera && textures[i] && camera.targetTexture == textures[i]) camera.targetTexture = null;
+            }
             foreach (var texture in textures) if (texture) { texture.Release(); Destroy(texture); }
         }
     }

@@ -56,18 +56,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator Shell_ProfileBarOpensThePanelOverTheTabs()
         {
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ServerConnection.UrlVariable)))
-                Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
-                Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
-            _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
-            SharedRecords.DialogueMemoryPathOverride = _memoryPath;
-
-            yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
+            yield return LoadShell();
             var host = Object.FindFirstObjectByType<TabHost>();
-            Assert.That(host, Is.Not.Null, "셸에 TabHost가 있어야 한다");
-            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
-            if (SharedRecords.Current.UsesServer) Assert.Ignore("셸이 서버 모드로 떴습니다. 이 테스트는 모의 모드에서만 돕니다.");
 
             var panel = host.GetComponent<AccountPanel>();
             Assert.That(panel, Is.Not.Null, "셸이 계정 창을 붙인다");
@@ -103,6 +93,46 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(panel.IsOpen, Is.False);
             yield return null;
             Assert.That(TopAt(barPoint).transform.IsChildOf(bar.transform), Is.True, "닫으면 프로필 바가 다시 눌린다");
+        }
+
+        /// <summary>
+        /// 셸이 탭 씬보다 먼저 내려가도(로그아웃으로 로딩 씬을 다시 부를 때의 순서) 탭 카메라에 걸린 렌더 텍스처를
+        /// 해제하며 오류를 남기지 않는지 확인한다. 오류 기록이 있으면 테스트가 실패한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ShellUnloadedBeforeTheTabs_DetachesTheTabCameras()
+        {
+            yield return LoadShell();
+            var host = Object.FindFirstObjectByType<TabHost>();
+            Camera tabCamera = host.ActiveRoot.sceneCamera;
+            Assert.That(tabCamera.targetTexture, Is.Not.Null, "탭 카메라는 셸의 렌더 텍스처에 그린다");
+
+            Scene shell = host.gameObject.scene;
+            var empty = SceneManager.CreateScene("Empty " + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(empty);
+            yield return SceneManager.UnloadSceneAsync(shell);
+            yield return null;
+
+            Assert.That(tabCamera, Is.Not.Null, "탭 씬은 아직 떠 있다");
+            Assert.That(tabCamera.targetTexture, Is.Null, "셸이 내려가며 탭 카메라에서 텍스처를 뗀다");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        /// <summary>실제 셸 씬을 모의 모드로 띄우고 탭이 준비될 때까지 기다린다.</summary>
+        private IEnumerator LoadShell()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ServerConnection.UrlVariable)))
+                Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
+                Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
+            _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
+            SharedRecords.DialogueMemoryPathOverride = _memoryPath;
+
+            yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            Assert.That(host, Is.Not.Null, "셸에 TabHost가 있어야 한다");
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
+            if (SharedRecords.Current.UsesServer) Assert.Ignore("셸이 서버 모드로 떴습니다. 이 테스트는 모의 모드에서만 돕니다.");
         }
 
         private static Vector2 Center(RectTransform rect)
