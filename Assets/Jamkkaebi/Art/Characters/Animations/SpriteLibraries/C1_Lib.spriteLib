@@ -65,6 +65,11 @@ MonoBehaviour:
       m_Sprite: {fileID: 0}
       m_FromMain: 0
       m_SpriteOverride: {fileID: -6980632574185349829, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Sad
+      m_Hash: 662877788
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -3912004744584467373, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
     m_FromMain: 0
     m_EntryOverrideCount: 0
   - m_Name: eye_L
@@ -86,6 +91,11 @@ MonoBehaviour:
       m_Sprite: {fileID: 0}
       m_FromMain: 0
       m_SpriteOverride: {fileID: -1073168979605275114, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Sad
+      m_Hash: 662877788
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -3429150352077643056, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
     m_FromMain: 0
     m_EntryOverrideCount: 0
   - m_Name: nose
@@ -108,6 +118,11 @@ MonoBehaviour:
       m_Sprite: {fileID: 0}
       m_FromMain: 0
       m_SpriteOverride: {fileID: -8927923832090000845, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Sad
+      m_Hash: 662877788
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -7829624282345600245, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
     m_FromMain: 0
     m_EntryOverrideCount: 0
   - m_Name: hand_R
@@ -188,5 +203,5 @@ MonoBehaviour:
     m_FromMain: 0
     m_EntryOverrideCount: 0
   m_PrimaryLibraryGUID: 
-  m_ModificationHash: 639317720496206700
+  m_ModificationHash: 639318647706652200
   m_Version: 1

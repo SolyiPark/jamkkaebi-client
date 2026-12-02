@@ -32,7 +32,11 @@ public static class DokkaebiRigSetup
     private const string ClosedSuffix = "_closed";
     private const string SmileLabel = "Smile";
     private const string SmileSuffix = "_smile";
+    private const string SadLabel = "Sad";
+    private const string SadSuffix = "_sad";
+    private const string MouthCategory = "mouth";
     private const string ThankfulTrigger = "Thankful";
+    private const string NegativeTrigger = "Negative";
     private const float ClipFrameRate = 60f;
 
     // 모든 도깨비가 기준(C2)에서 그대로 가져오는 공통 본
@@ -685,7 +689,36 @@ public static class DokkaebiRigSetup
         Debug.Log("[DokkaebiRigSetup] A2·C2에 웃는 눈을 붙였습니다.");
     }
 
+    /// <summary>
+    /// 슬픈 표정(눈·입)을 9종 모두에 붙입니다. psb의 *_sad 레이어를 Body_1에 묶고, 스프라이트 라이브러리의
+    /// 눈·입 카테고리에 Sad 라벨을 더하고, 입에 SpriteResolver를 붙입니다. Negative 클립이 이 라벨을 씁니다.
+    /// </summary>
+    /// <remarks>psb에 eye_L_sad·eye_R_sad·mouth_sad 레이어가 먼저 들어 있어야 합니다. 다시 실행해도 같은 결과가 됩니다.</remarks>
+    [MenuItem("Jamkkaebi/Dokkaebi/Add Sad Face (A1, A2, A3, B1, B2, B3, C1, C2, C3)")]
+    public static void AddSadFaceToAll()
+    {
+        foreach (string code in new[] { "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3" })
+        {
+            if (AddExpressionSprites(code, SadSuffix, SadLabel))
+                EnsureMouthResolver($"{PrefabFolder}/Dokkaebi_{code}.prefab");
+        }
+
+        EnsureExtraClipsAndLayers();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[DokkaebiRigSetup] 9종에 슬픈 표정을 붙였습니다.");
+    }
+
     private static void AddSmileEyes(string code)
+    {
+        AddExpressionSprites(code, SmileSuffix, SmileLabel);
+    }
+
+    /// <summary>
+    /// psb의 표정 레이어(이름이 suffix로 끝남)를 Body_1에 묶고, 원래 파츠 카테고리에 label을 더하고, 프리팹에 따라 들어온 표정 오브젝트를 지웁니다.
+    /// 리그·프리팹의 다른 부분은 건드리지 않습니다.
+    /// </summary>
+    /// <returns>표정 레이어를 찾아 처리했으면 true.</returns>
+    private static bool AddExpressionSprites(string code, string suffix, string label)
     {
         string psbPath = PsbPath(code);
         ISpriteEditorDataProvider target = OpenProvider(psbPath);
@@ -698,13 +731,13 @@ public static class DokkaebiRigSetup
         int body1 = bones.FindIndex(b => b.name == DefaultBoneName);
         SpriteRect[] rects = target.GetSpriteRects();
 
-        // 1) 웃는 눈 스프라이트는 다른 눈처럼 Body_1 하나에 묶는다. 메시를 비우면 임포터가 가중치 1을 넣는다
+        // 1) 표정 스프라이트는 다른 눈·입처럼 Body_1 하나에 묶는다. 메시를 비우면 임포터가 가중치 1을 넣는다
         int found = 0;
         for (int i = 0; i < character.parts.Length; i++)
         {
             CharacterPart part = character.parts[i];
             SpriteRect rect = rects.First(r => r.spriteID == new GUID(part.spriteId));
-            if (!rect.name.EndsWith(SmileSuffix))
+            if (!rect.name.EndsWith(suffix))
                 continue;
             int[] indices = { body1 };
             boneProvider.SetBones(rect.spriteID, SpriteBonesFor(bones, world, indices, part.spritePosition.position));
@@ -718,8 +751,8 @@ public static class DokkaebiRigSetup
 
         if (found == 0)
         {
-            Debug.LogError($"[DokkaebiRigSetup] {psbPath}: 웃는 눈 레이어(*{SmileSuffix})가 없습니다.");
-            return;
+            Debug.LogError($"[DokkaebiRigSetup] {psbPath}: 표정 레이어(*{suffix})가 없습니다.");
+            return false;
         }
 
         characterProvider.SetCharacterData(character);
@@ -728,42 +761,68 @@ public static class DokkaebiRigSetup
         EditorUtility.SetDirty(importer);
         importer.SaveAndReimport();
 
-        // 2) 기존 라이브러리 내용을 그대로 옮기고 눈 카테고리에 Smile을 더해 같은 경로(같은 GUID)에 다시 쓴다
+        // 2) 기존 라이브러리 내용을 그대로 옮기고 해당 카테고리에 label을 더해 같은 경로(같은 GUID)에 다시 쓴다
         string libraryPath = $"{LibraryFolder}/{code}_Lib.spriteLib";
         var existing = AssetDatabase.LoadAssetAtPath<SpriteLibraryAsset>(libraryPath);
         Dictionary<string, Sprite> sprites = AssetDatabase.LoadAllAssetsAtPath(psbPath).OfType<Sprite>().ToDictionary(s => s.name);
         var library = ScriptableObject.CreateInstance<SpriteLibraryAsset>();
         foreach (string category in existing.GetCategoryNames())
         {
-            foreach (string label in existing.GetCategoryLabelNames(category))
+            foreach (string existingLabel in existing.GetCategoryLabelNames(category))
             {
-                if (label != SmileLabel)
-                    library.AddCategoryLabel(existing.GetSprite(category, label), category, label);
+                if (existingLabel != label)
+                    library.AddCategoryLabel(existing.GetSprite(category, existingLabel), category, existingLabel);
             }
 
-            if (sprites.TryGetValue(category + SmileSuffix, out Sprite smile))
-                library.AddCategoryLabel(smile, category, SmileLabel);
+            if (sprites.TryGetValue(category + suffix, out Sprite expression))
+                library.AddCategoryLabel(expression, category, label);
         }
 
         SpriteLibrarySourceAssetFactory.Create(libraryPath.Replace(".spriteLib", ""), library);
         Object.DestroyImmediate(library);
         AssetDatabase.ImportAsset(libraryPath, ImportAssetOptions.ForceUpdate);
 
-        // 3) A2 프리팹은 psb의 프리팹 인스턴스라서 psb에 새로 생긴 웃는 눈 레이어가 자식 오브젝트로 따라 들어온다.
+        // 3) psb의 프리팹 인스턴스로 만든 프리팹(A2 등)에는 psb에 새로 생긴 표정 레이어가 자식 오브젝트로 따라 들어온다.
         //    감은 눈처럼 프리팹에서 지운다(인스턴스의 '지운 오브젝트' 오버라이드로 남는다). C2처럼 따로 만든 프리팹은 해당 없음
-        RemoveSmileObjects($"{PrefabFolder}/Dokkaebi_{code}.prefab");
+        RemoveObjectsWithSuffix($"{PrefabFolder}/Dokkaebi_{code}.prefab", suffix);
+        return true;
     }
 
-    private static void RemoveSmileObjects(string prefabPath)
+    private static void RemoveObjectsWithSuffix(string prefabPath, string suffix)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
         try
         {
-            Transform[] smiles = root.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith(SmileSuffix)).ToArray();
-            if (smiles.Length == 0)
+            Transform[] targets = root.GetComponentsInChildren<Transform>(true).Where(t => t.name.EndsWith(suffix)).ToArray();
+            if (targets.Length == 0)
                 return;
-            foreach (Transform smile in smiles)
-                Object.DestroyImmediate(smile.gameObject);
+            foreach (Transform target in targets)
+                Object.DestroyImmediate(target.gameObject);
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    /// <summary>입이 Sad 라벨로 바뀔 수 있게 입 오브젝트에 SpriteResolver를 붙이고 기본 라벨(mouth)을 고릅니다.</summary>
+    private static void EnsureMouthResolver(string prefabPath)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            Transform mouth = root.transform.Find(MouthCategory);
+            if (mouth == null)
+            {
+                Debug.LogError($"[DokkaebiRigSetup] {prefabPath}: 입 오브젝트({MouthCategory})가 없습니다.");
+                return;
+            }
+
+            SpriteResolver resolver = mouth.GetComponent<SpriteResolver>();
+            if (resolver == null)
+                resolver = mouth.gameObject.AddComponent<SpriteResolver>();
+            resolver.SetCategoryAndLabel(MouthCategory, MouthCategory);
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
         }
         finally
@@ -1124,14 +1183,15 @@ public static class DokkaebiRigSetup
 
     private static SpriteLibraryAsset BuildSpriteLibrary(string code, string psbPath)
     {
-        // 눈은 Open·Closed(깜빡임 클립)·Smile(Thankful 클립) 라벨로 묶고, 나머지는 스프라이트 이름 그대로 넣는다
+        // 눈은 Open·Closed(깜빡임 클립)·Smile(Thankful 클립)·Sad(Negative 클립) 라벨로 묶고, 나머지는 스프라이트 이름 그대로 넣는다.
+        // 입처럼 *_sad가 있는 파츠는 이름 라벨에 Sad 라벨을 더한다
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(psbPath);
         Dictionary<string, Sprite> sprites = AssetDatabase.LoadAllAssetsAtPath(psbPath).OfType<Sprite>().ToDictionary(s => s.name);
         var library = ScriptableObject.CreateInstance<SpriteLibraryAsset>();
         foreach (SpriteRenderer renderer in source.GetComponentsInChildren<SpriteRenderer>(true).OrderByDescending(r => r.sortingOrder))
         {
             string name = renderer.sprite.name;
-            if (name.EndsWith(ClosedSuffix) || name.EndsWith(SmileSuffix))
+            if (name.EndsWith(ClosedSuffix) || name.EndsWith(SmileSuffix) || name.EndsWith(SadSuffix))
                 continue;
             if (sprites.TryGetValue(name + ClosedSuffix, out Sprite closed))
             {
@@ -1144,6 +1204,9 @@ public static class DokkaebiRigSetup
             {
                 library.AddCategoryLabel(renderer.sprite, name, name);
             }
+
+            if (sprites.TryGetValue(name + SadSuffix, out Sprite sad))
+                library.AddCategoryLabel(sad, name, SadLabel);
         }
 
         string savedPath = SpriteLibrarySourceAssetFactory.Create($"{LibraryFolder}/{code}_Lib", library);
@@ -1223,6 +1286,7 @@ public static class DokkaebiRigSetup
         }
 
         EnsureThankful(controller);
+        EnsureNegative(controller);
         EnsureStruggle(controller);
 
         // 바둥거리는 동안에도 솔 장식이 걸을 때처럼 흔들리게 한다
@@ -1266,13 +1330,14 @@ public static class DokkaebiRigSetup
         AnimationClip face = EnsureClip("ThankfulFace", ThankfulLength, FillThankfulFace, loop: false);
 
         AnimatorControllerLayer[] layers = controller.layers;
-        AddTriggeredState(layers.First(l => l.name == "Base Layer").stateMachine, "Thankful", body, "Idle");
-        AddTriggeredState(layers.First(l => l.name == "Face").stateMachine, "Thankful", face, "Blink");
+        AddTriggeredState(layers.First(l => l.name == "Base Layer").stateMachine, "Thankful", ThankfulTrigger, body, "Idle");
+        AddTriggeredState(layers.First(l => l.name == "Face").stateMachine, "Thankful", ThankfulTrigger, face, "Blink");
         EditorUtility.SetDirty(controller);
     }
 
     /// <summary>Any State에서 트리거로 들어가 클립을 한 번 재생하고 돌아갈 상태로 나가는 상태를 만듭니다(이미 있으면 클립만 맞춤).</summary>
-    private static void AddTriggeredState(AnimatorStateMachine stateMachine, string stateName, Motion motion, string returnStateName)
+    private static void AddTriggeredState(AnimatorStateMachine stateMachine, string stateName, string trigger, Motion motion, string returnStateName,
+        float enterDuration = 0.08f, float exitDuration = 0.1f)
     {
         AnimatorState returnState = stateMachine.states.Select(s => s.state).First(s => s.name == returnStateName);
         AnimatorState state = stateMachine.states.Select(s => s.state).FirstOrDefault(s => s.name == stateName);
@@ -1285,14 +1350,14 @@ public static class DokkaebiRigSetup
         state = stateMachine.AddState(stateName);
         state.motion = motion;
         AnimatorStateTransition enter = stateMachine.AddAnyStateTransition(state);
-        enter.AddCondition(AnimatorConditionMode.If, 0f, ThankfulTrigger);
+        enter.AddCondition(AnimatorConditionMode.If, 0f, trigger);
         enter.canTransitionToSelf = false;
         enter.hasExitTime = false;
-        enter.duration = 0.08f;
+        enter.duration = enterDuration;
         AnimatorStateTransition exit = state.AddTransition(returnState);
         exit.hasExitTime = true;
         exit.exitTime = 1f;
-        exit.duration = 0.1f;
+        exit.duration = exitDuration;
     }
 
     private static void FillThankfulBody(AnimationClip clip)
@@ -1385,6 +1450,70 @@ public static class DokkaebiRigSetup
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalScale.x"), x);
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalScale.y"), y);
         AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(path, typeof(Transform), "m_LocalScale.z"), z);
+    }
+
+    // ---------- Negative(시무룩) ----------
+
+    private const float NegativeLength = 2.4f;
+    private const float NegativeFaceReturnTime = 2.2f;
+
+    /// <summary>
+    /// Negative 트리거와 상태를 만듭니다. Base Layer는 몸이 살짝 내려앉고 머리가 조금 눌리며 양손이 처지고(중간에 작은 한숨),
+    /// Face 레이어는 그동안 슬픈 눈과 입으로 바꿉니다.
+    /// </summary>
+    /// <remarks>
+    /// 한 번 재생하면 Base Layer는 Idle, Face 레이어는 Blink로 돌아갑니다. 같은 트리거를 두 레이어가 함께 씁니다.
+    /// Sad 라벨이 없는 도깨비는 표정이 바뀌지 않고 몸 동작만 합니다.
+    /// </remarks>
+    private static void EnsureNegative(AnimatorController controller)
+    {
+        if (!controller.parameters.Any(p => p.name == NegativeTrigger))
+            controller.AddParameter(NegativeTrigger, AnimatorControllerParameterType.Trigger);
+
+        AnimationClip body = EnsureClip("NegativeBody", NegativeLength, FillNegativeBody, loop: false);
+        AnimationClip face = EnsureClip("NegativeFace", NegativeLength, FillNegativeFace, loop: false);
+
+        AnimatorControllerLayer[] layers = controller.layers;
+        AddTriggeredState(layers.First(l => l.name == "Base Layer").stateMachine, "Negative", NegativeTrigger, body, "Idle", 0.1f, 0.15f);
+        AddTriggeredState(layers.First(l => l.name == "Face").stateMachine, "Negative", NegativeTrigger, face, "Blink", 0.1f, 0.15f);
+        EditorUtility.SetDirty(controller);
+    }
+
+    private static void FillNegativeBody(AnimationClip clip)
+    {
+        // 몸이 내려앉으며 머리(Body_1)가 조금 눌리고, 중간(1.2초)에 살짝 들썩였다가 다시 내려앉는다.
+        // 손도 몸과 함께 내려가며 아래로 처진다. 오른손 기준 각도 변화를 왼손은 거울처럼 반대로 준다
+        float[] t = { 0f, 0.35f, 0.7f, 1.2f, 1.6f, 2.0f, NegativeLength };
+        float[] sink = { 0f, -0.06f, -0.07f, -0.045f, -0.07f, -0.07f, 0f };
+        float[] squash = { 1f, 0.985f, 0.98f, 0.988f, 0.98f, 0.98f, 1f };
+        float[] droop = { 0f, -12f, -14f, -9f, -14f, -14f, 0f };
+        SetPosition(clip, "Body", t, sink.Select(dy => BodyRestPosition + new Vector2(0f, dy)).ToArray());
+        SetPosition(clip, "Hand_L", t, sink.Select(dy => HandLRestPosition + new Vector2(0f, dy)).ToArray());
+        SetPosition(clip, "Hand_R", t, sink.Select(dy => HandRRestPosition + new Vector2(0f, dy)).ToArray());
+        SetRotation(clip, "Hand_R", t, droop.Select(d => HandRRestAngle + d).ToArray());
+        SetRotation(clip, "Hand_L", t, droop.Select(d => HandLRestAngle - d).ToArray());
+
+        // Body_1 기준 x가 위아래라서 x를 줄이고 y를 늘이면 위아래로 눌린다. 기울이지는 않는다
+        SetPosition(clip, "Body/Body_1", t, Enumerable.Repeat(Body1RestPosition, t.Length).ToArray());
+        SetScale(clip, "Body/Body_1", t, squash.Select(s => new Vector2(s, 2f - s)).ToArray());
+        SetRotation(clip, "Body/Body_1", t, new float[t.Length]);
+
+        // Base Layer의 다른 상태가 움직이는 본은 기본 자세로 고정해 둔다(이전 상태 값이 남지 않게)
+        float[] still = { 0f, NegativeLength };
+        SetRotation(clip, "Body", still, new[] { BodyRestAngle, BodyRestAngle });
+        SetRotation(clip, "Leg_L", still, new[] { LegLRestAngle, LegLRestAngle });
+        SetRotation(clip, "Leg_R", still, new[] { LegRRestAngle, LegRRestAngle });
+        SetPosition(clip, "Leg_L", still, new[] { LegLRestPosition, LegLRestPosition });
+        SetPosition(clip, "Leg_R", still, new[] { LegRRestPosition, LegRRestPosition });
+    }
+
+    private static void FillNegativeFace(AnimationClip clip)
+    {
+        // 처음부터 슬픈 눈·입, 끝나기 직전에 원래 눈·입으로 돌아와 Blink로 넘어간다
+        float[] times = { 0f, NegativeFaceReturnTime };
+        foreach (string eye in new[] { "eye_L", "eye_R" })
+            SetSpriteKey(clip, eye, times, new[] { SadLabel, OpenLabel }, eye);
+        SetSpriteKey(clip, MouthCategory, times, new[] { SadLabel, MouthCategory }, MouthCategory);
     }
 
     // ---------- Struggle(집혀서 바둥거림) ----------
@@ -1618,9 +1747,9 @@ public static class DokkaebiRigSetup
         GameObject root = Object.Instantiate(source);
         root.name = $"Dokkaebi_{code}";
 
-        // 감은 눈·웃는 눈은 스프라이트 라이브러리의 Closed·Smile 라벨로만 쓰므로 오브젝트는 지운다
+        // 감은 눈·웃는 눈·슬픈 눈과 입은 스프라이트 라이브러리의 Closed·Smile·Sad 라벨로만 쓰므로 오브젝트는 지운다
         foreach (Transform child in root.GetComponentsInChildren<Transform>(true)
-                     .Where(t => t.name.EndsWith(ClosedSuffix) || t.name.EndsWith(SmileSuffix)).ToArray())
+                     .Where(t => t.name.EndsWith(ClosedSuffix) || t.name.EndsWith(SmileSuffix) || t.name.EndsWith(SadSuffix)).ToArray())
             Object.DestroyImmediate(child.gameObject);
 
         Animator animator = root.GetComponent<Animator>();
@@ -1633,17 +1762,19 @@ public static class DokkaebiRigSetup
             spriteLibrary = root.AddComponent<SpriteLibrary>();
         spriteLibrary.spriteLibraryAsset = library;
 
+        // 라벨이 둘 이상인 카테고리(눈, 슬픈 입이 있는 입)는 클립이 라벨을 바꿀 수 있게 SpriteResolver를 붙인다
         foreach (string category in library.GetCategoryNames().ToArray())
         {
-            if (!library.GetCategoryLabelNames(category).Contains(ClosedLabel))
+            string[] labels = library.GetCategoryLabelNames(category).ToArray();
+            if (labels.Length < 2)
                 continue;
-            Transform eye = root.transform.Find(category);
-            if (eye == null)
+            Transform part = root.transform.Find(category);
+            if (part == null)
                 continue;
-            SpriteResolver resolver = eye.GetComponent<SpriteResolver>();
+            SpriteResolver resolver = part.GetComponent<SpriteResolver>();
             if (resolver == null)
-                resolver = eye.gameObject.AddComponent<SpriteResolver>();
-            resolver.SetCategoryAndLabel(category, OpenLabel);
+                resolver = part.gameObject.AddComponent<SpriteResolver>();
+            resolver.SetCategoryAndLabel(category, labels.Contains(OpenLabel) ? OpenLabel : category);
         }
 
         PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabFolder}/Dokkaebi_{code}.prefab");
