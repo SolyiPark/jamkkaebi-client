@@ -179,6 +179,34 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_profileSource.Current.consecutiveDays, Is.EqualTo(12), "씬의 값을 그대로 둔다");
         }
 
+        /// <summary>
+        /// 첫 프로필 응답이 날이 바뀐 뒤에 늦게 와도(어제 기준의 값) 그 뒤에 오늘의 값을 한 번 다시 묻는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LateFirstProfile_IsAskedAgainForTheNewDay()
+        {
+            DateTime utc = new DateTime(2026, 12, 3, 14, 59, 0, DateTimeKind.Utc);   // 한국 시간 23:59
+            SharedRecords.ClockOverride = () => utc;
+            ServerSession.Open(ServerClient());
+            // 첫 조회는 답을 받지 못한 채로 둔다(연결 실패로 끝남). 그사이 날이 바뀐다.
+            yield return OpenShell();
+            utc = utc.AddMinutes(5);
+            yield return null;
+            yield return null;
+            Assert.That(ProfileRequests(), Is.EqualTo(1), "연속 기록을 모르는 동안에는 다시 묻지 않는다");
+
+            // 어제 기준의 응답이 늦게 들어온 것과 같다.
+            _profile = Profile("달토끼", Streak(3, 7, false));
+            ServerSession.ApplyProfile(Profile("달토끼", Streak(3, 7, true)));
+            yield return null;
+            yield return null;
+
+            Assert.That(ProfileRequests(), Is.EqualTo(2), "기록을 알게 되면 바뀐 날짜로 한 번 다시 묻는다");
+            Assert.That(_profileSource.Current.succeededToday, Is.False);
+            yield return null;
+            Assert.That(ProfileRequests(), Is.EqualTo(2));
+        }
+
         private int ProfileRequests() => _sent.FindAll(path => path == "/api/users/me").Count;
 
         /// <summary>프로필을 받지 못하면 모의 값으로 바꾸지 않고 씬의 글자를 그대로 두는지 확인한다.</summary>

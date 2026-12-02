@@ -27,6 +27,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private readonly List<string> _sent = new List<string>();
         private readonly Queue<ServerApiResult> _responses = new Queue<ServerApiResult>();
         private int _accountChanges;
+        // 응답을 돌려주기 직전에 한 번 부른다. 요청이 나가 있는 사이에 일어난 일을 흉내 낸다.
+        private Action _beforeResponse;
 
         [SetUp]
         public void SetUp()
@@ -35,6 +37,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _sent.Clear();
             _responses.Clear();
             _accountChanges = 0;
+            _beforeResponse = null;
             ServerSession.AccountChanged += CountAccountChange;
         }
 
@@ -430,6 +433,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(1, 1, true)));
         }
 
+        /// <summary>
+        /// 프로필 조회가 나가 있는 사이 정산 응답이 연속 기록을 알렸으면, 늦게 온 조회의 연속 기록(정산 전에 읽은 값)으로 덮어쓰지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void LoadProfile_DoesNotOverwriteAStreakObservedWhileItWasOut()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            JObject stale = Profile(AccountA, "별토끼", 5);
+            stale["successStreak"] = Streak(3, 7, false);
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", stale, 200));
+            _beforeResponse = () => ServerSession.ObserveSuccessStreak(client, AccountA, new SuccessStreak(4, 7, true));
+
+            Drain(ServerSession.LoadProfile());
+
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 7, true)), "정산이 알린 값이 남는다");
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"), "닉네임과 그림은 조회의 값을 쓴다");
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5));
+
+            // 그 뒤에 내보낸 조회는 평소대로 넣는다.
+            JObject fresh = Profile(AccountA, "별토끼", 5);
+            fresh["successStreak"] = Streak(4, 7, false);
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", fresh, 200));
+            Drain(ServerSession.LoadProfile());
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 7, false)));
+        }
+
         [Test]
         public void ObserveSuccessStreak_IgnoresOtherClientsOtherAccountsAndMissingValues()
         {
@@ -541,6 +571,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
             _sent.Add(path);
+            Action before = _beforeResponse;
+            _beforeResponse = null;
+            before?.Invoke();
             completed(_responses.Count > 0
                 ? _responses.Dequeue()
                 : new ServerApiResult(false, "NETWORK_ERROR", "테스트에는 서버가 없습니다."));

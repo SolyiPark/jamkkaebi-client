@@ -34,6 +34,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         public static event Action AccountChanged;
 
         private static ServerSessionRunner _runner;
+        // 다른 응답(정화 정산)이 연속 기록을 알린 횟수. 프로필 조회가 나가 있는 사이 바뀌었으면 그 조회의 연속 기록은 묵은 것이다.
+        private static int _streakObserved;
         private static bool _quitting;
 
         /// <summary>
@@ -70,10 +72,12 @@ namespace Jamkkaebi.Scripts.UI.Common
             JamkkaebiApiClient api = Api;
             if (api == null) yield break;
             ServerApiResult result = null;
+            int observed = _streakObserved;
             yield return api.Send("GET", "/api/users/me", null, value => result = value);
             // 기다리는 사이 세션의 클라이언트가 바뀌었으면 이 응답은 앞 세션의 것이다.
             if (!ReferenceEquals(api, Api)) yield break;
-            if (result != null && result.Success) ApplyProfile(result.Data);
+            // 기다리는 사이 정산 응답이 연속 기록을 알렸으면, 이 조회는 그 정산 전에 읽은 값일 수 있다. 연속 기록만 지금 것을 둔다.
+            if (result != null && result.Success) ApplyProfile(result.Data, keepStreak: observed != _streakObserved);
             completed?.Invoke(result);
         }
 
@@ -84,7 +88,9 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 응답의 친구 코드가 토큰의 계정과 다르면 다른 계정의 프로필이므로 넣지 않고 경고를 남긴다.
         /// </remarks>
         /// <returns>넣었으면 true. 응답을 읽지 못했거나 토큰의 계정과 달라 넣지 않았으면 false.</returns>
-        public static bool ApplyProfile(JToken data)
+        public static bool ApplyProfile(JToken data) => ApplyProfile(data, false);
+
+        private static bool ApplyProfile(JToken data, bool keepStreak)
         {
             // 응답을 기다리는 사이 토큰이 지워졌으면(로그아웃, A003·A005) 비운 계정을 다시 채우지 않는다.
             if (Api == null || !Api.Authenticated) return false;
@@ -103,8 +109,11 @@ namespace Jamkkaebi.Scripts.UI.Common
             }
 
             string nickname = Text(data, "nickname");
+            SuccessStreak streak = keepStreak && Account != null && string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)
+                ? Account.SuccessStreak
+                : SuccessStreak.Read(data);
             SetAccount(new AccountIdentity(friendCode,
-                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data), SuccessStreak.Read(data)));
+                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data), streak));
             return true;
         }
 
@@ -121,6 +130,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         {
             if (streak == null || source == null || !ReferenceEquals(source, Api)) return false;
             if (Account == null || !string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return false;
+            _streakObserved++;
             if (!streak.Equals(Account.SuccessStreak))
                 SetAccount(new AccountIdentity(Account.FriendCode, Account.Nickname, Account.SpiritId, streak));
             return true;
@@ -220,6 +230,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             Account = null;
             AccountChanged = null;
             _runner = null;
+            _streakObserved = 0;
             _quitting = false;
             Application.quitting -= OnQuitting;
             Application.quitting += OnQuitting;

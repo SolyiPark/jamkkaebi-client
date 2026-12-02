@@ -178,6 +178,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         /// <remarks>
         /// 연속 기록을 받은 계정이 있을 때만 묻는다(그 값을 주지 않는 서버에는 다시 물을 것이 없다). 실패해도 그날에는 다시 묻지 않는다.
+        /// 기록을 아직 모르면 날짜를 넘기지 않고 둔다. 첫 응답이 날이 바뀐 뒤에 늦게 와도 그때 다시 묻는다.
         /// 서버 시각으로 게임 시계를 처음 맞출 때 기기 날짜와 다르면 그때도 한 번 묻는다.
         /// </remarks>
         private void Update()
@@ -185,9 +186,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (Current != this || !UsesServer || _profileDay == default) return;
             DateTime today = GameClock.Today;
             if (today == _profileDay) return;
+            if (!Api.Authenticated || ServerSession.Account?.SuccessStreak == null) return;
             _profileDay = today;
-            if (Api.Authenticated && ServerSession.Account?.SuccessStreak != null)
-                StartCoroutine(ServerSession.LoadProfile(ReportProfile));
+            StartCoroutine(ServerSession.LoadProfile(ReportProfile));
         }
 
         private void ReportProfile(ServerApiResult result)

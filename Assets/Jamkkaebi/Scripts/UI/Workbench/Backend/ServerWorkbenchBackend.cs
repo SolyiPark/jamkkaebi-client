@@ -108,14 +108,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             string account = ServerSession.Account?.FriendCode;
             yield return Call("POST", "/api/purifications/" + Uri.EscapeDataString(sessionToken) + "/result",
                 WorkbenchServerMapper.ReportBody(report),
-                data =>
+                data => WorkbenchServerMapper.Settlement(data, session),
+                completed, failed,
+                // 응답을 받는 자리에서 알린다. 부른 쪽 코루틴(작업대 화면)이 응답 전에 꺼져도 프로필 바는 바뀐다.
+                result =>
                 {
-                    SettlementResult settlement = WorkbenchServerMapper.Settlement(data, session);
-                    // 화면이 이 응답을 버려도(탭 숨김) 프로필 바는 바뀐다. 읽지 못한 응답이면 위에서 예외가 나 여기까지 오지 않는다.
-                    ServerSession.ObserveSuccessStreak(_client, account, SuccessStreak.Read(data));
-                    return settlement;
-                },
-                completed, failed);
+                    if (result.Success) ServerSession.ObserveSuccessStreak(_client, account, SuccessStreak.Read(result.Data));
+                });
         }
 
         private static string RelicPath(int relicId)
@@ -130,8 +129,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             yield break;
         }
 
+        /// <param name="received">
+        /// 응답을 받은 자리에서 바로 부른다. 전송과 같은 코루틴(host)에서 돌아, 부른 쪽 코루틴이 멈춰도 불린다.
+        /// </param>
         private IEnumerator Call<T>(string method, string path, JObject body, Func<JToken, T> map,
-            Action<T> completed, Action<string> failed)
+            Action<T> completed, Action<string> failed, Action<ServerApiResult> received = null)
         {
             if (completed == null) throw new ArgumentNullException(nameof(completed));
             if (failed == null) throw new ArgumentNullException(nameof(failed));
@@ -139,7 +141,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ServerApiResult result = null;
             if (_host == null)
             {
-                yield return _client.Send(method, path, body, value => result = value);
+                yield return _client.Send(method, path, body, value =>
+                {
+                    result = value;
+                    received?.Invoke(value);
+                });
             }
             else
             {
@@ -148,6 +154,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 {
                     result = value;
                     done = true;
+                    received?.Invoke(value);
                 }));
                 while (!done) yield return null;
             }
