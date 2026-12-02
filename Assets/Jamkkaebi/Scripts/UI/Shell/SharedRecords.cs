@@ -83,6 +83,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Clock = () => DateTime.UtcNow;
             GameClock = new GameClock(Clock, () => TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble));
             Api = ServerConnection.Create(_serverBaseUrl);
+            // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
+            if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);

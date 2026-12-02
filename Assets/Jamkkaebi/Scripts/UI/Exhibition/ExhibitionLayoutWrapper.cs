@@ -17,6 +17,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         { _client = client ?? throw new ArgumentNullException(nameof(client)); }
 
         /// <summary>보유 목록을 조회해 관리 대상과 기존 배치를 병합한 뒤 하나의 PUT으로 저장합니다.</summary>
+        /// <summary>가장 최근 저장이 먼저 한 조회의 결과. createDraft가 불릴 때 이미 들어 있습니다. 조회한 적이 없으면 null.</summary>
+        public ServerApiResult LastQuery { get; private set; }
+
         public IEnumerator Save(ExhibitionLayoutDraft draft, Action<ServerApiResult> completed) =>
             Save(_ => draft, completed);
 
@@ -40,6 +43,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 _lastPackage = null;
                 yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
+                LastQuery = result;
                 if (result.Success)
                 {
                     try { _lastPackage = ExhibitionLayoutPackage.Build(createDraft(result.Data), result.Data); }

@@ -499,10 +499,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         private readonly List<(string method, string path, JObject body)> _sent = new List<(string, string, JObject)>();
         private readonly Queue<ServerApiResult> _responses = new Queue<ServerApiResult>();
+        private Action _whileWaiting;
 
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
             _sent.Add((method, path, body));
+            // 요청이 나가 있는 동안 일어나는 일(앱이 뒤로 내려감 등)을 테스트가 끼워 넣는다.
+            _whileWaiting?.Invoke();
             completed(_responses.Dequeue());
             yield break;
         }
@@ -748,6 +751,43 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Drain(sync.Load());
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
             Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 10, 0, 0)), "실패한 조회도 시계를 건드리지 않는다");
+        }
+
+        [Test]
+        public void AnswerThatCrossedASuspendIsNotUsedForTheClockAndTheTimeIsAskedAgain()
+        {
+            BuildHousing();
+            _sent.Clear(); _responses.Clear();
+            _uptime = TimeSpan.FromSeconds(50);
+            var clock = new GameClock(() => new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), () => _uptime);
+            // 셸이 하는 것처럼, 요청을 내보낼 때마다 게임 시계의 표시를 붙인다.
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport) { MarkSend = clock.MarkRequest };
+            var sync = _root.AddComponent<ExhibitionServerSync>();
+            sync.Configure(_housing, client, () => true, clock: clock);
+
+            // 조회를 보낸 뒤 앱이 뒤로 내려갔다 돌아왔고, 그 뒤에야 밤 10시에 만든 응답이 처리된다.
+            _whileWaiting = () =>
+            {
+                clock.Suspend();
+                _uptime += TimeSpan.FromHours(8);
+                clock.Resume();
+            };
+            _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T22:00:00", "달토끼")));
+            try { Drain(sync.Load()); }
+            finally { _whileWaiting = null; }
+
+            Assert.That(sync.Loaded, Is.True, "배치는 그 응답으로 불러온다");
+            Assert.That(clock.Synced, Is.False, "묵은 시각으로는 시계를 맞추지 않는다");
+
+            // 돌아온 뒤에 새로 물은 응답으로 시각만 맞춘다.
+            _responses.Enqueue(Ok(ResponseAt("2026-12-01", "2026-12-01T06:00:00", "달토끼")));
+            Drain(sync.RefreshClock());
+
+            Assert.That(clock.Synced, Is.True);
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)));
+            Assert.That(clock.Today, Is.EqualTo(new DateTime(2026, 12, 1)));
+            Assert.That(_sent, Has.Count.EqualTo(2));
+            Assert.That(_sent[1].method, Is.EqualTo("GET"), "시각을 다시 묻는 것은 조회다. 저장을 다시 보내지 않는다");
         }
 
         [Test]

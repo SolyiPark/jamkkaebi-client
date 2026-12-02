@@ -336,6 +336,50 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void Sync_SkipsAnAnswerThatCrossedASuspend_EvenWhenUptimeKeptRunning()
+        {
+            SyncAtTenAtNight();
+            GameClock.RequestMark requested = _clock.MarkRequest();
+            _uptime += TimeSpan.FromSeconds(1);
+            _device = _device.AddSeconds(1);
+            _clock.Suspend();
+
+            // 뒤에 있던 여덟 시간 동안 실행 시간도 함께 흘렀다. 두 시계의 차이로는 묵은 답을 가릴 수 없다.
+            _uptime += TimeSpan.FromHours(8);
+            _device = _device.AddHours(8);
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero));
+            Assume.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 1)));
+
+            Assert.That(_clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 0, 0), null, requested), Is.False);
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 1)), "이미 흐른 시계를 전날 밤으로 되돌리지 않는다");
+
+            // 돌아온 뒤에 새로 보낸 요청의 답은 받는다.
+            requested = _clock.MarkRequest();
+            _uptime += TimeSpan.FromSeconds(1);
+            _device = _device.AddSeconds(1);
+            Assert.That(_clock.Sync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 1, 6, 0, 3), null, requested), Is.True);
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 3)));
+        }
+
+        [Test]
+        public void Sync_AcceptsAnAnswerToARequestSentWhileInTheBackground()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+
+            // 뒤에서도 앱이 돌아 요청을 새로 보냈다. 내려간 뒤에 보낸 요청이라 그 답은 받는다.
+            _uptime += TimeSpan.FromMinutes(5);
+            _device = _device.AddMinutes(5);
+            GameClock.RequestMark requested = _clock.MarkRequest();
+            _uptime += TimeSpan.FromSeconds(1);
+            _device = _device.AddSeconds(1);
+
+            Assert.That(_clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 5, 1), null, requested), Is.True);
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 22, 5, 1)));
+        }
+
+        [Test]
         public void Sync_SkipsAStaleFirstAnswerAndKeepsUsingTheDeviceClock()
         {
             GameClock.RequestMark requested = _clock.MarkRequest();

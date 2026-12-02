@@ -36,6 +36,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         private DateTime _suspendedUtc;
         private TimeSpan _suspendedUptime;
         private bool _suspended;
+        // 마지막으로 뒤로 내려간 때의 실행 시간. 그보다 먼저 보낸 요청의 응답은 언제 만든 것인지 믿을 수 없다.
+        private bool _everSuspended;
+        private TimeSpan _lastSuspendUptime;
         // 뒤에 있던 동안 실행 시간이 세지 못한 시간. 서버 값을 다시 받으면 0으로 돌아간다.
         private TimeSpan _lostWhileSuspended;
 
@@ -91,25 +94,30 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             }
         }
 
-        /// <summary>서버에 시각을 묻는 요청을 보내기 직전에 부른다.</summary>
+        /// <summary>서버에 시각을 묻는 요청을 실제로 내보내기 직전에 부른다. 인증을 갱신하고 다시 보내면 그때 다시 부른다.</summary>
         public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime());
 
         /// <summary>서버가 방금 알려 준 날짜와 시각으로 맞춘다. 닉네임도 그 응답의 값으로 바꾼다.</summary>
         /// <remarks>
         /// 서버의 시각은 응답을 만든 순간의 값이고, 받아서 처리하는 순간의 값이 아니다. 요청을 보낸 뒤 기기가 잠들어
-        /// 응답이 한참 뒤에 처리되면 그 값은 이미 지난 시각이다. 언제 만든 응답인지 알 수 없으므로,
-        /// 요청을 보낸 때부터 지금까지 실행 시간이 세지 못한 시간이 있으면 그 응답으로는 맞추지 않는다.
-        /// 앞서 맞춘 값과 복귀 보정(또는 기기 시계)이 그대로 쓰이고, 다음 응답이 다시 맞춘다.
+        /// 응답이 한참 뒤에 처리되면 그 값은 이미 지난 시각이다. 언제 만든 응답인지 알 수 없으므로 다음 두 경우에는 맞추지 않는다.
+        /// <list type="bullet">
+        /// <item>요청을 보낸 뒤에 앱이 뒤로 내려간 적이 있다(<see cref="Suspend"/>). 실행 시간이 뒤에서도 흐르는 기기에서는
+        /// 두 시계가 같은 만큼 흘러 아래 검사로는 가려지지 않는다.</item>
+        /// <item>요청을 보낸 때부터 지금까지 실행 시간이 세지 못한 시간이 있다(내려간다는 알림 없이 잠든 경우).</item>
+        /// </list>
+        /// 맞추지 않으면 앞서 맞춘 값과 복귀 보정(또는 기기 시계)이 그대로 쓰인다. 부른 쪽이 새로 물어 다시 맞춘다.
         /// </remarks>
         /// <param name="today">서버의 오늘(한국 달력 날짜). 시각 부분은 버린다.</param>
         /// <param name="now">서버의 지금(한국 시간).</param>
         /// <param name="nickname">서버가 알려 준 닉네임. 없으면 null.</param>
         /// <param name="requested">이 응답의 요청을 보낼 때 <see cref="MarkRequest"/>로 받은 값. 없으면 방금 만든 응답으로 믿는다.</param>
-        /// <returns>맞췄으면 true. 요청과 처리 사이에 실행 시간이 멈춘 구간이 있어 맞추지 않았으면 false.</returns>
+        /// <returns>맞췄으면 true. 요청을 보낸 뒤에 뒤로 내려갔거나 실행 시간이 멈춘 구간이 있어 맞추지 않았으면 false.</returns>
         public bool Sync(DateTime today, DateTime now, string nickname, RequestMark? requested = null)
         {
             if (requested.HasValue)
             {
+                if (_everSuspended && _lastSuspendUptime >= requested.Value.Uptime) return false;
                 TimeSpan deviceElapsed = _utcNow() - requested.Value.Utc;
                 TimeSpan uptimeElapsed = _uptime() - requested.Value.Uptime;
                 if (deviceElapsed - uptimeElapsed >= MinResumeCorrection) return false;
@@ -145,6 +153,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             _suspendedUtc = _utcNow();
             _suspendedUptime = _uptime();
             _suspended = true;
+            _everSuspended = true;
+            _lastSuspendUptime = _suspendedUptime;
         }
 
         /// <summary>
