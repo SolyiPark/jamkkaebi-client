@@ -1,0 +1,141 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Shell;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.UI.PlayMode
+{
+    /// <summary>
+    /// 실제 셸 씬(UIPrototype)에서 프로필 바가 화면의 누르기를 받는지, 누르면 계정 창이 셸 화면 맨 위에 떠
+    /// 아래의 탭 화면과 하단 탭을 가리는지 확인한다.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>서버 주소가 없는 모의 모드에서만 돈다. 그래서 로그아웃은 감춰져 있다. 로그아웃의 흐름은 <see cref="AccountPanelTests"/>가 본다.</item>
+    /// <item>누르기는 셸의 EventSystem이 화면 좌표에서 찾은 맨 위 객체로 보낸다. 실제 손가락 입력과 기기의 화면 비율을 대신하지 않는다.</item>
+    /// </list>
+    /// </remarks>
+    public sealed class AccountPanelShellTests
+    {
+        private const string ShellScene = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
+        private const float Timeout = 15f;
+
+        private string _memoryPath;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            SharedRecords.DialogueMemoryPathOverride = null;
+            if (!string.IsNullOrEmpty(_memoryPath))
+            {
+                File.Delete(_memoryPath);
+                File.Delete(_memoryPath + ".tmp");
+            }
+            _memoryPath = null;
+            // 셸이 탭 씬보다 먼저 내려가면 카메라에 걸린 렌더 텍스처를 해제하며 오류를 남긴다. 먼저 떼어 둔다.
+            foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                camera.targetTexture = null;
+            var empty = SceneManager.CreateScene("Empty " + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(empty);
+            var loaded = new List<Scene>();
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+                if (SceneManager.GetSceneAt(i) != empty) loaded.Add(SceneManager.GetSceneAt(i));
+            foreach (var scene in loaded)
+                if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Shell_ProfileBarOpensThePanelOverTheTabs()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ServerConnection.UrlVariable)))
+                Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
+                Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
+            _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
+            SharedRecords.DialogueMemoryPathOverride = _memoryPath;
+
+            yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            Assert.That(host, Is.Not.Null, "셸에 TabHost가 있어야 한다");
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
+            if (SharedRecords.Current.UsesServer) Assert.Ignore("셸이 서버 모드로 떴습니다. 이 테스트는 모의 모드에서만 돕니다.");
+
+            var panel = host.GetComponent<AccountPanel>();
+            Assert.That(panel, Is.Not.Null, "셸이 계정 창을 붙인다");
+            var bar = host.profileBar.GetComponent<ProfileBar>();
+            Assert.That(bar.isActiveAndEnabled, Is.True, "시작 탭(홈)에는 프로필 바가 보인다");
+
+            // 프로필 바 한가운데의 맨 위 객체가 프로필 바(또는 그 자식)여야 누르기가 바로 간다.
+            Vector2 barPoint = Center((RectTransform)bar.transform);
+            GameObject top = TopAt(barPoint);
+            Assert.That(top, Is.Not.Null, "프로필 바 자리에서 누르기를 받는 것이 없다");
+            Assert.That(top.transform.IsChildOf(bar.transform), Is.True, "프로필 바 자리의 맨 위: " + top.name);
+            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(top), Is.SameAs(bar.gameObject));
+
+            ExecuteEvents.ExecuteHierarchy(top, new PointerEventData(EventSystem.current) { position = barPoint }, ExecuteEvents.pointerClickHandler);
+
+            Assert.That(panel.IsOpen, Is.True);
+            Assert.That(panel.Shown.Nickname, Is.EqualTo(bar.nickname.text), "프로필 바와 같은 닉네임을 보인다");
+            Assert.That(panel.Shown.CanSignOut, Is.False, "모의 모드에서는 로그아웃을 감춘다");
+
+            // 새로 켠 UI는 캔버스가 한 번 그려진 뒤부터 누르기를 받는다(그리기 전에는 깊이가 정해지지 않는다).
+            yield return null;
+            yield return null;
+
+            // 창이 떠 있는 동안 탭 화면과 하단 탭 자리의 누르기는 창의 바탕이 받는다.
+            foreach (RectTransform below in new[] { host.DisplayRect, host.toolbar, (RectTransform)bar.transform })
+            {
+                GameObject hit = TopAt(Center(below));
+                Assert.That(hit, Is.Not.Null, below.name + " 자리에서 누르기를 받는 것이 없다");
+                Assert.That(HasAncestorNamed(hit.transform, "Account Panel"), Is.True, below.name + " 자리의 맨 위: " + hit.name);
+            }
+
+            panel.Close();
+            Assert.That(panel.IsOpen, Is.False);
+            yield return null;
+            Assert.That(TopAt(barPoint).transform.IsChildOf(bar.transform), Is.True, "닫으면 프로필 바가 다시 눌린다");
+        }
+
+        private static Vector2 Center(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            // Overlay 캔버스의 월드 좌표는 화면 좌표와 같다.
+            return (corners[0] + corners[2]) * 0.5f;
+        }
+
+        private static GameObject TopAt(Vector2 screenPoint)
+        {
+            Assert.That(EventSystem.current, Is.Not.Null, "셸의 EventSystem이 있어야 한다");
+            var results = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = screenPoint }, results);
+            return results.Count > 0 ? results[0].gameObject : null;
+        }
+
+        private static bool HasAncestorNamed(Transform from, string name)
+        {
+            for (Transform current = from; current; current = current.parent)
+                if (current.name == name) return true;
+            return false;
+        }
+
+        private static IEnumerator WaitFor(Func<bool> condition, string what)
+        {
+            float deadline = Time.realtimeSinceStartup + Timeout;
+            while (!condition())
+            {
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail("시간 안에 일어나지 않았습니다: " + what);
+                yield return null;
+            }
+        }
+    }
+}
