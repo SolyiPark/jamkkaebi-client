@@ -211,6 +211,29 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SignOut_ThatFoundANewLoginDoesNotReload()
+        {
+            JamkkaebiApiClient client = ServerClient();
+            ServerSession.Open(client);
+            yield return OpenShell("달토끼");
+            _bar.Click();
+            _panel.AskSignOut();
+
+            // 로그아웃 응답을 기다리는 사이 다른 로그인이 들어왔다.
+            _held.Add(LogoutPath);
+            _panel.ConfirmSignOut();
+            yield return WaitFor(() => _sent.Contains(LogoutPath), "로그아웃 송신");
+            client.SetTokens(Token("BBBB2222"), "refresh-next");
+            _held.Remove(LogoutPath);
+            yield return WaitFor(() => _panel.Step == AccountPanelStep.Info, "창이 처음 단계로 돌아옴");
+
+            Assert.That(client.Authenticated, Is.True, "새 로그인의 토큰은 지우지 않는다");
+            Assert.That(_reloads, Is.EqualTo(0), "로그아웃되지 않았으니 씬을 다시 부르지 않는다");
+            Assert.That(_panel.IsOpen, Is.True);
+            Assert.That(Label("Sheet/Info/Friend Code"), Is.EqualTo("BBBB2222"));
+        }
+
+        [UnityTest]
         public IEnumerator TokensLostWhileAsking_WithdrawsTheQuestion()
         {
             JamkkaebiApiClient client = ServerClient();

@@ -78,7 +78,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>창을 열 프로필 바를 잇는다. 한 번만 부른다.</summary>
         /// <param name="bar">누르면 창을 여는 프로필 바.</param>
         /// <param name="blocked">
-        /// 지금 창을 열면 안 되는지. 셸이 탭을 바꾸는 중이거나 탭 이동을 잠근 화면(정화 중·결과·재전송)이면 true를 준다.
+        /// 지금 창을 열면 안 되는지. 셸이 탭을 바꾸는 중이거나 탭 이동을 잠근 화면(정화 중·결과·재전송)이거나
+        /// 콘텐츠가 상태를 바꾸는 요청(정화 시작 등)의 응답을 기다리는 중이면 true를 준다.
         /// 그런 화면에서 로그아웃으로 씬을 다시 부르면 하던 일이 끊긴다. null이면 늘 열 수 있다.
         /// </param>
         /// <param name="opening">
@@ -199,6 +200,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             ServerApiResult result = null;
             yield return api.SignOut(value => result = value);
+            if (api.Authenticated)
+            {
+                // 기다리는 사이 다른 로그인으로 바뀌어 로그아웃을 보내지 않았다. 그 로그인은 그대로 두고 씬도 다시 부르지 않는다.
+                Show(AccountPanelStep.Info);
+                yield break;
+            }
             if (result != null && !result.Success)
                 Debug.LogWarning($"[Account] 서버에 로그아웃을 알리지 못했습니다({result.Code}). 기기의 토큰은 지웠습니다.");
 

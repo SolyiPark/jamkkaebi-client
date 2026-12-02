@@ -654,6 +654,48 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.DoesNotContain(_sent, "/api/auth/reissue");
         }
 
+        /// <summary>
+        /// 로그인 교환이 진행 중일 때 부른 로그아웃은 교환이 끝나기를 기다리고, 그사이 새 로그인이 됐으면 서버에 보내지 않는지 검사합니다.
+        /// 서버의 로그아웃은 그 계정의 refresh 토큰을 모두 폐기하므로, 보내면 방금 받은 토큰도 못 쓰게 된다.
+        /// </summary>
+        [Test]
+        public void SignOut_WaitsForAnExchangeAndIsNotSentAfterANewLogin()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult result = null;
+
+            _held.Add("/api/auth/exchange");
+            var exchange = new Stepper(client.Exchange("handoff", "verifier", _ => { }));
+            exchange.RunUntil(() => _sent.Contains("/api/auth/exchange"), "교환 송신");
+
+            var signOut = new Stepper(client.SignOut(value => result = value));
+            for (int i = 0; i < 20; i++) signOut.Step();
+            CollectionAssert.DoesNotContain(_sent, "/api/auth/logout", "교환이 끝나기 전에는 나가지 않는다");
+
+            _held.Remove("/api/auth/exchange");
+            exchange.Finish();
+            signOut.Finish();
+
+            Assert.AreEqual("AUTH_SESSION_CHANGED", result.Code);
+            Assert.IsTrue(client.Authenticated, "새 로그인의 토큰은 그대로다");
+            CollectionAssert.DoesNotContain(_sent, "/api/auth/logout");
+        }
+
+        /// <summary>로그아웃이 관문 안에서 재발급에 실패하면 그 실패를 답으로 주고 토큰을 지우는지 검사합니다.</summary>
+        [Test]
+        public void SignOut_WhenTheReissueFailsStillClearsTheTokens()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            _reissueFailure = "A005";
+            ServerApiResult result = null;
+
+            new Stepper(client.SignOut(value => result = value)).Finish();
+
+            Assert.AreEqual("A005", result.Code);
+            Assert.IsFalse(client.Authenticated);
+            CollectionAssert.AreEqual(new[] { "/api/auth/logout", "/api/auth/reissue" }, _sent);
+        }
+
         /// <summary>로그아웃을 부른 화면이 응답 전에 꺼져도, 맡은 쪽에서 끝까지 가 토큰이 지워지는지 검사합니다.</summary>
         [Test]
         public void DetachedSignOut_ClearsTheTokensEvenIfTheCallerStops()
@@ -664,8 +706,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             _held.Add("/api/auth/logout");
             var owner = new Stepper(client.SignOut(_ => Assert.Fail("꺼진 화면에는 알리지 않는다")));
-            owner.Step();
-            Assert.AreEqual(1, detached.Count, "로그아웃을 맡겼다");
+            owner.RunUntil(() => detached.Count == 1, "로그아웃을 맡김");
 
             // 부른 화면이 꺼졌다. owner는 더 돌지 않는다. 맡은 쪽만 계속 돈다.
             void StepDetached(Func<bool> until)

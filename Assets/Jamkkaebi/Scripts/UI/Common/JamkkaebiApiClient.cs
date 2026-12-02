@@ -312,27 +312,43 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <remarks>
         /// <list type="bullet">
         /// <item>서버에 닿지 못해도 기기는 로그아웃된다. 그때 서버의 refresh 토큰은 만료될 때까지 남는다.</item>
-        /// <item>맡길 곳(<see cref="RunDetached"/>)이 있으면 거기서 돌려, 부른 화면이 꺼져도 토큰은 지워진다.</item>
-        /// <item>응답을 기다리는 사이 다른 로그인으로 바뀌었으면 그 토큰은 지우지 않는다.</item>
+        /// <item>재발급·로그인 교환과 같은 관문을 지난다. 진행 중인 것이 끝난 뒤에 나가고, 맡길 곳(<see cref="RunDetached"/>)이 있으면
+        /// 거기서 돌아 부른 화면이 꺼져도 토큰은 지워진다.</item>
+        /// <item>관문을 기다리는 사이 다른 로그인으로 바뀌었으면(교환이 끝남) 보내지 않는다. 서버의 로그아웃은 그 계정의 refresh 토큰을
+        /// 모두 폐기하므로, 보내면 방금 받은 새 토큰도 못 쓰게 된다. 응답을 기다리는 사이 바뀌었으면 그 토큰은 지우지 않는다.</item>
         /// </list>
         /// </remarks>
-        /// <param name="completed">서버의 답. 토큰이 없어 보내지 않았으면 <c>AUTH_REQUIRED</c>. 불릴 때는 토큰이 지워진 뒤다.</param>
+        /// <param name="completed">
+        /// 서버의 답. 토큰이 없어 보내지 않았으면 <c>AUTH_REQUIRED</c>, 그사이 다른 로그인으로 바뀌었으면 <c>AUTH_SESSION_CHANGED</c>이고
+        /// 이때는 토큰이 남아 있다. 그 밖에는 불릴 때 토큰이 지워진 뒤다.
+        /// </param>
         public IEnumerator SignOut(Action<ServerApiResult> completed)
         {
             var result = new ServerApiResult(false, "AUTH_SIGN_OUT_INTERRUPTED", "로그아웃이 중단됐어요.");
-            bool finished = false;
-            IEnumerator work = SignOutRoutine(value => { result = value; finished = true; });
-            if (RunDetached != null && RunDetached(work)) { while (!finished) yield return null; }
-            else yield return work;
+            yield return EnterGate(SignOutRoutine(_session, value => result = value));
             completed(result);
         }
-        private IEnumerator SignOutRoutine(Action<ServerApiResult> completed)
+        /// <summary>로그아웃 요청 하나. 관문 안에서만 돈다.</summary>
+        /// <param name="session">로그아웃을 부를 때의 로그인 세션.</param>
+        private IEnumerator SignOutRoutine(int session, Action<ServerApiResult> completed)
         {
-            int session = _session;
+            if (_session != session) { completed(SessionChanged()); yield break; }
             var result = new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요.");
-            if (Authenticated) yield return Send("POST", "/api/auth/logout", null, value => result = value);
+            if (Authenticated)
+            {
+                yield return SendOnce("POST", "/api/auth/logout", null, true, value => result = value);
+                // 관문 안이라 Send의 자동 재발급(관문을 기다린다)을 쓰지 않고 여기서 직접 재발급한다.
+                if (result.Code == "A004" && _session == session && !string.IsNullOrEmpty(_refreshToken))
+                {
+                    yield return ReissueRoutine();
+                    if (_session == session && _refreshResult != null && _refreshResult.Success && Authenticated)
+                        yield return SendOnce("POST", "/api/auth/logout", null, true, value => result = value);
+                    else if (_refreshResult != null && !_refreshResult.Success) result = _refreshResult;
+                }
+            }
             // 세션 번호가 그대로면 아직 이 로그인의 토큰이다. 달라졌으면 이미 지워졌거나 다른 로그인의 것이다.
             if (_session == session) SetTokens(null, null);
+            else if (Authenticated) result = SessionChanged();
             completed(result);
         }
     }
