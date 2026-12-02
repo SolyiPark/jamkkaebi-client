@@ -19,7 +19,7 @@ namespace Jamkkaebi.Tests.EditMode
     public class NpcDeviceSlmTests
     {
         private const int PersonaRelic = 9;
-        private const int PlainRelic = 1;
+        private const int PlainRelic = 99; // 패키지 자료에 없는 번호(npc-v0.4.0부터 1~9 모두 자료가 있다)
         private const int WaitMs = 20000;
 
         private GameClock _clock;
