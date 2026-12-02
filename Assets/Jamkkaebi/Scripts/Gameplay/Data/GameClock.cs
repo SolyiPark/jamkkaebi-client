@@ -76,18 +76,51 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             _uptime = uptime ?? throw new ArgumentNullException(nameof(uptime));
         }
 
+        /// <summary>
+        /// 요청을 보내기 직전의 기기 시계와 실행 시간. 그 요청의 응답으로 <see cref="Sync"/>를 부를 때 함께 넘긴다.
+        /// </summary>
+        public readonly struct RequestMark
+        {
+            internal readonly DateTime Utc;
+            internal readonly TimeSpan Uptime;
+
+            internal RequestMark(DateTime utc, TimeSpan uptime)
+            {
+                Utc = utc;
+                Uptime = uptime;
+            }
+        }
+
+        /// <summary>서버에 시각을 묻는 요청을 보내기 직전에 부른다.</summary>
+        public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime());
+
         /// <summary>서버가 방금 알려 준 날짜와 시각으로 맞춘다. 닉네임도 그 응답의 값으로 바꾼다.</summary>
+        /// <remarks>
+        /// 서버의 시각은 응답을 만든 순간의 값이고, 받아서 처리하는 순간의 값이 아니다. 요청을 보낸 뒤 기기가 잠들어
+        /// 응답이 한참 뒤에 처리되면 그 값은 이미 지난 시각이다. 언제 만든 응답인지 알 수 없으므로,
+        /// 요청을 보낸 때부터 지금까지 실행 시간이 세지 못한 시간이 있으면 그 응답으로는 맞추지 않는다.
+        /// 앞서 맞춘 값과 복귀 보정(또는 기기 시계)이 그대로 쓰이고, 다음 응답이 다시 맞춘다.
+        /// </remarks>
         /// <param name="today">서버의 오늘(한국 달력 날짜). 시각 부분은 버린다.</param>
         /// <param name="now">서버의 지금(한국 시간).</param>
         /// <param name="nickname">서버가 알려 준 닉네임. 없으면 null.</param>
-        public void Sync(DateTime today, DateTime now, string nickname)
+        /// <param name="requested">이 응답의 요청을 보낼 때 <see cref="MarkRequest"/>로 받은 값. 없으면 방금 만든 응답으로 믿는다.</param>
+        /// <returns>맞췄으면 true. 요청과 처리 사이에 실행 시간이 멈춘 구간이 있어 맞추지 않았으면 false.</returns>
+        public bool Sync(DateTime today, DateTime now, string nickname, RequestMark? requested = null)
         {
+            if (requested.HasValue)
+            {
+                TimeSpan deviceElapsed = _utcNow() - requested.Value.Utc;
+                TimeSpan uptimeElapsed = _uptime() - requested.Value.Uptime;
+                if (deviceElapsed - uptimeElapsed >= MinResumeCorrection) return false;
+            }
+
             _serverToday = DateTime.SpecifyKind(today.Date, DateTimeKind.Unspecified);
             _serverNow = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
             _syncedAt = _uptime();
             // 방금 받은 서버 시각이 기준이다. 앞서 더해 둔 보정은 이 값에 이미 들어 있다.
             _lostWhileSuspended = TimeSpan.Zero;
-            // 뒤에 내려가 있는 동안 온 응답이면(내려가기 전에 보낸 요청의 답) 내려간 때부터 지금까지의 공백도 이 값에 들어 있다.
+            // 뒤에 내려가 있는 동안 받은 값이면(실행 시간이 멈추지 않아 뒤에서 주고받음) 내려간 때부터 지금까지가 이 값에 들어 있다.
             // 돌아올 때 그 공백을 또 더하지 않도록, 견줄 기준을 지금으로 다시 잡는다.
             if (_suspended)
             {
@@ -99,6 +132,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             if (!Synced) DeviceOffsetDays = (_serverToday - ToKorea(_utcNow()).Date).Days;
             Synced = true;
             Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
+            return true;
         }
 
         /// <summary>

@@ -298,5 +298,73 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.FromHours(2)));
             Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 8, 0, 0)));
         }
+
+        [Test]
+        public void Sync_SkipsAnAnswerThatWaitedWhileTheDeviceSlept_BeforeResume()
+        {
+            SyncAtTenAtNight();
+            // 밤 10시에 요청을 보내고 곧바로 내려갔다. 서버는 10시에 답을 만들었지만 기기가 잠들어 처리하지 못했다.
+            GameClock.RequestMark requested = _clock.MarkRequest();
+            _clock.Suspend();
+            _device = _device.AddHours(8);
+
+            // 깨어나 돌아왔다는 알림보다 먼저, 묵은 답(10시)이 처리된다.
+            bool synced = _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 0, 1), "묵은답", requested);
+
+            Assert.That(synced, Is.False);
+            Assert.That(_clock.Nickname, Is.Null, "묵은 답으로는 아무것도 바꾸지 않는다");
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.FromHours(8)), "복귀 보정이 그대로 일한다");
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)));
+            Assert.That(_clock.Today, Is.EqualTo(new DateTime(2026, 12, 1)));
+        }
+
+        [Test]
+        public void Sync_SkipsAnAnswerThatWaitedWhileTheDeviceSlept_AfterResume()
+        {
+            SyncAtTenAtNight();
+            GameClock.RequestMark requested = _clock.MarkRequest();
+            _clock.Suspend();
+            _device = _device.AddHours(8);
+            _clock.Resume();
+
+            // 돌아온 뒤에 묵은 답이 처리돼도 방금 더한 여덟 시간을 지우지 않는다.
+            _uptime += TimeSpan.FromSeconds(2);
+            _device = _device.AddSeconds(2);
+            Assert.That(_clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 0, 1), null, requested), Is.False);
+
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 2)));
+        }
+
+        [Test]
+        public void Sync_SkipsAStaleFirstAnswerAndKeepsUsingTheDeviceClock()
+        {
+            GameClock.RequestMark requested = _clock.MarkRequest();
+            _device = _device.AddHours(8);
+
+            Assert.That(_clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null, requested), Is.False);
+
+            Assert.That(_clock.Synced, Is.False);
+            Assert.That(_clock.Now, Is.EqualTo(GameClock.ToKorea(_device)));
+            Assert.That(_clock.DeviceOffsetDays, Is.Zero, "처음 받을 때의 날짜 차이를 묵은 답으로 적지 않는다");
+        }
+
+        [Test]
+        public void Sync_AcceptsAnAnswerWhenUptimeRanForTheWholeRequest()
+        {
+            GameClock.RequestMark requested = _clock.MarkRequest();
+            // 응답을 기다린 3초 동안 두 시계가 함께 흘렀다. 눈금 차이(1초 미만)는 묵은 답으로 보지 않는다.
+            _uptime += TimeSpan.FromSeconds(3);
+            _device = _device.AddSeconds(3.5);
+
+            Assert.That(_clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 0, 0), "달토끼", requested), Is.True);
+
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 22, 0, 0)));
+            Assert.That(_clock.Nickname, Is.EqualTo("달토끼"));
+
+            // 기기 시계를 뒤로 돌린 동안의 요청도 받는다. 묵었는지는 기기 시계가 더 흐른 것으로만 본다.
+            requested = _clock.MarkRequest();
+            _device = _device.AddDays(-2);
+            Assert.That(_clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 23, 0, 0), null, requested), Is.True);
+        }
     }
 }

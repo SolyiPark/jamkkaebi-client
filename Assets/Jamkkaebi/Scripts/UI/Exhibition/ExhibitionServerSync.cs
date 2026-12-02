@@ -110,13 +110,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _busy = true;
             int generation = _generation;
             ServerApiResult result = null;
+            GameClock.RequestMark? requested = _clock?.MarkRequest();
             yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
             if (generation != _generation) yield break;
             _busy = false;
             if (result == null || !result.Success) { Fail("전시관 배치를 불러오지 못했습니다.", result); yield break; }
             if (!TryParse(result, out var snapshot)) yield break;
 
-            Apply(snapshot);
+            Apply(snapshot, requested);
             LastError = null;
             // 기준은 서버의 좌표다. 홈에 세우며 보정한 자리는 서버와 다르므로 다음 차례에 보내진다.
             _schedule.MarkLoaded(SignatureOf(snapshot.SpiritCells));
@@ -129,11 +130,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             int generation = _generation;
             string signature = null;
             ServerApiResult result = null;
+            // 저장은 조회와 저장 두 요청이다. 응답의 시각이 언제 것인지 가리도록 요청마다 보낸 때를 적어 둔다.
+            GameClock.RequestMark? requested = _clock?.MarkRequest();
             yield return _wrapper.Save(exhibition =>
             {
                 // 저장용 조회가 알려 준 최신 건물 자리를 먼저 홈에 반영한다. 다른 기기에서 건물이 옮겨져 도깨비와 겹치게 됐으면
                 // 도깨비를 빈칸으로 옮긴 뒤의 배치를 보내야 한다. 옛 건물 자리로 묶으면 거부되고, 배치가 그대로면 매 차례 되풀이된다.
-                Remember(ExhibitionServerSnapshot.Parse(exhibition, _housing.Surface.Grid.Size));
+                Remember(ExhibitionServerSnapshot.Parse(exhibition, _housing.Surface.Grid.Size), requested);
+                // 이 뒤에 저장 요청이 나간다.
+                requested = _clock?.MarkRequest();
                 signature = SignatureOf(_housing.Wanderers);
                 // 서버가 아는 정령 가운데 놓여 있지 않은 것은 회수한 것으로 보낸다.
                 return ExhibitionLayoutCapture.Capture(_housing, NoBuildingBindings, _ownedRelicIds);
@@ -148,7 +153,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (TryParse(result, out var snapshot, report: false))
             {
                 _schedule.MarkSent(SignatureOf(snapshot.SpiritCells));
-                Remember(snapshot);
+                Remember(snapshot, requested);
             }
             else _schedule.MarkSent(signature);
         }
@@ -172,11 +177,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>전시관 응답을 받는 세 곳(불러오기, 저장용 조회, 저장 응답)이 모두 여기를 거친다.</summary>
-        private void Remember(ExhibitionServerSnapshot snapshot)
+        /// <param name="requested">이 응답의 요청을 보낸 때. 그 뒤로 기기가 잠들어 있었으면 시계가 이 응답의 시각을 받지 않는다.</param>
+        private void Remember(ExhibitionServerSnapshot snapshot, GameClock.RequestMark? requested)
         {
             // 시각을 읽지 못한 응답으로는 시계를 건드리지 않는다. 앞서 맞춘 값이나 기기 시계가 그대로 쓰인다.
             if (_clock != null && snapshot.Now.HasValue)
-                _clock.Sync(snapshot.Today ?? snapshot.Now.Value.Date, snapshot.Now.Value, snapshot.Nickname);
+                _clock.Sync(snapshot.Today ?? snapshot.Now.Value.Date, snapshot.Now.Value, snapshot.Nickname, requested);
             _ownedRelicIds.Clear();
             foreach (var spirit in snapshot.Spirits) _ownedRelicIds.Add(spirit.ServerId);
             _housing.Layout.SetBlockedCells(snapshot.BuildingCells);
@@ -184,9 +190,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _housing.MoveSpiritsOffBlockedCells();
         }
 
-        private void Apply(ExhibitionServerSnapshot snapshot)
+        private void Apply(ExhibitionServerSnapshot snapshot, GameClock.RequestMark? requested)
         {
-            Remember(snapshot);
+            Remember(snapshot, requested);
             foreach (var spirit in snapshot.Spirits)
             {
                 if (!snapshot.SpiritCells.TryGetValue(spirit.ServerId, out var cell) || _housing.IsSpiritPlaced(spirit.ServerId)) continue;
