@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# 작업대 서버 계약 검증용 로컬 Spring 서버를 띄운다(macOS·Linux).
+# 작업대 서버 계약 검증용 로컬 Spring 서버를 띄운다(macOS·Linux. Windows는 Git Bash에서 동작을 확인했다, 2026-12-02).
 #
 #   Tools/serve-workbench-contract.sh <jamkkaebi-server 체크아웃 경로>
 #
 # 1. 서버 체크아웃에 UnityWorkbenchHarnessTest.java를 잠시 복사해 H2 로컬 서버를 연다.
-# 2. 서버가 만든 세션 파일(주소·검증용 토큰)을 이 프로젝트의 Temp/ServerContract/workbench-session.json으로 복사한다.
+# 2. 서버가 만든 세션 파일(주소·검증용 토큰)을 이 프로젝트의 UserSettings/ServerContract/workbench-session.json으로 복사한다.
+#    Temp 아래에 두지 않는다: Unity가 시작할 때 Temp를 비워, 서버를 띄운 뒤에 배치 모드로 연 에디터가 파일을 찾지 못한다.
 #    Unity 에디터가 열려 있어도 된다. 에디터의 Test Runner(WorkbenchServerContractTests)와 Play가 이 파일을 읽는다.
 # 3. Ctrl+C로 끝내면 서버를 멈추고 복사한 하네스·세션 파일을 모두 지운다.
+#    Ctrl+C를 보낼 수 없는 자리에서는 서버 체크아웃에 workbench-stop 파일을 만들면 같은 정리를 하고 끝난다.
 #
 # 세션 파일의 토큰은 로컬 H2 검증 서버에서만 쓰는 값이다. 커밋하거나 채팅·문서에 붙이지 않는다.
 set -euo pipefail
@@ -22,7 +24,7 @@ harness_source="$project_root/Tools/UnityWorkbenchHarnessTest.java"
 harness_target="$server_root/src/test/java/com/example/jamkkaebi/workbench/UnityWorkbenchHarnessTest.java"
 session_file="$server_root/workbench-session.json"
 stop_file="$server_root/workbench-stop"
-client_session_dir="$project_root/Temp/ServerContract"
+client_session_dir="$project_root/UserSettings/ServerContract"
 client_session="$client_session_dir/workbench-session.json"
 log_dir="$project_root/Logs/ServerContract/Workbench-$(date +%Y%m%d-%H%M%S)"
 

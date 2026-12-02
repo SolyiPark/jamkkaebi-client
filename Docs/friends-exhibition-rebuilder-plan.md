@@ -387,7 +387,7 @@ Unity 없이는 프리팹 생성과 화면 확인이 불가능하다. 1·2단계
 
 주입 검사의 통과를 실제 서버 검증으로 보고하지 않는다. 마지막의 `VerifyServerContract.ps1`에서 실제 HTTP로 보상 후 `Page == "Visit"` 유지를 별도 확인한다.
 
-사람이 볼 항목: `Friends_Visit.png`와 홈 캡처의 배경·상판 일치, 도깨비 크기, 긴 이름 HUD 줄바꿈. HTTP UnityTest 3개는 `JAMKKAEBI_CONTRACT_CONFIG`가 없으면 생략되므로 일반 EditMode 통과를 서버 검증으로 보고하지 않는다. Android, OAuth, 배포 서버는 범위 밖이며 검증했다고 표현하지 않는다.
+사람이 볼 항목: `Friends_Visit.png`와 홈 캡처의 배경·상판 일치, 도깨비 크기, 긴 이름 HUD 줄바꿈. HTTP UnityTest 3개는 `JAMKKAEBI_CONTRACT_CONFIG`가 없으면 생략되므로(이 변수와 테스트는 2026-11-28에 삭제됐다. 지금의 HTTP 검증은 `workbench-server-integration.md`의 작업대 검증 서버뿐이다) 일반 EditMode 통과를 서버 검증으로 보고하지 않는다. Android, OAuth, 배포 서버는 범위 밖이며 검증했다고 표현하지 않는다.
 
 ## 11. 문서 갱신
 

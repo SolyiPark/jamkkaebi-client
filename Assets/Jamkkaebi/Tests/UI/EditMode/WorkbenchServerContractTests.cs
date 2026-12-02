@@ -18,17 +18,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
     /// 서버 세션 파일이 없으면 생략(Ignore)되며, 생략은 서버 검증을 통과한 것이 아닙니다.
     /// </summary>
     /// <remarks>
-    /// 세션 파일은 환경 변수 JAMKKAEBI_WORKBENCH_CONTRACT, 없으면 Temp/ServerContract/workbench-session.json입니다.
+    /// 세션 파일은 환경 변수 JAMKKAEBI_WORKBENCH_CONTRACT, 없으면 UserSettings/ServerContract/workbench-session.json입니다
+    /// (<see cref="ServerConnection.DevSessionPath"/>, Play에서 셸이 읽는 것과 같은 파일).
     /// 검증 서버는 실행마다 새 H2라 이 테스트는 서버를 새로 띄운 뒤 한 번 돌리는 것을 전제로 합니다.
     /// </remarks>
     public sealed class WorkbenchServerContractTests
     {
-        private const string ConfigVariable = "JAMKKAEBI_WORKBENCH_CONTRACT";
-
         private static JObject LoadConfig()
         {
-            string path = Environment.GetEnvironmentVariable(ConfigVariable);
-            if (string.IsNullOrEmpty(path)) path = ServerConnection.DevSessionPath;
+            string path = ServerConnection.DevSessionPath;
             if (!File.Exists(path)) Assert.Ignore("로컬 작업대 검증 서버가 설정되지 않았습니다(Tools/serve-workbench-contract.sh).");
             return JObject.Parse(File.ReadAllText(path));
         }
