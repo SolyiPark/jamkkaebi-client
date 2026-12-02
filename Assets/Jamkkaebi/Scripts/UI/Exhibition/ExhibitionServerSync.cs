@@ -23,13 +23,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>뒤로 내려갈 때의 송신은 이 컴포넌트가 직접 한다. 홈 탭은 다른 탭을 보는 동안에도 계속 도는 설정
     /// (<c>ContinueRunning</c>)이라 그때도 켜져 있다. 홈이 꺼져 있으면(설정을 바꾼 경우) 보내지 않는다.</item>
     /// <item>뒤로 내려간 뒤에는 조회 응답을 받아 저장을 내보낼 프레임이 돌지 않을 수 있다. 그때 저장은 앱이 돌아온 뒤에 나가고,
-    /// 그 전에 앱이 꺼지면 나가지 않는다. 그 경우를 메우는 것은 이 컴포넌트의 일이 아니다.</item>
+    /// 그 전에 앱이 꺼지면 나가지 않는다. 그래서 뒤로 내려가거나 꺼질 때 서버와 다른 배치를 기기 파일
+    /// (<see cref="ExhibitionPendingFile"/>)에 남기고, 다음 실행에서 서버 배치를 불러온 직후 그 위에 세워 바로 보낸다.</item>
+    /// <item>남긴 배치는 보낸 뒤에만 지운다. 보내지 못하면 두었다가 다음 실행에 다시 쓴다. 남긴 지 하루가 넘었거나
+    /// 격자가 다르거나 보내기 전 검증에 걸리면 버린다. 하루는 서버 응답으로 맞춘 게임 시계로 잰다.</item>
     /// <item>전시관 응답을 받을 때마다 그 안의 서버 날짜·시각·닉네임으로 셸의 게임 시계를 맞춘다.</item>
     /// </list>
     /// </remarks>
     public sealed class ExhibitionServerSync : MonoBehaviour
     {
         private static readonly IReadOnlyDictionary<string, int> NoBuildingBindings = new Dictionary<string, int>();
+        // ExhibitionLayoutWrapper가 보내기 전 검증에 걸린 배치에 붙이는 코드.
+        private const string LayoutRejectedCode = "LAYOUT_REJECTED";
+        // JamkkaebiApiClient가 응답 본문을 읽지 못했을 때 붙이는 코드. HTTP 200이어도 이 코드가 나온다.
+        private const string UnreadableResponseCode = "INVALID_RESPONSE";
 
         private ExhibitionHousing _housing;
         private JamkkaebiApiClient _client;
@@ -46,6 +53,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _refreshingClock;
         // 지금 나가 있는 요청을 보낼 때의 계정(친구 코드). 응답이 올 때 세션의 계정이 이것과 다르면 그 응답의 닉네임은 앞 계정의 것이다.
         private string _requestAccount;
+        // 보내지 못한 배치를 남기는 기기 파일. 계정을 알 수 없거나 테스트면 null이고 그때는 남기지 않는다.
+        private ExhibitionPendingFile _pending;
+        // 저장(조회 뒤 PUT)이 나가 있다. 그 사이에는 배치가 마지막으로 맞춘 것과 같아도 서버가 곧 달라질 수 있다.
+        private bool _sending;
+        // 저장이 나가 있는 사이에 파일을 새로 남겼다. 그 저장이 성공해도 파일의 배치가 더 새것일 수 있다.
+        private bool _keptDuringSend;
 
         /// <summary>서버 배치를 불러와 홈에 반영했는지.</summary>
         public bool Loaded => _schedule != null && _schedule.Loaded;
@@ -59,11 +72,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <param name="reachable">인터넷 연결 확인. 생략하면 기기의 네트워크 상태를 본다.</param>
         /// <param name="intervalSeconds">판단 간격. 게임에서는 기본값(3분)을 쓰고, 테스트만 줄인다.</param>
         /// <param name="clock">전시관 응답의 날짜·시각·닉네임을 넣을 셸의 게임 시계. 생략하면 넣지 않는다.</param>
+        /// <param name="pending">보내지 못한 배치를 남길 기기 파일. 생략하면 남기지 않는다.</param>
         /// <exception cref="ArgumentNullException">housing이나 client가 null인 경우.</exception>
         public void Configure(ExhibitionHousing housing, JamkkaebiApiClient client, Func<bool> reachable = null,
-            float intervalSeconds = ExhibitionSyncSchedule.DefaultIntervalSeconds, GameClock clock = null)
+            float intervalSeconds = ExhibitionSyncSchedule.DefaultIntervalSeconds, GameClock clock = null,
+            ExhibitionPendingFile pending = null)
         {
             _clock = clock;
+            _pending = pending;
             _housing = housing ? housing : throw new ArgumentNullException(nameof(housing));
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _reachable = reachable ?? (() => Application.internetReachability != NetworkReachability.NotReachable);
@@ -141,29 +157,97 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return true;
         }
 
-        /// <summary>앱이 뒤로 내려가면 달라진 배치를 바로 보낸다. 3분 차례 전에 앱이 꺼져 잃는 변경을 줄인다.</summary>
+        /// <summary>
+        /// 앱이 뒤로 내려가면 서버와 다른 배치를 먼저 기기에 남기고, 달라진 배치를 바로 보낸다.
+        /// 3분 차례 전에 앱이 꺼져 잃는 변경을 줄인다. 보낸 것이 닿으면 남긴 것은 지워진다.
+        /// </summary>
         private void OnApplicationPause(bool paused)
         {
-            if (paused) Flush();
+            if (!paused) return;
+            KeepPending();
+            Flush();
         }
+
+        /// <summary>앱이 꺼질 때는 요청을 끝까지 보낼 수 없으므로 기기에 남기기만 한다.</summary>
+        private void OnApplicationQuit() => KeepPending();
+
+        /// <summary>
+        /// 지금 배치가 서버와 마지막으로 맞춘 것과 다르면 기기에 남기고, 같으면 남긴 것을 지운다.
+        /// 서버 배치를 불러오기 전에는 건드리지 않는다. 앞 실행이 남긴 것이 아직 쓰이지 않았기 때문이다.
+        /// 저장이 나가 있는 동안에는 같아도 남긴다. 그 저장이 닿으면 서버는 보낸 배치가 되고, 지금 배치(되돌린 것)는 서버와 달라진다.
+        /// </summary>
+        internal void KeepPending()
+        {
+            if (_pending == null || _schedule == null || !_schedule.Loaded || !_housing || _housing.Layout == null) return;
+            if (!_sending && SignatureOf(_housing.Wanderers) == _schedule.SyncedSignature) { _pending.Delete(); return; }
+            if (WritePending()) _keptDuringSend = _sending;
+        }
+
+        private bool WritePending() =>
+            _pending.Write(ExhibitionPendingLayout.Capture(GameNow(), _housing.Surface.Grid.Size, _housing.Wanderers));
+
+        private DateTime GameNow() => _clock != null ? _clock.Now : GameClock.ToKorea(DateTime.UtcNow);
 
         /// <summary>서버 배치를 불러와 홈에 세운다. Update가 차례에 맞춰 돌린다(테스트는 직접 돌린다).</summary>
         internal IEnumerator Load()
         {
             _busy = true;
-            _requestAccount = ServerSession.Account?.FriendCode;
             int generation = _generation;
-            ServerApiResult result = null;
-            yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
-            if (generation != _generation) yield break;
-            _busy = false;
-            if (result == null || !result.Success) { Fail("전시관 배치를 불러오지 못했습니다.", result); yield break; }
-            if (!TryParse(result, out var snapshot)) yield break;
+            ExhibitionServerSnapshot snapshot;
+            for (int attempt = 0; ; attempt++)
+            {
+                _requestAccount = ServerSession.Account?.FriendCode;
+                ServerApiResult result = null;
+                yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
+                if (generation != _generation) yield break;
+                if (result == null || !result.Success) { _busy = false; Fail("전시관 배치를 불러오지 못했습니다.", result); yield break; }
+                if (!TryParse(result, out snapshot)) { _busy = false; yield break; }
 
-            Apply(snapshot, result.Sent);
+                Remember(snapshot, result.Sent);
+                // 남긴 배치가 있는데 시계가 이 응답을 받지 않았으면(기다리는 사이 앱이 뒤에 있었다) 응답의 시각은 지금이 아니다.
+                // 그 시각으로 기한을 재면 하루가 넘은 배치를 되살려 보낼 수 있다. 한 번 더 물어 새 시각으로 잰다.
+                if (_pending == null || _clock == null || !_clockMissed || !_pending.Exists) break;
+                if (attempt == 0) continue;
+                // 두 번째도 받지 못했으면 불러오기를 끝내지 않는다. 남긴 배치는 그대로 두고 다음 차례에 다시 불러온다.
+                _busy = false;
+                LastError = "서버 시각을 확인하지 못해 전시관 배치를 불러오지 않았습니다.";
+                Debug.LogWarning(LastError, this);
+                yield break;
+            }
+            _busy = false;
+
+            var restored = TakePending(snapshot);
+            Place(snapshot, restored ?? snapshot.SpiritCells);
             LastError = null;
             // 기준은 서버의 좌표다. 홈에 세우며 보정한 자리는 서버와 다르므로 다음 차례에 보내진다.
             _schedule.MarkLoaded(SignatureOf(snapshot.SpiritCells));
+            if (restored == null) yield break;
+            // 남긴 배치가 서버와 같으면(앞 실행의 저장은 닿았고 응답만 못 받음) 보낼 것이 없다.
+            if (SignatureOf(_housing.Wanderers) == _schedule.SyncedSignature) { _pending.Delete(); yield break; }
+            // 남긴 배치는 차례를 기다리지 않고 바로 보낸다. 실패하면 파일을 둔 채 다음 차례나 다음 실행이 다시 보낸다.
+            if (_reachable()) yield return Send();
+        }
+
+        /// <summary>
+        /// 앞 실행이 남긴 배치를 읽어, 지금 서버가 아는 도깨비의 자리만 돌려준다. 쓸 것이 없으면 null.
+        /// 남긴 지 하루가 넘었거나 격자가 다르면 버린다.
+        /// </summary>
+        /// <remarks>
+        /// 하루는 이 응답에 적힌 서버 시각으로 잰다. 시계가 이 응답을 받지 않은 경우(기다리는 사이 앱이 뒤에 있었다)에는
+        /// 불러오기가 여기까지 오지 않고 한 번 더 묻는다. 응답에 시각이 없을 때만 게임 시계를 쓴다.
+        /// </remarks>
+        private IReadOnlyDictionary<int, Vector2Int> TakePending(ExhibitionServerSnapshot snapshot)
+        {
+            if (_pending == null || !_pending.TryRead(out var layout)) return null;
+            if (layout.GridSize != _housing.Surface.Grid.Size || !layout.IsFresh(snapshot.Now ?? GameNow()))
+            {
+                _pending.Delete();
+                return null;
+            }
+            var cells = new Dictionary<int, Vector2Int>();
+            foreach (var spirit in snapshot.Spirits)
+                if (layout.Cells.TryGetValue(spirit.ServerId, out var cell)) cells[spirit.ServerId] = cell;
+            return cells;
         }
 
         /// <summary>지금 배치를 서버에 저장한다. Update가 차례에 맞춰 돌린다(테스트는 직접 돌린다).</summary>
@@ -174,20 +258,44 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             int generation = _generation;
             string signature = null;
             ServerApiResult result = null;
+            _keptDuringSend = false;
+            _sending = true;
             yield return _wrapper.Save(exhibition =>
             {
                 // 저장용 조회가 알려 준 최신 건물 자리를 먼저 홈에 반영한다. 다른 기기에서 건물이 옮겨져 도깨비와 겹치게 됐으면
                 // 도깨비를 빈칸으로 옮긴 뒤의 배치를 보내야 한다. 옛 건물 자리로 묶으면 거부되고, 배치가 그대로면 매 차례 되풀이된다.
                 Remember(ExhibitionServerSnapshot.Parse(exhibition, _housing.Surface.Grid.Size), _wrapper.LastQuery?.Sent);
                 signature = SignatureOf(_housing.Wanderers);
+                // 저장용 조회를 기다리는 사이에 남긴 파일은 지금 보내는 배치보다 오래됐을 수 있다. 보내는 배치로 다시 남겨,
+                // 그 뒤에 남긴 파일만 "보낸 것보다 새것"으로 보호받게 한다.
+                if (_keptDuringSend && _pending != null)
+                {
+                    WritePending();
+                    _keptDuringSend = false;
+                }
                 // 서버가 아는 정령 가운데 놓여 있지 않은 것은 회수한 것으로 보낸다.
                 return ExhibitionLayoutCapture.Capture(_housing, NoBuildingBindings, _ownedRelicIds);
             }, value => result = value);
             if (generation != _generation) yield break;
             _busy = false;
-            if (result == null || !result.Success) { Fail("전시관 배치를 저장하지 못했습니다.", result); yield break; }
+            _sending = false;
+            if (result == null || !result.Success)
+            {
+                Fail("전시관 배치를 저장하지 못했습니다.", result);
+                // 보내기 전 검증에 걸린 배치는 다음 실행에 다시 세워도 또 걸린다. 남긴 것을 버린다.
+                if (result != null && result.Code == LayoutRejectedCode) _pending?.Delete();
+                // 저장(PUT)을 내보냈는데 응답을 받지 못했거나(HTTP 상태 없음) 받은 응답을 읽지 못했으면 서버가 저장했는지
+                // 알 수 없다. 맞춘 기준을 비워, 배치가 앞 기준과 같아도 다음 차례가 다시 보내고 그때까지 남긴 파일을 지우지 않게 한다.
+                // 서버가 읽을 수 있는 오류로 답한 저장은 반영되지 않은 것으로 보고 기준을 그대로 둔다.
+                else if (result != null && _wrapper.LastPackage != null
+                         && (result.Status == 0 || result.Code == UnreadableResponseCode)) _schedule.MarkSent(null);
+                yield break;
+            }
 
             LastError = null;
+            // 보낸 것이 닿았으니 남긴 것은 필요 없다. 다만 이 저장이 나가 있는 사이에 새로 남겼고 배치가 그 뒤로도
+            // 보낸 것과 다르면, 파일의 배치가 더 새것이라 둔다.
+            if (_pending != null && !(_keptDuringSend && SignatureOf(_housing.Wanderers) != signature)) _pending.Delete();
             // 저장 응답은 저장 뒤의 전시관이다. 읽히면 서버가 실제로 가진 자리를 기준으로 삼고, 읽지 못하면 보낸 배치를 기준으로 둔다.
             // 보유 목록과 건물 자리도 새로 읽는다. 걷고 있는 도깨비의 자리는 건드리지 않는다.
             if (TryParse(result, out var snapshot, report: false))
@@ -264,12 +372,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (TryParse(result, out var snapshot, report: false)) SyncClock(snapshot, result.Sent);
         }
 
-        private void Apply(ExhibitionServerSnapshot snapshot, GameClock.RequestMark? requested)
+        /// <param name="cells">도깨비를 세울 자리. 서버가 알려 준 자리이거나, 앞 실행이 남긴 배치다. 여기 없는 도깨비는 세우지 않는다.</param>
+        private void Place(ExhibitionServerSnapshot snapshot, IReadOnlyDictionary<int, Vector2Int> cells)
         {
-            Remember(snapshot, requested);
             foreach (var spirit in snapshot.Spirits)
             {
-                if (!snapshot.SpiritCells.TryGetValue(spirit.ServerId, out var cell) || _housing.IsSpiritPlaced(spirit.ServerId)) continue;
+                if (!cells.TryGetValue(spirit.ServerId, out var cell) || _housing.IsSpiritPlaced(spirit.ServerId)) continue;
                 // 그 칸을 쓸 수 없으면(이미 놓은 도깨비, 막힌 칸) 가까운 칸에 세운다. 세우지 못하면 다음 송신에서 회수로 나간다.
                 if (!_housing.TryAddSpiritNear(spirit, cell))
                     Debug.LogWarning($"도깨비 {spirit.ServerId}을(를) 세울 빈칸이 없습니다.", this);
@@ -289,6 +397,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             StopAllCoroutines();
             _generation++;
             _busy = false;
+            // 저장(PUT)을 내보낸 뒤에 끊겼으면 서버가 저장했는지 알 수 없다. 맞춘 기준을 비워 다시 켜진 뒤에 다시 보내게 한다.
+            // 저장용 조회만 나가 있던 때는 서버가 그대로이므로 기준을 둔다.
+            if (_sending && _wrapper != null && _wrapper.LastPackage != null) _schedule?.MarkSent(null);
+            _sending = false;
             // 시각을 새로 묻던 조회가 끊겼으면 답을 받지 못한 것이다. 다시 켜진 뒤에 한 번 더 묻는다.
             if (_refreshingClock)
             {

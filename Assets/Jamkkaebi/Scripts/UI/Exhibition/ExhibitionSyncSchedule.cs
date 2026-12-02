@@ -37,7 +37,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>서버 배치를 불러와 홈에 반영했는지.</summary>
         public bool Loaded { get; private set; }
 
-        /// <summary>서버와 마지막으로 맞춘 배치의 요약. 맞춘 적이 없으면 null.</summary>
+        /// <summary>서버와 마지막으로 맞춘 배치의 요약. 맞춘 적이 없거나 서버가 무엇을 갖고 있는지 알 수 없으면 null.</summary>
         public string SyncedSignature { get; private set; }
 
         /// <param name="startTime">첫 판단을 할 시각. 보통 지금.</param>
@@ -66,7 +66,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>서버 배치를 홈에 반영했다. 그때의 배치는 서버와 같으므로 다시 보내지 않는다.</summary>
         public void MarkLoaded(string signature) { Loaded = true; SyncedSignature = signature; }
 
-        /// <summary>이 배치를 서버가 저장했다.</summary>
+        /// <summary>이 배치를 서버가 저장했다. 서버가 무엇을 갖고 있는지 알 수 없게 됐으면 null을 준다(어떤 배치든 다시 보낸다).</summary>
         public void MarkSent(string signature) => SyncedSignature = signature;
     }
 }
