@@ -41,6 +41,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private GameObject _root;
         private ExhibitionGrid _grid;
         private ExhibitionHousing _housing;
+        private GameClock _clock;
 
         [SetUp]
         public void SetUp()
@@ -107,9 +108,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var gameClock = clock
                 ? new GameClock(() => new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc), () => TimeSpan.FromSeconds(50))
                 : null;
+            _clock = gameClock;
             var sync = _root.AddComponent<ExhibitionServerSync>();
-            sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => online,
-                clock: gameClock, pending: _file);
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport);
+            // 셸처럼 요청을 내보낼 때의 시계 표시를 붙인다. 시계가 묵은 응답을 가려내는 데 쓴다.
+            if (gameClock != null) client.MarkSend = gameClock.MarkRequest;
+            sync.Configure(_housing, client, () => online, clock: gameClock, pending: _file);
             return sync;
         }
 
@@ -338,6 +342,52 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void LayoutPutBackStaysKeptWhenTheOutcomeOfTheSendIsUnknown()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            _whileWaiting = method =>
+            {
+                if (method != "PUT") return;
+                _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(1, 1));
+                sync.KeepPending();
+            };
+            _responses.Enqueue(Ok(Response()));
+            // 서버는 옮긴 배치를 저장했을 수도 있는데 응답을 받지 못했다.
+            _responses.Enqueue(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Send()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+            _whileWaiting = null;
+
+            Assert.That(sync.SyncedSignature, Is.Null, "서버가 무엇을 갖고 있는지 모른다");
+            sync.KeepPending();
+            Assert.That(_file.TryRead(out var kept), Is.True, "앞 기준과 같아도 지우지 않는다");
+            Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(1, 1)));
+            Assert.That(sync.HasUnsentChanges, Is.True, "다음 차례가 다시 보낸다");
+
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            Drain(sync.Send());
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"));
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void FailureBeforeThePutLeavesTheSyncedLayoutAsItWas()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            _responses.Enqueue(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Send()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+
+            Assert.That(Puts, Is.EqualTo(0));
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"), "저장을 내보내지 않았으면 서버는 그대로다");
+        }
+
+        [Test]
         public void LayoutKeptBeforeTheDraftIsCapturedIsReplacedByWhatIsSent()
         {
             var sync = BuildLoadedSync();
@@ -444,6 +494,87 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
             Assert.That(Puts, Is.EqualTo(1));
             Assert.That(_file.Exists, Is.False);
+        }
+
+        private static JObject ResponseAt(DateTime now)
+        {
+            var response = Response();
+            response["today"] = now.ToString("yyyy-MM-dd");
+            response["now"] = now.ToString("yyyy-MM-ddTHH:mm:ss");
+            return response;
+        }
+
+        /// <summary>요청이 나가 있는 사이에 앱이 뒤로 내려갔다 돌아온 것처럼 만들어, 시계가 그 응답을 받지 않게 한다.</summary>
+        private void SuspendDuring(Func<int, bool> which)
+        {
+            int gets = 0;
+            _whileWaiting = method =>
+            {
+                if (method != "GET" || !which(gets++)) return;
+                _clock.Suspend();
+                _clock.Resume();
+            };
+        }
+
+        [Test]
+        public void LoadAsksAgainWhenTheClockRefusesTheResponseAndJudgesByTheNewTime()
+        {
+            // 남긴 지 23시간째의 응답을 기다리는 사이 앱이 뒤에 2시간 있었다. 돌아온 지금은 25시간째다.
+            _file.Write(Layout(ServerNow.AddHours(-23), (2, 0, 3), (8, 4, 4)));
+            var sync = BuildSync();
+            SuspendDuring(index => index == 0);
+            _responses.Enqueue(Ok(ResponseAt(ServerNow)));
+            _responses.Enqueue(Ok(ResponseAt(ServerNow.AddHours(2))));
+
+            Drain(sync.Load());
+
+            Assert.That(_sent, Has.Count.EqualTo(2), "한 번 더 물었고 남긴 배치는 보내지 않았다");
+            Assert.That(sync.Loaded, Is.True);
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)), "하루가 넘어 서버 배치 그대로다");
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void LoadDoesNotFinishWhileTheClockKeepsRefusingAndLeavesTheKeptLayout()
+        {
+            _file.Write(Layout(ServerNow.AddHours(-1), (2, 0, 3), (8, 4, 4)));
+            var sync = BuildSync();
+            SuspendDuring(index => true);
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+
+            LogAssert.ignoreFailingMessages = true;
+            try { Drain(sync.Load()); }
+            finally { LogAssert.ignoreFailingMessages = false; }
+
+            Assert.That(_sent, Has.Count.EqualTo(2));
+            Assert.That(sync.Loaded, Is.False, "다음 차례에 다시 불러온다");
+            Assert.That(sync.LastError, Is.Not.Null);
+            Assert.That(_housing.Wanderers, Is.Empty);
+            Assert.That(_file.Exists, Is.True);
+
+            // 다음 차례에는 시계가 응답을 받아 남긴 배치를 되살려 보낸다.
+            _whileWaiting = null;
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 3), (8, 4, 4))));
+            Drain(sync.Load());
+            Assert.That(sync.Loaded, Is.True);
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void LoadWithoutAKeptLayoutDoesNotAskAgainWhenTheClockRefuses()
+        {
+            var sync = BuildSync();
+            SuspendDuring(index => true);
+            _responses.Enqueue(Ok(Response()));
+
+            Drain(sync.Load());
+
+            Assert.That(_sent, Has.Count.EqualTo(1));
+            Assert.That(sync.Loaded, Is.True);
         }
 
         [Test]

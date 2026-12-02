@@ -190,16 +190,30 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator Load()
         {
             _busy = true;
-            _requestAccount = ServerSession.Account?.FriendCode;
             int generation = _generation;
-            ServerApiResult result = null;
-            yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
-            if (generation != _generation) yield break;
-            _busy = false;
-            if (result == null || !result.Success) { Fail("전시관 배치를 불러오지 못했습니다.", result); yield break; }
-            if (!TryParse(result, out var snapshot)) yield break;
+            ExhibitionServerSnapshot snapshot;
+            for (int attempt = 0; ; attempt++)
+            {
+                _requestAccount = ServerSession.Account?.FriendCode;
+                ServerApiResult result = null;
+                yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
+                if (generation != _generation) yield break;
+                if (result == null || !result.Success) { _busy = false; Fail("전시관 배치를 불러오지 못했습니다.", result); yield break; }
+                if (!TryParse(result, out snapshot)) { _busy = false; yield break; }
 
-            Remember(snapshot, result.Sent);
+                Remember(snapshot, result.Sent);
+                // 남긴 배치가 있는데 시계가 이 응답을 받지 않았으면(기다리는 사이 앱이 뒤에 있었다) 응답의 시각은 지금이 아니다.
+                // 그 시각으로 기한을 재면 하루가 넘은 배치를 되살려 보낼 수 있다. 한 번 더 물어 새 시각으로 잰다.
+                if (_pending == null || _clock == null || !_clockMissed || !_pending.Exists) break;
+                if (attempt == 0) continue;
+                // 두 번째도 받지 못했으면 불러오기를 끝내지 않는다. 남긴 배치는 그대로 두고 다음 차례에 다시 불러온다.
+                _busy = false;
+                LastError = "서버 시각을 확인하지 못해 전시관 배치를 불러오지 않았습니다.";
+                Debug.LogWarning(LastError, this);
+                yield break;
+            }
+            _busy = false;
+
             var restored = TakePending(snapshot);
             Place(snapshot, restored ?? snapshot.SpiritCells);
             LastError = null;
@@ -217,9 +231,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 남긴 지 하루가 넘었거나 격자가 다르면 버린다.
         /// </summary>
         /// <remarks>
-        /// 하루는 이 응답에 적힌 서버 시각으로 잰다. 게임 시계는 응답을 기다리는 사이 앱이 뒤에 있었으면 이 응답을 받지 않아
-        /// 기기 시계로 남아 있을 수 있고, 기기 시계가 어긋나 있으면 쓸 수 있는 배치를 버리게 된다.
-        /// 응답에 시각이 없을 때만 게임 시계를 쓴다.
+        /// 하루는 이 응답에 적힌 서버 시각으로 잰다. 시계가 이 응답을 받지 않은 경우(기다리는 사이 앱이 뒤에 있었다)에는
+        /// 불러오기가 여기까지 오지 않고 한 번 더 묻는다. 응답에 시각이 없을 때만 게임 시계를 쓴다.
         /// </remarks>
         private IReadOnlyDictionary<int, Vector2Int> TakePending(ExhibitionServerSnapshot snapshot)
         {
@@ -269,6 +282,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 Fail("전시관 배치를 저장하지 못했습니다.", result);
                 // 보내기 전 검증에 걸린 배치는 다음 실행에 다시 세워도 또 걸린다. 남긴 것을 버린다.
                 if (result != null && result.Code == LayoutRejectedCode) _pending?.Delete();
+                // 저장(PUT)을 내보냈는데 응답을 받지 못했으면(HTTP 상태 없음) 서버가 저장했는지 알 수 없다. 맞춘 기준을 비워,
+                // 배치가 앞 기준과 같아도 다음 차례가 다시 보내고 그때까지 남긴 파일을 지우지 않게 한다.
+                // 서버가 오류로 답한 저장은 반영되지 않은 것으로 보고 기준을 그대로 둔다.
+                else if (result != null && result.Status == 0 && _wrapper.LastPackage != null) _schedule.MarkSent(null);
                 yield break;
             }
 
