@@ -79,7 +79,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 JObject spirit = Object(token, "정령");
                 return Build(() => new WorkbenchSpirit(Int(spirit, "relicId"), DisplayName.Clean(String(spirit, "spiritName")),
-                    Enum<Clarity>(spirit, "clarity"), Int(spirit, "careCount")));
+                    Enum<Clarity>(spirit, "clarity"), Int(spirit, "careCount"), OptionalBool(spirit, "codexUnread")));
             }).ToList();
             return Build(() => new WorkbenchSnapshot(Int(root, "capacity"), slots, spirits, Int(root, "lockedCount")));
         }
@@ -358,6 +358,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             JToken token = root[key];
             if (token == null || token.Type == JTokenType.Null) return null;
             return ParseServerTime(token);
+        }
+
+        /// <summary>없거나 null이면 null. 참·거짓이 아닌 값은 형식 오류다.</summary>
+        private static bool? OptionalBool(JObject root, string key)
+        {
+            JToken token = root[key];
+            if (token == null || token.Type == JTokenType.Null) return null;
+            if (token.Type != JTokenType.Boolean) throw new FormatException($"{key} 값이 참·거짓이 아닙니다.");
+            return (bool)token;
         }
 
         private static T Enum<T>(JObject root, string key) where T : struct, Enum => EnumValue<T>(root[key], key);

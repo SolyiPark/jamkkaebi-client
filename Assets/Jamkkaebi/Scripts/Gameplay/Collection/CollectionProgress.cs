@@ -17,6 +17,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Collection
         /// <summary>최초 복원 등록이나 신규 확인으로 기록이 실제 변경되면 발생합니다.</summary>
         public event Action Changed;
 
+        /// <summary>
+        /// 신규 상태였던 유물의 상세를 확인해 표시가 풀리면 그 유물 종류 ID와 함께 발생합니다.
+        /// 확인한 상태로 등록한 유물(<see cref="RegisterRestorationCompleted(string, bool)"/>)에는 발생하지 않습니다.
+        /// </summary>
+        public event Action<string> Viewed;
+
         /// <summary>이 기록을 구성한 카탈로그 인스턴스이며 화면에 주입할 때 동일성을 검사합니다.</summary>
         public CollectionCatalog Catalog => _catalog;
         /// <summary>최종 복원을 완료한 서로 다른 유물 종류 수입니다.</summary>
@@ -74,12 +80,20 @@ namespace Jamkkaebi.Scripts.Gameplay.Collection
         /// </summary>
         /// <param name="relicId">카탈로그에 존재하는 최종 복원 완료 유물의 종류 ID입니다.</param>
         /// <returns>처음 등록하면 true이며 모르는 ID와 이미 등록한 종류에는 false입니다.</returns>
-        public bool RegisterRestorationCompleted(string relicId)
+        public bool RegisterRestorationCompleted(string relicId) => RegisterRestorationCompleted(relicId, true);
+
+        /// <summary>
+        /// 전체 복원 페이즈를 완료한 유물 종류를 최초 등록합니다. 신규로 둘지는 호출 측이 정합니다.
+        /// </summary>
+        /// <param name="relicId">카탈로그에 존재하는 최종 복원 완료 유물의 종류 ID입니다.</param>
+        /// <param name="unread">true면 신규 상태로, false면 이미 확인한 상태로 등록합니다(앞서 본 것으로 기록돼 있던 유물).</param>
+        /// <returns>처음 등록하면 true이며 모르는 ID와 이미 등록한 종류에는 false입니다. 이미 등록한 종류의 신규 상태는 바꾸지 않습니다.</returns>
+        public bool RegisterRestorationCompleted(string relicId, bool unread)
         {
             if (_catalog.FindRelic(relicId) == null || !_restoredIds.Add(relicId))
                 return false;
 
-            _unreadIds.Add(relicId);
+            if (unread) _unreadIds.Add(relicId);
             Changed?.Invoke();
             return true;
         }
@@ -92,6 +106,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Collection
             if (relicId == null || !_unreadIds.Remove(relicId))
                 return false;
 
+            Viewed?.Invoke(relicId);
             Changed?.Invoke();
             return true;
         }

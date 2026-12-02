@@ -37,7 +37,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public Clarity Clarity { get; }
         public int CareCount { get; }
 
-        public WorkbenchSpirit(int relicId, string spiritName, Clarity clarity, int careCount)
+        /// <summary>
+        /// 도감에 등록된 뒤 아직 상세를 열어 보지 않았는지. 서버 SpiritView.codexUnread.
+        /// 모의 백엔드와 이 값을 주지 않는 서버는 null이고, 그때는 받는 쪽이 스스로 정한다.
+        /// </summary>
+        public bool? CodexUnread { get; }
+
+        public WorkbenchSpirit(int relicId, string spiritName, Clarity clarity, int careCount, bool? codexUnread = null)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (string.IsNullOrEmpty(spiritName))
@@ -50,6 +56,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             SpiritName = spiritName;
             Clarity = clarity;
             CareCount = careCount;
+            CodexUnread = codexUnread;
         }
     }
 

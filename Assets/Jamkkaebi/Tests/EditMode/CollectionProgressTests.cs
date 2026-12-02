@@ -81,6 +81,54 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.AreEqual(0, notifications);
         }
 
+        /// <summary>신규였던 유물의 상세를 확인할 때만, 그 유물의 ID로 한 번 확인 알림이 나가는지 검사합니다.</summary>
+        [Test]
+        public void ViewingDetail_RaisesViewedOnceOnlyForUnreadRelic()
+        {
+            var viewed = new System.Collections.Generic.List<string>();
+            _progress.Viewed += viewed.Add;
+            _progress.RegisterRestorationCompleted("relic-a1");
+
+            _progress.MarkViewed("relic-a1");
+            _progress.MarkViewed("relic-a1");
+            _progress.MarkViewed("relic-a2");
+            _progress.MarkViewed(null);
+
+            CollectionAssert.AreEqual(new[] { "relic-a1" }, viewed);
+        }
+
+        /// <summary>확인한 상태로 등록한 유물은 신규가 아니고, 확인 알림 없이 변경 알림만 한 번 나가는지 검사합니다.</summary>
+        [Test]
+        public void RegisteringAsAlreadyViewed_IsNotUnreadAndRaisesNoViewed()
+        {
+            int viewed = 0;
+            int changed = 0;
+            _progress.Viewed += _ => viewed++;
+            _progress.Changed += () => changed++;
+
+            Assert.IsTrue(_progress.RegisterRestorationCompleted("relic-a1", false));
+            Assert.IsFalse(_progress.MarkViewed("relic-a1"));
+
+            Assert.IsTrue(_progress.IsRestored("relic-a1"));
+            Assert.IsFalse(_progress.IsUnread("relic-a1"));
+            Assert.AreEqual(0, viewed);
+            Assert.AreEqual(1, changed);
+        }
+
+        /// <summary>이미 등록한 유물을 다른 신규 상태로 다시 등록해도 표시가 바뀌지 않는지 검사합니다.</summary>
+        [Test]
+        public void RegisteringAgain_DoesNotChangeUnreadState()
+        {
+            _progress.RegisterRestorationCompleted("relic-a1", false);
+            _progress.RegisterRestorationCompleted("relic-a2", true);
+
+            Assert.IsFalse(_progress.RegisterRestorationCompleted("relic-a1", true));
+            Assert.IsFalse(_progress.RegisterRestorationCompleted("relic-a2", false));
+
+            Assert.IsFalse(_progress.IsUnread("relic-a1"));
+            Assert.IsTrue(_progress.IsUnread("relic-a2"));
+        }
+
         /// <summary>상세 확인은 신규 표시만 해제하고 중복 완료 후에도 복원 기록을 유지하는지 검사합니다.</summary>
         [Test]
         public void ViewingDetail_ClearsNewBadgeAndRetainsPermanentRestoration()

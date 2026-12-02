@@ -227,6 +227,76 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_progress.IsUnread(CollectionIdOf(2)), Is.False);
         }
 
+        // ---------- 서버가 알려 준 "안 본" 표시 ----------
+
+        private static WorkbenchSpirit Spirit(int relicId, bool? codexUnread) =>
+            new WorkbenchSpirit(relicId, "도깨비" + relicId, Clarity.Clear, 0, codexUnread);
+
+        /// <summary>처음 받은 목록이라도 서버가 안 봤다고 한 도깨비는 신규로, 봤다고 한 도깨비는 확인한 상태로 등록하는지 검사합니다.</summary>
+        [Test]
+        public void SyncSpirits_FirstSnapshot_FollowsServerUnreadValue()
+        {
+            Assert.That(_recorder.SyncSpirits(new[] { Spirit(2, false), Spirit(8, true) }), Is.EqualTo(2));
+
+            Assert.That(_progress.IsUnread(CollectionIdOf(2)), Is.False);
+            Assert.That(_progress.IsUnread(CollectionIdOf(8)), Is.True);
+        }
+
+        /// <summary>뒤에 받은 목록에서 새로 보이는 도깨비도 서버가 봤다고 했으면 신규로 두지 않는지 검사합니다.</summary>
+        [Test]
+        public void SyncSpirits_LaterSnapshot_FollowsServerUnreadValue()
+        {
+            _recorder.SyncSpirits(new[] { Spirit(2, false) });
+
+            _recorder.SyncSpirits(new[] { Spirit(2, false), Spirit(7, false), Spirit(8, true) });
+
+            Assert.That(_progress.IsUnread(CollectionIdOf(7)), Is.False);
+            Assert.That(_progress.IsUnread(CollectionIdOf(8)), Is.True);
+        }
+
+        /// <summary>서버 값이 없으면(모의 백엔드, 값을 주지 않는 서버) 처음 목록은 확인한 상태, 뒤 목록은 신규라는 앞의 규칙을 따르는지 검사합니다.</summary>
+        [Test]
+        public void SyncSpirits_WithoutServerValue_UsesBaselineRule()
+        {
+            _recorder.SyncSpirits(new[] { Spirit(2, null) });
+            _recorder.SyncSpirits(new[] { Spirit(2, null), Spirit(7, null) });
+
+            Assert.That(_progress.IsUnread(CollectionIdOf(2)), Is.False);
+            Assert.That(_progress.IsUnread(CollectionIdOf(7)), Is.True);
+        }
+
+        /// <summary>이번 실행에서 열어 본 도깨비는, 서버가 아직 안 봤다고 해도(보낸 요청이 실패함) 다시 신규로 되돌리지 않는지 검사합니다.</summary>
+        [Test]
+        public void SyncSpirits_AlreadyViewedHere_IsNotTurnedBackToUnread()
+        {
+            _recorder.SyncSpirits(new[] { Spirit(8, true) });
+            _progress.MarkViewed(CollectionIdOf(8));
+
+            Assert.That(_recorder.SyncSpirits(new[] { Spirit(8, true) }), Is.Zero);
+
+            Assert.That(_progress.IsUnread(CollectionIdOf(8)), Is.False);
+        }
+
+        /// <summary>확인한 상태로 채우는 등록은 "방금 봤다"는 알림을 내지 않는지 검사합니다(알림이 나가면 서버에 보내진다).</summary>
+        [Test]
+        public void RegisteringAsSeen_RaisesNoViewed()
+        {
+            int viewed = 0;
+            _progress.Viewed += _ => viewed++;
+
+            _recorder.SyncSpirits(new[] { Spirit(2, false), Spirit(8, null) });
+            _recorder.SyncCompleted(new[] { 9 });
+            _recorder.RegisterCompleted(7, alreadySeen: true);
+
+            Assert.That(viewed, Is.Zero);
+        }
+
+        [Test]
+        public void SyncSpirits_Null_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => _recorder.SyncSpirits(null));
+        }
+
         /// <summary>지연 0인 모의 백엔드 코루틴을 끝까지 돌리고 성공 값을 돌려준다.</summary>
         private static T Run<T>(Func<Action<T>, Action<string>, IEnumerator> call)
         {

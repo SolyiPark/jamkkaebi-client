@@ -28,15 +28,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!_relics.TryFind(relicId, out WorkbenchRelicInfo relic)) return false;
 
-            string collectionId = relic.CollectionId;
-
-            if (_progress.RegisterRestorationCompleted(collectionId))
-            {
-                if (alreadySeen) _progress.MarkViewed(collectionId);
-                return true;
-            }
-
-            return false;
+            // 확인한 상태로 넣을 것은 처음부터 그렇게 등록한다. 신규로 넣었다가 푸는 방식이면 "방금 봤다"는 알림이 나가 서버에 보내진다.
+            return _progress.RegisterRestorationCompleted(relic.CollectionId, !alreadySeen);
         }
 
         /// <summary>
@@ -58,6 +51,32 @@ namespace Jamkkaebi.Scripts.UI.Shell
             foreach (int relicId in completedRelicIds)
             {
                 if (RegisterCompleted(relicId, alreadySeen)) registered++;
+            }
+
+            _hasBaseline = true;
+            return registered;
+        }
+
+        /// <summary>
+        /// 작업대 조회 결과의 도깨비 목록으로 도감에 빠진 등록을 채운다. 신규(N) 표시는 서버가 알려 준 값(<see cref="WorkbenchSpirit.CodexUnread"/>)을 따른다.
+        /// </summary>
+        /// <remarks>
+        /// 서버 값이 없는 도깨비(모의 백엔드, 그 값을 주지 않는 서버)는 <see cref="SyncCompleted"/>와 같이 처음 받은 목록이면 확인한 상태로,
+        /// 그 뒤 목록이면 신규로 등록한다. 이미 등록한 도깨비의 표시는 서버 값이 달라도 바꾸지 않는다.
+        /// 이번 실행에서 열어 본 것을, 보냈다가 실패한 요청 때문에 다시 신규로 되돌리지 않기 위해서다.
+        /// </remarks>
+        /// <returns>이번에 새로 등록한 유물 수.</returns>
+        public int SyncSpirits(IEnumerable<WorkbenchSpirit> spirits)
+        {
+            if (spirits == null) throw new ArgumentNullException(nameof(spirits));
+
+            bool baseline = !_hasBaseline;
+            int registered = 0;
+            foreach (WorkbenchSpirit spirit in spirits)
+            {
+                if (spirit == null) continue;
+                bool alreadySeen = spirit.CodexUnread.HasValue ? !spirit.CodexUnread.Value : baseline;
+                if (RegisterCompleted(spirit.RelicId, alreadySeen)) registered++;
             }
 
             _hasBaseline = true;
