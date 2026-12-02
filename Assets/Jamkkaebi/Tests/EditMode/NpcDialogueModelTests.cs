@@ -208,6 +208,8 @@ namespace Jamkkaebi.Tests.EditMode
             _backend.Reply = Out(NpcActions.Greet, "저리 가, 귀찮아.");
             Start();
             SpiritDialogueLine received = null;
+            // 화면만 봐서는 기본 대사인지 알 수 없으므로, 모델의 대사를 버린 이유를 콘솔에 남긴다.
+            LogAssert.Expect(LogType.Log, new Regex($"도깨비 {PersonaRelic}의 대사를 모델 대신 기본 대사로 답했습니다.*InvalidOutput"));
 
             IEnumerator routine = _source.Request(PersonaRelic, SpiritDialogueInput.Tap, ClearState(),
                 line => { received = line; return true; });
