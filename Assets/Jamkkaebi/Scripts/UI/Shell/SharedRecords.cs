@@ -41,6 +41,17 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>검증용. 대화 기억 파일을 이 경로로 바꾼다. 테스트가 실제 플레이 기록을 읽거나 덮어쓰지 않게 한다.</summary>
         internal static string DialogueMemoryPathOverride { get; set; }
 
+        /// <summary>
+        /// 검증용. 대화 기억 파일을 두는 폴더만 바꾼다. 파일 이름은 실제와 같이 모드와 계정으로 정해져(<see cref="DialogueMemoryFileNameFor"/>),
+        /// 계정마다 파일이 갈리는지를 실제 플레이 기록을 건드리지 않고 볼 수 있다. <see cref="DialogueMemoryPathOverride"/>가 있으면 그쪽이 먼저다.
+        /// </summary>
+        internal static string DialogueMemoryDirectoryOverride { get; set; }
+
+        /// <summary>
+        /// 검증용. 서버 주소와 토큰을 찾는 대신 이 클라이언트를 쓴다. 전송을 바꿔 끼운 클라이언트로 서버 모드의 셸을 서버 없이 띄운다.
+        /// </summary>
+        internal static JamkkaebiApiClient ApiOverride { get; set; }
+
         /// <summary>셸에 있는 공유 기록. 탭 씬만 단독으로 열었으면 null이다.</summary>
         public static SharedRecords Current { get; private set; }
 
@@ -85,7 +96,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             Clock = () => DateTime.UtcNow;
             GameClock = new GameClock(Clock, () => TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble));
-            Api = ServerConnection.Create(_serverBaseUrl);
+            Api = ApiOverride ?? ServerConnection.Create(_serverBaseUrl);
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
@@ -184,8 +195,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 Debug.LogWarning("서버 계정을 알 수 없어 도깨비 대화 기억을 파일에 남기지 않습니다. 앱이 켜져 있는 동안만 기억합니다.");
                 return null;
             }
-            return Path.Combine(Application.persistentDataPath, fileName);
+            return Path.Combine(DialogueDirectory(), fileName);
         }
+
+        private static string DialogueDirectory() =>
+            string.IsNullOrEmpty(DialogueMemoryDirectoryOverride) ? Application.persistentDataPath : DialogueMemoryDirectoryOverride;
 
         /// <summary>
         /// 미리 만든 대사 파일의 경로. 기기 안의 모델을 쓸 때만 읽고 쓴다. 대화 기억 파일을 테스트용 경로로 바꿨으면 그 옆에 두고,
@@ -195,7 +209,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!string.IsNullOrEmpty(DialogueMemoryPathOverride))
                 return Path.Combine(Path.GetDirectoryName(DialogueMemoryPathOverride) ?? "", NpcDeviceSlm.LinesFileName);
-            return Application.isPlaying ? Path.Combine(Application.persistentDataPath, NpcDeviceSlm.LinesFileName) : null;
+            return Application.isPlaying ? Path.Combine(DialogueDirectory(), NpcDeviceSlm.LinesFileName) : null;
         }
 
         [ContextMenu("Dev/도감 기록 출력")]
