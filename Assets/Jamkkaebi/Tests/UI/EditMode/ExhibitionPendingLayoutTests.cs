@@ -86,9 +86,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
             return items;
         }
 
-        private ExhibitionServerSync BuildSync(bool online = true)
+        /// <param name="clock">false면 게임 시계 없이 세운다. 그때 남긴 때와 기한은 기기 시계에 기댄다.</param>
+        private ExhibitionServerSync BuildSync(bool online = true, bool clock = true)
         {
-            _grid = ScriptableObject.CreateInstance<ExhibitionGrid>();
+            if (!_grid) _grid = ScriptableObject.CreateInstance<ExhibitionGrid>();
             _root = new GameObject("Home");
             var cameraObject = new GameObject("Camera"); cameraObject.transform.SetParent(_root.transform, false);
             var camera = cameraObject.AddComponent<Camera>(); camera.orthographic = true;
@@ -103,10 +104,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             typeof(ExhibitionHousing).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_housing, null);
 
             // 기기 시계는 서버보다 이틀 늦다. 남긴 지 하루가 넘었는지는 서버 응답으로 맞춘 시계로 재야 한다.
-            var clock = new GameClock(() => new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc), () => TimeSpan.FromSeconds(50));
+            var gameClock = clock
+                ? new GameClock(() => new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc), () => TimeSpan.FromSeconds(50))
+                : null;
             var sync = _root.AddComponent<ExhibitionServerSync>();
             sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => online,
-                clock: clock, pending: _file);
+                clock: gameClock, pending: _file);
             return sync;
         }
 
@@ -164,6 +167,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':2,'x':7,'y':0}]}")]
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':2,'x':1,'y':1},{'relicId':2,'x':2,'y':2}]}")]
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':'2','x':1,'y':1}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':4294967296,'x':1,'y':1}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':9223372036854775808,'x':1,'y':1}]}")]
         public void BrokenTextIsRejected(string text)
         {
             Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(text));
@@ -310,6 +315,58 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void LayoutPutBackWhileASendIsOutIsStillKept()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            // 옮긴 배치의 저장(PUT)이 나가 있는 사이에 서버와 맞춘 자리로 되돌리고 앱이 뒤로 내려갔다.
+            _whileWaiting = method =>
+            {
+                if (method != "PUT") return;
+                _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(1, 1));
+                sync.KeepPending();
+                Assert.That(_file.Exists, Is.True, "저장이 나가 있는 동안에는 맞춘 것과 같아도 남긴다");
+            };
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 3), (8, 4, 4))));
+
+            Drain(sync.Send());
+
+            Assert.That(_file.TryRead(out var kept), Is.True, "서버는 옮긴 배치가 됐고 되돌린 배치는 아직 보내지 못했다");
+            Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(1, 1)));
+            Assert.That(sync.HasUnsentChanges, Is.True);
+        }
+
+        [Test]
+        public void LayoutKeptBeforeTheDraftIsCapturedIsReplacedByWhatIsSent()
+        {
+            var sync = BuildLoadedSync();
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            _whileWaiting = method =>
+            {
+                if (method == "GET")
+                {
+                    // 저장용 조회를 기다리는 사이에 남기고, 조회가 끝나기 전에 배치가 또 바뀌었다. 보내는 것은 바뀐 배치다.
+                    sync.KeepPending();
+                    _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 4));
+                }
+                else
+                {
+                    Assert.That(_file.TryRead(out var kept), Is.True);
+                    Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(0, 4)), "보내는 배치로 다시 남긴다");
+                    // 저장이 나가 있는 사이에 배치가 한 번 더 바뀌었지만 남기지는 않았다.
+                    _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 5));
+                }
+            };
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 4), (8, 4, 4))));
+
+            Drain(sync.Send());
+
+            Assert.That(_file.Exists, Is.False, "보낸 것보다 오래됐거나 같은 파일은 보낸 뒤에 지운다");
+        }
+
+        [Test]
         public void LayoutRejectedBeforeSendingIsDiscarded()
         {
             var sync = BuildLoadedSync();
@@ -368,6 +425,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)), "서버 배치 그대로다");
             Assert.That(_housing.FindWanderer(8), Is.Not.Null);
             Assert.That(_sent, Has.Count.EqualTo(1));
+            Assert.That(_file.Exists, Is.False);
+        }
+
+        [Test]
+        public void FreshnessUsesTheServerTimeOfTheResponseEvenWhenTheClockRefusesIt()
+        {
+            _file.Write(Layout(ServerNow.AddHours(-1), (2, 0, 3), (8, 4, 4)));
+            // 기기 시계는 서버보다 이틀 늦다. 시계가 이 응답을 받지 않아도(시계 없이 세운 경우와 같다) 서버 시각으로 잰다.
+            _grid = ScriptableObject.CreateInstance<ExhibitionGrid>();
+            var sync = BuildSync(clock: false);
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Saved((2, 0, 3), (8, 4, 4))));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(Puts, Is.EqualTo(1));
             Assert.That(_file.Exists, Is.False);
         }
 

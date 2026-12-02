@@ -124,9 +124,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private static int Int(JToken token, string name)
         {
             if (token == null || token.Type != JTokenType.Integer) throw new FormatException($"{name} 값이 정수가 아닙니다.");
-            long value = (long)token;
-            if (value < int.MinValue || value > int.MaxValue) throw new FormatException($"{name} 값이 너무 큽니다.");
-            return (int)value;
+            // long으로 바꾸면 그 범위도 넘는 수에서 OverflowException이 난다. 글로 읽어 범위를 넘는 수를 모두 걸러 낸다.
+            if (!int.TryParse(token.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
+                throw new FormatException($"{name} 값이 너무 큽니다.");
+            return value;
         }
     }
 }

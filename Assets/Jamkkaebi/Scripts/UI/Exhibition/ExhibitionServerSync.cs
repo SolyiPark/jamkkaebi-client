@@ -53,6 +53,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private string _requestAccount;
         // 보내지 못한 배치를 남기는 기기 파일. 계정을 알 수 없거나 테스트면 null이고 그때는 남기지 않는다.
         private ExhibitionPendingFile _pending;
+        // 저장(조회 뒤 PUT)이 나가 있다. 그 사이에는 배치가 마지막으로 맞춘 것과 같아도 서버가 곧 달라질 수 있다.
+        private bool _sending;
         // 저장이 나가 있는 사이에 파일을 새로 남겼다. 그 저장이 성공해도 파일의 배치가 더 새것일 수 있다.
         private bool _keptDuringSend;
 
@@ -170,14 +172,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>
         /// 지금 배치가 서버와 마지막으로 맞춘 것과 다르면 기기에 남기고, 같으면 남긴 것을 지운다.
         /// 서버 배치를 불러오기 전에는 건드리지 않는다. 앞 실행이 남긴 것이 아직 쓰이지 않았기 때문이다.
+        /// 저장이 나가 있는 동안에는 같아도 남긴다. 그 저장이 닿으면 서버는 보낸 배치가 되고, 지금 배치(되돌린 것)는 서버와 달라진다.
         /// </summary>
         internal void KeepPending()
         {
             if (_pending == null || _schedule == null || !_schedule.Loaded || !_housing || _housing.Layout == null) return;
-            if (SignatureOf(_housing.Wanderers) == _schedule.SyncedSignature) { _pending.Delete(); return; }
-            if (_pending.Write(ExhibitionPendingLayout.Capture(GameNow(), _housing.Surface.Grid.Size, _housing.Wanderers)))
-                _keptDuringSend = _busy;
+            if (!_sending && SignatureOf(_housing.Wanderers) == _schedule.SyncedSignature) { _pending.Delete(); return; }
+            if (WritePending()) _keptDuringSend = _sending;
         }
+
+        private bool WritePending() =>
+            _pending.Write(ExhibitionPendingLayout.Capture(GameNow(), _housing.Surface.Grid.Size, _housing.Wanderers));
 
         private DateTime GameNow() => _clock != null ? _clock.Now : GameClock.ToKorea(DateTime.UtcNow);
 
@@ -195,7 +200,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!TryParse(result, out var snapshot)) yield break;
 
             Remember(snapshot, result.Sent);
-            // 시계를 이 응답으로 맞춘 뒤에 본다. 남긴 지 하루가 넘었는지를 서버 시각으로 잰다.
             var restored = TakePending(snapshot);
             Place(snapshot, restored ?? snapshot.SpiritCells);
             LastError = null;
@@ -212,10 +216,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 앞 실행이 남긴 배치를 읽어, 지금 서버가 아는 도깨비의 자리만 돌려준다. 쓸 것이 없으면 null.
         /// 남긴 지 하루가 넘었거나 격자가 다르면 버린다.
         /// </summary>
+        /// <remarks>
+        /// 하루는 이 응답에 적힌 서버 시각으로 잰다. 게임 시계는 응답을 기다리는 사이 앱이 뒤에 있었으면 이 응답을 받지 않아
+        /// 기기 시계로 남아 있을 수 있고, 기기 시계가 어긋나 있으면 쓸 수 있는 배치를 버리게 된다.
+        /// 응답에 시각이 없을 때만 게임 시계를 쓴다.
+        /// </remarks>
         private IReadOnlyDictionary<int, Vector2Int> TakePending(ExhibitionServerSnapshot snapshot)
         {
             if (_pending == null || !_pending.TryRead(out var layout)) return null;
-            if (layout.GridSize != _housing.Surface.Grid.Size || !layout.IsFresh(GameNow()))
+            if (layout.GridSize != _housing.Surface.Grid.Size || !layout.IsFresh(snapshot.Now ?? GameNow()))
             {
                 _pending.Delete();
                 return null;
@@ -235,17 +244,26 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             string signature = null;
             ServerApiResult result = null;
             _keptDuringSend = false;
+            _sending = true;
             yield return _wrapper.Save(exhibition =>
             {
                 // 저장용 조회가 알려 준 최신 건물 자리를 먼저 홈에 반영한다. 다른 기기에서 건물이 옮겨져 도깨비와 겹치게 됐으면
                 // 도깨비를 빈칸으로 옮긴 뒤의 배치를 보내야 한다. 옛 건물 자리로 묶으면 거부되고, 배치가 그대로면 매 차례 되풀이된다.
                 Remember(ExhibitionServerSnapshot.Parse(exhibition, _housing.Surface.Grid.Size), _wrapper.LastQuery?.Sent);
                 signature = SignatureOf(_housing.Wanderers);
+                // 저장용 조회를 기다리는 사이에 남긴 파일은 지금 보내는 배치보다 오래됐을 수 있다. 보내는 배치로 다시 남겨,
+                // 그 뒤에 남긴 파일만 "보낸 것보다 새것"으로 보호받게 한다.
+                if (_keptDuringSend && _pending != null)
+                {
+                    WritePending();
+                    _keptDuringSend = false;
+                }
                 // 서버가 아는 정령 가운데 놓여 있지 않은 것은 회수한 것으로 보낸다.
                 return ExhibitionLayoutCapture.Capture(_housing, NoBuildingBindings, _ownedRelicIds);
             }, value => result = value);
             if (generation != _generation) yield break;
             _busy = false;
+            _sending = false;
             if (result == null || !result.Success)
             {
                 Fail("전시관 배치를 저장하지 못했습니다.", result);
@@ -359,6 +377,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             StopAllCoroutines();
             _generation++;
             _busy = false;
+            _sending = false;
             // 시각을 새로 묻던 조회가 끊겼으면 답을 받지 못한 것이다. 다시 켜진 뒤에 한 번 더 묻는다.
             if (_refreshingClock)
             {
