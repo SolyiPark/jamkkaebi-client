@@ -13,6 +13,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
     /// <item>version 3: 정령마다 아직 전하지 못한 관리 감사(thanks)를 더했다.</item>
     /// <item>version 4: 정령마다 아직 전하지 못한 처음 깨어남의 감사(awakenThanks)를 더했다.</item>
     /// <item>version 5: 정령마다 아직 보이지 못한 이름 짓기 반응(naming)을 더했다.</item>
+    /// <item>version 6: 기억마다 남긴 날이 기기 시계의 날짜인지(deviceDated)를 더했다. 없는 version 1~5 파일은 서버 날짜로 읽힌다.</item>
     /// <item>없는 필드는 기본값으로 읽힌다. recalled가 없는 예전 파일은 false로, toldStories가 없는 version 1 파일은 빈 목록으로,
     /// thanks가 없는 version 1·2 파일과 awakenThanks가 없는 version 1~3 파일은 감사할 것이 없는 것으로,
     /// naming이 없는 version 1~4 파일은 보일 반응이 없는 것으로 읽힌다.</item>
@@ -21,7 +22,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
     [Serializable]
     public sealed class NpcMemorySaveData
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         public int version = CurrentVersion;
         public List<Spirit> spirits = new List<Spirit>();
@@ -94,6 +95,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
             public string actionId;
             public string summary;
             public bool recalled;
+
+            /// <summary>서버 날짜를 받기 전에 남겨 savedOn이 기기 시계의 날짜인지. 서버 날짜를 받으면 고쳐 적고 false가 된다.</summary>
+            public bool deviceDated;
         }
     }
 }

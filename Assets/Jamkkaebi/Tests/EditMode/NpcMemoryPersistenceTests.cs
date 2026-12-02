@@ -295,6 +295,71 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void MemoryMadeWhileTheDeviceClockWasBehindSurvivesTheServerDate()
+        {
+            // 실제 오늘은 2026-11-29인데 기기 시계는 두 달 뒤처진 2026-09-29다. 서버 날짜는 아직 받지 못했다.
+            _device = new DateTime(2026, 9, 29, 3, 0, 0, DateTimeKind.Utc);
+            NpcDialogueService service = Start();
+
+            Listen(service, StoryRelic);
+
+            NpcMemorySaveData.Entry made = Saved().spirits[0].memories[0];
+            Assert.That(made.savedOn, Is.EqualTo("2026-09-29"), "받기 전에는 기기 날짜로 적는다");
+            Assert.That(made.deviceDated, Is.True, "기기 날짜로 적었다는 표시를 함께 남긴다");
+
+            // 서버 날짜를 받은 뒤 다른 정령의 이야기로 저장이 한 번 더 일어난다.
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
+            Listen(service, OtherRelic);
+
+            NpcMemorySaveData.Spirit spirit = Saved().spirits.Single(item => item.relicId == StoryRelic);
+            Assert.That(spirit.memories, Has.Count.EqualTo(1), "방금 남긴 기억을 두 달 전의 것으로 보아 지우면 안 된다");
+            Assert.That(spirit.memories[0].savedOn, Is.EqualTo("2026-11-29"), "기기 시계가 뒤처진 만큼 고쳐 적는다");
+            Assert.That(spirit.memories[0].deviceDated, Is.False);
+            Assert.That(service.Memory.For(StoryRelic, _clock.Today)[0].DaysAgo, Is.Zero, "오늘 들려준 이야기로 센다");
+        }
+
+        [Test]
+        public void DeviceDatedMemoryFromAnEarlierRunIsRedatedOnceTheServerDateArrives()
+        {
+            _device = new DateTime(2026, 9, 29, 3, 0, 0, DateTimeKind.Utc);
+            Listen(Start(), StoryRelic);
+
+            // 앱을 다시 켠다. 표시가 파일에 남아 있어, 이번 실행에서 서버 날짜를 받으면 고쳐 적는다.
+            NpcDialogueService service = Start();
+            Assert.That(service.Memory.RecordsOf(StoryRelic)[0].DeviceDated, Is.True);
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
+            Listen(service, OtherRelic);
+
+            NpcMemorySaveData.Spirit spirit = Saved().spirits.Single(item => item.relicId == StoryRelic);
+            Assert.That(spirit.memories, Has.Count.EqualTo(1));
+            Assert.That(spirit.memories[0].savedOn, Is.EqualTo("2026-11-29"));
+            Assert.That(spirit.memories[0].deviceDated, Is.False);
+        }
+
+        [Test]
+        public void RedateShiftsOnlyDeviceDatedMemoriesAndNeverPastToday()
+        {
+            DateTime today = new DateTime(2026, 11, 29);
+            var store = new NpcMemoryStore();
+            // 기기 시계가 61일 앞서 있을 때 남긴 기억, 서버 날짜로 남긴 기억.
+            store.Add(1, new MemoryEntry(0, "tell_story", "앞선 시계"), new DateTime(2027, 1, 29), true);
+            store.Add(1, new MemoryEntry(0, "tell_story", "서버 날짜"), new DateTime(2026, 11, 20));
+
+            Assert.That(store.RemoveOlderThan(new DateTime(2027, 6, 1), 30), Is.EqualTo(1), "기기 날짜의 기억은 정리에서 빼 둔다");
+            Assert.That(store.Redate(new DateTime(2027, 1, 29), today), Is.EqualTo(1));
+
+            NpcMemoryRecord record = store.RecordsOf(1)[0];
+            Assert.That(record.SavedOn, Is.EqualTo(today));
+            Assert.That(record.DeviceDated, Is.False);
+            Assert.That(store.Redate(new DateTime(2027, 1, 29), today), Is.Zero, "한 번 고쳐 적은 기억은 다시 옮기지 않는다");
+
+            // 그때보다 지금의 차이가 커서 고쳐 적은 날이 오늘을 넘으면 오늘로 둔다.
+            store.Add(2, new MemoryEntry(0, "tell_story", "넘침"), new DateTime(2026, 11, 28), true);
+            store.Redate(new DateTime(2026, 11, 20), today);
+            Assert.That(store.RecordsOf(2)[0].SavedOn, Is.EqualTo(today));
+        }
+
+        [Test]
         public void StoreRemovesOnlyRecordsPastTheKeepWindow()
         {
             var store = new NpcMemoryStore();

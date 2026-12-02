@@ -239,6 +239,8 @@ namespace Jamkkaebi.Tests.EditMode
         {
             _source.RememberCare(Relic, State(Clarity.Faded, LongAgo), Clarity.Clear);
             // 정령 8의 이야기를 들어 기억을 하나 만든 뒤, 두 달이 지난 서버 날짜로 다시 저장되게 한다.
+            // 기억은 서버 날짜로 남긴다. 기기 날짜로 남긴 기억은 서버 날짜를 받을 때 고쳐 적혀 오래된 것이 되지 않는다.
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
             _source.Request(OtherRelic, SpiritDialogueInput.ListenStory, SpiritDialogueState.Unknown, _ => true).MoveNext();
             _clock.Sync(new DateTime(2027, 2, 1), new DateTime(2027, 2, 1, 12, 0, 0), null);
             _source.Request(OtherRelic, SpiritDialogueInput.ListenStory, SpiritDialogueState.Unknown, _ => true).MoveNext();

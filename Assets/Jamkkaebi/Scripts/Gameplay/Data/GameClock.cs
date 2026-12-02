@@ -44,6 +44,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             }
         }
 
+        /// <summary>
+        /// 기기 시계로 본 오늘의 한국 달력 날짜(자정). 서버 값을 받은 뒤에도 기기 시계의 값이다.
+        /// 서버 값을 받기 전에 기기 날짜로 적어 둔 것을 <see cref="Today"/>와의 차이만큼 고쳐 적을 때 쓴다.
+        /// </summary>
+        public DateTime DeviceToday => ToKorea(_utcNow()).Date;
+
         /// <param name="utcNow">기기 시계(UTC). 서버 값을 받기 전에 쓴다.</param>
         /// <param name="uptime">앱이 켜진 뒤 지난 실행 시간. 기기 시계를 바꿔도 변하지 않는 값이어야 한다.</param>
         /// <exception cref="ArgumentNullException">utcNow나 uptime이 null인 경우.</exception>
