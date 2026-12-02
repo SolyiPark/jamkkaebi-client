@@ -138,8 +138,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         /// <summary>공유 기록 컴포넌트를 띄운다. api가 null이면 모의 모드다(환경에 서버 주소가 없을 때).</summary>
         private IEnumerator OpenShell(JamkkaebiApiClient api)
         {
+            // api가 null이면 셸이 평소대로 서버 연결을 찾는다. 환경 변수의 주소나, 에디터에서 로컬 검증 서버가 놓은
+            // 개발용 세션 파일이 있으면 서버 모드가 되어 실제 요청을 보내므로 그때는 돌리지 않는다.
             if (api == null && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ServerConnection.UrlVariable)))
                 Assert.Ignore("서버 주소가 설정돼 있어 모의 모드의 셸을 띄울 수 없습니다.");
+#if UNITY_EDITOR
+            if (api == null && File.Exists(ServerConnection.DevSessionPath))
+                Assert.Ignore("로컬 검증 서버의 개발용 세션 파일이 있어 모의 모드의 셸을 띄울 수 없습니다.");
+#endif
             Assert.That(SharedRecords.Current, Is.Null, "앞의 셸이 내려가 있어야 한다");
             SharedRecords.ApiOverride = api;
 
