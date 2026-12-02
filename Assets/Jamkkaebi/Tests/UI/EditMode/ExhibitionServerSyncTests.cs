@@ -604,6 +604,59 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(sync.SyncedSignature, Is.EqualTo("2@0,3;8@4,4;"), "서버가 돌려준 자리가 새 기준이다");
         }
 
+        // ---------- 차례를 기다리지 않는 송신(앱이 뒤로 내려갈 때) ----------
+
+        [Test]
+        public void UnsentChangesExistOnlyAfterLoadingWhenTheLayoutDiffers()
+        {
+            var sync = BuildSync();
+            Assert.That(sync.HasUnsentChanges, Is.False, "서버 배치를 불러오기 전에는 보내지 않는다");
+
+            _responses.Enqueue(Ok(Response()));
+            Drain(sync.Load());
+            Assert.That(sync.HasUnsentChanges, Is.False, "불러온 그대로면 보낼 것이 없다");
+
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+            Assert.That(sync.HasUnsentChanges, Is.True);
+
+            var after = Response(); after["spirits"][0]["position"] = new JObject { ["x"] = 0, ["y"] = 3 };
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(after));
+            Drain(sync.Send());
+            Assert.That(sync.HasUnsentChanges, Is.False, "보낸 뒤에는 다시 보내지 않는다");
+        }
+
+        [Test]
+        public void UnsentChangesAreNotSentWithoutInternet()
+        {
+            BuildHousing();
+            _sent.Clear(); _responses.Clear();
+            bool online = true;
+            var sync = _root.AddComponent<ExhibitionServerSync>();
+            sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => online);
+            _responses.Enqueue(Ok(Response()));
+            Drain(sync.Load());
+            _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
+
+            online = false;
+            Assert.That(sync.HasUnsentChanges, Is.False, "연결이 없으면 보내지 않는다");
+            Assert.That(sync.Flush(), Is.False);
+            online = true;
+            Assert.That(sync.HasUnsentChanges, Is.True);
+        }
+
+        [Test]
+        public void FlushBeforeConfigureOrLoadDoesNothing()
+        {
+            BuildHousing();
+            var bare = _root.AddComponent<ExhibitionServerSync>();
+            Assert.That(bare.Flush(), Is.False, "설정 전");
+
+            var sync = BuildSync();
+            Assert.That(sync.Flush(), Is.False, "불러오기 전");
+            Assert.That(_sent, Is.Empty);
+        }
+
         [Test]
         public void SendMovesSpiritsOffABuildingMovedElsewhereBeforeCapturing()
         {
