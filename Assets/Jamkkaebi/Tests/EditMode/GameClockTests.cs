@@ -269,5 +269,34 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 5)));
             Assert.That(_clock.DeviceOffsetDays, Is.Zero, "처음 받을 때의 날짜 차이는 그대로다");
         }
+
+        [Test]
+        public void Sync_WhileSuspended_RestartsTheGapFromThatAnswer()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+
+            // 실행 시간이 멈춘 채 여덟 시간이 지난 뒤, 내려가기 전에 보낸 요청의 답이 온다. 그 답에 여덟 시간이 이미 들어 있다.
+            _device = _device.AddHours(8);
+            _clock.Sync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 1, 6, 0, 0), null);
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero), "답을 받은 뒤로 흐른 시간이 없다");
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)), "여덟 시간을 또 더하지 않는다");
+        }
+
+        [Test]
+        public void Sync_WhileSuspended_StillAddsTheSleepAfterThatAnswer()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+            _device = _device.AddHours(8);
+            _clock.Sync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 1, 6, 0, 0), null);
+
+            // 답을 받은 뒤에도 두 시간을 더 잠들어 있었다. 그 두 시간만 더한다.
+            _device = _device.AddHours(2);
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.FromHours(2)));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 8, 0, 0)));
+        }
     }
 }

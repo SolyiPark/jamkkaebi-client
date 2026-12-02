@@ -87,6 +87,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             _syncedAt = _uptime();
             // 방금 받은 서버 시각이 기준이다. 앞서 더해 둔 보정은 이 값에 이미 들어 있다.
             _lostWhileSuspended = TimeSpan.Zero;
+            // 뒤에 내려가 있는 동안 온 응답이면(내려가기 전에 보낸 요청의 답) 내려간 때부터 지금까지의 공백도 이 값에 들어 있다.
+            // 돌아올 때 그 공백을 또 더하지 않도록, 견줄 기준을 지금으로 다시 잡는다.
+            if (_suspended)
+            {
+                _suspendedUtc = _utcNow();
+                _suspendedUptime = _syncedAt;
+            }
             // 처음 받을 때만 적는다. 서버 응답마다 다시 맞추므로, 기기 시계를 바로잡은 뒤의 응답이 이 값을 0으로 덮으면
             // 처음 받기 전에 기기 날짜로 적어 둔 것을 고칠 차이를 잃는다. 받은 뒤에는 기기 날짜로 적는 것이 없어 다시 셀 일이 없다.
             if (!Synced) DeviceOffsetDays = (_serverToday - ToKorea(_utcNow()).Date).Days;
