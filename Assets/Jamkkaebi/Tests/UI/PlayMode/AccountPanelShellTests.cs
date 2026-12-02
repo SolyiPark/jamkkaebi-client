@@ -64,6 +64,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             var bar = host.profileBar.GetComponent<ProfileBar>();
             Assert.That(bar.isActiveAndEnabled, Is.True, "시작 탭(홈)에는 프로필 바가 보인다");
 
+            // 탭 화면이 상태를 바꾸는 요청(정화 시작 등)의 응답을 기다리는 동안에는 눌러도 뜨지 않는다.
+            host.ActiveRoot.SetCommandPending(true);
+            bar.Click();
+            Assert.That(panel.IsOpen, Is.False, "응답으로 판이 시작된 뒤 로그아웃이 그 판을 끊지 않게 한다");
+            host.ActiveRoot.SetCommandPending(false);
+
             // 프로필 바 한가운데의 맨 위 객체가 프로필 바(또는 그 자식)여야 누르기가 바로 간다.
             Vector2 barPoint = Center((RectTransform)bar.transform);
             GameObject top = TopAt(barPoint);

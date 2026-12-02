@@ -67,8 +67,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             input.ConfigureHost(this);
             // 프로필 바를 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
             if (profileBar.TryGetComponent(out ProfileBar bar))
-                gameObject.AddComponent<AccountPanel>().Initialize(bar, () => IsBusy || (ActiveRoot && ActiveRoot.NavigationLocked),
-                    input.Cancel);
+                gameObject.AddComponent<AccountPanel>().Initialize(bar,
+                    () => IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending)), input.Cancel);
             BuildToolbar();
             IsBusy = true;
             int first = Mathf.Clamp(catalog.initialTab, 0, roots.Length - 1);

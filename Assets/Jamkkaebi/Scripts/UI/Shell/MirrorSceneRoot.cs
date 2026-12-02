@@ -15,6 +15,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public bool NavigationLocked { get; private set; }
         /// <summary>콘텐츠의 전용 화면이 열려 있는 동안 공통 탭 이동을 잠급니다.</summary>
         public void SetNavigationLocked(bool locked) => NavigationLocked = locked;
+        /// <summary>
+        /// 콘텐츠가 서버의 상태를 바꾸는 요청(상자 열기·정화 시작·결과 보고)의 응답을 기다리는 중인지.
+        /// 셸은 이 동안 씬을 다시 부르는 일(계정 창의 로그아웃)을 시작하지 않는다. 응답으로 판이 시작된 뒤에 끊기지 않게 하려는 것이다.
+        /// </summary>
+        public bool CommandPending { get; private set; }
+        public void SetCommandPending(bool pending) => CommandPending = pending;
         /// <summary>콘텐츠가 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 셸의 미러, 프로필, 탭 바를 숨겨 달라는 요청입니다.</summary>
         public bool CoverShell { get; private set; }
         public void SetCoverShell(bool covers) => CoverShell = covers;
