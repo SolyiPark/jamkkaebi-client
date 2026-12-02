@@ -25,7 +25,7 @@ namespace Jamkkaebi.Tests.EditMode
     {
         // 페르소나가 있어 모델로 대사를 만드는 정령과, 없어서 늘 공용 기본 대사인 정령.
         private const int PersonaRelic = 9;
-        private const int PlainRelic = 1;
+        private const int PlainRelic = 99; // 패키지 자료에 없는 번호(npc-v0.4.0부터 1~9 모두 자료가 있다)
         private const int WaitMs = 5000;
 
         private GameClock _clock;

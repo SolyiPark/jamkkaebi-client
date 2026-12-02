@@ -17,7 +17,7 @@ namespace Jamkkaebi.Tests.EditMode
     {
         // 자료가 있는 정령과 없는 정령. 패키지 자료가 바뀌면 SetUp의 전제 검사가 먼저 알려 준다.
         private const int StoryRelic = 2;
-        private const int PlainRelic = 1;
+        private const int PlainRelic = 99; // 패키지 자료에 없는 번호(npc-v0.4.0부터 1~9 모두 자료가 있다)
 
         private DateTime _device;
         private TimeSpan _uptime;
@@ -41,7 +41,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assume.That(_lines, Is.Not.Null, "패키지의 기본 대사 자료");
             Assume.That(_actions, Is.Not.Null, "패키지의 행동 자료");
             Assume.That(_lines.Find(StoryRelic).stories, Has.Count.EqualTo(3), "정령 2에는 고정 이야기 3개가 있다");
-            Assume.That(_lines.Find(PlainRelic), Is.SameAs(_lines.fallback), "정령 1에는 자료가 없어 공용 대사를 쓴다");
+            Assume.That(_lines.Find(PlainRelic), Is.SameAs(_lines.fallback), "자료에 없는 번호는 공용 대사를 쓴다");
 
             _service = new NpcDialogueService(_personas, _lines, _actions, _clock);
             _source = new NpcSpiritDialogueSource(_service);
@@ -145,7 +145,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(service.HasStories(PlainRelic), Is.True);
         }
 
-        /// <summary>자료 없는 정령 1에 페르소나의 이야기와 기본 대사의 이야기 대사를 주어진 수만큼 더한 서비스.</summary>
+        /// <summary>자료 없는 정령에 페르소나의 이야기와 기본 대사의 이야기 대사를 주어진 수만큼 더한 서비스.</summary>
         private NpcDialogueService WithAddedSpirit(int personaStories, int storyLines)
         {
             var personas = NpcContentLoader.FromResources<PersonaCatalog>("Npc/personas");
