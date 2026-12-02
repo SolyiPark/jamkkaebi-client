@@ -116,13 +116,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
-            Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
+            Workbench = Api != null ? CreateServerWorkbench() : WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
             Dialogue = CreateDialogue();
             if (_profile != null) _profileDefaults = _profile.Current;
 
             Current = this;
+        }
+
+        private IWorkbenchBackend CreateServerWorkbench()
+        {
+            return new ServerWorkbenchBackend(Api, this)
+            {
+                // 자정을 사이에 둔 정산 응답의 연속 기록은 어제 기준일 수 있다. 요청을 보낸 날과 받은 날이 다른지 게임 시계로 가린다.
+                SettledOnAnotherDay = result => result.Sent.HasValue && GameClock.SentOnAnotherDay(result.Sent.Value)
+            };
         }
 
         private void OnEnable()

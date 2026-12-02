@@ -98,6 +98,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         /// <summary>서버에 시각을 묻는 요청을 실제로 내보내기 직전에 부른다. 인증을 갱신하고 다시 보내면 그때 다시 부른다.</summary>
         public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime(), _suspendCount);
 
+        /// <summary>
+        /// 그 요청을 보낸 날과 지금이 다른 날(한국 달력)인지. 날짜에 따라 달라지는 응답 값이 어제 기준일 수 있는지 가릴 때 쓴다.
+        /// 기기 시계끼리 견준다(서버 시각으로 맞춘 값과 무관하게 두 시점의 날짜 차이만 본다).
+        /// </summary>
+        /// <param name="requested">요청을 보낼 때 <see cref="MarkRequest"/>로 받은 값.</param>
+        public bool SentOnAnotherDay(RequestMark requested) => ToKorea(requested.Utc).Date != ToKorea(_utcNow()).Date;
+
         /// <summary>서버가 방금 알려 준 날짜와 시각으로 맞춘다. 닉네임도 그 응답의 값으로 바꾼다.</summary>
         /// <remarks>
         /// 서버의 시각은 응답을 만든 순간의 값이고, 받아서 처리하는 순간의 값이 아니다. 요청을 보낸 뒤 기기가 잠들어

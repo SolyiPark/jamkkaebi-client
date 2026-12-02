@@ -34,6 +34,21 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void SentOnAnotherDay_ComparesKoreanDatesOfTheRequestAndNow()
+        {
+            // 한국 시간 23:59에 보낸다.
+            _device = new DateTime(2026, 11, 29, 14, 59, 0, DateTimeKind.Utc);
+            GameClock.RequestMark sent = _clock.MarkRequest();
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.False);
+
+            _device = _device.AddSeconds(59);
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.False, "같은 날");
+
+            _device = _device.AddSeconds(2);
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.True, "자정을 넘겼다");
+        }
+
+        [Test]
         public void AfterSync_UsesServerTimeInsteadOfDeviceClock()
         {
             _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 21, 34, 10), "달토끼");

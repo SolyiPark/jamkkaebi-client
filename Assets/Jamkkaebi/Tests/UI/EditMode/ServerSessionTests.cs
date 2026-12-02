@@ -460,6 +460,31 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 7, false)));
         }
 
+        /// <summary>
+        /// 프로필 조회 둘이 겹쳐 나가 있을 때, 나중에 내보낸 조회의 응답을 넣은 뒤에 온 먼저 내보낸 조회의 응답(묵은 값)은 넣지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void LoadProfile_IgnoresAnOlderRequestThatAnswersAfterANewerOne()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            JObject today = Profile(AccountA, "별토끼", 5);
+            today["successStreak"] = Streak(3, 7, false);
+            JObject yesterday = Profile(AccountA, "달토끼", null);
+            yesterday["successStreak"] = Streak(3, 7, true);
+            // 응답은 나중에 내보낸 조회가 먼저 받는다.
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", today, 200));
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", yesterday, 200));
+            int completed = 0;
+            _beforeResponse = () => Drain(ServerSession.LoadProfile(_ => completed++));
+
+            Drain(ServerSession.LoadProfile(_ => completed++));
+
+            Assert.That(completed, Is.EqualTo(2), "넣지 않은 조회도 끝났음은 알린다");
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(3, 7, false)));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"));
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5));
+        }
+
         [Test]
         public void ObserveSuccessStreak_IgnoresOtherClientsOtherAccountsAndMissingValues()
         {

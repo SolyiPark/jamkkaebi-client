@@ -34,6 +34,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         private sealed class Runner : MonoBehaviour { }
 
+        private readonly System.Collections.Generic.List<string> _sent = new System.Collections.Generic.List<string>();
         private GameObject _shell;
         private GameObject _screen;
         private bool _holding;
@@ -43,6 +44,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             ServerSession.Close();
             _holding = false;
+            _sent.Clear();
         }
 
         [TearDown]
@@ -84,9 +86,44 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 9, true)));
         }
 
+        /// <summary>
+        /// 요청을 보낸 날과 다른 날에 도착한 정산 응답의 연속 기록(어제 기준일 수 있음)은 넣지 않고, 프로필을 새로 물어 그 값을 넣는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SettlementFromAnotherDay_AsksTheProfileInsteadOfUsingItsStreak()
+        {
+            _shell = new GameObject("Shell (test)");
+            Runner host = _shell.AddComponent<Runner>();
+            var client = new JamkkaebiApiClient("https://example.invalid", Token(Account), Transport);
+            ServerSession.Open(client);
+            var backend = new ServerWorkbenchBackend(client, host) { SettledOnAnotherDay = _ => true };
+
+            PurificationSession session = null;
+            yield return backend.StartPurification(3, null, value => session = value, error => Assert.Fail(error));
+            bool completed = false;
+            yield return backend.ReportPurification(session.SessionToken,
+                new PlayReport(PlayResult.Success, null, 8, 1, 20, 1), _ => completed = true, error => Assert.Fail(error));
+            yield return null;
+
+            Assert.That(completed, Is.True, "정산 결과는 화면에 그대로 간다");
+            Assert.That(_sent, Does.Contain("/api/users/me"));
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 9, false)), "프로필이 알려 준 오늘의 값");
+        }
+
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
+            _sent.Add(path);
             while (_holding) yield return null;
+            if (path == "/api/users/me")
+            {
+                completed(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", new JObject
+                {
+                    ["friendCode"] = Account,
+                    ["nickname"] = "달토끼",
+                    ["successStreak"] = new JObject { ["days"] = 4, ["bestDays"] = 9, ["succeededToday"] = false }
+                }, 200));
+                yield break;
+            }
             string data = path == "/api/purifications" ? StartJson : SettlementJson;
             completed(ServerApiResult.Parse(
                 "{\"success\":true,\"code\":\"S000\",\"message\":\"성공\",\"data\":" + data.Replace('\'', '"') + "}", 200));

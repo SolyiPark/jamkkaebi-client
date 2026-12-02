@@ -36,6 +36,9 @@ namespace Jamkkaebi.Scripts.UI.Common
         private static ServerSessionRunner _runner;
         // 다른 응답(정화 정산)이 연속 기록을 알린 횟수. 프로필 조회가 나가 있는 사이 바뀌었으면 그 조회의 연속 기록은 묵은 것이다.
         private static int _streakObserved;
+        // 프로필 조회를 내보낸 순서와, 세션에 넣은 응답 가운데 가장 나중에 내보낸 조회의 순서. 먼저 내보낸 조회의 응답이 늦게 와도 넣지 않는다.
+        private static int _profileRequests;
+        private static int _profileApplied;
         private static bool _quitting;
 
         /// <summary>
@@ -66,6 +69,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>
         /// <c>GET /api/users/me</c>로 지금 계정의 닉네임과 프로필 그림, 연속 기록을 받아 세션에 넣는다. 실패하면 세션을 그대로 두고 다시 보내지 않는다.
         /// </summary>
+        /// <remarks>
+        /// 조회가 겹쳐 나가 있을 수 있다(셸이 뜰 때의 조회와 날짜가 바뀔 때의 조회). 나중에 내보낸 조회의 응답을 이미 넣었으면
+        /// 먼저 내보낸 조회의 응답은 묵은 것이라 넣지 않는다.
+        /// </remarks>
         /// <param name="completed">응답. 클라이언트가 없으면 부르지 않는다.</param>
         public static IEnumerator LoadProfile(Action<ServerApiResult> completed = null)
         {
@@ -73,11 +80,14 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (api == null) yield break;
             ServerApiResult result = null;
             int observed = _streakObserved;
+            int request = ++_profileRequests;
             yield return api.Send("GET", "/api/users/me", null, value => result = value);
             // 기다리는 사이 세션의 클라이언트가 바뀌었으면 이 응답은 앞 세션의 것이다.
             if (!ReferenceEquals(api, Api)) yield break;
             // 기다리는 사이 정산 응답이 연속 기록을 알렸으면, 이 조회는 그 정산 전에 읽은 값일 수 있다. 연속 기록만 지금 것을 둔다.
-            if (result != null && result.Success) ApplyProfile(result.Data, keepStreak: observed != _streakObserved);
+            if (result != null && result.Success && request > _profileApplied
+                && ApplyProfile(result.Data, keepStreak: observed != _streakObserved))
+                _profileApplied = request;
             completed?.Invoke(result);
         }
 
@@ -231,6 +241,8 @@ namespace Jamkkaebi.Scripts.UI.Common
             AccountChanged = null;
             _runner = null;
             _streakObserved = 0;
+            _profileRequests = 0;
+            _profileApplied = 0;
             _quitting = false;
             Application.quitting -= OnQuitting;
             Application.quitting += OnQuitting;
