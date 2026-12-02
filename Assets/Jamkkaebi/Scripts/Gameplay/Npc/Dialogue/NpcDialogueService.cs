@@ -181,12 +181,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <returns>파일에 남겼으면 true. 남길 곳이 없거나 바뀐 것이 없거나 쓰지 못했으면 false.</returns>
         public bool Save()
         {
-            if (_archive == null || !_unsaved) return false;
+            if (_archive == null) return false;
+            // 기기 날짜로 남긴 기억부터 고쳐 적는다. 시계가 뒤처져 있던 동안의 기억이 오래된 것으로 지워지지 않게 한다.
+            // 바뀐 것이 있는지 보기 전에 한다. 이야기를 남긴 직후에 서버 날짜를 받고 다른 대화 없이 앱을 내리면 남길 것이 이것뿐이다.
+            // 여기서 놓치면 파일에 기기 날짜가 남고, 다음에 켜기 전에 기기 시계를 바로잡으면 차이를 알 수 없어 고치지 못한다.
+            RedateDeviceMemories();
+            if (!_unsaved) return false;
 
             // 오래된 기억은 서버 날짜를 받은 뒤에만 버린다. 그 전의 오늘은 기기 시계라, 시계가 한 달 넘게 앞서 있으면
             // 며칠 전의 기억까지 지워지고 나중에 서버 날짜로 바로잡혀도 되돌릴 수 없다. 저장 자체는 미루지 않는다.
-            // 버리기 전에 기기 날짜로 남긴 기억부터 고쳐 적는다. 시계가 뒤처져 있던 동안의 기억이 오래된 것으로 지워지지 않게 한다.
-            RedateDeviceMemories();
             if (_clock.Synced) Memory.RemoveOlderThan(_clock.Today, MemoryKeepDays);
             var told = new Dictionary<int, IReadOnlyList<int>>();
             foreach (KeyValuePair<int, List<int>> pair in _toldStories) told[pair.Key] = pair.Value;

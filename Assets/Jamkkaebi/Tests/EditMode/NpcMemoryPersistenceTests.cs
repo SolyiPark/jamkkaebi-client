@@ -319,6 +319,25 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void ServerDateArrivingAfterTheLastSaveIsStillWrittenWhenTheAppPauses()
+        {
+            _device = new DateTime(2026, 9, 29, 3, 0, 0, DateTimeKind.Utc);
+            NpcDialogueService service = Start();
+            Listen(service, StoryRelic);
+            int writes = _file.Writes;
+
+            // 이야기를 남긴 뒤에 서버 날짜를 받고, 다른 대화 없이 앱이 일시정지된다(셸이 Save만 부른다).
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
+            Assert.That(service.Save(), Is.True, "고쳐 적을 날짜가 있으면 그것만으로도 남긴다");
+
+            Assert.That(_file.Writes, Is.EqualTo(writes + 1));
+            NpcMemorySaveData.Entry entry = Saved().spirits[0].memories[0];
+            Assert.That(entry.savedOn, Is.EqualTo("2026-11-29"));
+            Assert.That(entry.deviceDated, Is.False, "파일에 기기 날짜가 남으면 다음 실행에서 시계가 바로잡힌 뒤 고칠 수 없다");
+            Assert.That(service.Save(), Is.False, "더 남길 것이 없으면 쓰지 않는다");
+        }
+
+        [Test]
         public void DeviceDatedMemoryFromAnEarlierRunIsRedatedOnceTheServerDateArrives()
         {
             _device = new DateTime(2026, 9, 29, 3, 0, 0, DateTimeKind.Utc);
