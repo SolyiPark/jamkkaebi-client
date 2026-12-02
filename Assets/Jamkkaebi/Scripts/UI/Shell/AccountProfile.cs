@@ -10,7 +10,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
     public static class AccountProfile
     {
         /// <summary>
-        /// 계정의 닉네임과 프로필 그림으로 프로필 바의 값을 만든다. 계정이 주지 않는 값은 기본값을 그대로 둔다.
+        /// 계정의 닉네임과 프로필 그림, 연속 기록으로 프로필 바의 값을 만든다. 계정이 주지 않는 값은 기본값을 그대로 둔다.
         /// </summary>
         /// <param name="account">지금 계정.</param>
         /// <param name="defaults">씬에 넣어 둔 기본값. 닉네임을 아직 모를 때의 글자, 연속 일수, 기본 그림을 여기서 가져온다.</param>
@@ -27,8 +27,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return new ProfileData
             {
                 nickname = account.Nickname ?? defaults.nickname,
-                // 연속 일수는 아직 서버에 없다. 씬의 값을 그대로 둔다.
-                consecutiveDays = defaults.consecutiveDays,
+                // 연속 기록을 모르면(아직 받지 못했거나 서버가 주지 않음) 씬의 값을 그대로 둔다.
+                consecutiveDays = account.SuccessStreak?.Days ?? defaults.consecutiveDays,
+                succeededToday = account.SuccessStreak?.SucceededToday ?? defaults.succeededToday,
                 avatar = avatar ? avatar : defaults.avatar
             };
         }

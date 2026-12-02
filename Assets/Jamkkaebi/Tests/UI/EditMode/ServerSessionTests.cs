@@ -27,6 +27,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private readonly List<string> _sent = new List<string>();
         private readonly Queue<ServerApiResult> _responses = new Queue<ServerApiResult>();
         private int _accountChanges;
+        // 응답을 돌려주기 직전에 한 번 부른다. 요청이 나가 있는 사이에 일어난 일을 흉내 낸다.
+        private Action _beforeResponse;
 
         [SetUp]
         public void SetUp()
@@ -35,6 +37,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _sent.Clear();
             _responses.Clear();
             _accountChanges = 0;
+            _beforeResponse = null;
             ServerSession.AccountChanged += CountAccountChange;
         }
 
@@ -388,6 +391,152 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ServerSession.Account, Is.Null, "로그아웃된 뒤에 온 프로필 응답으로 계정을 다시 채우지 않는다");
         }
 
+        // ---------- 연속 정화 성공 기록 ----------
+
+        [Test]
+        public void ApplyProfile_TakesTheSuccessStreak()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            JObject profile = Profile(AccountA, "달토끼", null);
+            profile["successStreak"] = Streak(3, 7, false);
+
+            Assert.That(ServerSession.ApplyProfile(profile), Is.True);
+
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(3, 7, false)));
+
+            // 그 값을 주지 않는 응답이면 모르는 것으로 둔다.
+            Assert.That(ServerSession.ApplyProfile(Profile(AccountA, "달토끼", null)), Is.True);
+            Assert.That(ServerSession.Account.SuccessStreak, Is.Null);
+        }
+
+        [Test]
+        public void ObserveSuccessStreak_UpdatesTheAccountAndKeepsTheRest()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 5));
+            int before = _accountChanges;
+
+            Assert.That(ServerSession.ObserveSuccessStreak(client, AccountA, new SuccessStreak(1, 1, true)), Is.True);
+
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(1, 1, true)));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"));
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5));
+            Assert.That(_accountChanges, Is.EqualTo(before + 1));
+
+            // 같은 값이면 알리지 않는다.
+            Assert.That(ServerSession.ObserveSuccessStreak(client, AccountA, new SuccessStreak(1, 1, true)), Is.True);
+            Assert.That(_accountChanges, Is.EqualTo(before + 1));
+
+            // 닉네임만 바뀌어도 연속 기록은 남는다.
+            ServerSession.ObserveNickname(client, AccountA, "별토끼");
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(1, 1, true)));
+        }
+
+        /// <summary>
+        /// 프로필 조회가 나가 있는 사이 정산 응답이 연속 기록을 알렸으면, 늦게 온 조회의 연속 기록(정산 전에 읽은 값)으로 덮어쓰지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void LoadProfile_DoesNotOverwriteAStreakObservedWhileItWasOut()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            JObject stale = Profile(AccountA, "별토끼", 5);
+            stale["successStreak"] = Streak(3, 7, false);
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", stale, 200));
+            _beforeResponse = () => ServerSession.ObserveSuccessStreak(client, AccountA, new SuccessStreak(4, 7, true));
+
+            Drain(ServerSession.LoadProfile());
+
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 7, true)), "정산이 알린 값이 남는다");
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"), "닉네임과 그림은 조회의 값을 쓴다");
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5));
+
+            // 그 뒤에 내보낸 조회는 평소대로 넣는다.
+            JObject fresh = Profile(AccountA, "별토끼", 5);
+            fresh["successStreak"] = Streak(4, 7, false);
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", fresh, 200));
+            Drain(ServerSession.LoadProfile());
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 7, false)));
+        }
+
+        /// <summary>
+        /// 프로필 조회 둘이 겹쳐 나가 있을 때, 나중에 내보낸 조회의 응답을 넣은 뒤에 온 먼저 내보낸 조회의 응답(묵은 값)은 넣지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void LoadProfile_IgnoresAnOlderRequestThatAnswersAfterANewerOne()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            JObject today = Profile(AccountA, "별토끼", 5);
+            today["successStreak"] = Streak(3, 7, false);
+            JObject yesterday = Profile(AccountA, "달토끼", null);
+            yesterday["successStreak"] = Streak(3, 7, true);
+            // 응답은 나중에 내보낸 조회가 먼저 받는다.
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", today, 200));
+            _responses.Enqueue(new ServerApiResult(true, "OK", "프로필을 조회했습니다.", yesterday, 200));
+            int completed = 0;
+            _beforeResponse = () => Drain(ServerSession.LoadProfile(_ => completed++));
+
+            Drain(ServerSession.LoadProfile(_ => completed++));
+
+            Assert.That(completed, Is.EqualTo(2), "넣지 않은 조회도 끝났음은 알린다");
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(3, 7, false)));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"));
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void ObserveSuccessStreak_IgnoresOtherClientsOtherAccountsAndMissingValues()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            ServerSession.ObserveSuccessStreak(client, AccountA, new SuccessStreak(2, 2, true));
+            int before = _accountChanges;
+
+            Assert.That(ServerSession.ObserveSuccessStreak(Client(Token(AccountA)), AccountA, new SuccessStreak(9, 9, true)), Is.False,
+                "세션의 클라이언트가 받은 응답이 아니다");
+            Assert.That(ServerSession.ObserveSuccessStreak(client, AccountB, new SuccessStreak(9, 9, true)), Is.False,
+                "요청을 보낸 뒤 계정이 바뀌었다");
+            Assert.That(ServerSession.ObserveSuccessStreak(client, AccountA, null), Is.False, "응답에 값이 없으면 지우지 않는다");
+
+            Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(2, 2, true)));
+            Assert.That(_accountChanges, Is.EqualTo(before));
+        }
+
+        [Test]
+        public void AccountProfile_UsesTheSuccessStreakWhenKnown()
+        {
+            var defaults = new ProfileData { nickname = "닉네임", consecutiveDays = 12 };
+            CollectionCatalog catalog = CatalogWithSpirit("goryeo-celadon", null);
+            try
+            {
+                ProfileData shown = AccountProfile.Create(
+                    new AccountIdentity(AccountA, "달토끼", null, new SuccessStreak(3, 7, false)), defaults, catalog, WorkbenchRelicSeed.Instance);
+
+                Assert.That(shown.consecutiveDays, Is.EqualTo(3));
+                Assert.That(shown.succeededToday, Is.False);
+
+                ProfileData broken = AccountProfile.Create(
+                    new AccountIdentity(AccountA, "달토끼", null, new SuccessStreak(0, 7, false)), defaults, catalog, WorkbenchRelicSeed.Instance);
+                Assert.That(broken.consecutiveDays, Is.EqualTo(0), "끊긴 기록은 0일이고 씬의 값으로 돌아가지 않는다");
+
+                ProfileData unknown = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼"), defaults, catalog, WorkbenchRelicSeed.Instance);
+                Assert.That(unknown.consecutiveDays, Is.EqualTo(12), "모르면 씬의 값을 둔다");
+                Assert.That(unknown.succeededToday, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalog);
+            }
+        }
+
+        private static JObject Streak(int days, int bestDays, bool succeededToday) => new JObject
+        {
+            ["days"] = days,
+            ["bestDays"] = bestDays,
+            ["succeededToday"] = succeededToday
+        };
+
         // ---------- 프로필 바의 값 ----------
 
         [Test]
@@ -447,6 +596,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
             _sent.Add(path);
+            Action before = _beforeResponse;
+            _beforeResponse = null;
+            before?.Invoke();
             completed(_responses.Count > 0
                 ? _responses.Dequeue()
                 : new ServerApiResult(false, "NETWORK_ERROR", "테스트에는 서버가 없습니다."));

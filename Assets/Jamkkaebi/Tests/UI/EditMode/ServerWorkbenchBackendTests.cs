@@ -128,6 +128,41 @@ namespace Jamkkaebi.Tests.UI.EditMode
             StringAssert.Contains("B002", _logs[0]);
         }
 
+        /// <summary>정산 응답의 연속 기록이 서버 세션의 지금 계정에 들어가는지, 그 값이 없는 응답은 세션을 건드리지 않는지 검사합니다.</summary>
+        [Test]
+        public void Report_TellsTheSessionTheSuccessStreak()
+        {
+            const string account = "AAAA1111";
+            string token = Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"" + account + "\",\"exp\":4102444800}") + ".signature";
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", token, Transport);
+            var backend = new ServerWorkbenchBackend(client, null, _logs.Add);
+            ServerSession.Open(client);
+            try
+            {
+                Respond(StartJson);
+                var (session, _, _) = Run<PurificationSession>((done, fail) => backend.StartPurification(3, null, done, fail));
+
+                Respond(NextPhaseJson);
+                Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
+                Assert.That(ServerSession.Account.SuccessStreak, Is.Null, "연속 기록이 없는 응답");
+
+                Respond(NextPhaseJson.TrimEnd('}') + "},'successStreak':{'days':4,'bestDays':9,'succeededToday':true}}");
+                var (settlement, error, _) = Run<SettlementResult>((done, fail) =>
+                    backend.ReportPurification(session.SessionToken, Success, done, fail));
+
+                Assert.IsNull(error);
+                Assert.AreEqual(NextAction.NextPhase, settlement.Next);
+                Assert.That(ServerSession.Account.SuccessStreak, Is.EqualTo(new SuccessStreak(4, 9, true)));
+            }
+            finally
+            {
+                ServerSession.Close();
+            }
+        }
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
         [Test]
         public void StartThenReport_UsesStartedSessionAndEscapesToken()
         {

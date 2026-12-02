@@ -34,6 +34,38 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void SentOnAnotherDay_ComparesTheGameDaysOfTheRequestAndNow()
+        {
+            // 한국 시간 23:59에 보낸다.
+            _device = new DateTime(2026, 11, 29, 14, 59, 0, DateTimeKind.Utc);
+            GameClock.RequestMark sent = _clock.MarkRequest();
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.False);
+
+            _device = _device.AddSeconds(59);
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.False, "같은 날");
+
+            _device = _device.AddSeconds(2);
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.True, "자정을 넘겼다");
+        }
+
+        /// <summary>기기 시계가 서버보다 늦어 기기 날짜는 그대로여도, 게임 일자가 바뀌었으면 다른 날로 보는지 검사합니다.</summary>
+        [Test]
+        public void SentOnAnotherDay_FollowsTheServerDayWhenTheDeviceClockIsBehind()
+        {
+            // 기기는 한국 시간 23:54, 서버는 23:59:59.
+            _device = new DateTime(2026, 11, 29, 14, 54, 0, DateTimeKind.Utc);
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 23, 59, 59), null);
+            GameClock.RequestMark sent = _clock.MarkRequest();
+
+            _device = _device.AddSeconds(2);
+            _uptime += TimeSpan.FromSeconds(2);
+
+            Assert.That(GameClock.ToKorea(_device).Date, Is.EqualTo(new DateTime(2026, 11, 29)), "기기 날짜는 그대로다");
+            Assert.That(_clock.Today, Is.EqualTo(new DateTime(2026, 11, 30)));
+            Assert.That(_clock.SentOnAnotherDay(sent), Is.True);
+        }
+
+        [Test]
         public void AfterSync_UsesServerTimeInsteadOfDeviceClock()
         {
             _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 21, 34, 10), "달토끼");

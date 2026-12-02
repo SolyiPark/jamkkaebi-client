@@ -31,6 +31,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 서버는 새 판을 시작하면 보고하지 않은 이전 판을 대체하므로 마지막 판 하나만 둔다.
         private PurificationSession _current;
 
+        /// <summary>
+        /// 정산 응답이 그 요청을 보낸 날과 다른 날에 도착했는지 가린다. 셸이 게임 시계의 것을 넣는다. 없으면 늘 같은 날로 본다.
+        /// </summary>
+        /// <remarks>
+        /// 자정을 사이에 둔 정산 응답의 연속 기록("오늘 성공함")은 어제 기준일 수 있다. 그런 응답의 기록은 세션에 알리지 않고
+        /// 프로필을 새로 물어 지금 날짜의 값을 받는다.
+        /// </remarks>
+        public Func<ServerApiResult, bool> SettledOnAnotherDay { get; set; }
+
         /// <param name="client">인증 API 클라이언트. 셸이 하나만 만들어 친구 탭과 함께 쓴다.</param>
         /// <param name="host">HTTP 코루틴을 돌릴 오브젝트. null이면 호출한 코루틴 안에서 바로 돌린다(테스트).</param>
         public ServerWorkbenchBackend(JamkkaebiApiClient client, MonoBehaviour host = null)
@@ -104,10 +113,27 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             // 정산한 뒤에도 판을 지우지 않는다. 응답을 화면이 버렸을 때(탭 숨김 등) 같은 토큰·같은 결과로 다시 보고하면
             // 서버가 처음 정산을 그대로 돌려준다. 판은 다음 정화 시작 때만 바뀐다.
+            // 정산 응답에는 정산 뒤의 연속 기록이 실려 온다. 요청을 보낼 때의 계정을 기억해 두었다가, 그 계정이 그대로일 때만 세션에 알린다.
+            string account = ServerSession.Account?.FriendCode;
             yield return Call("POST", "/api/purifications/" + Uri.EscapeDataString(sessionToken) + "/result",
                 WorkbenchServerMapper.ReportBody(report),
                 data => WorkbenchServerMapper.Settlement(data, session),
-                completed, failed);
+                completed, failed,
+                // 응답을 받는 자리에서 알린다. 부른 쪽 코루틴(작업대 화면)이 응답 전에 꺼져도 프로필 바는 바뀐다.
+                result =>
+                {
+                    if (!result.Success) return;
+                    SuccessStreak streak = SuccessStreak.Read(result.Data);
+                    if (streak == null) return;
+                    if (SettledOnAnotherDay == null || !SettledOnAnotherDay(result))
+                    {
+                        ServerSession.ObserveSuccessStreak(_client, account, streak);
+                        return;
+                    }
+                    // 날짜를 넘긴 응답이다. 어제 기준일 수 있는 값을 넣지 않고 지금 날짜의 프로필을 묻는다. 실패하면 앞의 값이 남는다.
+                    if (_host != null && _host.isActiveAndEnabled && ReferenceEquals(_client, ServerSession.Api))
+                        _host.StartCoroutine(ServerSession.LoadProfile());
+                });
         }
 
         private static string RelicPath(int relicId)
@@ -122,8 +148,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             yield break;
         }
 
+        /// <param name="received">
+        /// 응답을 받은 자리에서 바로 부른다. 전송과 같은 코루틴(host)에서 돌아, 부른 쪽 코루틴이 멈춰도 불린다.
+        /// </param>
         private IEnumerator Call<T>(string method, string path, JObject body, Func<JToken, T> map,
-            Action<T> completed, Action<string> failed)
+            Action<T> completed, Action<string> failed, Action<ServerApiResult> received = null)
         {
             if (completed == null) throw new ArgumentNullException(nameof(completed));
             if (failed == null) throw new ArgumentNullException(nameof(failed));
@@ -131,7 +160,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ServerApiResult result = null;
             if (_host == null)
             {
-                yield return _client.Send(method, path, body, value => result = value);
+                yield return _client.Send(method, path, body, value =>
+                {
+                    result = value;
+                    received?.Invoke(value);
+                });
             }
             else
             {
@@ -140,6 +173,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 {
                     result = value;
                     done = true;
+                    received?.Invoke(value);
                 }));
                 while (!done) yield return null;
             }

@@ -56,6 +56,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             yield return CloseShell();
             SharedRecords.DialogueMemoryDirectoryOverride = null;
+            SharedRecords.ClockOverride = null;
             ServerSession.Close();
             if (!string.IsNullOrEmpty(_directory) && Directory.Exists(_directory)) Directory.Delete(_directory, true);
             _directory = null;
@@ -122,6 +123,91 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_profileSource.Current.nickname, Is.EqualTo("닉네임"));
             Assert.That(SharedRecords.Current.GameClock.Nickname, Is.Null);
         }
+
+        /// <summary>
+        /// 프로필 응답의 연속 기록이 프로필 바에 들어가고, 게임 일자가 바뀌면 프로필을 한 번만 다시 물어 그날의 값으로 바뀌는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SuccessStreak_FillsTheBarAndIsAskedAgainWhenTheDayChanges()
+        {
+            // 한국 시간 2026-12-03 19:00.
+            DateTime utc = new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc);
+            SharedRecords.ClockOverride = () => utc;
+            ServerSession.Open(ServerClient());
+            _profile = Profile("달토끼", Streak(3, 7, true));
+
+            yield return OpenShell();
+            yield return null;
+
+            Assert.That(_profileSource.Current.consecutiveDays, Is.EqualTo(3));
+            Assert.That(_profileSource.Current.succeededToday, Is.True);
+            Assert.That(ProfileRequests(), Is.EqualTo(1), "같은 날에는 다시 묻지 않는다");
+
+            // 정산 응답이 알린 값은 바로 그려진다.
+            ServerSession.ObserveSuccessStreak(SharedRecords.Current.Api, Account, new SuccessStreak(4, 7, true));
+            Assert.That(_profileSource.Current.consecutiveDays, Is.EqualTo(4));
+
+            // 자정을 넘긴다. 서버는 그날 기준으로 "오늘은 아직"을 준다.
+            _profile = Profile("달토끼", Streak(4, 7, false));
+            utc = utc.AddHours(6);
+            yield return null;
+            yield return null;
+
+            Assert.That(ProfileRequests(), Is.EqualTo(2), "날이 바뀌면 한 번 다시 묻는다");
+            Assert.That(_profileSource.Current.consecutiveDays, Is.EqualTo(4));
+            Assert.That(_profileSource.Current.succeededToday, Is.False);
+
+            yield return null;
+            Assert.That(ProfileRequests(), Is.EqualTo(2), "같은 날에 또 묻지 않는다");
+        }
+
+        /// <summary>연속 기록을 주지 않는 서버에는 날이 바뀌어도 프로필을 다시 묻지 않는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator DayChange_WithoutAStreakDoesNotAskAgain()
+        {
+            DateTime utc = new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc);
+            SharedRecords.ClockOverride = () => utc;
+            ServerSession.Open(ServerClient());
+            _profile = Profile("달토끼");
+
+            yield return OpenShell();
+            utc = utc.AddDays(1);
+            yield return null;
+            yield return null;
+
+            Assert.That(ProfileRequests(), Is.EqualTo(1));
+            Assert.That(_profileSource.Current.consecutiveDays, Is.EqualTo(12), "씬의 값을 그대로 둔다");
+        }
+
+        /// <summary>
+        /// 첫 프로필 응답이 날이 바뀐 뒤에 늦게 와도(어제 기준의 값) 그 뒤에 오늘의 값을 한 번 다시 묻는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LateFirstProfile_IsAskedAgainForTheNewDay()
+        {
+            DateTime utc = new DateTime(2026, 12, 3, 14, 59, 0, DateTimeKind.Utc);   // 한국 시간 23:59
+            SharedRecords.ClockOverride = () => utc;
+            ServerSession.Open(ServerClient());
+            // 첫 조회는 답을 받지 못한 채로 둔다(연결 실패로 끝남). 그사이 날이 바뀐다.
+            yield return OpenShell();
+            utc = utc.AddMinutes(5);
+            yield return null;
+            yield return null;
+            Assert.That(ProfileRequests(), Is.EqualTo(1), "연속 기록을 모르는 동안에는 다시 묻지 않는다");
+
+            // 어제 기준의 응답이 늦게 들어온 것과 같다.
+            _profile = Profile("달토끼", Streak(3, 7, false));
+            ServerSession.ApplyProfile(Profile("달토끼", Streak(3, 7, true)));
+            yield return null;
+            yield return null;
+
+            Assert.That(ProfileRequests(), Is.EqualTo(2), "기록을 알게 되면 바뀐 날짜로 한 번 다시 묻는다");
+            Assert.That(_profileSource.Current.succeededToday, Is.False);
+            yield return null;
+            Assert.That(ProfileRequests(), Is.EqualTo(2));
+        }
+
+        private int ProfileRequests() => _sent.FindAll(path => path == "/api/users/me").Count;
 
         /// <summary>프로필을 받지 못하면 모의 값으로 바꾸지 않고 씬의 글자를 그대로 두는지 확인한다.</summary>
         [UnityTest]
@@ -223,11 +309,23 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield break;
         }
 
-        private static JObject Profile(string nickname) => new JObject
+        private static JObject Profile(string nickname, JObject streak = null)
         {
-            ["friendCode"] = Account,
-            ["nickname"] = nickname,
-            ["spiritId"] = JValue.CreateNull()
+            var profile = new JObject
+            {
+                ["friendCode"] = Account,
+                ["nickname"] = nickname,
+                ["spiritId"] = JValue.CreateNull()
+            };
+            if (streak != null) profile["successStreak"] = streak;
+            return profile;
+        }
+
+        private static JObject Streak(int days, int bestDays, bool succeededToday) => new JObject
+        {
+            ["days"] = days,
+            ["bestDays"] = bestDays,
+            ["succeededToday"] = succeededToday
         };
 
         private static string Token(string subject) =>

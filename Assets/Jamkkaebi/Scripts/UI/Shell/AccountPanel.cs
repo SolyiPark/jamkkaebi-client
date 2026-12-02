@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
-    /// 프로필 바를 누르면 뜨는 계정 창. 닉네임과 친구 코드를 보이고, 친구 코드를 복사하고, 로그아웃한다.
+    /// 프로필 바를 누르면 뜨는 계정 창. 닉네임과 친구 코드, 연속 정화 성공의 최고 기록을 보이고, 친구 코드를 복사하고, 로그아웃한다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
@@ -57,6 +57,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private GameObject _message;
         private Text _nickname;
         private Text _friendCode;
+        private GameObject _bestStreakRow;
+        private Text _bestStreak;
         private Text _notice;
         private Text _messageText;
         private GameObject _copy;
@@ -256,6 +258,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _message.SetActive(!info);
             _nickname.text = Shown.Nickname;
             _friendCode.text = Shown.FriendCode;
+            _bestStreakRow.SetActive(Shown.BestStreakDays.HasValue);
+            _bestStreak.text = Shown.BestStreak;
             _notice.text = Notice;
             _messageText.text = Step == AccountPanelStep.SigningOut ? SigningOutMessage : SignOutQuestion;
             _copy.SetActive(info && Shown.CanCopy);
@@ -296,16 +300,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             _info = UIFactory.Rect("Info", body, new Vector2(0.06f, 0.3f), new Vector2(0.94f, 0.8f)).gameObject;
             Transform rows = _info.transform;
-            UIFactory.Label("Nickname Caption", rows, font, "닉네임", 34, Faint, new Vector2(0f, 0.68f), new Vector2(0.32f, 1f),
+            UIFactory.Label("Nickname Caption", rows, font, "닉네임", 34, Faint, new Vector2(0f, 0.76f), new Vector2(0.32f, 1f),
                 alignment: TextAnchor.MiddleLeft);
-            _nickname = UIFactory.Label("Nickname", rows, font, string.Empty, 42, Color.white, new Vector2(0.32f, 0.68f), Vector2.one,
+            _nickname = UIFactory.Label("Nickname", rows, font, string.Empty, 42, Color.white, new Vector2(0.32f, 0.76f), Vector2.one,
                 alignment: TextAnchor.MiddleLeft);
-            UIFactory.Label("Friend Code Caption", rows, font, "친구 코드", 34, Faint, new Vector2(0f, 0.34f), new Vector2(0.32f, 0.66f),
+            UIFactory.Label("Friend Code Caption", rows, font, "친구 코드", 34, Faint, new Vector2(0f, 0.51f), new Vector2(0.32f, 0.75f),
                 alignment: TextAnchor.MiddleLeft);
-            _friendCode = UIFactory.Label("Friend Code", rows, font, string.Empty, 42, Color.white, new Vector2(0.32f, 0.34f),
-                new Vector2(0.74f, 0.66f), alignment: TextAnchor.MiddleLeft);
-            _copy = AddButton("Copy", rows, font, "복사", Plain, Color.white, new Vector2(0.76f, 0.38f), new Vector2(1f, 0.62f), CopyFriendCode);
-            _notice = UIFactory.Label("Notice", rows, font, string.Empty, 32, Accent, new Vector2(0f, 0f), new Vector2(1f, 0.3f));
+            _friendCode = UIFactory.Label("Friend Code", rows, font, string.Empty, 42, Color.white, new Vector2(0.32f, 0.51f),
+                new Vector2(0.74f, 0.75f), alignment: TextAnchor.MiddleLeft);
+            _copy = AddButton("Copy", rows, font, "복사", Plain, Color.white, new Vector2(0.76f, 0.53f), new Vector2(1f, 0.73f), CopyFriendCode);
+            // 최고 기록을 모르면(모의 모드, 서버가 주지 않음) 줄째로 감춘다.
+            _bestStreakRow = UIFactory.Rect("Best Streak Row", rows, new Vector2(0f, 0.26f), new Vector2(1f, 0.5f)).gameObject;
+            UIFactory.Label("Best Streak Caption", _bestStreakRow.transform, font, "최고 연속", 34, Faint, Vector2.zero, new Vector2(0.32f, 1f),
+                alignment: TextAnchor.MiddleLeft);
+            _bestStreak = UIFactory.Label("Best Streak", _bestStreakRow.transform, font, string.Empty, 42, Color.white, new Vector2(0.32f, 0f),
+                Vector2.one, alignment: TextAnchor.MiddleLeft);
+            _notice = UIFactory.Label("Notice", rows, font, string.Empty, 32, Accent, new Vector2(0f, 0f), new Vector2(1f, 0.24f));
 
             _message = UIFactory.Rect("Message", body, new Vector2(0.06f, 0.3f), new Vector2(0.94f, 0.8f)).gameObject;
             _messageText = UIFactory.Label("Text", _message.transform, font, string.Empty, 40, Color.white, Vector2.zero, Vector2.one);

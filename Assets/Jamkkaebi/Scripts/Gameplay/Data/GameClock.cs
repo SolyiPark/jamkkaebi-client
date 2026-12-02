@@ -79,16 +79,18 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         }
 
         /// <summary>
-        /// 요청을 보내기 직전의 기기 시계와 실행 시간. 그 요청의 응답으로 <see cref="Sync"/>를 부를 때 함께 넘긴다.
+        /// 요청을 보내기 직전의 기기 시계와 실행 시간, 게임 일자. 그 요청의 응답으로 <see cref="Sync"/>를 부를 때 함께 넘긴다.
         /// </summary>
         public readonly struct RequestMark
         {
             internal readonly DateTime Utc;
             internal readonly TimeSpan Uptime;
             internal readonly int SuspendCount;
+            internal readonly DateTime Today;
 
-            internal RequestMark(DateTime utc, TimeSpan uptime, int suspendCount)
+            internal RequestMark(DateTime utc, TimeSpan uptime, int suspendCount, DateTime today)
             {
+                Today = today;
                 Utc = utc;
                 Uptime = uptime;
                 SuspendCount = suspendCount;
@@ -96,7 +98,17 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         }
 
         /// <summary>서버에 시각을 묻는 요청을 실제로 내보내기 직전에 부른다. 인증을 갱신하고 다시 보내면 그때 다시 부른다.</summary>
-        public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime(), _suspendCount);
+        public RequestMark MarkRequest() => new RequestMark(_utcNow(), _uptime(), _suspendCount, Today);
+
+        /// <summary>
+        /// 그 요청을 보낸 때의 게임 일자(<see cref="Today"/>)와 지금의 게임 일자가 다른지. 날짜에 따라 달라지는 응답 값이 어제 기준일 수 있는지 가릴 때 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// 기기 날짜가 아니라 게임 일자로 견준다. 기기 시계가 서버와 몇 분 어긋나 있으면 게임 일자가 바뀌어도 기기 날짜는 그대로일 수 있다.
+        /// 요청을 보낸 뒤 서버 시각으로 처음 맞추면서 게임 일자가 기기 날짜에서 서버 날짜로 옮겨 간 경우에도 true다(다시 확인하는 쪽으로 틀린다).
+        /// </remarks>
+        /// <param name="requested">요청을 보낼 때 <see cref="MarkRequest"/>로 받은 값.</param>
+        public bool SentOnAnotherDay(RequestMark requested) => requested.Today != Today;
 
         /// <summary>서버가 방금 알려 준 날짜와 시각으로 맞춘다. 닉네임도 그 응답의 값으로 바꾼다.</summary>
         /// <remarks>

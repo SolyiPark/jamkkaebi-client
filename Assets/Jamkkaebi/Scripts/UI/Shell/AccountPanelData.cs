@@ -14,16 +14,25 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>보일 친구 코드. 모르면 <see cref="NoFriendCode"/>.</summary>
         public string FriendCode { get; }
 
+        /// <summary>
+        /// 가장 길었던 연속 정화 성공 일수. 모르면(모의 모드, 아직 받지 못함, 서버가 주지 않음) null이고 그 줄을 감춘다.
+        /// </summary>
+        public int? BestStreakDays { get; }
+
+        /// <summary>최고 기록 자리에 보일 글자. 모르면 빈 글자.</summary>
+        public string BestStreak => BestStreakDays.HasValue ? $"{BestStreakDays.Value}일" : string.Empty;
+
         /// <summary>친구 코드를 복사할 수 있는지. 친구 코드를 알 때만이다.</summary>
         public bool CanCopy { get; }
 
         /// <summary>로그아웃을 보일지. 서버에 로그인해 있을 때만이다. 모의 모드와 토큰이 없는 상태에서는 감춘다.</summary>
         public bool CanSignOut { get; }
 
-        private AccountPanelData(string nickname, string friendCode, bool canCopy, bool canSignOut)
+        private AccountPanelData(string nickname, string friendCode, int? bestStreakDays, bool canCopy, bool canSignOut)
         {
             Nickname = nickname;
             FriendCode = friendCode;
+            BestStreakDays = bestStreakDays;
             CanCopy = canCopy;
             CanSignOut = canSignOut;
         }
@@ -36,7 +45,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             string friendCode = account?.FriendCode;
             bool known = !string.IsNullOrWhiteSpace(friendCode);
-            return new AccountPanelData(nickname ?? string.Empty, known ? friendCode : NoFriendCode, known, signedIn);
+            return new AccountPanelData(nickname ?? string.Empty, known ? friendCode : NoFriendCode,
+                account?.SuccessStreak?.BestDays, known, signedIn);
         }
     }
 }
