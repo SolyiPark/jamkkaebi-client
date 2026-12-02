@@ -191,6 +191,8 @@ namespace Jamkkaebi.Tests.EditMode
             Start(TimeSpan.FromMilliseconds(150));
             var thinking = new List<string>();
             SpiritDialogueLine received = null;
+            // 시간 초과는 모델의 결과 없이 넘어간다. 그때도 기본 대사로 대신한 이유를 콘솔에 남긴다.
+            LogAssert.Expect(LogType.Log, new Regex($"도깨비 {PersonaRelic}의 대사를 모델 대신 기본 대사로 답했습니다.*시간 초과"));
 
             IEnumerator routine = _source.Request(PersonaRelic, SpiritDialogueInput.Tap, ClearState(),
                 line => { received = line; return true; }, thinking.Add);
@@ -208,6 +210,8 @@ namespace Jamkkaebi.Tests.EditMode
             _backend.Reply = Out(NpcActions.Greet, "저리 가, 귀찮아.");
             Start();
             SpiritDialogueLine received = null;
+            // 화면만 봐서는 기본 대사인지 알 수 없으므로, 모델의 대사를 버린 이유를 콘솔에 남긴다.
+            LogAssert.Expect(LogType.Log, new Regex($"도깨비 {PersonaRelic}의 대사를 모델 대신 기본 대사로 답했습니다.*InvalidOutput"));
 
             IEnumerator routine = _source.Request(PersonaRelic, SpiritDialogueInput.Tap, ClearState(),
                 line => { received = line; return true; });
@@ -373,7 +377,8 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(received.Text, Is.EqualTo(modelLine));
             string body = http.Bodies[http.Bodies.Count - 1];
             Assert.That(body, Does.Contain("\"model\":\"kanana-1.5-2.1b-instruct\""));
-            Assert.That(body, Does.Not.Contain("response_format"), "Kanana에는 JSON 스키마를 넘기지 않는다");
+            // 스키마 없이는 Kanana가 대사만 답해 출력 검사기(JSON 객체만 받음)가 모델의 대사를 모두 버린다.
+            Assert.That(body, Does.Contain("response_format"), "Kanana에도 JSON 스키마를 넘긴다");
         }
 
         [Test]
@@ -386,8 +391,6 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(Finish(routine), Is.True);
 
             Assert.That(http.Bodies[http.Bodies.Count - 1], Does.Contain("response_format"));
-            Assert.That(NpcDialogueModel.UsesJsonSchema("google/gemma-4-e2b"), Is.True);
-            Assert.That(NpcDialogueModel.UsesJsonSchema("Kanana-1.5-2.1B"), Is.False);
         }
 
         [Test]

@@ -16,9 +16,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
         /// </summary>
         /// <param name="response">요청 관리자의 결과. 요청을 보내지 못했으면 null.</param>
         /// <param name="today">서버 today. 요청을 만들 때 넘긴 값과 같아야 한다.</param>
+        /// <param name="deviceDated">today가 서버 날짜를 받기 전의 기기 시계 날짜인지. 새 기억에 함께 적어 둔다.</param>
         /// <returns>저장소가 바뀌었으면 true. 이때 파일에 다시 남긴다.</returns>
         /// <exception cref="ArgumentNullException">store나 context가 null인 경우.</exception>
-        public static bool Record(NpcMemoryStore store, int relicId, NpcContext context, NpcResponse response, DateTime today)
+        public static bool Record(NpcMemoryStore store, int relicId, NpcContext context, NpcResponse response, DateTime today,
+            bool deviceDated = false)
         {
             if (store == null) throw new ArgumentNullException(nameof(store));
             if (context == null) throw new ArgumentNullException(nameof(context));
@@ -34,7 +36,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
             }
             if (memory != null)
             {
-                store.Add(relicId, memory, today);
+                store.Add(relicId, memory, today, deviceDated);
                 changed = true;
             }
             return changed;

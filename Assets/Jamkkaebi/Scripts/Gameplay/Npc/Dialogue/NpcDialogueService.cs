@@ -175,12 +175,18 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 남길 것이 바뀌었으면 대화 기억과 이야기 순서를 남긴다. 반응을 띄운 뒤와 앱이 일시정지될 때 부른다.
         /// 서버 날짜를 받은 뒤라면 남기기 전에 <see cref="MemoryKeepDays"/>일이 지난 기억을 버린다. 들려준 이야기 번호는 버리지 않는다.
         /// 서버 날짜를 받은 적이 없으면(모의 모드, 조회 전) 기억을 버리지 않고 그대로 남긴다.
+        /// 그동안 남긴 기억은 기기 시계의 날짜로 적히고, 서버 날짜를 받은 뒤 그 차이만큼 고쳐 적는다.
         /// 쓰지 못하면 콘솔에 남기고 다음 차례에 다시 남긴다.
         /// </summary>
         /// <returns>파일에 남겼으면 true. 남길 곳이 없거나 바뀐 것이 없거나 쓰지 못했으면 false.</returns>
         public bool Save()
         {
-            if (_archive == null || !_unsaved) return false;
+            if (_archive == null) return false;
+            // 기기 날짜로 남긴 기억부터 고쳐 적는다. 시계가 뒤처져 있던 동안의 기억이 오래된 것으로 지워지지 않게 한다.
+            // 바뀐 것이 있는지 보기 전에 한다. 이야기를 남긴 직후에 서버 날짜를 받고 다른 대화 없이 앱을 내리면 남길 것이 이것뿐이다.
+            // 여기서 놓치면 파일에 기기 날짜가 남고, 다음에 켜기 전에 기기 시계를 바로잡으면 차이를 알 수 없어 고치지 못한다.
+            RedateDeviceMemories();
+            if (!_unsaved) return false;
 
             // 오래된 기억은 서버 날짜를 받은 뒤에만 버린다. 그 전의 오늘은 기기 시계라, 시계가 한 달 넘게 앞서 있으면
             // 며칠 전의 기억까지 지워지고 나중에 서버 날짜로 바로잡혀도 되돌릴 수 없다. 저장 자체는 미루지 않는다.
@@ -198,6 +204,16 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             }
             _unsaved = false;
             return true;
+        }
+
+        /// <summary>
+        /// 서버 날짜를 받았으면, 기기 시계의 날짜로 남겨 둔 기억을 서버 날짜 기준으로 고쳐 적는다. 받기 전이면 아무 일도 하지 않는다.
+        /// 고쳐 적은 것이 있으면 다음 저장 때 파일에도 남는다.
+        /// </summary>
+        private void RedateDeviceMemories()
+        {
+            if (!_clock.Synced) return;
+            if (Memory.Redate(_clock.DeviceOffsetDays, _clock.Today) > 0) _unsaved = true;
         }
 
         /// <summary>
@@ -228,7 +244,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // InputFor가 방금 읽은 것과 같은 이름 바꾸기를 요청에 묶어 둔다(사이에 다른 일이 끼지 않는다).
             NpcNamingReaction naming = null;
             if (input == SpiritDialogueInput.Name) _namings.TryGetValue(relicId, out naming);
-            return new NpcDialogueTurn(relicId, input, contextInput.Today, _builder.Build(contextInput), naming);
+            // 서버 날짜를 받기 전이면 오늘은 기기 시계의 날짜다. 이 요청으로 남기는 기억에 그 사실을 함께 적는다.
+            return new NpcDialogueTurn(relicId, input, contextInput.Today, _builder.Build(contextInput), naming, !_clock.Synced);
         }
 
         /// <summary>패키지의 컨텍스트 구성기에 넘길 입력. 날짜·시각은 한국 시간으로 채운다.</summary>
@@ -239,6 +256,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
 
+            // 며칠 전의 기억인지는 서버 날짜로 센다. 기기 날짜로 남겨 둔 기억이 있으면 세기 전에 고쳐 적는다.
+            RedateDeviceMemories();
             DateTime now = _clock.Now;
             DateTime today = _clock.Today;
             // 감사는 관리 전의 값과 관리 뒤의 값으로 말한다. 화면이 아는 지금 값은 관리 뒤의 것이라, 작업대가 남겨 둔 값을 쓴다.
@@ -292,7 +311,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (turn == null) throw new ArgumentNullException(nameof(turn));
             if (!turn.TryFinish()) return false;
-            bool changed = NpcMemoryRecorder.Record(Memory, turn.RelicId, turn.Context, shown, turn.Today);
+            bool changed = NpcMemoryRecorder.Record(Memory, turn.RelicId, turn.Context, shown, turn.Today, turn.DeviceDated);
             // 감사 대사를 실제로 띄웠으면 전한 것이다. 버려졌으면 남겨 두어 다음에 화면을 열 때 다시 전한다.
             // 처음 깨어남의 감사도 같다. 둘은 따로 지운다: 깨어남을 전해도 함께 남아 있던 관리 감사는 다음에 열 때 전한다.
             bool displayed = shown != null && shown.ShouldShow;

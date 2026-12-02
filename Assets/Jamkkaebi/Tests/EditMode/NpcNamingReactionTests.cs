@@ -309,7 +309,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(saved.name, Is.EqualTo("솔바람"));
             Assert.That(saved.defaultName, Is.EqualTo(DefaultName));
             Assert.That(saved.reset, Is.False);
-            Assert.That(JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).version, Is.EqualTo(5));
+            Assert.That(JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).version, Is.EqualTo(NpcMemorySaveData.CurrentVersion));
 
             Restart();
 

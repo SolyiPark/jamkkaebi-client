@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jamkkaebi.Npc;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using UnityEngine;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 {
@@ -124,6 +125,17 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
             // 요청 관리자는 예외를 던지지 않는다. 그래도 실패했으면 띄울 것이 없는 응답으로 다룬다.
             NpcResponse response = pending.Response.Status == TaskStatus.RanToCompletion ? pending.Response.Result : null;
+            // 모델을 불렀는데 기본 대사로 대신했으면 이유를 콘솔에 남긴다. 화면에는 "음..." 뒤에 기본 대사가 뜰 뿐이라
+            // 남기지 않으면 모델의 대사가 버려지고 있는지 알 수 없다. 취소된 요청은 위에서 이미 빠졌다.
+            // 시간 초과처럼 모델의 결과를 받지 못한 채 넘어간 경우에는 모델의 결과(SlmAttempt)가 없다. 모델이 올라와 있고
+            // 모델로 만드는 입력이면 그때도 남긴다. 이야기와 처음 깨어남은 늘 정해진 대사라 남기지 않는다.
+            if (response != null && response.UsedFallback && (response.SlmAttempt != null || UsesModel(pending.Turn.Input)))
+            {
+                string attempt = response.SlmAttempt != null
+                    ? $" ({response.SlmAttempt.FailReason}: {response.SlmAttempt.FailDetail})"
+                    : string.Empty;
+                Debug.Log($"도깨비 {pending.Turn.RelicId}의 대사를 모델 대신 기본 대사로 답했습니다. {response.Note}{attempt}");
+            }
             bool shown = false;
             try
             {
@@ -134,6 +146,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 Settle(pending, shown ? response : null);
             }
         }
+
+        /// <summary>모델이 올라와 있고 그 입력의 대사를 모델로 만드는지. 이야기와 처음 깨어남은 모델을 부르지 않는다.</summary>
+        private bool UsesModel(SpiritDialogueInput input) =>
+            _service.ModelReady && input != SpiritDialogueInput.ListenStory && input != SpiritDialogueInput.Awaken;
 
         private void Settle(Pending pending, NpcResponse shown)
         {

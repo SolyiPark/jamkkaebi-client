@@ -230,3 +230,7 @@ $RECYCLE.BIN/
 /Assets/Plugins/Android/LLMUnity.meta
 /Assets/StreamingAssets/LLMManager.json
 /Assets/StreamingAssets/LLMManager.json.meta
+# 위 폴더를 담으려고 Unity가 만드는 폴더의 .meta. 폴더가 비워진 뒤에도 남는다(Android 빌드 뒤 git status에 나타난다).
+# Assets/Plugins에 커밋할 파일을 처음 넣을 때 아래 두 줄을 지우고 .meta를 함께 커밋한다.
+/Assets/Plugins.meta
+/Assets/Plugins/Android.meta

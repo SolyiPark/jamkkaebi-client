@@ -130,7 +130,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
                 {
                     // 날짜를 읽을 수 없는 기억은 며칠 전인지 셀 수 없어 버린다.
                     if (entry == null || !TryParseDate(entry.savedOn, out DateTime savedOn)) continue;
-                    store.Append(spirit.relicId, new NpcMemoryRecord(savedOn, entry.actionId, entry.summary, entry.recalled));
+                    store.Append(spirit.relicId, new NpcMemoryRecord(savedOn, entry.actionId, entry.summary, entry.recalled,
+                        entry.deviceDated));
                 }
             }
             return true;
@@ -200,7 +201,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
                         savedOn = record.SavedOn.ToString(DateFormat, CultureInfo.InvariantCulture),
                         actionId = record.ActionId,
                         summary = record.Summary,
-                        recalled = record.Recalled
+                        recalled = record.Recalled,
+                        deviceDated = record.DeviceDated
                     });
                 }
                 if (toldStories.TryGetValue(relicId, out IReadOnlyList<int> indices) && indices != null)

@@ -29,10 +29,14 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </summary>
         internal NpcNamingReaction Naming { get; }
 
+        /// <summary><see cref="Today"/>가 서버 날짜를 받기 전의 기기 시계 날짜인지. 기억을 남길 때 함께 적는다.</summary>
+        public bool DeviceDated { get; }
+
         internal NpcDialogueTurn(int relicId, SpiritDialogueInput input, DateTime today, NpcContext context,
-            NpcNamingReaction naming = null)
+            NpcNamingReaction naming = null, bool deviceDated = false)
         {
             Naming = naming;
+            DeviceDated = deviceDated;
             RelicId = relicId;
             Input = input;
             Today = today;
