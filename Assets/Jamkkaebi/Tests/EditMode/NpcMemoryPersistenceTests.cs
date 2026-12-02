@@ -397,6 +397,15 @@ namespace Jamkkaebi.Tests.EditMode
             store.Add(2, new MemoryEntry(0, "tell_story", "넘침"), new DateTime(2026, 11, 28), true);
             store.Redate(9, today);
             Assert.That(store.RecordsOf(2)[0].SavedOn, Is.EqualTo(today));
+
+            // 파일의 날짜나 시계의 차이가 터무니없어도 예외를 내지 않는다. 예외가 나면 대사 요청과 저장이 매번 막힌다.
+            store.Add(3, new MemoryEntry(0, "tell_story", "맨 앞"), new DateTime(1, 1, 3), true);
+            store.Add(3, new MemoryEntry(0, "tell_story", "맨 뒤"), new DateTime(9999, 12, 30), true);
+            Assert.DoesNotThrow(() => store.Redate(-61, today));
+            Assert.That(store.RecordsOf(3)[0].SavedOn, Is.EqualTo(DateTime.MinValue.Date));
+            store.Add(4, new MemoryEntry(0, "tell_story", "맨 뒤"), new DateTime(9999, 12, 30), true);
+            Assert.DoesNotThrow(() => store.Redate(int.MaxValue, today));
+            Assert.That(store.RecordsOf(4)[0].SavedOn, Is.EqualTo(today));
         }
 
         [Test]

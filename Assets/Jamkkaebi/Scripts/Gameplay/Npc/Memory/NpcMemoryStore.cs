@@ -89,8 +89,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
                 foreach (NpcMemoryRecord record in list)
                 {
                     if (!record.DeviceDated) continue;
-                    DateTime savedOn = record.SavedOn.AddDays(offsetDays);
-                    record.Redate(savedOn > today.Date ? today.Date : savedOn);
+                    record.Redate(Shifted(record.SavedOn, offsetDays, today.Date));
                     redated++;
                 }
             }
@@ -108,6 +107,18 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
 
             record.MarkRecalled();
             return true;
+        }
+
+        /// <summary>
+        /// 남긴 날을 offsetDays만큼 옮긴다. 오늘보다 뒤가 되면 오늘로 둔다. 파일의 날짜나 시계의 차이가 터무니없어
+        /// DateTime이 담을 수 있는 범위를 벗어나도 예외를 내지 않고 그 끝의 날짜로 둔다(여기서 예외가 나면 대사 요청과 저장이 매번 막힌다).
+        /// </summary>
+        private static DateTime Shifted(DateTime savedOn, int offsetDays, DateTime today)
+        {
+            if (offsetDays < 0 && (savedOn - DateTime.MinValue).TotalDays < -(double)offsetDays) return DateTime.MinValue.Date;
+            if (offsetDays > 0 && (DateTime.MaxValue - savedOn).TotalDays < offsetDays) return today;
+            DateTime shifted = savedOn.AddDays(offsetDays);
+            return shifted > today ? today : shifted;
         }
 
         /// <summary>
