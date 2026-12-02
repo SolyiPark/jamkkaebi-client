@@ -72,15 +72,17 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Memory
         /// 두 달 전의 날짜로 적혀 있어, 고쳐 적지 않으면 서버 날짜 기준의 정리에서 오래된 기억으로 지워진다.
         /// </summary>
         /// <remarks>
-        /// 앞선 실행에서 남긴 기억에도 지금의 차이를 쓴다. 그때의 차이는 알 수 없지만 기기 시계의 어긋남은 보통 그대로다.
+        /// 앞선 실행에서 남긴 기억에도 이번에 서버 날짜를 받을 때의 차이를 쓴다. 그때의 차이는 알 수 없지만 기기 시계의 어긋남은 보통 그대로다.
         /// 고쳐 적은 날이 오늘보다 뒤가 되면 오늘로 둔다.
         /// </remarks>
-        /// <param name="deviceToday">기기 시계로 본 오늘의 한국 달력 날짜.</param>
+        /// <param name="offsetDays">
+        /// 서버 날짜를 받은 순간에 서버의 오늘이 기기 시계의 오늘보다 며칠 앞서 있었는지(<c>GameClock.DeviceOffsetDays</c>).
+        /// 지금의 차이를 쓰지 않는다. 받은 뒤에 기기 시계를 바로잡으면 지금의 차이는 0이다.
+        /// </param>
         /// <param name="today">서버 날짜로 본 오늘의 한국 달력 날짜.</param>
         /// <returns>고쳐 적은 기억의 수.</returns>
-        public int Redate(DateTime deviceToday, DateTime today)
+        public int Redate(int offsetDays, DateTime today)
         {
-            int offsetDays = (today.Date - deviceToday.Date).Days;
             int redated = 0;
             foreach (List<NpcMemoryRecord> list in _records.Values)
             {

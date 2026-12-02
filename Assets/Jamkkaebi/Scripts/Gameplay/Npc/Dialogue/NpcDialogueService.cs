@@ -213,7 +213,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private void RedateDeviceMemories()
         {
             if (!_clock.Synced) return;
-            if (Memory.Redate(_clock.DeviceToday, _clock.Today) > 0) _unsaved = true;
+            if (Memory.Redate(_clock.DeviceOffsetDays, _clock.Today) > 0) _unsaved = true;
         }
 
         /// <summary>

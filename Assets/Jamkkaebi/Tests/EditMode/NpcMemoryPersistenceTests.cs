@@ -338,6 +338,24 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void FixingTheDeviceClockAfterTheServerDateArrivedDoesNotLoseTheMemory()
+        {
+            _device = new DateTime(2026, 9, 29, 3, 0, 0, DateTimeKind.Utc);
+            NpcDialogueService service = Start();
+            Listen(service, StoryRelic);
+
+            // 서버 날짜를 받은 뒤, 기억을 고쳐 적기 전에 기기 시계가 바로잡힌다. 지금의 차이는 0이다.
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
+            _device = new DateTime(2026, 11, 29, 3, 0, 0, DateTimeKind.Utc);
+            Assert.That(_clock.DeviceOffsetDays, Is.EqualTo(61), "받은 순간의 차이를 적어 둔다");
+            Listen(service, OtherRelic);
+
+            NpcMemorySaveData.Spirit spirit = Saved().spirits.Single(item => item.relicId == StoryRelic);
+            Assert.That(spirit.memories, Has.Count.EqualTo(1), "지금의 차이(0일)로 고치면 두 달 전의 기억으로 남아 지워진다");
+            Assert.That(spirit.memories[0].savedOn, Is.EqualTo("2026-11-29"));
+        }
+
+        [Test]
         public void DeviceDatedMemoryFromAnEarlierRunIsRedatedOnceTheServerDateArrives()
         {
             _device = new DateTime(2026, 9, 29, 3, 0, 0, DateTimeKind.Utc);
@@ -365,16 +383,16 @@ namespace Jamkkaebi.Tests.EditMode
             store.Add(1, new MemoryEntry(0, "tell_story", "서버 날짜"), new DateTime(2026, 11, 20));
 
             Assert.That(store.RemoveOlderThan(new DateTime(2027, 6, 1), 30), Is.EqualTo(1), "기기 날짜의 기억은 정리에서 빼 둔다");
-            Assert.That(store.Redate(new DateTime(2027, 1, 29), today), Is.EqualTo(1));
+            Assert.That(store.Redate(-61, today), Is.EqualTo(1));
 
             NpcMemoryRecord record = store.RecordsOf(1)[0];
             Assert.That(record.SavedOn, Is.EqualTo(today));
             Assert.That(record.DeviceDated, Is.False);
-            Assert.That(store.Redate(new DateTime(2027, 1, 29), today), Is.Zero, "한 번 고쳐 적은 기억은 다시 옮기지 않는다");
+            Assert.That(store.Redate(-61, today), Is.Zero, "한 번 고쳐 적은 기억은 다시 옮기지 않는다");
 
-            // 그때보다 지금의 차이가 커서 고쳐 적은 날이 오늘을 넘으면 오늘로 둔다.
+            // 남길 때보다 서버 날짜를 받을 때의 차이가 커서 고쳐 적은 날이 오늘을 넘으면 오늘로 둔다.
             store.Add(2, new MemoryEntry(0, "tell_story", "넘침"), new DateTime(2026, 11, 28), true);
-            store.Redate(new DateTime(2026, 11, 20), today);
+            store.Redate(9, today);
             Assert.That(store.RecordsOf(2)[0].SavedOn, Is.EqualTo(today));
         }
 
