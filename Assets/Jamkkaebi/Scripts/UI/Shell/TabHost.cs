@@ -65,6 +65,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _transition = gameObject.AddComponent<TabTransition>();
             _transition.Initialize(this);
             input.ConfigureHost(this);
+            // 프로필 바를 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
+            if (profileBar.TryGetComponent(out ProfileBar bar))
+                gameObject.AddComponent<AccountPanel>().Initialize(bar,
+                    () => IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending)), input.Cancel);
             BuildToolbar();
             IsBusy = true;
             int first = Mathf.Clamp(catalog.initialTab, 0, roots.Length - 1);
@@ -423,6 +427,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             if (textures == null) return;
+            // 셸이 탭 씬보다 먼저 내려갈 수 있다(로그아웃으로 로딩 씬을 다시 부를 때). 카메라에 걸린 채로 해제하면 오류가 나므로 먼저 뗀다.
+            for (int i = 0; i < textures.Length; i++)
+            {
+                Camera camera = roots != null && roots[i] ? roots[i].sceneCamera : null;
+                if (camera && textures[i] && camera.targetTexture == textures[i]) camera.targetTexture = null;
+            }
             foreach (var texture in textures) if (texture) { texture.Release(); Destroy(texture); }
         }
     }

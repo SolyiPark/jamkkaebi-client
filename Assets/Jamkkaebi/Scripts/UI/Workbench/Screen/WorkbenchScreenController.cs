@@ -63,7 +63,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
 
         /// <summary>상자 열기·정화 시작·보고처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
-        public bool Busy { get; private set; }
+        public bool Busy
+        {
+            get => _busy;
+            private set
+            {
+                _busy = value;
+                // 셸에도 알린다. 응답을 기다리는 동안 계정 창(로그아웃)이 열리지 않게 한다.
+                if (_root) _root.SetCommandPending(value);
+            }
+        }
+        private bool _busy;
 
         // 결과를 받지 못한 상자 열기 요청 번호. 성공하면 비운다(실패하면 다음 누름에 다시 쓴다).
         private string _boxRequestId;
