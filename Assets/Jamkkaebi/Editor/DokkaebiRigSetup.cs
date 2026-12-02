@@ -102,8 +102,9 @@ public static class DokkaebiRigSetup
         Code = "B1",
         ExtraBones = new[]
         {
-            // 꼬리는 몸통 뒤에 가려진 뿌리가 관절, 말린 끝이 본의 끝
-            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(1240.4f, 258.2f), End = new Vector2(1344.1f, 445.2f) },
+            // 꼬리는 사용자가 그린 뒷모습 꼬리 줄기를 좌우 반전해 몸통 뒤 오른쪽에 둔 것이다(끝은 오른쪽 귀 뒤로 지나간다).
+            // 꼬리가 몸통 윤곽 밖으로 나오는 아래쪽 지점이 관절, 줄기 끝이 본의 끝
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(1265.0f, 251.0f), End = new Vector2(1331.0f, 560.0f) },
             // 귀 본은 머리에 붙은 면(이음선)의 가운데에서 시작해 이음선에 수직으로 귀 끝까지 간다.
             // 이음선은 왼쪽 귀는 귀를 가로지르는 머리 윤곽, 오른쪽 귀(머리 위에 그려짐)는 귀의 안쪽 가장자리다.
             new ExtraBone { Name = "Ear_L", ParentName = "Body_1", Start = new Vector2(711.7f, 702.8f), End = new Vector2(620.6f, 765.5f) },
