@@ -257,10 +257,42 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_panel.IsOpen, Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator Opening_CancelsContentInputAndClearsTheSelection()
+        {
+            int cancelled = 0;
+            bool blocked = true;
+            yield return OpenShell("닉네임", () => blocked, () => cancelled++);
+
+            // 창 뒤의 버튼(하단 탭)이 선택돼 있었다.
+            var eventSystemObject = new GameObject("EventSystem (test)", typeof(EventSystem));
+            SceneManager.MoveGameObjectToScene(eventSystemObject, _scene);
+            var behind = new GameObject("Tab Button", typeof(RectTransform), typeof(Image), typeof(Button));
+            behind.transform.SetParent(_canvas.transform, false);
+            yield return null;
+            EventSystem.current.SetSelectedGameObject(behind);
+
+            _bar.Click();
+            Assert.That(cancelled, Is.EqualTo(0), "열지 않을 때는 탭 화면의 입력을 건드리지 않는다");
+
+            blocked = false;
+            _bar.Click();
+            Assert.That(_panel.IsOpen, Is.True);
+            Assert.That(cancelled, Is.EqualTo(1), "탭 화면에서 진행 중인 누르기를 취소시킨다");
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.Null, "창 뒤의 버튼을 선택된 채로 두지 않는다");
+
+            // 창의 버튼은 방향키로 창 밖으로 옮겨 가지 않는다.
+            foreach (Button button in Find("Sheet").transform.parent.GetComponentsInChildren<Button>(true))
+                Assert.That(button.navigation.mode, Is.EqualTo(Navigation.Mode.None), button.name);
+
+            _bar.Click();
+            Assert.That(cancelled, Is.EqualTo(1), "이미 떠 있으면 다시 취소시키지 않는다");
+        }
+
         // ---------- 셸의 일부 띄우기 ----------
 
         /// <summary>임시 씬에 캔버스와 프로필 바를 만들고 계정 창을 잇는다. 창은 셸이 하듯 다른 객체에 붙인다.</summary>
-        private IEnumerator OpenShell(string nickname, Func<bool> blocked = null)
+        private IEnumerator OpenShell(string nickname, Func<bool> blocked = null, Action opening = null)
         {
             _scene = SceneManager.CreateScene("AccountPanel-" + Guid.NewGuid().ToString("N"));
             var canvasObject = new GameObject("App UI (test)", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
@@ -288,7 +320,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             var host = new GameObject("Tab Host (test)");
             SceneManager.MoveGameObjectToScene(host, _scene);
             _panel = host.AddComponent<AccountPanel>();
-            _panel.Initialize(_bar, blocked);
+            _panel.Initialize(_bar, blocked, opening);
             yield return null;
         }
 

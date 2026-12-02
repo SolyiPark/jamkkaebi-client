@@ -3,6 +3,7 @@ using System.Collections;
 using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -18,6 +19,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 화면 전체를 덮는 바탕이 누르기를 받아, 창이 떠 있는 동안 탭 화면과 하단 탭은 눌리지 않는다.</item>
     /// <item>로그아웃은 한 번 확인을 묻는다. 서버의 답과 상관없이 기기의 토큰을 지운 뒤 로딩 씬을 다시 불러온다.
     /// 그 계정의 기기 파일(대화 기억)은 지우지 않는다.</item>
+    /// <item>창을 열 때 탭 화면에서 진행 중이던 누르기·끌기를 취소시키고 선택을 비운다. 창의 버튼은 방향키로 옮겨 가지 않는다.
+    /// 그래서 창 뒤의 버튼이 이미 잡아 둔 손가락이나 키보드로 눌리지 않는다.</item>
     /// <item>모의 모드와 로그인하지 않은 상태에서는 로그아웃을 감춘다.</item>
     /// <item>친구 코드와 토큰을 기록하지 않는다.</item>
     /// </list>
@@ -46,6 +49,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private ProfileBar _bar;
         private Func<bool> _blocked;
+        private Action _opening;
         private GameObject _root;
         private GameObject _info;
         private GameObject _message;
@@ -77,14 +81,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 지금 창을 열면 안 되는지. 셸이 탭을 바꾸는 중이거나 탭 이동을 잠근 화면(정화 중·결과·재전송)이면 true를 준다.
         /// 그런 화면에서 로그아웃으로 씬을 다시 부르면 하던 일이 끊긴다. null이면 늘 열 수 있다.
         /// </param>
+        /// <param name="opening">
+        /// 창을 열기 직전에 부른다. 셸이 탭 화면에서 진행 중인 누르기·끌기를 취소하는 데 쓴다.
+        /// 취소하지 않으면 먼저 누르고 있던 손가락의 끌기와 떼기가 창 뒤의 콘텐츠로 계속 간다.
+        /// </param>
         /// <exception cref="ArgumentNullException">bar가 null인 경우.</exception>
         /// <exception cref="InvalidOperationException">이미 이은 경우.</exception>
-        public void Initialize(ProfileBar bar, Func<bool> blocked = null)
+        public void Initialize(ProfileBar bar, Func<bool> blocked = null, Action opening = null)
         {
             if (!bar) throw new ArgumentNullException(nameof(bar));
             if (_bar) throw new InvalidOperationException("계정 창은 프로필 바 하나에만 잇습니다.");
             _bar = bar;
             _blocked = blocked;
+            _opening = opening;
             if (isActiveAndEnabled) Subscribe();
         }
 
@@ -128,6 +137,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!_bar || IsOpen || (_blocked != null && _blocked())) return;
             if (!_root && !Build()) return;
+            _opening?.Invoke();
+            // 창 뒤의 버튼(하단 탭)이 선택된 채 남아 있으면 키보드의 Submit이 그 버튼을 누른다.
+            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             _root.transform.SetAsLastSibling();
             _root.SetActive(true);
             Notice = string.Empty;
@@ -257,6 +269,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             shade.raycastTarget = true;
             var dismiss = shade.gameObject.AddComponent<Button>();
             dismiss.transition = Selectable.Transition.None;
+            dismiss.navigation = new Navigation { mode = Navigation.Mode.None };
             dismiss.onClick.AddListener(Close);
 
             // 창: 바탕의 자식으로 두지 않는다. 자식이면 창을 누른 것이 바탕의 버튼으로 올라가 창이 닫힌다.
@@ -297,6 +310,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
+            // 방향키로 창 밖의 버튼(하단 탭)으로 옮겨 가지 않게 한다.
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(clicked);
             UIFactory.Label("Caption", image.transform, font, caption, 36, text, Vector2.zero, Vector2.one);
             return image.gameObject;
