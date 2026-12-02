@@ -79,6 +79,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public CollectionProgress Collection { get; private set; }
         public CollectionRecorder Recorder { get; private set; }
 
+        // 도감 상세를 열어 신규 표시가 풀리면 서버에 알린다. 모의 모드에는 없다.
+        private CollectionViewedReporter _viewedReporter;
+
         // 씬에 넣어 둔 프로필 바의 값. 계정이 주지 않는 칸(모르는 연속 일수, 기본 그림)을 여기서 채운다.
         private ProfileData _profileDefaults;
 
@@ -119,6 +122,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Workbench = Api != null ? CreateServerWorkbench() : WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
+            if (Api != null) _viewedReporter = new CollectionViewedReporter(Collection, WorkbenchRelicSeed.Instance, Api, this);
             Dialogue = CreateDialogue();
             if (_profile != null) _profileDefaults = _profile.Current;
 
@@ -173,7 +177,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             yield return Workbench.GetWorkbench(
                 snapshot =>
                 {
-                    Recorder.SyncCompleted(snapshot.Spirits.Select(spirit => spirit.RelicId));
+                    Recorder.SyncSpirits(snapshot.Spirits);
                     // 가진 정령을 대사 쪽에 알린다. 대사를 미리 만드는 구현(기기 안의 모델)만 일을 한다.
                     // 마지막 정화 시각은 이 조회에 없어 모르는 값으로 둔다.
                     foreach (WorkbenchSpirit spirit in snapshot.Spirits)
@@ -209,6 +213,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             if (Current == this) Current = null;
+            _viewedReporter?.Dispose();
             // 진행 중인 대사 요청을 버리고, 붙어 있는 모델이 있으면 내린다.
             (Dialogue as IDisposable)?.Dispose();
         }

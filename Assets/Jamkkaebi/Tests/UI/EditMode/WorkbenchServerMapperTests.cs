@@ -118,6 +118,30 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void Snapshot_ReadsCodexUnread_AndLeavesItUnknownWhenAbsent()
+        {
+            WorkbenchSnapshot snapshot = WorkbenchServerMapper.Snapshot(Data(@"{
+                'capacity':3,'slots':[],'lockedCount':0,
+                'spirits':[{'relicId':9,'spiritName':'돌이','careCount':0,'clarity':'CLEAR','codexUnread':true},
+                           {'relicId':2,'spiritName':'연이','careCount':0,'clarity':'CLEAR','codexUnread':false},
+                           {'relicId':5,'spiritName':'솔이','careCount':0,'clarity':'CLEAR'},
+                           {'relicId':6,'spiritName':'담이','careCount':0,'clarity':'CLEAR','codexUnread':null}]}"));
+
+            Assert.AreEqual(true, snapshot.Spirits[0].CodexUnread);
+            Assert.AreEqual(false, snapshot.Spirits[1].CodexUnread);
+            Assert.IsNull(snapshot.Spirits[2].CodexUnread);
+            Assert.IsNull(snapshot.Spirits[3].CodexUnread);
+        }
+
+        [Test]
+        public void Snapshot_CodexUnreadNotABoolean_Throws()
+        {
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.Snapshot(Data(@"{
+                'capacity':3,'slots':[],'lockedCount':0,
+                'spirits':[{'relicId':9,'spiritName':'돌이','careCount':0,'clarity':'CLEAR','codexUnread':'yes'}]}")));
+        }
+
+        [Test]
         public void Snapshot_SpiritWithoutCareCount_Throws()
         {
             Assert.Throws<FormatException>(() => WorkbenchServerMapper.Snapshot(Data(@"{
