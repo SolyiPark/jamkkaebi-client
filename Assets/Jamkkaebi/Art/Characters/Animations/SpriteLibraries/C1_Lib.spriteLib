@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5e6fedc2472449cead18ef23b5cb30d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteLibrarySourceAsset
+  m_Library:
+  - m_Name: bow
+    m_Hash: 404116907
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: bow
+      m_Hash: 404116907
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 163641657535799178, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: horn
+    m_Hash: 727636934
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: horn
+      m_Hash: 727636934
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 8751114372668298329, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: glow
+    m_Hash: 712814869
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: glow
+      m_Hash: 712814869
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 2629982779392294288, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: eye_R
+    m_Hash: 933075134
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: Open
+      m_Hash: 71445658
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -391350918369916608, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Closed
+      m_Hash: 57362642
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -6129296299546287889, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Smile
+      m_Hash: 55258123
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -6980632574185349829, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: eye_L
+    m_Hash: 227714525
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: Open
+      m_Hash: 71445658
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -2361703405884575986, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Closed
+      m_Hash: 57362642
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 4220093113216017934, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    - m_Name: Smile
+      m_Hash: 55258123
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -1073168979605275114, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: nose
+    m_Hash: 16542931
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: nose
+      m_Hash: 16542931
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 478676907178741663, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: mouth
+    m_Hash: 516250775
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: mouth
+      m_Hash: 516250775
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -8927923832090000845, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: hand_R
+    m_Hash: 492232934
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: hand_R
+      m_Hash: 492232934
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 8626321364172537566, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: blush
+    m_Hash: 23196271
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: blush
+      m_Hash: 23196271
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -7449023950879212221, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: body
+    m_Hash: 463997874
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: body
+      m_Hash: 463997874
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 7090149863217881989, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: hat
+    m_Hash: 302754889
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: hat
+      m_Hash: 302754889
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 462831881095923231, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: deco_L
+    m_Hash: 455379970
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: deco_L
+      m_Hash: 455379970
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: -4377983533873579711, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: deco_R
+    m_Hash: 556511585
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: deco_R
+      m_Hash: 556511585
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 6902085781782423427, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  - m_Name: hand_L
+    m_Hash: 660200837
+    m_CategoryList: []
+    m_OverrideEntries:
+    - m_Name: hand_L
+      m_Hash: 660200837
+      m_Sprite: {fileID: 0}
+      m_FromMain: 0
+      m_SpriteOverride: {fileID: 3790141596275782850, guid: ac65e8260fc444d2a9a67362fb302fe3, type: 3}
+    m_FromMain: 0
+    m_EntryOverrideCount: 0
+  m_PrimaryLibraryGUID: 
+  m_ModificationHash: 639317720496206700
+  m_Version: 1
