@@ -651,8 +651,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             BuildHousing();
             var bare = _root.AddComponent<ExhibitionServerSync>();
             Assert.That(bare.Flush(), Is.False, "설정 전");
+            UnityEngine.Object.DestroyImmediate(bare);
 
-            var sync = BuildSync();
+            _sent.Clear(); _responses.Clear();
+            var sync = _root.AddComponent<ExhibitionServerSync>();
+            sync.Configure(_housing, new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), () => true);
             Assert.That(sync.Flush(), Is.False, "불러오기 전");
             Assert.That(_sent, Is.Empty);
         }
