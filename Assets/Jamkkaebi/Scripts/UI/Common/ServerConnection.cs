@@ -11,7 +11,7 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <remarks>
     /// 로그인 화면이 아직 없어 토큰은 프로세스 환경 변수로만 받는다(친구 탭과 같은 방식).
     /// 에디터에서는 환경 변수가 없으면 로컬 검증 서버 스크립트(Tools/serve-workbench-contract.sh)가 만든
-    /// <see cref="DevSessionPath"/>를 읽는다. 이 파일은 Temp 아래에 있어 커밋되지 않고 스크립트가 끝나면 지운다.
+    /// <see cref="DevSessionPath"/>를 읽는다. 이 파일은 UserSettings 아래에 있어 커밋되지 않고 스크립트가 끝나면 지운다.
     /// 토큰은 메모리에만 두고 기록하지 않는다.
     /// </remarks>
     public static class ServerConnection
@@ -20,9 +20,28 @@ namespace Jamkkaebi.Scripts.UI.Common
         public const string AccessTokenVariable = "JAMKKAEBI_ACCESS_TOKEN";
         public const string RefreshTokenVariable = "JAMKKAEBI_REFRESH_TOKEN";
 
-        /// <summary>로컬 검증 서버의 개발용 세션 파일(에디터 전용).</summary>
-        public static string DevSessionPath =>
-            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "ServerContract", "workbench-session.json"));
+        /// <summary>개발용 세션 파일의 경로를 따로 정하는 환경 변수. 비어 있으면 <see cref="DefaultDevSessionPath"/>를 쓴다.</summary>
+        public const string DevSessionVariable = "JAMKKAEBI_WORKBENCH_CONTRACT";
+
+        /// <summary>
+        /// 로컬 검증 서버의 개발용 세션 파일(에디터 전용). 환경 변수 <see cref="DevSessionVariable"/>가 있으면 그 경로,
+        /// 없으면 <see cref="DefaultDevSessionPath"/>다. 계약 테스트와 Play가 같은 파일을 본다.
+        /// </summary>
+        public static string DevSessionPath
+        {
+            get
+            {
+                string overridden = Environment.GetEnvironmentVariable(DevSessionVariable);
+                return string.IsNullOrWhiteSpace(overridden) ? DefaultDevSessionPath : Path.GetFullPath(overridden.Trim());
+            }
+        }
+
+        /// <summary>
+        /// 검증 서버 스크립트가 세션 파일을 놓는 자리. Temp 아래에 두지 않는다: Unity가 시작할 때 Temp를 비워,
+        /// 서버를 띄운 뒤에 배치 모드로 연 에디터는 파일을 찾지 못한다. UserSettings는 커밋되지 않고 Unity가 비우지 않는다.
+        /// </summary>
+        public static string DefaultDevSessionPath =>
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserSettings", "ServerContract", "workbench-session.json"));
 
         /// <summary>
         /// Inspector 주소, 없으면 환경 변수 주소로 클라이언트를 만든다. 둘 다 없으면 에디터에서만 개발용 세션 파일을 본다.

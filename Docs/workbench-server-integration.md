@@ -13,7 +13,7 @@
 | `Scripts/UI/Workbench/Backend/ServerWorkbenchBackend.cs` | `IWorkbenchBackend`의 HTTP 구현. |
 | `Scripts/Gameplay/Minigame/Core/PurificationBoardParameters.cs` | 정화 시작 응답의 `board` → `MinigameBoardConfig`. `PlaySetup.Board`로 미니게임에 넘긴다. |
 
-서버 주소는 `SharedRecords._serverBaseUrl`(Inspector, 비움이 기본) → 환경 변수 `JAMKKAEBI_SERVER_URL` 순으로 찾는다. 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로만 받는다(로그인 화면은 범위 밖). 에디터에서는 둘 다 없을 때 `Temp/ServerContract/workbench-session.json`(아래 검증 서버가 만드는 파일)을 읽는다. 이 경로는 `#if UNITY_EDITOR`라 빌드에는 들어가지 않는다.
+서버 주소는 `SharedRecords._serverBaseUrl`(Inspector, 비움이 기본) → 환경 변수 `JAMKKAEBI_SERVER_URL` 순으로 찾는다. 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로만 받는다(로그인 화면은 범위 밖). 에디터에서는 둘 다 없을 때 `UserSettings/ServerContract/workbench-session.json`(아래 검증 서버가 만드는 파일)을 읽는다. 환경 변수 `JAMKKAEBI_WORKBENCH_CONTRACT`에 경로를 넣으면 그 파일을 읽는다(계약 테스트와 Play 공통). 이 경로는 `#if UNITY_EDITOR`라 빌드에는 들어가지 않는다.
 
 ## 지킨 계약
 
@@ -43,13 +43,13 @@
 
 `WorkbenchServerContractTests`는 세션 파일이 없으면 생략(Ignore)된다. 일반 EditMode 통과를 서버 검증으로 보고하지 않는다.
 
-### 로컬 검증 서버 (macOS·Linux)
+### 로컬 검증 서버 (macOS·Linux, Windows는 Git Bash)
 
 ```bash
 Tools/serve-workbench-contract.sh ~/path/to/jamkkaebi-server
 ```
 
-- 서버 체크아웃에 `Tools/UnityWorkbenchHarnessTest.java`를 잠시 복사해 `gradlew test`로 H2 로컬 서버를 연다(실제 시계, 최소 플레이 시간 1초). 끝내면(Ctrl+C) 복사한 파일과 세션 파일을 지운다. 로그는 `Logs/ServerContract/Workbench-*/spring.log`.
+- 서버 체크아웃에 `Tools/UnityWorkbenchHarnessTest.java`를 잠시 복사해 `gradlew test`로 H2 로컬 서버를 연다(실제 시계, 최소 플레이 시간 1초). 끝내면(Ctrl+C, 또는 서버 체크아웃에 `workbench-stop` 파일을 만들면) 복사한 파일과 세션 파일을 지운다. 세션 파일은 `UserSettings/ServerContract/`에 둔다. 2026-12-02까지는 `Temp/ServerContract/`였는데, Unity가 시작할 때 `Temp/`를 비워 서버를 띄운 뒤에 배치 모드로 연 에디터에서는 계약 테스트가 생략됐다. 로그는 `Logs/ServerContract/Workbench-*/spring.log`.
 - 사용자 셋: box(유물 없음)·spirit(선명한 5번 정령)은 HTTP 테스트용, play(최초 정화 중 3번 + 선명 2·흐려짐 8·재봉인 9번)는 에디터 Play용이다.
 - HTTP 테스트는 box·spirit 사용자의 상태를 바꾸므로 서버를 새로 띄운 뒤 한 번 돌린다.
 - Unity 에디터가 열려 있어도 된다. 서버가 뜬 뒤 Test Runner에서 `WorkbenchServerContractTests`를 돌리거나 `UIPrototype` 씬을 Play한다.
