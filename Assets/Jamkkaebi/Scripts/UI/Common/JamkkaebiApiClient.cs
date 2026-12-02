@@ -306,5 +306,34 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>서버 로그아웃에 성공한 경우 클라이언트의 메모리 토큰을 제거합니다.</summary>
         public IEnumerator Logout(Action<ServerApiResult> completed) => Send("POST", "/api/auth/logout", null, result =>
         { if (result.Success) SetTokens(null, null); completed(result); });
+        /// <summary>
+        /// 이 기기에서 로그아웃한다. 서버에 로그아웃을 알리고, 그 응답이 성공이든 실패든 메모리의 토큰을 지운다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>서버에 닿지 못해도 기기는 로그아웃된다. 그때 서버의 refresh 토큰은 만료될 때까지 남는다.</item>
+        /// <item>맡길 곳(<see cref="RunDetached"/>)이 있으면 거기서 돌려, 부른 화면이 꺼져도 토큰은 지워진다.</item>
+        /// <item>응답을 기다리는 사이 다른 로그인으로 바뀌었으면 그 토큰은 지우지 않는다.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="completed">서버의 답. 토큰이 없어 보내지 않았으면 <c>AUTH_REQUIRED</c>. 불릴 때는 토큰이 지워진 뒤다.</param>
+        public IEnumerator SignOut(Action<ServerApiResult> completed)
+        {
+            var result = new ServerApiResult(false, "AUTH_SIGN_OUT_INTERRUPTED", "로그아웃이 중단됐어요.");
+            bool finished = false;
+            IEnumerator work = SignOutRoutine(value => { result = value; finished = true; });
+            if (RunDetached != null && RunDetached(work)) { while (!finished) yield return null; }
+            else yield return work;
+            completed(result);
+        }
+        private IEnumerator SignOutRoutine(Action<ServerApiResult> completed)
+        {
+            int session = _session;
+            var result = new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요.");
+            if (Authenticated) yield return Send("POST", "/api/auth/logout", null, value => result = value);
+            // 세션 번호가 그대로면 아직 이 로그인의 토큰이다. 달라졌으면 이미 지워졌거나 다른 로그인의 것이다.
+            if (_session == session) SetTokens(null, null);
+            completed(result);
+        }
     }
 }

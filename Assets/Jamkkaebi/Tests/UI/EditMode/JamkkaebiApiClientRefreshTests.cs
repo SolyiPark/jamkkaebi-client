@@ -42,11 +42,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private readonly HashSet<string> _held = new HashSet<string>();
         private readonly List<string> _sent = new List<string>();
         private string _reissueFailure;
+        private bool _offline;
 
         [SetUp]
         public void SetUp()
         {
-            _reissues = 0; _held.Clear(); _sent.Clear(); _reissueFailure = null;
+            _reissues = 0; _held.Clear(); _sent.Clear(); _reissueFailure = null; _offline = false;
         }
 
         private static ServerApiResult Ok(JToken data = null) => new ServerApiResult(true, "OK", "성공", data, 200);
@@ -62,6 +63,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             bool sentBeforeReissue = _reissues == 0;
             while (_held.Contains(path)) yield return null;
 
+            if (_offline) { completed(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요.")); yield break; }
             if (path == "/api/auth/exchange")
             {
                 completed(Ok(new JObject { ["accessToken"] = "login-access", ["refreshToken"] = "login-refresh" }));
@@ -570,6 +572,113 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.IsTrue(result.Success, result.Code);
             Assert.AreEqual(1, _reissues);
+        }
+
+        // ---------- 로그아웃 ----------
+
+        /// <summary>로그아웃이 서버에 알린 뒤 토큰을 지우는지, access 토큰이 만료됐으면 재발급을 거쳐 알리는지 검사합니다.</summary>
+        [Test]
+        public void SignOut_TellsTheServerAndClearsTheTokens()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            int changes = 0;
+            ServerApiResult result = null;
+            bool clearedBeforeCompleted = false;
+
+            new Stepper(client.SignOut(value => { result = value; clearedBeforeCompleted = !client.Authenticated; })).Finish();
+            client.TokensChanged += () => changes++;
+
+            Assert.IsTrue(result.Success, result.Code);
+            Assert.IsTrue(clearedBeforeCompleted, "답을 알릴 때는 토큰이 지워진 뒤다");
+            Assert.IsFalse(client.Authenticated);
+            Assert.IsNull(client.AccountSubject);
+            CollectionAssert.AreEqual(new[] { "/api/auth/logout", "/api/auth/reissue", "/api/auth/logout" }, _sent);
+
+            // 지워진 뒤에는 재발급도 나가지 않는다(refresh 토큰도 지워졌다).
+            ServerApiResult reissue = null;
+            new Stepper(client.Reissue(value => reissue = value)).Finish();
+            Assert.AreEqual("AUTH_REQUIRED", reissue.Code);
+            Assert.AreEqual(0, changes);
+        }
+
+        /// <summary>서버에 닿지 못해도 기기의 토큰은 지우는지 검사합니다.</summary>
+        [Test]
+        public void SignOut_ClearsTheTokensEvenWhenTheServerCannotBeReached()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            int changes = 0;
+            client.TokensChanged += () => changes++;
+            _offline = true;
+            ServerApiResult result = null;
+
+            new Stepper(client.SignOut(value => result = value)).Finish();
+
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("NETWORK_ERROR", result.Code);
+            Assert.IsFalse(client.Authenticated);
+            Assert.AreEqual(1, changes, "토큰이 바뀌었다고 한 번 알린다");
+            CollectionAssert.AreEqual(new[] { "/api/auth/logout" }, _sent);
+        }
+
+        /// <summary>토큰이 없으면 서버에 보내지 않고 끝나는지 검사합니다.</summary>
+        [Test]
+        public void SignOut_WithoutTokensSendsNothing()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            client.SetTokens(null, null);
+            ServerApiResult result = null;
+
+            new Stepper(client.SignOut(value => result = value)).Finish();
+
+            Assert.AreEqual("AUTH_REQUIRED", result.Code);
+            Assert.IsEmpty(_sent);
+        }
+
+        /// <summary>로그아웃 응답을 기다리는 사이 다른 로그인으로 바뀌었으면 새 로그인의 토큰을 지우지 않는지 검사합니다.</summary>
+        [Test]
+        public void SignOut_LeavesALoginThatStartedMeanwhile()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult result = null;
+
+            _held.Add("/api/auth/logout");
+            var owner = new Stepper(client.SignOut(value => result = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/logout"), "로그아웃 송신");
+
+            client.SetTokens("next-access", "next-refresh");
+            _held.Remove("/api/auth/logout");
+            owner.Finish();
+
+            Assert.IsTrue(client.Authenticated, "새 로그인의 토큰은 앞 로그인의 로그아웃이 지우지 않는다");
+            Assert.AreEqual("AUTH_SESSION_CHANGED", result.Code);
+            CollectionAssert.DoesNotContain(_sent, "/api/auth/reissue");
+        }
+
+        /// <summary>로그아웃을 부른 화면이 응답 전에 꺼져도, 맡은 쪽에서 끝까지 가 토큰이 지워지는지 검사합니다.</summary>
+        [Test]
+        public void DetachedSignOut_ClearsTheTokensEvenIfTheCallerStops()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            var detached = new List<Stepper>();
+            client.RunDetached = routine => { var stepper = new Stepper(routine); detached.Add(stepper); stepper.Step(); return true; };
+
+            _held.Add("/api/auth/logout");
+            var owner = new Stepper(client.SignOut(_ => Assert.Fail("꺼진 화면에는 알리지 않는다")));
+            owner.Step();
+            Assert.AreEqual(1, detached.Count, "로그아웃을 맡겼다");
+
+            // 부른 화면이 꺼졌다. owner는 더 돌지 않는다. 맡은 쪽만 계속 돈다.
+            void StepDetached(Func<bool> until)
+            {
+                for (int i = 0; i < 1000 && !until(); i++)
+                    foreach (Stepper stepper in detached.ToArray()) stepper.Step();
+            }
+            StepDetached(() => _sent.Contains("/api/auth/logout"));
+            Assert.IsTrue(client.Authenticated, "응답 전에는 지우지 않는다");
+            _held.Remove("/api/auth/logout");
+            StepDetached(() => !client.Authenticated);
+
+            Assert.IsFalse(client.Authenticated);
         }
     }
 }
