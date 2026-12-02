@@ -251,6 +251,31 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_reloads, Is.EqualTo(0));
         }
 
+        /// <summary>
+        /// 계정을 읽을 수 없는 토큰으로 로그인해 있을 때(지금 계정이 처음부터 없음) 토큰이 지워지면,
+        /// 계정 알림이 오지 않아도 창이 로그아웃과 물음을 거두는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TokensLostWithoutAKnownAccount_StillWithdrawsSignOut()
+        {
+            // 창이 붙은 뒤에 세션의 클라이언트가 정해진다.
+            yield return OpenShell("닉네임");
+            var client = new JamkkaebiApiClient("https://example.invalid", "opaque-access", Transport);
+            ServerSession.Open(client);
+            Assert.That(ServerSession.Account, Is.Null, "토큰에서 계정을 읽지 못한다");
+
+            _bar.Click();
+            Assert.That(Shown("Sheet/Sign Out"), Is.True);
+            _panel.AskSignOut();
+            Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.Confirm));
+
+            client.SetTokens(null, null);
+
+            Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.Info));
+            Assert.That(Shown("Sheet/Sign Out"), Is.False);
+            Assert.That(Shown("Sheet/Confirm Sign Out"), Is.False);
+        }
+
         [UnityTest]
         public IEnumerator HidingTheBar_ClosesThePanel()
         {

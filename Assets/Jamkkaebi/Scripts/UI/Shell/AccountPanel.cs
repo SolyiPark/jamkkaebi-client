@@ -50,6 +50,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private ProfileBar _bar;
         private Func<bool> _blocked;
         private Action _opening;
+        // 토큰이 바뀌는 것을 듣고 있는 클라이언트. 세션의 클라이언트가 바뀌면 다시 잇는다.
+        private JamkkaebiApiClient _watched;
         private GameObject _root;
         private GameObject _info;
         private GameObject _message;
@@ -117,11 +119,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _bar.Clicked += Open;
             if (_bar.source) _bar.source.Changed += OnProfileChanged;
             ServerSession.AccountChanged += Refresh;
+            // 계정을 읽을 수 없는 토큰이면 토큰이 지워져도 계정은 그대로(null)라 계정 알림이 오지 않는다. 토큰 알림도 듣는다.
+            _watched = ServerSession.Api;
+            if (_watched != null) _watched.TokensChanged += Refresh;
         }
 
         private void Unsubscribe()
         {
             ServerSession.AccountChanged -= Refresh;
+            if (_watched != null) _watched.TokensChanged -= Refresh;
+            _watched = null;
             if (!_bar) return;
             _bar.Clicked -= Open;
             if (_bar.source) _bar.source.Changed -= OnProfileChanged;
@@ -138,6 +145,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!_bar || IsOpen || (_blocked != null && _blocked())) return;
             if (!_root && !Build()) return;
+            // 셸이 뜬 뒤 세션의 클라이언트가 바뀌었으면 새 클라이언트의 토큰 알림을 듣는다.
+            if (!ReferenceEquals(_watched, ServerSession.Api)) Subscribe();
             _opening?.Invoke();
             // 창 뒤의 버튼(하단 탭)이 선택된 채 남아 있으면 키보드의 Submit이 그 버튼을 누른다.
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
