@@ -131,5 +131,143 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.Throws<ArgumentNullException>(() => new GameClock(null, () => TimeSpan.Zero));
             Assert.Throws<ArgumentNullException>(() => new GameClock(() => DateTime.UtcNow, null));
         }
+
+        // ---------- 뒤로 내려갔다 돌아옴 ----------
+
+        /// <summary>한국 시간 2026-11-30 22:00에 서버 값을 받는다.</summary>
+        private void SyncAtTenAtNight()
+        {
+            _device = new DateTime(2026, 11, 30, 13, 0, 0, DateTimeKind.Utc);
+            _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 0, 0), null);
+        }
+
+        [Test]
+        public void Resume_AddsTheTimeUptimeDidNotCountWhileTheDeviceSlept()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+
+            // 기기가 잠든 여덟 시간 동안 실행 시간은 멈춰 있었다.
+            _device = _device.AddHours(8);
+            Assert.That(_clock.Today, Is.EqualTo(new DateTime(2026, 11, 30)), "돌아왔다고 알리기 전에는 내려가던 때에 머문다");
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.FromHours(8)));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)));
+            Assert.That(_clock.Today, Is.EqualTo(new DateTime(2026, 12, 1)), "자정을 넘긴 만큼 날짜도 넘어간다");
+
+            // 그 뒤로는 다시 실행 시간으로 흐른다.
+            _uptime += TimeSpan.FromMinutes(30);
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 30, 0)));
+        }
+
+        [Test]
+        public void Resume_AddsNothingWhenUptimeKeptRunning()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+
+            // 실행 시간이 멈추지 않는 기기: 두 시계가 같은 만큼 흐른다.
+            _device = _device.AddHours(8);
+            _uptime += TimeSpan.FromHours(8);
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)), "실행 시간만으로 이미 맞다");
+        }
+
+        [Test]
+        public void Resume_AddsOnlyThePartUptimeMissed()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+
+            // 여덟 시간 가운데 실행 시간이 센 것은 두 시간뿐이다.
+            _device = _device.AddHours(8);
+            _uptime += TimeSpan.FromHours(2);
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.FromHours(6)));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)));
+        }
+
+        [Test]
+        public void Resume_IgnoresADeviceClockThatWentBackwardsOrJumpedTooFar()
+        {
+            SyncAtTenAtNight();
+
+            // 뒤에 있는 동안 사용자가 기기 시계를 하루 앞으로 되돌렸다.
+            _clock.Suspend();
+            _device = _device.AddDays(-1);
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 22, 0, 0)), "뒤로 간 시계로는 고치지 않는다");
+
+            // 이번에는 여드레 뒤로 건너뛰었다(믿는 한도는 이레).
+            _device = _device.AddDays(1);
+            _clock.Suspend();
+            _device = _device.Add(GameClock.MaxResumeCorrection + TimeSpan.FromDays(1));
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 22, 0, 0)), "한도를 넘는 공백은 시계를 바꾼 것으로 본다");
+
+            // 한도 안이면 고친다.
+            _clock.Suspend();
+            _device = _device.Add(GameClock.MaxResumeCorrection);
+            Assert.That(_clock.Resume(), Is.EqualTo(GameClock.MaxResumeCorrection));
+            Assert.That(_clock.Today, Is.EqualTo(new DateTime(2026, 12, 7)));
+        }
+
+        [Test]
+        public void Resume_IgnoresTinyDifferencesAndCallsWithoutASuspend()
+        {
+            SyncAtTenAtNight();
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero), "내려간 적이 없으면 할 일이 없다");
+
+            _clock.Suspend();
+            _device = _device.AddMilliseconds(400);
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero), "두 시계의 눈금 차이는 고치지 않는다");
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero), "한 번 돌아온 뒤 다시 불러도 더하지 않는다");
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 22, 0, 0)));
+        }
+
+        [Test]
+        public void Suspend_KeepsTheFirstMomentWhenCalledTwice()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+            _device = _device.AddHours(3);
+
+            // 돌아왔다는 알림 없이 한 번 더 내려갔다고 알린다. 처음 내려간 때부터 센다.
+            _clock.Suspend();
+            _device = _device.AddHours(2);
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.FromHours(5)));
+        }
+
+        [Test]
+        public void Resume_DoesNothingBeforeTheServerTimeArrives()
+        {
+            _clock.Suspend();
+            _device = _device.AddHours(8);
+
+            Assert.That(_clock.Resume(), Is.EqualTo(TimeSpan.Zero));
+            Assert.That(_clock.Now, Is.EqualTo(GameClock.ToKorea(_device)), "받기 전에는 기기 시각을 그대로 쓴다");
+
+            // 그 뒤에 서버 값을 받아도 앞의 공백이 더해지지 않는다.
+            _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 22, 0, 0), null);
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 11, 30, 22, 0, 0)));
+        }
+
+        [Test]
+        public void Sync_ReplacesTheResumeCorrection()
+        {
+            SyncAtTenAtNight();
+            _clock.Suspend();
+            _device = _device.AddHours(8);
+            _clock.Resume();
+            Assume.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 0)));
+
+            // 서버가 알려 준 시각이 기준이 된다. 앞서 더한 여덟 시간을 또 더하지 않는다.
+            _clock.Sync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 1, 6, 0, 5), null);
+            Assert.That(_clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 5)));
+            Assert.That(_clock.DeviceOffsetDays, Is.Zero, "처음 받을 때의 날짜 차이는 그대로다");
+        }
     }
 }

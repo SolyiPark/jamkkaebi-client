@@ -18,11 +18,26 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         /// <summary>한국 시간과 UTC의 차이. 서버의 날짜가 한국 자정에 바뀐다.</summary>
         public static readonly TimeSpan KoreaOffset = TimeSpan.FromHours(9);
 
+        /// <summary>
+        /// 돌아올 때 믿는 가장 긴 공백. 뒤에 있던 동안 기기 시계가 실행 시간보다 이보다 더 많이 흘렀으면
+        /// 사용자가 시계를 바꾼 것으로 보고 보정하지 않는다. 서버 값을 다시 받으면 어차피 바로잡힌다.
+        /// </summary>
+        public static readonly TimeSpan MaxResumeCorrection = TimeSpan.FromDays(7);
+
+        /// <summary>이보다 작은 차이는 두 시계의 눈금 차이로 보고 보정하지 않는다.</summary>
+        public static readonly TimeSpan MinResumeCorrection = TimeSpan.FromSeconds(1);
+
         private readonly Func<DateTime> _utcNow;
         private readonly Func<TimeSpan> _uptime;
         private DateTime _serverToday;
         private DateTime _serverNow;
         private TimeSpan _syncedAt;
+        // 앱이 뒤로 내려갈 때의 기기 시계와 실행 시간. 돌아올 때 둘이 흐른 양을 견준다.
+        private DateTime _suspendedUtc;
+        private TimeSpan _suspendedUptime;
+        private bool _suspended;
+        // 뒤에 있던 동안 실행 시간이 세지 못한 시간. 서버 값을 다시 받으면 0으로 돌아간다.
+        private TimeSpan _lostWhileSuspended;
 
         /// <summary>서버의 날짜·시각을 받은 적이 있는지.</summary>
         public bool Synced { get; private set; }
@@ -70,11 +85,54 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             _serverToday = DateTime.SpecifyKind(today.Date, DateTimeKind.Unspecified);
             _serverNow = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
             _syncedAt = _uptime();
+            // 방금 받은 서버 시각이 기준이다. 앞서 더해 둔 보정은 이 값에 이미 들어 있다.
+            _lostWhileSuspended = TimeSpan.Zero;
             // 처음 받을 때만 적는다. 서버 응답마다 다시 맞추므로, 기기 시계를 바로잡은 뒤의 응답이 이 값을 0으로 덮으면
             // 처음 받기 전에 기기 날짜로 적어 둔 것을 고칠 차이를 잃는다. 받은 뒤에는 기기 날짜로 적는 것이 없어 다시 셀 일이 없다.
             if (!Synced) DeviceOffsetDays = (_serverToday - ToKorea(_utcNow()).Date).Days;
             Synced = true;
             Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
+        }
+
+        /// <summary>
+        /// 앱이 뒤로 내려갈 때 부른다. 그 순간의 기기 시계와 실행 시간을 적어 둔다.
+        /// 이미 적어 둔 것이 있으면(돌아오는 알림 없이 다시 내려감) 처음 것을 그대로 둔다.
+        /// </summary>
+        public void Suspend()
+        {
+            if (_suspended) return;
+            _suspendedUtc = _utcNow();
+            _suspendedUptime = _uptime();
+            _suspended = true;
+        }
+
+        /// <summary>
+        /// 앱이 돌아올 때 부른다. 뒤에 있던 동안 기기 시계가 실행 시간보다 더 많이 흘렀으면, 그 차이만큼을 지난 시간에 더한다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>서버 시각을 받은 뒤의 시계는 실행 시간만으로 흐른다. 기기가 잠든 동안 실행 시간이 멈추는 기기에서는
+        /// 돌아온 뒤에도 내려가던 때의 시각에 머물러, 다음 서버 응답이 올 때까지 날짜가 뒤처진다.</item>
+        /// <item>실행 시간이 멈추지 않는 기기에서는 두 시계가 같은 만큼 흘러 보정이 0이다.</item>
+        /// <item>기기 시계가 뒤로 갔거나 차이가 <see cref="MaxResumeCorrection"/>을 넘으면 사용자가 시계를 바꾼 것으로 보고 보정하지 않는다.</item>
+        /// <item>서버 값을 받은 적이 없으면 시계가 기기 시각을 그대로 쓰므로 할 일이 없다.</item>
+        /// </list>
+        /// </remarks>
+        /// <returns>더한 시간. 보정하지 않았으면 0.</returns>
+        public TimeSpan Resume()
+        {
+            if (!_suspended) return TimeSpan.Zero;
+            _suspended = false;
+            if (!Synced) return TimeSpan.Zero;
+
+            TimeSpan deviceElapsed = _utcNow() - _suspendedUtc;
+            TimeSpan uptimeElapsed = _uptime() - _suspendedUptime;
+            if (deviceElapsed < TimeSpan.Zero || uptimeElapsed < TimeSpan.Zero) return TimeSpan.Zero;
+
+            TimeSpan lost = deviceElapsed - uptimeElapsed;
+            if (lost < MinResumeCorrection || lost > MaxResumeCorrection) return TimeSpan.Zero;
+            _lostWhileSuspended += lost;
+            return lost;
         }
 
         /// <summary>UTC 시각을 한국 시간으로 바꾼다. 기기 현지 시각이면 UTC로 바꾼 뒤 옮긴다.</summary>
@@ -99,7 +157,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
 
         private TimeSpan Elapsed()
         {
-            TimeSpan elapsed = _uptime() - _syncedAt;
+            TimeSpan elapsed = _uptime() - _syncedAt + _lostWhileSuspended;
             return elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed;
         }
     }

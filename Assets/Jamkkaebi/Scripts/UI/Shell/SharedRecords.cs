@@ -113,10 +113,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
             (Dialogue as IDisposable)?.Dispose();
         }
 
-        /// <summary>앱이 뒤로 내려갈 때 아직 남기지 못한 대화 기억을 남긴다. 모바일에서는 이 뒤에 앱이 그대로 꺼질 수 있다.</summary>
+        /// <summary>
+        /// 앱이 뒤로 내려갈 때 아직 남기지 못한 대화 기억을 남긴다. 모바일에서는 이 뒤에 앱이 그대로 꺼질 수 있다.
+        /// 게임 시계에는 내려갈 때와 돌아올 때를 알려, 뒤에 있던 동안 실행 시간이 세지 못한 시간을 메우게 한다.
+        /// </summary>
         private void OnApplicationPause(bool paused)
         {
-            if (paused) SaveDialogue();
+            if (paused)
+            {
+                GameClock?.Suspend();
+                SaveDialogue();
+            }
+            else
+            {
+                GameClock?.Resume();
+            }
         }
 
         private void OnApplicationQuit() => SaveDialogue();
