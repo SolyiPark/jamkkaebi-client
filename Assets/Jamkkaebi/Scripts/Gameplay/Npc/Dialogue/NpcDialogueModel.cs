@@ -104,7 +104,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             {
                 BaseUrl = LmStudioUrl,
                 Model = name,
-                UseJsonSchema = UsesJsonSchema(name)
+                // 출력 검사기는 JSON 객체만 받는다. 스키마를 넘기지 않으면 Kanana는 대사만 답해 모델의 대사가 모두 버려진다.
+                // 기기에서는 LLMUnity 쪽이 문법으로 같은 모양을 지키게 하므로, 스키마를 넘기는 쪽이 기기의 조건에도 가깝다.
+                UseJsonSchema = true
             };
             var backend = handler != null ? new LmStudioModelBackend(options, handler) : new LmStudioModelBackend(options);
             return FromBackend(backend, personas, actions, forbidden, LmStudioTimeout, $"LM Studio {LmStudioUrl} {name}");
@@ -135,12 +137,6 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             throw new InvalidOperationException("이 빌드에는 LLMUnity 연결부가 없어 기기 안의 모델을 쓸 수 없습니다.");
 #endif
         }
-
-        /// <summary>
-        /// 그 모델에 JSON 스키마를 형식 제약으로 넘길지. Kanana는 기기에서 스키마 없이 돌므로, 같은 조건으로 보려고 끈다.
-        /// </summary>
-        public static bool UsesJsonSchema(string modelName) =>
-            modelName == null || modelName.IndexOf("kanana", StringComparison.OrdinalIgnoreCase) < 0;
 
         /// <summary>모델을 내리고 연결을 정리한다.</summary>
         public void Dispose()

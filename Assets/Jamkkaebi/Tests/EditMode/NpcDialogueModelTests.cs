@@ -373,7 +373,8 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(received.Text, Is.EqualTo(modelLine));
             string body = http.Bodies[http.Bodies.Count - 1];
             Assert.That(body, Does.Contain("\"model\":\"kanana-1.5-2.1b-instruct\""));
-            Assert.That(body, Does.Not.Contain("response_format"), "Kanana에는 JSON 스키마를 넘기지 않는다");
+            // 스키마 없이는 Kanana가 대사만 답해 출력 검사기(JSON 객체만 받음)가 모델의 대사를 모두 버린다.
+            Assert.That(body, Does.Contain("response_format"), "Kanana에도 JSON 스키마를 넘긴다");
         }
 
         [Test]
@@ -386,8 +387,6 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(Finish(routine), Is.True);
 
             Assert.That(http.Bodies[http.Bodies.Count - 1], Does.Contain("response_format"));
-            Assert.That(NpcDialogueModel.UsesJsonSchema("google/gemma-4-e2b"), Is.True);
-            Assert.That(NpcDialogueModel.UsesJsonSchema("Kanana-1.5-2.1B"), Is.False);
         }
 
         [Test]
