@@ -250,6 +250,37 @@ ScriptedImporter:
     tessellationDetail: 0
     uvTransform: {x: 896, y: 800}
     spritePosition: {x: 913, y: 496}
+  - name: eye_R_sad
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 934
+      y: 101
+      width: 45
+      height: 64
+    spriteID: eec44ea33a6524a2299f002950c23077
+    spriteBone:
+    - name: Body_1
+      guid: 005089decbbee42b380ad49cfb9ea607
+      position: {x: 9.183777, y: -156.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 934, y: 101}
+    spritePosition: {x: 916, y: 485}
   - name: eye_R_smile
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -343,7 +374,7 @@ ScriptedImporter:
     tessellationDetail: 0
     uvTransform: {x: 896, y: 768}
     spritePosition: {x: 719, y: 552}
-  - name: eye_L_smile
+  - name: eye_L_sad
     originalName: 
     pivot: {x: 0.5, y: 0.5}
     alignment: 0
@@ -353,6 +384,37 @@ ScriptedImporter:
       serializedVersion: 2
       x: 957
       y: 761
+      width: 43
+      height: 56
+    spriteID: 2b65bdd86d6c04b3e8fb328490e750cd
+    spriteBone:
+    - name: Body_1
+      guid: 005089decbbee42b380ad49cfb9ea607
+      position: {x: 207.18378, y: -198.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 957, y: 761}
+    spritePosition: {x: 718, y: 527}
+  - name: eye_L_smile
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 934
+      y: 173
       width: 45
       height: 46
     spriteID: df0da8c48b01543439fe3b58f2acff83
@@ -372,7 +434,7 @@ ScriptedImporter:
     indices: 
     edges: []
     tessellationDetail: 0
-    uvTransform: {x: 957, y: 761}
+    uvTransform: {x: 934, y: 173}
     spritePosition: {x: 719, y: 552}
   - name: nose
     originalName: 
@@ -436,6 +498,37 @@ ScriptedImporter:
     tessellationDetail: 0
     uvTransform: {x: 840, y: 575}
     spritePosition: {x: 731, y: 390}
+  - name: mouth_sad
+    originalName: 
+    pivot: {x: 0.5, y: 0.5}
+    alignment: 0
+    border: {x: 0, y: 0, z: 0, w: 0}
+    customData: 
+    rect:
+      serializedVersion: 2
+      x: 373
+      y: 1076
+      width: 166
+      height: 65
+    spriteID: adc91b84efb1242c58ccf5a5d2c51810
+    spriteBone:
+    - name: Body_1
+      guid: 005089decbbee42b380ad49cfb9ea607
+      position: {x: 193.18378, y: -57.58133, z: 0}
+      rotation: {x: 0, y: 0, z: 0.6739156, w: 0.73880833}
+      length: 520.77606
+      parentId: -1
+      color:
+        serializedVersion: 2
+        rgba: 4294902015
+    spriteOutline: []
+    vertices: []
+    spritePhysicsOutline: []
+    indices: 
+    edges: []
+    tessellationDetail: 0
+    uvTransform: {x: 373, y: 1076}
+    spritePosition: {x: 732, y: 386}
   - name: hand_R
     originalName: 
     pivot: {x: 0.5, y: 0.5}
@@ -10577,6 +10670,15 @@ ScriptedImporter:
       parentGroup: -1
       order: 4
     - spritePosition:
+        x: 916
+        y: 485
+        width: 45
+        height: 64
+      spriteId: eec44ea33a6524a2299f002950c23077
+      bones: 05000000
+      parentGroup: -1
+      order: 5
+    - spritePosition:
         x: 917
         y: 505
         width: 48
@@ -10584,7 +10686,7 @@ ScriptedImporter:
       spriteId: d189d7e52cef64786a3fb896e6d01546
       bones: 05000000
       parentGroup: -1
-      order: 5
+      order: 6
     - spritePosition:
         x: 717
         y: 525
@@ -10593,7 +10695,7 @@ ScriptedImporter:
       spriteId: d494201db97aa4df1aa16ee1da7bd5a5
       bones: 05000000
       parentGroup: -1
-      order: 6
+      order: 7
     - spritePosition:
         x: 719
         y: 552
@@ -10602,7 +10704,16 @@ ScriptedImporter:
       spriteId: 3e5a6240465174131a12bb10b820ed4d
       bones: 05000000
       parentGroup: -1
-      order: 7
+      order: 8
+    - spritePosition:
+        x: 718
+        y: 527
+        width: 43
+        height: 56
+      spriteId: 2b65bdd86d6c04b3e8fb328490e750cd
+      bones: 05000000
+      parentGroup: -1
+      order: 9
     - spritePosition:
         x: 719
         y: 552
@@ -10611,7 +10722,7 @@ ScriptedImporter:
       spriteId: df0da8c48b01543439fe3b58f2acff83
       bones: 05000000
       parentGroup: -1
-      order: 8
+      order: 10
     - spritePosition:
         x: 765
         y: 444
@@ -10620,7 +10731,7 @@ ScriptedImporter:
       spriteId: fb8b3b038affe42668b273fca54bc5a9
       bones: 05000000
       parentGroup: -1
-      order: 9
+      order: 11
     - spritePosition:
         x: 731
         y: 390
@@ -10629,7 +10740,16 @@ ScriptedImporter:
       spriteId: e1ee4f2523bba4e71a3527cd810496c1
       bones: 05000000
       parentGroup: -1
-      order: 10
+      order: 12
+    - spritePosition:
+        x: 732
+        y: 386
+        width: 166
+        height: 65
+      spriteId: adc91b84efb1242c58ccf5a5d2c51810
+      bones: 05000000
+      parentGroup: -1
+      order: 13
     - spritePosition:
         x: 1113
         y: 297
@@ -10638,7 +10758,7 @@ ScriptedImporter:
       spriteId: c827424e343f84412992479cc893ed66
       bones: 03000000
       parentGroup: -1
-      order: 11
+      order: 14
     - spritePosition:
         x: 645
         y: 352
@@ -10647,7 +10767,7 @@ ScriptedImporter:
       spriteId: ade7c1a749d0d41d0aae2cf20e6c133a
       bones: 05000000
       parentGroup: -1
-      order: 12
+      order: 15
     - spritePosition:
         x: 620
         y: 73
@@ -10656,7 +10776,7 @@ ScriptedImporter:
       spriteId: 3a0bd8561f3ee44e29146177f66383d2
       bones: 02000000000000000100000005000000
       parentGroup: -1
-      order: 13
+      order: 16
     - spritePosition:
         x: 854
         y: 783
@@ -10665,7 +10785,7 @@ ScriptedImporter:
       spriteId: 49db1ad6d7003499eaf30e2fa840d77a
       bones: 05000000
       parentGroup: -1
-      order: 14
+      order: 17
     - spritePosition:
         x: 541
         y: 523
@@ -10674,7 +10794,7 @@ ScriptedImporter:
       spriteId: 8a519c86b04ac42818436af7520c2996
       bones: 0500000006000000
       parentGroup: -1
-      order: 15
+      order: 18
     - spritePosition:
         x: 1155
         y: 405
@@ -10683,7 +10803,7 @@ ScriptedImporter:
       spriteId: 2c5a62dfcdd3741609a8dfca9097f773
       bones: 0500000007000000
       parentGroup: -1
-      order: 16
+      order: 19
     - spritePosition:
         x: 597
         y: 360
@@ -10692,7 +10812,7 @@ ScriptedImporter:
       spriteId: 0c9f3d034f3e64010839f8cbe11be4c7
       bones: 04000000
       parentGroup: -1
-      order: 17
+      order: 20
     dimension: {x: 1920, y: 1080}
     characterGroups: []
     pivot: {x: 0.5, y: 0.5}
@@ -10824,6 +10944,16 @@ ScriptedImporter:
     flatten: 0
     isImported: 1
     isVisible: 1
+  - name: eye_R_sad
+    spriteName: eye_R_sad
+    isGroup: 0
+    parentIndex: -1
+    spriteID: eec44ea33a6524a2299f002950c23077
+    layerID: 20
+    mosaicPosition: {x: 934, y: 101}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
   - name: eye_R_smile
     spriteName: eye_R_smile
     isGroup: 0
@@ -10854,13 +10984,23 @@ ScriptedImporter:
     flatten: 0
     isImported: 1
     isVisible: 1
+  - name: eye_L_sad
+    spriteName: eye_L_sad
+    isGroup: 0
+    parentIndex: -1
+    spriteID: 2b65bdd86d6c04b3e8fb328490e750cd
+    layerID: 19
+    mosaicPosition: {x: 957, y: 761}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
   - name: eye_L_smile
     spriteName: eye_L_smile
     isGroup: 0
     parentIndex: -1
     spriteID: df0da8c48b01543439fe3b58f2acff83
     layerID: 9
-    mosaicPosition: {x: 957, y: 761}
+    mosaicPosition: {x: 934, y: 173}
     flatten: 0
     isImported: 1
     isVisible: 1
@@ -10881,6 +11021,16 @@ ScriptedImporter:
     spriteID: e1ee4f2523bba4e71a3527cd810496c1
     layerID: 7
     mosaicPosition: {x: 840, y: 575}
+    flatten: 0
+    isImported: 1
+    isVisible: 1
+  - name: mouth_sad
+    spriteName: mouth_sad
+    isGroup: 0
+    parentIndex: -1
+    spriteID: adc91b84efb1242c58ccf5a5d2c51810
+    layerID: 21
+    mosaicPosition: {x: 373, y: 1076}
     flatten: 0
     isImported: 1
     isVisible: 1

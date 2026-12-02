@@ -839,8 +839,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed8b1ae4e4e52b34ea557c1c11e076fc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteResolver
-  m_CategoryHash: 0
-  m_labelHash: 0
+  m_CategoryHash: 9.037875e-31
+  m_labelHash: 2.282507e-36
   m_SpriteKey: 0
   m_SpriteHash: 571311302
 --- !u!1 &3049511093298732373
@@ -1257,8 +1257,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed8b1ae4e4e52b34ea557c1c11e076fc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteResolver
-  m_CategoryHash: 0
-  m_labelHash: 0
+  m_CategoryHash: 0.000018786985
+  m_labelHash: 2.282507e-36
   m_SpriteKey: 0
   m_SpriteHash: 466741037
 --- !u!1 &6107615612959322893
@@ -1272,6 +1272,7 @@ GameObject:
   - component: {fileID: 1506526144957624167}
   - component: {fileID: 4894077713355524907}
   - component: {fileID: 4721052724466577840}
+  - component: {fileID: 7752877571688849933}
   m_Layer: 0
   m_Name: mouth
   m_TagString: Untagged
@@ -1373,6 +1374,22 @@ MonoBehaviour:
     m_Extent: {x: 0.8599999, y: 0.375, z: 0}
   m_AlwaysUpdate: 1
   m_AutoRebind: 0
+--- !u!114 &7752877571688849933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6107615612959322893}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed8b1ae4e4e52b34ea557c1c11e076fc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteResolver
+  m_CategoryHash: 0
+  m_labelHash: 0
+  m_SpriteKey: 0
+  m_SpriteHash: 526598132
 --- !u!1 &6415114378816586938
 GameObject:
   m_ObjectHideFlags: 0
