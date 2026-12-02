@@ -457,6 +457,57 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(client.Authenticated, "앞 세션의 거절로 새 세션의 토큰을 지우지 않는다");
         }
 
+        /// <summary>
+        /// 재발급이 끝나기를 기다리던 로그인 교환이, 부른 코루틴이 그사이 멈춰도 재발급 뒤에 나가 토큰을 넣는지 검사합니다.
+        /// (LoginFlow는 교환을 부르기 전에 verifier를 지우므로, 여기서 잃으면 다시 보낼 수 없습니다.)
+        /// </summary>
+        [Test]
+        public void QueuedExchange_StillRunsAfterItsCallerStops()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            var detached = new List<Stepper>();
+            client.RunDetached = routine => { var stepper = new Stepper(routine); detached.Add(stepper); stepper.Step(); return true; };
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, _ => { }));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var exchange = new Stepper(client.Exchange("handoff", "verifier", _ => { }));
+            for (int i = 0; i < 5; i++) exchange.Step();
+            Assert.IsFalse(_sent.Contains("/api/auth/exchange"));
+
+            // 교환을 부른 화면이 꺼졌다. exchange는 더 돌지 않는다.
+            _held.Remove("/api/auth/reissue");
+            foreach (Stepper stepper in detached) stepper.Finish();
+
+            Assert.IsTrue(_sent.Contains("/api/auth/exchange"), "기다리던 교환이 나간다");
+            ServerApiResult next = null;
+            new Stepper(client.Send("GET", "/api/b", null, value => next = value)).Finish();
+            Assert.IsTrue(next.Success, next.Code);
+        }
+
+        /// <summary>
+        /// 요청의 응답을 기다리는 사이 로그인 세션이 바뀌었으면, 성공 응답이라도 앞 세션의 것이므로 내주지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void ResponseFromAnEarlierLogin_IsNotDelivered()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            new Stepper(client.Send("GET", "/api/a", null, _ => { })).Finish();
+            ServerApiResult late = null;
+
+            _held.Add("/api/b");
+            var request = new Stepper(client.Send("GET", "/api/b", null, value => late = value));
+            request.RunUntil(() => _sent.Contains("/api/b"), "앞 계정의 요청 송신");
+            client.SetTokens("other-access", "other-refresh");
+            _held.Remove("/api/b");
+            request.Finish();
+
+            Assert.IsFalse(late.Success);
+            Assert.AreEqual("AUTH_SESSION_CHANGED", late.Code);
+            Assert.IsNull(late.Data);
+            Assert.IsTrue(client.Authenticated);
+        }
+
         /// <summary>로그인 교환이 진행 중인 재발급이 끝난 뒤에 나가는지 검사합니다(둘이 같은 관문을 지난다).</summary>
         [Test]
         public void Exchange_WaitsForARefreshInFlight()

@@ -94,8 +94,10 @@ namespace Jamkkaebi.Scripts.UI.Common
                 if (failure == null) yield return SendOnce(method, path, body, true, value => result = value);
                 else result = failure;
             }
-            // 그사이 다른 계정으로 로그인했으면 앞 세션의 거절로 새 세션의 토큰을 지우지 않는다.
-            if (authenticated && _session == session && (result.Code == "A003" || result.Code == "A004" || result.Code == "A005")) SetTokens(null, null);
+            // 응답을 기다리는 사이 로그인 세션이 바뀌었으면(로그아웃, 다른 계정으로 로그인) 이 응답은 앞 세션의 것이다.
+            // 부른 쪽이 지금 계정의 것으로 쓰지 않게 내주지 않고, 앞 세션의 거절로 새 세션의 토큰을 지우지도 않는다.
+            if (authenticated && _session != session) result = SessionChanged();
+            else if (authenticated && (result.Code == "A003" || result.Code == "A004" || result.Code == "A005")) SetTokens(null, null);
             completed(result);
         }
         /// <summary>
@@ -169,22 +171,23 @@ namespace Jamkkaebi.Scripts.UI.Common
         }
         /// <summary>
         /// 토큰을 바꾸는 요청을 관문에 넣는다. 앞의 것이 끝나기를 기다린 뒤 들어가고, 끝날 때까지 부른 쪽을 붙잡는다.
-        /// 맡길 곳(<see cref="RunDetached"/>)이 있으면 거기서 돌려, 부른 코루틴이 멈춰도 요청은 응답까지 간다.
+        /// 맡길 곳(<see cref="RunDetached"/>)이 있으면 기다리는 것부터 거기서 돌려, 부른 코루틴이 멈춰도 요청은 응답까지 간다.
         /// </summary>
         private IEnumerator EnterGate(IEnumerator work)
         {
+            bool finished = false;
+            IEnumerator queued = Queued(work, () => finished = true);
+            if (RunDetached != null && RunDetached(queued)) { while (!finished) yield return null; }
+            else yield return queued;
+        }
+        /// <summary>
+        /// 관문이 비기를 기다렸다가 들어가 일을 끝까지 돌리고 관문을 연다.
+        /// 안쪽 코루틴을 직접 펼쳐 돌려, 어디서 예외가 나도 관문이 닫힌 채 남지 않는다.
+        /// </summary>
+        private IEnumerator Queued(IEnumerator work, Action finished)
+        {
             while (_gateBusy) yield return null;
             _gateBusy = true;
-            IEnumerator guarded = Guarded(work);
-            bool detached;
-            try { detached = RunDetached != null && RunDetached(guarded); }
-            catch { _gateBusy = false; throw; }
-            if (detached) { while (_gateBusy) yield return null; }
-            else yield return guarded;
-        }
-        /// <summary>관문 안의 일을 끝까지 돌리고 관문을 연다. 안쪽 코루틴을 직접 펼쳐 돌려, 어디서 예외가 나도 관문이 닫힌 채 남지 않는다.</summary>
-        private IEnumerator Guarded(IEnumerator work)
-        {
             var stack = new System.Collections.Generic.Stack<IEnumerator>();
             stack.Push(work);
             try
@@ -197,7 +200,11 @@ namespace Jamkkaebi.Scripts.UI.Common
                     else yield return top.Current;
                 }
             }
-            finally { _gateBusy = false; }
+            finally
+            {
+                _gateBusy = false;
+                finished();
+            }
         }
         /// <summary>UnityWebRequest로 한 번 요청하고 네트워크 오류와 서버 응답 오류를 구분합니다.</summary>
         private IEnumerator SendOnce(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
