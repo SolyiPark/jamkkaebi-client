@@ -21,8 +21,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
     /// 안 되면 기본 대사로 답한다. 이야기와 처음 깨어남은 어느 쪽이든 검수한 고정 대사다.</item>
     /// <item>모델은 에디터에서 환경 변수가 있을 때만 붙는다(LM Studio). 그 밖에는 모델이 없다.</item>
     /// <item>날짜·시각·닉네임은 <see cref="GameClock"/>에서, 대화 기억은 기억 저장소에서 채운다. 화면은 선명도·마지막 정화 시각·관리 횟수만 넘긴다.</item>
-    /// <item>이야기 순서와 대화 기억은 기기의 파일 하나에 남겨, 앱을 다시 켜도 이어진다. 계정이 달라도 같은 파일을 쓴다.
-    /// 기기를 바꾸거나 다시 설치하면 처음부터다.</item>
+    /// <item>이야기 순서와 대화 기억은 받은 경로의 기기 파일에 남겨, 앱을 다시 켜도 이어진다. 어느 파일을 쓸지는 셸이 정한다
+    /// (모의 모드는 하나, 서버 모드는 계정마다 하나). 기기를 바꾸거나 다시 설치하면 처음부터다.</item>
     /// </list>
     /// </remarks>
     public sealed class NpcDialogueService : IDisposable
