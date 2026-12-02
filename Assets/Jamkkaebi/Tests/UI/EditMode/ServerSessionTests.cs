@@ -366,9 +366,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             // 요청은 계정 A로 나갔고, 응답이 오기 전에 같은 클라이언트의 토큰이 계정 B의 것으로 바뀌었다.
             client.SetTokens(Token(AccountB), null);
 
-            Assert.That(ServerSession.ObserveNickname(client, AccountA, "달토끼"), Is.EqualTo("달토끼"));
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, "달토끼"), Is.Null,
+                "부른 쪽에도 앞 계정의 닉네임이 아니라 지금 계정의 닉네임을 돌려준다");
             Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
             Assert.That(ServerSession.Account.Nickname, Is.Null, "앞 계정의 닉네임을 새 계정에 넣지 않는다");
+
+            // 로그아웃된 뒤에 온 응답도 마찬가지다.
+            client.SetTokens(null, null);
+            Assert.That(ServerSession.ObserveNickname(client, AccountB, "별토끼"), Is.Null);
+            Assert.That(ServerSession.Account, Is.Null);
         }
 
         [Test]

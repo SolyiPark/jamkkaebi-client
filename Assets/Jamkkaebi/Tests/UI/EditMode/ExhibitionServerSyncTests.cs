@@ -729,6 +729,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
                 Assert.That(ServerSession.Account.FriendCode, Is.EqualTo("BBBB2222"));
                 Assert.That(ServerSession.Account.Nickname, Is.Null, "앞 계정의 응답에 실린 닉네임을 새 계정에 넣지 않는다");
+                Assert.That(clock.Nickname, Is.Null, "시계도 앞 계정의 닉네임이 아니라 지금 계정의 값을 본다");
             }
             finally
             {
