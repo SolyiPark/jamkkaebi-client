@@ -145,15 +145,6 @@ namespace Jamkkaebi.Scripts.UI.Common
 
             var data = result.Data as JObject;
             string friendCode = data?["friendCode"]?.Type == JTokenType.String ? (string)data["friendCode"] : null;
-            string subject = _api.AccountSubject;
-            if (subject != null && !string.IsNullOrEmpty(friendCode) && !string.Equals(subject, friendCode, StringComparison.Ordinal))
-            {
-                // 다른 계정의 토큰을 들고 가지 않는다.
-                _api.SetTokens(null, null);
-                Fail(LoginFailure.AccountMismatch, null);
-                yield break;
-            }
-
             NewUser = data?["newUser"]?.Type == JTokenType.Boolean && (bool)data["newUser"];
             // 교환 응답에 실린 닉네임을 세션의 지금 계정에 넣는다(닉네임의 원본은 세션 하나다).
             if (ReferenceEquals(ServerSession.Api, _api) && friendCode != null) ServerSession.ApplyProfile(data);
@@ -189,6 +180,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             // 서버가 꺼져 있으면 연결 실패, 다시 뜨는 중이면 응답 봉투 없는 502다.
             if (result.Code == "NETWORK_ERROR" || result.Status >= 500) return LoginFailure.Unreachable;
             if (result.Code == "A008") return LoginFailure.HandoffRejected;
+            if (result.Code == "AUTH_ACCOUNT_MISMATCH") return LoginFailure.AccountMismatch;
             if (result.Code == "INVALID_RESPONSE") return LoginFailure.InvalidResponse;
             return LoginFailure.Rejected;
         }

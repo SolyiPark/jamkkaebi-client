@@ -310,6 +310,96 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("AUTH_REFRESH_SUPERSEDED", result.Code);
         }
 
+        /// <summary>
+        /// 재발급이 성공한 직후, 기다리던 요청이 이어지기 전에 토큰이 지워지면 그 요청이 토큰이 든 재발급 응답을 결과로 받지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void TokensClearedRightAfterARefresh_DoNotLeakTheRefreshResponse()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            Stepper detached = null;
+            client.RunDetached = routine => { detached = new Stepper(routine); detached.Step(); return true; };
+            ServerApiResult result = null, explicitResult = null;
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, value => result = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var reissue = new Stepper(client.Reissue(value => explicitResult = value));
+            for (int i = 0; i < 5; i++) reissue.Step();
+            _held.Remove("/api/auth/reissue");
+            detached.Finish();
+            Assert.IsTrue(client.Authenticated);
+
+            // 기다리던 쪽이 이어지기 전에 로그아웃됐다.
+            client.SetTokens(null, null);
+            owner.Finish();
+            reissue.Finish();
+
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("AUTH_REFRESH_SUPERSEDED", result.Code);
+            Assert.IsNull(result.Data);
+            Assert.IsFalse(explicitResult.Success);
+            Assert.IsNull(explicitResult.Data);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/a").Count, "토큰 없이 다시 보내지 않는다");
+        }
+
+        /// <summary>
+        /// 두 요청이 재발급이 필요하다고 각자 판단한 뒤 관문에 차례로 들어가도, 뒤의 것이 관문 안에서 다시 확인해
+        /// 앞의 재발급이 실패했으면 같은 refresh 토큰을 또 보내지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void SecondCallerDecidedBeforeTheGate_DoesNotReissueAfterTheFirstFailed()
+        {
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", null, Transport);
+            client.SetTokens(null, "refresh-0");
+            _reissueFailure = "NETWORK_ERROR";
+            _held.Add("/api/auth/reissue");
+            ServerApiResult first = null, second = null;
+
+            // 둘 다 관문이 비어 있을 때 재발급을 결정하고, 아직 관문에 들어가지 않았다.
+            var a = new Stepper(client.Reissue(value => first = value));
+            var b = new Stepper(client.Reissue(value => second = value));
+            a.Step(); a.Step();
+            b.Step(); b.Step();
+            a.RunUntil(() => _sent.Contains("/api/auth/reissue"), "첫 재발급 송신");
+            for (int i = 0; i < 10; i++) b.Step();
+
+            _held.Remove("/api/auth/reissue");
+            a.Finish();
+            b.Finish();
+
+            Assert.AreEqual("NETWORK_ERROR", first.Code);
+            Assert.AreEqual("NETWORK_ERROR", second.Code);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/auth/reissue").Count);
+        }
+
+        /// <summary>교환 응답의 친구 코드가 그 응답에 든 토큰의 계정과 다르면 토큰을 넣지 않는지 검사합니다.</summary>
+        [Test]
+        public void Exchange_ResponseForAnotherAccountIsNotApplied()
+        {
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", null, (method, path, body, authenticated, completed) =>
+            {
+                completed(Ok(new JObject
+                {
+                    ["accessToken"] = Jwt("AAAA1111"), ["refreshToken"] = Jwt("AAAA1111"), ["friendCode"] = "BBBB2222",
+                }));
+                return System.Linq.Enumerable.Empty<object>().GetEnumerator();
+            });
+            ServerApiResult result = null;
+
+            new Stepper(client.Exchange("handoff", "verifier", value => result = value)).Finish();
+
+            Assert.AreEqual("AUTH_ACCOUNT_MISMATCH", result.Code);
+            Assert.IsNull(result.Data);
+            Assert.IsFalse(client.Authenticated);
+        }
+
+        private static string Jwt(string subject) =>
+            Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"" + subject + "\"}") + ".signature";
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
         /// <summary>로그인 교환이 진행 중인 재발급이 끝난 뒤에 나가는지 검사합니다(둘이 같은 관문을 지난다).</summary>
         [Test]
         public void Exchange_WaitsForARefreshInFlight()

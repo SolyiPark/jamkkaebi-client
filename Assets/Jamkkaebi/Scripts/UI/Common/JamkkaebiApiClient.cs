@@ -115,12 +115,24 @@ namespace Jamkkaebi.Scripts.UI.Common
             // 기다리는 사이 재발급이 끝났는데 새 토큰이 없으면 그 재발급이 실패한 것이다. 같은 refresh 토큰으로 다시 보내지 않는다.
             if (_reissues == seen)
             {
-                if (string.IsNullOrEmpty(_refreshToken))
-                { completed(new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요.")); yield break; }
-                yield return EnterGate(ReissueRoutine());
+                yield return EnterGate(ReissueIfStale(sentWith, seen));
                 if (Renewed(sentWith)) { completed(null); yield break; }
             }
-            completed(_refreshResult);
+            // 재발급이 성공한 뒤 이 요청이 이어지기 전에 토큰이 지워졌으면(로그아웃) 성공 응답이 남아 있다.
+            // 토큰이 든 그 응답을 요청의 결과로 내주지 않는다.
+            completed(_refreshResult == null || _refreshResult.Success
+                ? new ServerApiResult(false, "AUTH_REFRESH_SUPERSEDED", "인증 정보가 바뀌었어요. 다시 시도해 주세요.")
+                : _refreshResult);
+        }
+        /// <summary>
+        /// 관문 안에서 다시 확인하고 재발급한다. 관문을 기다리는 사이 다른 요청이 재발급을 끝냈으면(성공이든 실패든) 또 보내지 않는다.
+        /// </summary>
+        private IEnumerator ReissueIfStale(string sentWith, int seen)
+        {
+            if (Renewed(sentWith) || _reissues != seen) yield break;
+            if (string.IsNullOrEmpty(_refreshToken))
+            { _refreshResult = new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요."); yield break; }
+            yield return ReissueRoutine();
         }
         private bool Renewed(string sentWith) => !string.IsNullOrEmpty(_accessToken) && _accessToken != sentWith;
         /// <summary>재발급 요청 하나. 관문 안에서만 돈다.</summary>
@@ -251,7 +263,25 @@ namespace Jamkkaebi.Scripts.UI.Common
         {
             ServerApiResult response = null;
             yield return SendOnce("POST", "/api/auth/exchange", new JObject { ["handoff"] = handoff, ["verifier"] = verifier, ["deviceLabel"] = "Unity client" }, false, value => response = value);
+            if (response.Success && !SameAccount(response.Data))
+            {
+                // 화면이 꺼져 부른 쪽이 검사하지 못해도 다른 계정의 토큰이 들어가지 않게, 토큰을 넣기 전에 여기서 거른다.
+                completed(new ServerApiResult(false, "AUTH_ACCOUNT_MISMATCH", "로그인 응답의 계정이 맞지 않아요. 다시 로그인해 주세요.", status: response.Status));
+                yield break;
+            }
             completed(response.Success ? ApplyTokenResponse(response) : response);
+        }
+        /// <summary>교환 응답의 친구 코드와 그 응답에 든 토큰의 계정이 같은지 본다. 어느 쪽이든 읽을 수 없으면 가리지 않는다.</summary>
+        private static bool SameAccount(JToken data)
+        {
+            if (!(data is JObject response)) return true;
+            string friendCode = response["friendCode"]?.Type == JTokenType.String ? (string)response["friendCode"] : null;
+            string access = response["accessToken"]?.Type == JTokenType.String ? (string)response["accessToken"] : null;
+            string refresh = response["refreshToken"]?.Type == JTokenType.String ? (string)response["refreshToken"] : null;
+            if (string.IsNullOrEmpty(friendCode)) return true;
+            foreach (string subject in new[] { ServerAccount.SubjectOf(access), ServerAccount.SubjectOf(refresh) })
+                if (subject != null && !string.Equals(subject, friendCode, StringComparison.Ordinal)) return false;
+            return true;
         }
         /// <summary>서버 로그아웃에 성공한 경우 클라이언트의 메모리 토큰을 제거합니다.</summary>
         public IEnumerator Logout(Action<ServerApiResult> completed) => Send("POST", "/api/auth/logout", null, result =>
