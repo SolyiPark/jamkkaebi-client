@@ -14,6 +14,8 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <item>클라이언트는 하나다. 셸은 여기 것이 있으면 그것을 쓰고, 없을 때만 만들어 넣는다(회전하는 refresh 토큰을 둘이 나눠 쓰지 않는다).</item>
     /// <item>토큰은 클라이언트의 메모리에만 있다. 여기서 기기에 남기지 않고, 토큰과 친구 코드를 기록하지 않는다.</item>
     /// <item>모의 모드에는 클라이언트도 계정도 없다.</item>
+    /// <item>토큰을 바꾸는 요청(재발급, 로그인 교환)은 화면의 코루틴이 아니라 씬과 함께 내려가지 않는 세션의 것에서 돈다.
+    /// 요청을 부른 탭이 꺼지거나 씬이 내려가도 응답의 새 토큰이 클라이언트에 들어간다.</item>
     /// <item>정적 값이라 에디터에서 도메인을 다시 올리지 않고 Play에 들어가도 앞 실행의 것이 남지 않게 Play 진입 때 비운다.</item>
     /// </list>
     /// </remarks>
@@ -31,6 +33,9 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림, 로그아웃).</summary>
         public static event Action AccountChanged;
 
+        private static ServerSessionRunner _runner;
+        private static bool _quitting;
+
         /// <summary>
         /// 세션의 클라이언트를 정한다. 앞의 클라이언트는 내려놓고, 새 클라이언트의 토큰에서 계정을 읽는다.
         /// </summary>
@@ -38,9 +43,17 @@ namespace Jamkkaebi.Scripts.UI.Common
         public static void Open(JamkkaebiApiClient api)
         {
             if (ReferenceEquals(Api, api)) return;
-            if (Api != null) Api.TokensChanged -= OnTokensChanged;
+            if (Api != null)
+            {
+                Api.TokensChanged -= OnTokensChanged;
+                Api.RunDetached = null;
+            }
             Api = api;
-            if (Api != null) Api.TokensChanged += OnTokensChanged;
+            if (Api != null)
+            {
+                Api.TokensChanged += OnTokensChanged;
+                Api.RunDetached = RunDetached;
+            }
             string subject = Api?.AccountSubject;
             SetAccount(subject == null ? null : new AccountIdentity(subject));
         }
@@ -135,6 +148,23 @@ namespace Jamkkaebi.Scripts.UI.Common
             SetAccount(new AccountIdentity(subject));
         }
 
+        /// <summary>
+        /// 클라이언트가 맡긴 코루틴(재발급, 로그인 교환)을 씬과 함께 내려가지 않는 곳에서 돌린다.
+        /// </summary>
+        /// <returns>맡았으면 true. Play 중이 아니거나 앱이 끝나는 중이면 false이고 부른 쪽의 코루틴에서 돈다.</returns>
+        private static bool RunDetached(IEnumerator routine)
+        {
+            if (!Application.isPlaying || _quitting) return false;
+            if (_runner == null)
+            {
+                var host = new GameObject("ServerSession");
+                UnityEngine.Object.DontDestroyOnLoad(host);
+                _runner = host.AddComponent<ServerSessionRunner>();
+            }
+            _runner.StartCoroutine(routine);
+            return true;
+        }
+
         private static void SetAccount(AccountIdentity account)
         {
             if (ReferenceEquals(Account, account)) return;
@@ -156,14 +186,24 @@ namespace Jamkkaebi.Scripts.UI.Common
             return id > 0 && id <= int.MaxValue ? (int)id : (int?)null;
         }
 
+        private static void OnQuitting() => _quitting = true;
+
         /// <summary>Play에 들어갈 때 앞 실행의 세션과 구독을 버린다(도메인을 다시 올리지 않는 에디터 설정 대비).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOnPlay()
         {
-            if (Api != null) Api.TokensChanged -= OnTokensChanged;
+            if (Api != null)
+            {
+                Api.TokensChanged -= OnTokensChanged;
+                Api.RunDetached = null;
+            }
             Api = null;
             Account = null;
             AccountChanged = null;
+            _runner = null;
+            _quitting = false;
+            Application.quitting -= OnQuitting;
+            Application.quitting += OnQuitting;
         }
     }
 }

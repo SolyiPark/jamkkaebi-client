@@ -62,6 +62,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             bool sentBeforeReissue = _reissues == 0;
             while (_held.Contains(path)) yield return null;
 
+            if (path == "/api/auth/exchange")
+            {
+                completed(Ok(new JObject { ["accessToken"] = "login-access", ["refreshToken"] = "login-refresh" }));
+                yield break;
+            }
             if (path == "/api/auth/reissue")
             {
                 if (_reissueFailure != null) { completed(new ServerApiResult(false, _reissueFailure, "실패", status: 401)); yield break; }
@@ -205,6 +210,366 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("A005", result.Code);
             Assert.IsFalse(client.Authenticated);
             Assert.AreEqual(1, _sent.FindAll(path => path == "/api/a").Count, "거절된 뒤에는 다시 보내지 않는다");
+        }
+
+        // ---------- 토큰 관문: 재발급과 로그인 교환은 한 번에 하나만 ----------
+
+        /// <summary>재발급이 연결 실패로 끝나면, 그것을 기다리던 요청이 같은 refresh 토큰으로 재발급을 또 보내지 않는지 검사합니다.</summary>
+        [Test]
+        public void WaiterAfterAFailedRefresh_DoesNotReissueAgain()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult first = null, second = null;
+
+            _held.Add("/api/auth/reissue");
+            _reissueFailure = "NETWORK_ERROR";
+            var owner = new Stepper(client.Send("GET", "/api/a", null, value => first = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var waiter = new Stepper(client.Send("GET", "/api/b", null, value => second = value));
+            for (int i = 0; i < 20; i++) waiter.Step();
+
+            _held.Remove("/api/auth/reissue");
+            owner.Finish();
+            waiter.Finish();
+
+            Assert.AreEqual("NETWORK_ERROR", first.Code);
+            Assert.AreEqual("NETWORK_ERROR", second.Code);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/auth/reissue").Count, "같은 refresh 토큰을 두 번 보내면 서버가 탈취로 본다");
+            Assert.IsTrue(client.Authenticated, "연결 실패로는 토큰을 지우지 않는다");
+        }
+
+        /// <summary>명시적 재발급(앱을 켤 때 잇기)이 새 토큰을 넣고, 결과에 토큰을 싣지 않는지 검사합니다.</summary>
+        [Test]
+        public void Reissue_RenewsTheTokensOnce()
+        {
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", null, Transport);
+            client.SetTokens(null, "refresh-0");
+            ServerApiResult result = null;
+
+            new Stepper(client.Reissue(value => result = value)).Finish();
+
+            Assert.IsTrue(result.Success, result.Code);
+            Assert.IsNull(result.Data, "결과에 토큰을 싣지 않는다");
+            Assert.IsTrue(client.Authenticated);
+            CollectionAssert.AreEqual(new[] { "/api/auth/reissue" }, _sent);
+        }
+
+        /// <summary>refresh 토큰이 없으면 재발급을 보내지 않고 로그인이 필요하다고 답하는지 검사합니다.</summary>
+        [Test]
+        public void Reissue_WithoutARefreshTokenSendsNothing()
+        {
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", null, Transport);
+            ServerApiResult result = null;
+
+            new Stepper(client.Reissue(value => result = value)).Finish();
+
+            Assert.AreEqual("AUTH_REQUIRED", result.Code);
+            Assert.IsEmpty(_sent);
+        }
+
+        /// <summary>명시적 재발급과 만료로 인한 자동 재발급이 겹쳐도 재발급 요청이 한 번만 나가는지 검사합니다.</summary>
+        [Test]
+        public void Reissue_WhileAnAutomaticRefreshIsInFlightSharesIt()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult request = null, explicitResult = null;
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, value => request = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var reissue = new Stepper(client.Reissue(value => explicitResult = value));
+            for (int i = 0; i < 20; i++) reissue.Step();
+            Assert.IsNull(explicitResult, "진행 중인 재발급을 기다린다");
+
+            _held.Remove("/api/auth/reissue");
+            owner.Finish();
+            reissue.Finish();
+
+            Assert.IsTrue(request.Success);
+            Assert.IsTrue(explicitResult.Success, explicitResult.Code);
+            Assert.AreEqual(1, _reissues);
+        }
+
+        /// <summary>재발급 응답을 기다리는 사이 로그아웃으로 토큰이 지워졌으면, 늦게 온 응답의 토큰을 넣지 않는지 검사합니다.</summary>
+        [Test]
+        public void RefreshResponseAfterTokensWereCleared_IsNotApplied()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult result = null;
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, value => result = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+
+            client.SetTokens(null, null);
+            _held.Remove("/api/auth/reissue");
+            owner.Finish();
+
+            Assert.IsFalse(client.Authenticated, "로그아웃한 뒤에 온 재발급 응답으로 다시 로그인되면 안 된다");
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("AUTH_SESSION_CHANGED", result.Code);
+        }
+
+        /// <summary>
+        /// 재발급이 성공한 직후, 기다리던 요청이 이어지기 전에 토큰이 지워지면 그 요청이 토큰이 든 재발급 응답을 결과로 받지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void TokensClearedRightAfterARefresh_DoNotLeakTheRefreshResponse()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            Stepper detached = null;
+            client.RunDetached = routine => { detached = new Stepper(routine); detached.Step(); return true; };
+            ServerApiResult result = null, explicitResult = null;
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, value => result = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var reissue = new Stepper(client.Reissue(value => explicitResult = value));
+            for (int i = 0; i < 5; i++) reissue.Step();
+            _held.Remove("/api/auth/reissue");
+            detached.Finish();
+            Assert.IsTrue(client.Authenticated);
+
+            // 기다리던 쪽이 이어지기 전에 로그아웃됐다.
+            client.SetTokens(null, null);
+            owner.Finish();
+            reissue.Finish();
+
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("AUTH_SESSION_CHANGED", result.Code);
+            Assert.IsNull(result.Data);
+            Assert.IsFalse(explicitResult.Success);
+            Assert.IsNull(explicitResult.Data);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/a").Count, "토큰 없이 다시 보내지 않는다");
+        }
+
+        /// <summary>
+        /// 두 요청이 재발급이 필요하다고 각자 판단한 뒤 관문에 차례로 들어가도, 뒤의 것이 관문 안에서 다시 확인해
+        /// 앞의 재발급이 실패했으면 같은 refresh 토큰을 또 보내지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void SecondCallerDecidedBeforeTheGate_DoesNotReissueAfterTheFirstFailed()
+        {
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", null, Transport);
+            client.SetTokens(null, "refresh-0");
+            _reissueFailure = "NETWORK_ERROR";
+            _held.Add("/api/auth/reissue");
+            ServerApiResult first = null, second = null;
+
+            // 둘 다 관문이 비어 있을 때 재발급을 결정하고, 아직 관문에 들어가지 않았다.
+            var a = new Stepper(client.Reissue(value => first = value));
+            var b = new Stepper(client.Reissue(value => second = value));
+            a.Step(); a.Step();
+            b.Step(); b.Step();
+            a.RunUntil(() => _sent.Contains("/api/auth/reissue"), "첫 재발급 송신");
+            for (int i = 0; i < 10; i++) b.Step();
+
+            _held.Remove("/api/auth/reissue");
+            a.Finish();
+            b.Finish();
+
+            Assert.AreEqual("NETWORK_ERROR", first.Code);
+            Assert.AreEqual("NETWORK_ERROR", second.Code);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/auth/reissue").Count);
+        }
+
+        /// <summary>교환 응답의 친구 코드가 그 응답에 든 토큰의 계정과 다르면 토큰을 넣지 않는지 검사합니다.</summary>
+        [Test]
+        public void Exchange_ResponseForAnotherAccountIsNotApplied()
+        {
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", null, (method, path, body, authenticated, completed) =>
+            {
+                completed(Ok(new JObject
+                {
+                    ["accessToken"] = Jwt("AAAA1111"), ["refreshToken"] = Jwt("AAAA1111"), ["friendCode"] = "BBBB2222",
+                }));
+                return System.Linq.Enumerable.Empty<object>().GetEnumerator();
+            });
+            ServerApiResult result = null;
+
+            new Stepper(client.Exchange("handoff", "verifier", value => result = value)).Finish();
+
+            Assert.AreEqual("AUTH_ACCOUNT_MISMATCH", result.Code);
+            Assert.IsNull(result.Data);
+            Assert.IsFalse(client.Authenticated);
+        }
+
+        private static string Jwt(string subject) =>
+            Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"" + subject + "\"}") + ".signature";
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+        /// <summary>
+        /// 재발급이 연결 실패로 이미 끝난 뒤에, 그 전에 같은 옛 토큰으로 나갔던 요청의 만료 응답이 늦게 도착해도
+        /// 같은 refresh 토큰으로 재발급을 또 보내지 않는지 검사합니다. 실패 뒤에 새로 보낸 요청은 다시 해 볼 수 있습니다.
+        /// </summary>
+        [Test]
+        public void LateExpiryAfterAFailedRefresh_DoesNotReissueAgain()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult first = null, late = null, fresh = null;
+            _reissueFailure = "NETWORK_ERROR";
+
+            _held.Add("/api/b");
+            var lateRequest = new Stepper(client.Send("GET", "/api/b", null, value => late = value));
+            lateRequest.RunUntil(() => _sent.Contains("/api/b"), "늦은 요청 송신");
+            new Stepper(client.Send("GET", "/api/a", null, value => first = value)).Finish();
+            Assert.AreEqual("NETWORK_ERROR", first.Code);
+
+            _held.Remove("/api/b");
+            lateRequest.Finish();
+
+            Assert.AreEqual("NETWORK_ERROR", late.Code);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/auth/reissue").Count, "응답만 잃은 재발급일 수 있어 같은 토큰을 다시 보내지 않는다");
+            Assert.IsTrue(client.Authenticated);
+
+            _reissueFailure = null;
+            new Stepper(client.Send("GET", "/api/c", null, value => fresh = value)).Finish();
+
+            Assert.IsTrue(fresh.Success, fresh.Code);
+            Assert.AreEqual(2, _sent.FindAll(path => path == "/api/auth/reissue").Count, "실패 뒤에 새로 보낸 요청은 재발급을 다시 해 본다");
+        }
+
+        /// <summary>
+        /// 앞 계정의 요청이 응답을 기다리는 사이 다른 계정으로 로그인했으면, 그 요청의 만료 응답으로
+        /// 요청을 새 계정의 토큰으로 다시 보내지도, 새 계정의 토큰을 지우지도 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RequestFromAnEarlierLogin_IsNotResentWithTheNewAccountsToken()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult late = null, exchanged = null;
+
+            _held.Add("/api/b");
+            var lateRequest = new Stepper(client.Send("PUT", "/api/b", null, value => late = value));
+            lateRequest.RunUntil(() => _sent.Contains("/api/b"), "앞 계정의 요청 송신");
+            new Stepper(client.Exchange("handoff", "verifier", value => exchanged = value)).Finish();
+            Assert.IsTrue(exchanged.Success);
+
+            _held.Remove("/api/b");
+            lateRequest.Finish();
+
+            Assert.IsFalse(late.Success);
+            Assert.AreEqual("AUTH_SESSION_CHANGED", late.Code);
+            Assert.AreEqual(1, _sent.FindAll(path => path == "/api/b").Count, "다른 계정의 토큰으로 다시 보내지 않는다");
+            Assert.AreEqual(0, _reissues, "새 세션의 refresh 토큰으로 재발급하지 않는다");
+            Assert.IsTrue(client.Authenticated, "앞 세션의 거절로 새 세션의 토큰을 지우지 않는다");
+        }
+
+        /// <summary>
+        /// 재발급이 끝나기를 기다리던 로그인 교환이, 부른 코루틴이 그사이 멈춰도 재발급 뒤에 나가 토큰을 넣는지 검사합니다.
+        /// (LoginFlow는 교환을 부르기 전에 verifier를 지우므로, 여기서 잃으면 다시 보낼 수 없습니다.)
+        /// </summary>
+        [Test]
+        public void QueuedExchange_StillRunsAfterItsCallerStops()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            var detached = new List<Stepper>();
+            client.RunDetached = routine => { var stepper = new Stepper(routine); detached.Add(stepper); stepper.Step(); return true; };
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, _ => { }));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var exchange = new Stepper(client.Exchange("handoff", "verifier", _ => { }));
+            for (int i = 0; i < 5; i++) exchange.Step();
+            Assert.IsFalse(_sent.Contains("/api/auth/exchange"));
+
+            // 교환을 부른 화면이 꺼졌다. exchange는 더 돌지 않는다.
+            _held.Remove("/api/auth/reissue");
+            foreach (Stepper stepper in detached) stepper.Finish();
+
+            Assert.IsTrue(_sent.Contains("/api/auth/exchange"), "기다리던 교환이 나간다");
+            ServerApiResult next = null;
+            new Stepper(client.Send("GET", "/api/b", null, value => next = value)).Finish();
+            Assert.IsTrue(next.Success, next.Code);
+        }
+
+        /// <summary>
+        /// 요청의 응답을 기다리는 사이 로그인 세션이 바뀌었으면, 성공 응답이라도 앞 세션의 것이므로 내주지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void ResponseFromAnEarlierLogin_IsNotDelivered()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            new Stepper(client.Send("GET", "/api/a", null, _ => { })).Finish();
+            ServerApiResult late = null;
+
+            _held.Add("/api/b");
+            var request = new Stepper(client.Send("GET", "/api/b", null, value => late = value));
+            request.RunUntil(() => _sent.Contains("/api/b"), "앞 계정의 요청 송신");
+            client.SetTokens("other-access", "other-refresh");
+            _held.Remove("/api/b");
+            request.Finish();
+
+            Assert.IsFalse(late.Success);
+            Assert.AreEqual("AUTH_SESSION_CHANGED", late.Code);
+            Assert.IsNull(late.Data);
+            Assert.IsTrue(client.Authenticated);
+        }
+
+        /// <summary>로그인 교환이 진행 중인 재발급이 끝난 뒤에 나가는지 검사합니다(둘이 같은 관문을 지난다).</summary>
+        [Test]
+        public void Exchange_WaitsForARefreshInFlight()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult request = null, exchanged = null;
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, value => request = value));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            var exchange = new Stepper(client.Exchange("handoff", "verifier", value => exchanged = value));
+            for (int i = 0; i < 20; i++) exchange.Step();
+            Assert.IsFalse(_sent.Contains("/api/auth/exchange"), "재발급이 끝나기 전에는 교환을 보내지 않는다");
+
+            _held.Remove("/api/auth/reissue");
+            owner.Finish();
+            exchange.Finish();
+
+            Assert.IsTrue(exchanged.Success, exchanged.Code);
+            Assert.AreEqual(1, _reissues);
+            Assert.Less(_sent.IndexOf("/api/auth/reissue"), _sent.IndexOf("/api/auth/exchange"));
+        }
+
+        /// <summary>
+        /// 맡길 곳이 있으면 재발급을 거기서 돌리는지, 그래서 요청을 부른 코루틴이 응답 전에 멈춰도
+        /// 재발급이 끝나 새 토큰이 들어가고 다음 요청이 기다리지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void DetachedRefresh_FinishesEvenIfTheCallerStops()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            Stepper detached = null;
+            client.RunDetached = routine => { detached = new Stepper(routine); detached.Step(); return true; };
+
+            _held.Add("/api/auth/reissue");
+            var owner = new Stepper(client.Send("GET", "/api/a", null, _ => { }));
+            owner.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+            Assert.IsNotNull(detached, "재발급을 맡겼다");
+
+            // 요청을 부른 화면이 꺼졌다. owner는 더 돌지 않는다. 맡은 쪽만 계속 돈다.
+            _held.Remove("/api/auth/reissue");
+            detached.Finish();
+
+            Assert.AreEqual(1, _reissues);
+            ServerApiResult next = null;
+            new Stepper(client.Send("GET", "/api/b", null, value => next = value)).Finish();
+            Assert.IsTrue(next.Success, next.Code);
+            Assert.AreEqual(1, _reissues, "새 토큰이 들어가 있어 다시 재발급하지 않는다");
+        }
+
+        /// <summary>맡길 곳이 받지 않으면(앱이 끝나는 중) 부른 코루틴 안에서 재발급을 돌리는지 검사합니다.</summary>
+        [Test]
+        public void DetachedRunnerThatDeclines_FallsBackToTheCaller()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            client.RunDetached = _ => false;
+            ServerApiResult result = null;
+
+            new Stepper(client.Send("GET", "/api/a", null, value => result = value)).Finish();
+
+            Assert.IsTrue(result.Success, result.Code);
+            Assert.AreEqual(1, _reissues);
         }
     }
 }

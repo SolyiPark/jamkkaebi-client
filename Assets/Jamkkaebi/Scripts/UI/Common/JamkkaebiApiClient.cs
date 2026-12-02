@@ -13,8 +13,15 @@ namespace Jamkkaebi.Scripts.UI.Common
     {
         private string _accessToken;
         private string _refreshToken;
-        private bool _refreshing;
+        // 토큰을 바꾸는 요청(재발급, 로그인 교환)이 지나는 관문. 한 번에 하나만 들어간다.
+        private bool _gateBusy;
+        // 응답까지 간 재발급의 수. 관문을 기다린 요청이 "기다리는 사이 재발급이 끝났는가"를 가리는 데 쓴다.
+        private int _reissues;
         private ServerApiResult _refreshResult;
+        // 로그인 세션의 번호. 재발급이 아닌 일로 토큰이 바뀌면(로그인 교환, 로그아웃, 밖에서 넣음) 올라간다.
+        // 앞 세션에서 나간 요청을 새 세션의 토큰으로 다시 보내지 않는 데 쓴다.
+        private int _session;
+        private bool _renewing;
         private readonly Func<string, string, JObject, bool, Action<ServerApiResult>, IEnumerator> _transport;
         public string BaseUrl { get; }
         /// <summary>
@@ -33,6 +40,14 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 토큰 값은 싣지 않는다. 요청 코루틴 안에서 불리므로 듣는 쪽은 예외를 던지지 않아야 한다.
         /// </summary>
         public event Action TokensChanged;
+        /// <summary>
+        /// 토큰을 바꾸는 요청(재발급, 로그인 교환)을 끝까지 돌려 줄 곳. 받은 코루틴을 맡았으면 true를 돌려준다.
+        /// </summary>
+        /// <remarks>
+        /// 이런 요청을 부른 화면의 코루틴에서 돌리면, 응답 전에 화면이 꺼질 때 서버는 토큰을 돌렸는데 클라이언트는 옛 토큰을 들고 남는다.
+        /// 서버 세션이 씬과 함께 내려가지 않는 곳을 넣는다. 비어 있거나 false를 돌려주면 부른 코루틴 안에서 돈다(테스트, 에디터의 편집 모드).
+        /// </remarks>
+        public Func<IEnumerator, bool> RunDetached { get; set; }
         /// <summary>HTTP 기본 주소를 검증하고 메모리 토큰으로 API 클라이언트를 초기화합니다.</summary>
         public JamkkaebiApiClient(string baseUrl, string accessToken = null, string refreshToken = null)
         {
@@ -54,8 +69,12 @@ namespace Jamkkaebi.Scripts.UI.Common
         {
             bool changed = _accessToken != accessToken || _refreshToken != refreshToken;
             _accessToken = accessToken; _refreshToken = refreshToken;
-            if (changed) TokensChanged?.Invoke();
+            if (!changed) return;
+            if (!_renewing) _session++;
+            TokensChanged?.Invoke();
         }
+        private static ServerApiResult SessionChanged() =>
+            new ServerApiResult(false, "AUTH_SESSION_CHANGED", "로그인 정보가 바뀌었어요. 다시 시도해 주세요.");
         /// <summary>인증 HTTP 요청을 보내고 만료 시 공유 갱신을 거쳐 한 번 재요청한 결과를 전달합니다.</summary>
         public IEnumerator Send(string method, string path, JObject body, Action<ServerApiResult> completed, bool authenticated = true)
         {
@@ -65,33 +84,127 @@ namespace Jamkkaebi.Scripts.UI.Common
             ServerApiResult result = null;
             // 이 요청이 들고 나간 access 토큰. 응답을 기다리는 사이 다른 요청이 토큰을 갱신했는지 가리는 데 쓴다.
             string sentWith = _accessToken;
+            // 보낼 때의 로그인 세션과, 그때까지 끝난 재발급의 수.
+            int session = _session, reissues = _reissues;
             yield return SendOnce(method, path, body, authenticated, value => result = value);
             if (authenticated && result.Code == "A004" && !string.IsNullOrEmpty(_refreshToken))
             {
-                // 같은 옛 토큰으로 동시에 나간 요청은 각자 A004를 받는다. 먼저 받은 쪽의 갱신이 이미 끝났다면
-                // 이 A004는 옛 토큰에 대한 것이므로 다시 갱신하지 않고 새 토큰으로 한 번 더 보낸다.
-                // 여기서 또 갱신하면 방금 받은 refresh 토큰을 곧바로 한 번 더 회전시키게 된다.
-                bool alreadyRefreshed = !_refreshing && !string.IsNullOrEmpty(_accessToken) && _accessToken != sentWith;
-                if (alreadyRefreshed) { }
-                else if (_refreshing) { while (_refreshing) yield return null; }
+                ServerApiResult failure = null;
+                yield return Refresh(sentWith, session, reissues, value => failure = value);
+                if (failure == null) yield return SendOnce(method, path, body, true, value => result = value);
+                else result = failure;
+            }
+            // 응답을 기다리는 사이 로그인 세션이 바뀌었으면(로그아웃, 다른 계정으로 로그인) 이 응답은 앞 세션의 것이다.
+            // 부른 쪽이 지금 계정의 것으로 쓰지 않게 내주지 않고, 앞 세션의 거절로 새 세션의 토큰을 지우지도 않는다.
+            if (authenticated && _session != session) result = SessionChanged();
+            else if (authenticated && (result.Code == "A003" || result.Code == "A004" || result.Code == "A005")) SetTokens(null, null);
+            completed(result);
+        }
+        /// <summary>
+        /// 가진 refresh 토큰으로 재발급을 한 번 한다(앱을 켤 때 로그인을 잇는 데 쓴다).
+        /// 이미 진행 중인 재발급이 있으면 새로 보내지 않고 그것을 기다린다. 같은 refresh 토큰이 두 번 나가지 않는다.
+        /// </summary>
+        /// <param name="completed">성공이면 새 토큰이 메모리에 들어간 뒤다. 결과에 토큰은 싣지 않는다.</param>
+        public IEnumerator Reissue(Action<ServerApiResult> completed)
+        {
+            if (string.IsNullOrEmpty(_refreshToken))
+            { completed(new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요.")); yield break; }
+            ServerApiResult failure = null;
+            yield return Refresh(_accessToken, _session, _reissues, value => failure = value);
+            completed(failure ?? new ServerApiResult(true, "OK", null));
+        }
+        /// <summary>
+        /// <paramref name="sentWith"/>(요청이 들고 나간 access 토큰)가 더는 못 쓰는 토큰일 때, 관문을 지나 새 토큰을 얻는다.
+        /// </summary>
+        /// <param name="session">요청을 보낼 때의 로그인 세션. 그사이 바뀌었으면 새 세션의 토큰을 내주지 않고 실패로 답한다.</param>
+        /// <param name="reissues">
+        /// 요청을 보낼 때까지 끝난 재발급의 수. 그 뒤에 재발급이 끝났는데 새 토큰이 없으면 그 재발급이 실패한 것이므로,
+        /// 같은 refresh 토큰으로 다시 보내지 않고 그 실패를 돌려준다(응답만 잃은 재발급일 수 있고, 다시 보내면 서버가 탈취로 본다).
+        /// 실패 뒤에 새로 보낸 요청은 다시 재발급을 해 볼 수 있다.
+        /// </param>
+        /// <param name="completed">새 access 토큰이 메모리에 있으면 null, 얻지 못했으면 그 실패.</param>
+        private IEnumerator Refresh(string sentWith, int session, int reissues, Action<ServerApiResult> completed)
+        {
+            while (_gateBusy) yield return null;
+            if (_session == session && !Renewed(sentWith) && _reissues == reissues)
+                yield return EnterGate(ReissueIfStale(sentWith, session, reissues));
+            if (_session != session) { completed(SessionChanged()); yield break; }
+            if (Renewed(sentWith)) { completed(null); yield break; }
+            // 성공 응답이 남아 있는데 토큰이 없는 경우에도 토큰이 든 그 응답을 요청의 결과로 내주지 않는다.
+            completed(_refreshResult == null || _refreshResult.Success ? SessionChanged() : _refreshResult);
+        }
+        /// <summary>
+        /// 관문 안에서 다시 확인하고 재발급한다. 관문을 기다리는 사이 다른 요청이 재발급을 끝냈거나(성공이든 실패든)
+        /// 로그인 세션이 바뀌었으면 보내지 않는다.
+        /// </summary>
+        private IEnumerator ReissueIfStale(string sentWith, int session, int reissues)
+        {
+            if (_session != session || Renewed(sentWith) || _reissues != reissues) yield break;
+            if (string.IsNullOrEmpty(_refreshToken))
+            { _refreshResult = new ServerApiResult(false, "AUTH_REQUIRED", "로그인이 필요해요."); yield break; }
+            yield return ReissueRoutine();
+        }
+        private bool Renewed(string sentWith) => !string.IsNullOrEmpty(_accessToken) && _accessToken != sentWith;
+        /// <summary>재발급 요청 하나. 관문 안에서만 돈다.</summary>
+        private IEnumerator ReissueRoutine()
+        {
+            string sent = _refreshToken;
+            // 돌리던 곳이 멈춰도 기다리던 요청이 null이나 앞 재발급의 성공 응답을 쓰지 않는다.
+            _refreshResult = new ServerApiResult(false, "AUTH_REFRESH_INTERRUPTED", "인증 갱신이 중단됐어요. 다시 로그인해 주세요.");
+            ServerApiResult response = null;
+            yield return SendOnce("POST", "/api/auth/reissue", new JObject { ["refreshToken"] = sent, ["deviceLabel"] = "Unity client" }, false, value => response = value);
+            _reissues++;
+            // 응답을 기다리는 사이 토큰이 바뀌었으면(로그아웃 등) 이 응답은 앞 토큰의 것이라 넣지 않는다.
+            if (_refreshToken != sent) { _refreshResult = SessionChanged(); yield break; }
+            // 재발급으로 바뀌는 토큰은 같은 로그인 세션의 것이다.
+            _renewing = true;
+            try
+            {
+                if (response.Success) _refreshResult = ApplyTokenResponse(response);
                 else
                 {
-                    _refreshing = true;
-                    // 소유 코루틴이 취소되어도 대기 요청이 null 또는 이전 성공 응답을 사용하지 않는다.
-                    _refreshResult = new ServerApiResult(false, "AUTH_REFRESH_INTERRUPTED", "인증 갱신이 중단됐어요. 다시 로그인해 주세요.");
-                    try
-                    {
-                        yield return SendOnce("POST", "/api/auth/reissue", new JObject { ["refreshToken"] = _refreshToken, ["deviceLabel"] = "Unity client" }, false, value => _refreshResult = value);
-                        if (_refreshResult.Success) _refreshResult = ApplyTokenResponse(_refreshResult);
-                        else if (_refreshResult.Code == "A005") SetTokens(null, null);
-                    }
-                    finally { _refreshing = false; }
+                    if (response.Code == "A005") SetTokens(null, null);
+                    _refreshResult = response;
                 }
-                if (alreadyRefreshed || _refreshResult.Success) yield return SendOnce(method, path, body, true, value => result = value);
-                else result = _refreshResult;
             }
-            if (authenticated && (result.Code == "A003" || result.Code == "A004" || result.Code == "A005")) SetTokens(null, null);
-            completed(result);
+            finally { _renewing = false; }
+        }
+        /// <summary>
+        /// 토큰을 바꾸는 요청을 관문에 넣는다. 앞의 것이 끝나기를 기다린 뒤 들어가고, 끝날 때까지 부른 쪽을 붙잡는다.
+        /// 맡길 곳(<see cref="RunDetached"/>)이 있으면 기다리는 것부터 거기서 돌려, 부른 코루틴이 멈춰도 요청은 응답까지 간다.
+        /// </summary>
+        private IEnumerator EnterGate(IEnumerator work)
+        {
+            bool finished = false;
+            IEnumerator queued = Queued(work, () => finished = true);
+            if (RunDetached != null && RunDetached(queued)) { while (!finished) yield return null; }
+            else yield return queued;
+        }
+        /// <summary>
+        /// 관문이 비기를 기다렸다가 들어가 일을 끝까지 돌리고 관문을 연다.
+        /// 안쪽 코루틴을 직접 펼쳐 돌려, 어디서 예외가 나도 관문이 닫힌 채 남지 않는다.
+        /// </summary>
+        private IEnumerator Queued(IEnumerator work, Action finished)
+        {
+            while (_gateBusy) yield return null;
+            _gateBusy = true;
+            var stack = new System.Collections.Generic.Stack<IEnumerator>();
+            stack.Push(work);
+            try
+            {
+                while (stack.Count > 0)
+                {
+                    IEnumerator top = stack.Peek();
+                    if (!top.MoveNext()) stack.Pop();
+                    else if (top.Current is IEnumerator inner) stack.Push(inner);
+                    else yield return top.Current;
+                }
+            }
+            finally
+            {
+                _gateBusy = false;
+                finished();
+            }
         }
         /// <summary>UnityWebRequest로 한 번 요청하고 네트워크 오류와 서버 응답 오류를 구분합니다.</summary>
         private IEnumerator SendOnce(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
@@ -159,10 +272,36 @@ namespace Jamkkaebi.Scripts.UI.Common
             return Send("POST", "/api/auth/login/start", new JObject { ["provider"] = provider, ["verifierHash"] = hash }, completed, false);
         }
         /// <summary>handoff와 verifier를 토큰으로 교환하고 성공한 토큰을 메모리에 반영합니다.</summary>
+        /// <remarks>재발급과 같은 관문을 지난다. 진행 중인 재발급이 끝난 뒤에 나가고, 부른 코루틴이 멈춰도 응답의 토큰은 메모리에 들어간다.</remarks>
         public IEnumerator Exchange(string handoff, string verifier, Action<ServerApiResult> completed)
         {
-            return Send("POST", "/api/auth/exchange", new JObject { ["handoff"] = handoff, ["verifier"] = verifier, ["deviceLabel"] = "Unity client" }, result =>
-            { completed(result.Success ? ApplyTokenResponse(result) : result); }, false);
+            var result = new ServerApiResult(false, "AUTH_EXCHANGE_INTERRUPTED", "로그인이 중단됐어요. 다시 로그인해 주세요.");
+            yield return EnterGate(ExchangeRoutine(handoff, verifier, value => result = value));
+            completed(result);
+        }
+        private IEnumerator ExchangeRoutine(string handoff, string verifier, Action<ServerApiResult> completed)
+        {
+            ServerApiResult response = null;
+            yield return SendOnce("POST", "/api/auth/exchange", new JObject { ["handoff"] = handoff, ["verifier"] = verifier, ["deviceLabel"] = "Unity client" }, false, value => response = value);
+            if (response.Success && !SameAccount(response.Data))
+            {
+                // 화면이 꺼져 부른 쪽이 검사하지 못해도 다른 계정의 토큰이 들어가지 않게, 토큰을 넣기 전에 여기서 거른다.
+                completed(new ServerApiResult(false, "AUTH_ACCOUNT_MISMATCH", "로그인 응답의 계정이 맞지 않아요. 다시 로그인해 주세요.", status: response.Status));
+                yield break;
+            }
+            completed(response.Success ? ApplyTokenResponse(response) : response);
+        }
+        /// <summary>교환 응답의 친구 코드와 그 응답에 든 토큰의 계정이 같은지 본다. 어느 쪽이든 읽을 수 없으면 가리지 않는다.</summary>
+        private static bool SameAccount(JToken data)
+        {
+            if (!(data is JObject response)) return true;
+            string friendCode = response["friendCode"]?.Type == JTokenType.String ? (string)response["friendCode"] : null;
+            string access = response["accessToken"]?.Type == JTokenType.String ? (string)response["accessToken"] : null;
+            string refresh = response["refreshToken"]?.Type == JTokenType.String ? (string)response["refreshToken"] : null;
+            if (string.IsNullOrEmpty(friendCode)) return true;
+            foreach (string subject in new[] { ServerAccount.SubjectOf(access), ServerAccount.SubjectOf(refresh) })
+                if (subject != null && !string.Equals(subject, friendCode, StringComparison.Ordinal)) return false;
+            return true;
         }
         /// <summary>서버 로그아웃에 성공한 경우 클라이언트의 메모리 토큰을 제거합니다.</summary>
         public IEnumerator Logout(Action<ServerApiResult> completed) => Send("POST", "/api/auth/logout", null, result =>
