@@ -139,8 +139,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             AccountIdentity account = ServerSession.Account;
             // 대사가 부르는 이름도 세션의 닉네임을 본다. 로그아웃되면 비운다.
             GameClock.SetNickname(account?.Nickname);
-            if (_profile == null || account == null) return;
-            _profile.SetProfile(AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance));
+            if (_profile == null) return;
+            // 계정이 없어지면(로그아웃, 토큰 폐기) 앞 계정의 닉네임과 그림을 남기지 않고 씬의 값으로 되돌린다.
+            _profile.SetProfile(account == null
+                ? _profileDefaults
+                : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance));
         }
 
         /// <summary>시작할 때 이미 최초 정화를 마친 정령을 도감에 확인한 상태로 채운다(작업대 홈 조회가 먼저 왔으면 그쪽이 이미 채웠다).</summary>

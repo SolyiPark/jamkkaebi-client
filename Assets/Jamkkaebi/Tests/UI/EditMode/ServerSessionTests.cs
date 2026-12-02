@@ -340,11 +340,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             ServerSession.Open(client);
             ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 5));
 
-            Assert.That(ServerSession.ObserveNickname(client, "별토끼"), Is.EqualTo("별토끼"));
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, "별토끼"), Is.EqualTo("별토끼"));
             Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"));
             Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5), "닉네임만 바꾼다");
 
-            Assert.That(ServerSession.ObserveNickname(client, null), Is.EqualTo("별토끼"),
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, null), Is.EqualTo("별토끼"),
                 "닉네임이 없는 응답은 세션의 닉네임을 지우지 않고, 부른 쪽은 세션의 값을 쓴다");
         }
 
@@ -354,8 +354,32 @@ namespace Jamkkaebi.Tests.UI.EditMode
             ServerSession.Open(Client(Token(AccountA)));
             ServerSession.ApplyProfile(Profile(AccountA, "달토끼", null));
 
-            Assert.That(ServerSession.ObserveNickname(Client(Token(AccountB)), "남의이름"), Is.EqualTo("남의이름"));
+            Assert.That(ServerSession.ObserveNickname(Client(Token(AccountB)), AccountB, "남의이름"), Is.EqualTo("남의이름"));
             Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"));
+        }
+
+        [Test]
+        public void ObserveNickname_ForARequestSentAsAnotherAccountIsSkipped()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            // 요청은 계정 A로 나갔고, 응답이 오기 전에 같은 클라이언트의 토큰이 계정 B의 것으로 바뀌었다.
+            client.SetTokens(Token(AccountB), null);
+
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, "달토끼"), Is.EqualTo("달토끼"));
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
+            Assert.That(ServerSession.Account.Nickname, Is.Null, "앞 계정의 닉네임을 새 계정에 넣지 않는다");
+        }
+
+        [Test]
+        public void ApplyProfile_AfterTheTokensWereClearedDoesNotBringTheAccountBack()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            client.SetTokens(null, null);
+
+            Assert.That(ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 2)), Is.False);
+            Assert.That(ServerSession.Account, Is.Null, "로그아웃된 뒤에 온 프로필 응답으로 계정을 다시 채우지 않는다");
         }
 
         // ---------- 프로필 바의 값 ----------

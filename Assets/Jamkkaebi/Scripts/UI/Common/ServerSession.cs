@@ -72,7 +72,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <returns>넣었으면 true. 응답을 읽지 못했거나 토큰의 계정과 달라 넣지 않았으면 false.</returns>
         public static bool ApplyProfile(JToken data)
         {
-            if (Api == null) return false;
+            // 응답을 기다리는 사이 토큰이 지워졌으면(로그아웃, A003·A005) 비운 계정을 다시 채우지 않는다.
+            if (Api == null || !Api.Authenticated) return false;
             string friendCode = Text(data, "friendCode");
             if (string.IsNullOrWhiteSpace(friendCode))
             {
@@ -98,11 +99,15 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 닉네임을 쓰는 곳이 모두 세션의 값 하나를 보게 하려는 것이다.
         /// </summary>
         /// <param name="source">그 응답을 받은 클라이언트. 세션의 클라이언트가 아니면 세션을 건드리지 않는다.</param>
+        /// <param name="friendCode">
+        /// 그 응답의 요청을 보낼 때의 지금 계정(친구 코드). 지금 계정과 다르면 요청을 보낸 뒤 계정이 바뀐 것이라 세션을 건드리지 않는다.
+        /// </param>
         /// <param name="nickname">응답의 닉네임(이미 다듬은 값). 없으면 null이고 세션의 닉네임을 지우지 않는다.</param>
-        /// <returns>세션에 계정이 있으면 세션의 닉네임, 없으면 받은 값 그대로.</returns>
-        public static string ObserveNickname(JamkkaebiApiClient source, string nickname)
+        /// <returns>응답이 지금 계정의 것이면 세션의 닉네임, 아니면 받은 값 그대로.</returns>
+        public static string ObserveNickname(JamkkaebiApiClient source, string friendCode, string nickname)
         {
             if (source == null || !ReferenceEquals(source, Api) || Account == null) return nickname;
+            if (!string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return nickname;
             if (!string.IsNullOrWhiteSpace(nickname) && !string.Equals(Account.Nickname, nickname, StringComparison.Ordinal))
                 SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId));
             return Account.Nickname;

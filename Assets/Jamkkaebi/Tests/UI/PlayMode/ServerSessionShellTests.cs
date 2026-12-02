@@ -112,9 +112,15 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(SharedRecords.Current.GameClock.Nickname, Is.EqualTo("달토끼"), "대사가 부르는 이름도 같은 값이다");
 
             // 다른 응답(전시관)이 새 닉네임을 알리면 프로필 바와 게임 시계가 함께 바뀐다.
-            ServerSession.ObserveNickname(SharedRecords.Current.Api, "별토끼");
+            ServerSession.ObserveNickname(SharedRecords.Current.Api, Account, "별토끼");
             Assert.That(_profileSource.Current.nickname, Is.EqualTo("별토끼"));
             Assert.That(SharedRecords.Current.GameClock.Nickname, Is.EqualTo("별토끼"));
+
+            // 토큰이 지워지면(로그아웃, 토큰 폐기) 앞 계정의 닉네임을 남기지 않고 씬의 값으로 되돌린다.
+            SharedRecords.Current.Api.SetTokens(null, null);
+            Assert.That(ServerSession.Account, Is.Null);
+            Assert.That(_profileSource.Current.nickname, Is.EqualTo("닉네임"));
+            Assert.That(SharedRecords.Current.GameClock.Nickname, Is.Null);
         }
 
         /// <summary>프로필을 받지 못하면 모의 값으로 바꾸지 않고 씬의 글자를 그대로 두는지 확인한다.</summary>
