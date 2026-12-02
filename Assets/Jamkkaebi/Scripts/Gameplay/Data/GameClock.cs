@@ -45,9 +45,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         }
 
         /// <summary>
-        /// 서버 값을 받은 순간에 서버의 오늘이 기기 시계의 오늘보다 며칠 앞서 있었는지. 기기 시계가 앞서 있었으면 음수이고,
+        /// 서버 값을 처음 받은 순간에 서버의 오늘이 기기 시계의 오늘보다 며칠 앞서 있었는지. 기기 시계가 앞서 있었으면 음수이고,
         /// 받은 적이 없으면 0이다. 서버 값을 받기 전에 기기 날짜로 적어 둔 것을 이만큼 옮겨 고쳐 적는다.
-        /// 받은 순간의 값을 적어 둔다. 그 뒤에 기기 시계를 바로잡으면 지금의 차이는 0이 되어, 앞서 적어 둔 날짜를 고칠 수 없다.
+        /// 처음 받은 순간의 값을 적어 두고 그 뒤의 응답으로는 바꾸지 않는다. 그 뒤에 기기 시계를 바로잡으면 지금의 차이는 0이 되어,
+        /// 앞서 적어 둔 날짜를 고칠 수 없다.
         /// </summary>
         public int DeviceOffsetDays { get; private set; }
 
@@ -69,7 +70,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
             _serverToday = DateTime.SpecifyKind(today.Date, DateTimeKind.Unspecified);
             _serverNow = DateTime.SpecifyKind(now, DateTimeKind.Unspecified);
             _syncedAt = _uptime();
-            DeviceOffsetDays = (_serverToday - ToKorea(_utcNow()).Date).Days;
+            // 처음 받을 때만 적는다. 서버 응답마다 다시 맞추므로, 기기 시계를 바로잡은 뒤의 응답이 이 값을 0으로 덮으면
+            // 처음 받기 전에 기기 날짜로 적어 둔 것을 고칠 차이를 잃는다. 받은 뒤에는 기기 날짜로 적는 것이 없어 다시 셀 일이 없다.
+            if (!Synced) DeviceOffsetDays = (_serverToday - ToKorea(_utcNow()).Date).Days;
             Synced = true;
             Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
         }

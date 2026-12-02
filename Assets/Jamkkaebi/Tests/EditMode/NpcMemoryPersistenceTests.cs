@@ -348,6 +348,9 @@ namespace Jamkkaebi.Tests.EditMode
             _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 0, 0), null);
             _device = new DateTime(2026, 11, 29, 3, 0, 0, DateTimeKind.Utc);
             Assert.That(_clock.DeviceOffsetDays, Is.EqualTo(61), "받은 순간의 차이를 적어 둔다");
+            // 서버 응답은 조회·저장마다 온다. 시계를 바로잡은 뒤의 응답이 처음의 차이를 0으로 덮으면 안 된다.
+            _clock.Sync(new DateTime(2026, 11, 29), new DateTime(2026, 11, 29, 12, 5, 0), null);
+            Assert.That(_clock.DeviceOffsetDays, Is.EqualTo(61), "처음 받을 때의 차이를 그대로 둔다");
             Listen(service, OtherRelic);
 
             NpcMemorySaveData.Spirit spirit = Saved().spirits.Single(item => item.relicId == StoryRelic);
