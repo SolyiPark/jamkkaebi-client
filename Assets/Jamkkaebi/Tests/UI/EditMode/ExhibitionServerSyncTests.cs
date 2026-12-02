@@ -825,6 +825,28 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ClockQueryCutOffByDisableIsAskedAgain()
+        {
+            var sync = BuildSyncWithClock(out var clock);
+            System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var missed = typeof(ExhibitionServerSync).GetField("_clockMissed", hidden);
+
+            // 시각을 새로 묻는 조회가 나가 있는 동안 컴포넌트가 꺼졌다. 늦은 응답은 버려진다.
+            _whileWaiting = () => typeof(ExhibitionServerSync).GetMethod("OnDisable", hidden).Invoke(sync, null);
+            _responses.Enqueue(Ok(ResponseAt("2026-12-01", "2026-12-01T06:00:00", "달토끼")));
+            try { Drain(sync.RefreshClock()); }
+            finally { _whileWaiting = null; }
+
+            Assert.That(clock.Synced, Is.False, "꺼진 뒤에 온 응답은 쓰지 않는다");
+            Assert.That(missed.GetValue(sync), Is.True, "답을 받지 못했으므로 다시 켜지면 한 번 더 묻는다");
+
+            _responses.Enqueue(Ok(ResponseAt("2026-12-01", "2026-12-01T06:00:05", "달토끼")));
+            Drain(sync.RefreshClock());
+            Assert.That(clock.Now, Is.EqualTo(new DateTime(2026, 12, 1, 6, 0, 5)));
+            Assert.That(missed.GetValue(sync), Is.False);
+        }
+
+        [Test]
         public void SyncWithoutAGameClockStillLoads()
         {
             var sync = BuildLoadedSync();

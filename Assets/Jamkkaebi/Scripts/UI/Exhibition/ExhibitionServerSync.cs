@@ -37,6 +37,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _busy;
         // 시계가 묵은 응답으로 보고 받지 않았다. 다음 Update에서 시각을 새로 묻는다.
         private bool _clockMissed;
+        // 시각을 새로 묻는 조회가 나가 있다. 그 사이 꺼지면 응답을 버리게 되므로 다시 물어야 한다.
+        private bool _refreshingClock;
 
         /// <summary>서버 배치를 불러와 홈에 반영했는지.</summary>
         public bool Loaded => _schedule != null && _schedule.Loaded;
@@ -210,11 +212,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             _busy = true;
             _clockMissed = false;
+            _refreshingClock = true;
             int generation = _generation;
             ServerApiResult result = null;
             yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
             if (generation != _generation) yield break;
             _busy = false;
+            _refreshingClock = false;
             if (result == null || !result.Success) yield break;
             if (TryParse(result, out var snapshot, report: false)) SyncClock(snapshot, result.Sent);
         }
@@ -244,6 +248,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             StopAllCoroutines();
             _generation++;
             _busy = false;
+            // 시각을 새로 묻던 조회가 끊겼으면 답을 받지 못한 것이다. 다시 켜진 뒤에 한 번 더 묻는다.
+            if (_refreshingClock)
+            {
+                _refreshingClock = false;
+                _clockMissed = true;
+            }
             if (_client != null) _wrapper = new ExhibitionLayoutWrapper(_client);
         }
     }
