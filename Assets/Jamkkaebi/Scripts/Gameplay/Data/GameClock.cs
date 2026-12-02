@@ -145,6 +145,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Data
         }
 
         /// <summary>
+        /// 닉네임만 바꾼다. 날짜와 시각은 건드리지 않는다. 셸이 서버 세션의 지금 계정이 바뀔 때 불러,
+        /// 대사가 부르는 이름과 화면의 닉네임이 같은 값을 보게 한다.
+        /// </summary>
+        /// <param name="nickname">닉네임. 비어 있으면 없는 것으로 둔다.</param>
+        public void SetNickname(string nickname) => Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
+
+        /// <summary>
         /// 앱이 뒤로 내려갈 때 부른다. 그 순간의 기기 시계와 실행 시간을 적어 둔다.
         /// 이미 적어 둔 것이 있으면(돌아오는 알림 없이 다시 내려감) 처음 것을 그대로 둔다.
         /// </summary>

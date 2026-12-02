@@ -53,7 +53,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             yield return CloseShell();
             SharedRecords.DialogueMemoryDirectoryOverride = null;
-            SharedRecords.ApiOverride = null;
+            ServerSession.Close();
             if (!string.IsNullOrEmpty(_directory) && Directory.Exists(_directory)) Directory.Delete(_directory, true);
             _directory = null;
         }
@@ -147,7 +147,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Assert.Ignore("로컬 검증 서버의 개발용 세션 파일이 있어 모의 모드의 셸을 띄울 수 없습니다.");
 #endif
             Assert.That(SharedRecords.Current, Is.Null, "앞의 셸이 내려가 있어야 한다");
-            SharedRecords.ApiOverride = api;
+            // 셸은 서버 세션에 클라이언트가 있으면 그것을 쓴다. 계정을 바꿔 띄울 때마다 세션의 클라이언트를 갈아 끼운다.
+            ServerSession.Open(api);
 
             _shell = new GameObject("SharedRecords (test)");
             _shell.SetActive(false);

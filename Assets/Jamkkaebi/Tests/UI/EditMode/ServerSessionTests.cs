@@ -1,0 +1,509 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using Jamkkaebi.Scripts.Gameplay.Collection;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.UI.EditMode
+{
+    /// <summary>
+    /// 서버 세션(공용 클라이언트 하나와 지금 계정), 클라이언트의 토큰 변경 알림, 프로필 응답을 프로필 바의 값으로 바꾸는 규칙을 검사합니다.
+    /// 전송 경계를 바꿔 끼운 클라이언트와 테스트가 지어낸 토큰을 씁니다. 실제 HTTP가 아니므로 서버 검증이 아닙니다.
+    /// </summary>
+    public sealed class ServerSessionTests
+    {
+        private const string AccountA = "AAAA1111";
+        private const string AccountB = "BBBB2222";
+
+        private readonly List<string> _sent = new List<string>();
+        private readonly Queue<ServerApiResult> _responses = new Queue<ServerApiResult>();
+        private int _accountChanges;
+
+        [SetUp]
+        public void SetUp()
+        {
+            ServerSession.Close();
+            _sent.Clear();
+            _responses.Clear();
+            _accountChanges = 0;
+            ServerSession.AccountChanged += CountAccountChange;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            ServerSession.AccountChanged -= CountAccountChange;
+            ServerSession.Close();
+        }
+
+        private void CountAccountChange() => _accountChanges++;
+
+        // ---------- 세션과 클라이언트 ----------
+
+        [Test]
+        public void Open_HoldsTheClientAndReadsTheAccountFromTheToken()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+
+            ServerSession.Open(client);
+
+            Assert.That(ServerSession.Api, Is.SameAs(client));
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountA));
+            Assert.That(ServerSession.Account.Nickname, Is.Null, "닉네임은 프로필을 받기 전에는 모른다");
+            Assert.That(_accountChanges, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Open_WithoutAReadableTokenHasNoAccount()
+        {
+            ServerSession.Open(Client(null));
+
+            Assert.That(ServerSession.Api, Is.Not.Null);
+            Assert.That(ServerSession.Account, Is.Null);
+        }
+
+        [Test]
+        public void Close_DropsTheClientAndStopsListeningToIt()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+
+            ServerSession.Close();
+            client.SetTokens(Token(AccountB), null);
+
+            Assert.That(ServerSession.Api, Is.Null);
+            Assert.That(ServerSession.Account, Is.Null, "내려놓은 클라이언트의 토큰이 바뀌어도 세션은 따라가지 않는다");
+        }
+
+        [Test]
+        public void Open_ReplacingTheClientStopsListeningToTheOldOne()
+        {
+            JamkkaebiApiClient first = Client(Token(AccountA));
+            ServerSession.Open(first);
+            ServerSession.Open(Client(Token(AccountB)));
+
+            first.SetTokens(null, null);
+
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
+        }
+
+        // ---------- 토큰 변경 알림 ----------
+
+        [Test]
+        public void TokensChanged_FiresOnlyWhenATokenActuallyChanges()
+        {
+            JamkkaebiApiClient client = Client("access");
+            int changes = 0;
+            client.TokensChanged += () => changes++;
+
+            client.SetTokens("access", null);
+            Assert.That(changes, Is.EqualTo(0), "같은 값을 다시 넣으면 알리지 않는다");
+            client.SetTokens("access", "refresh");
+            Assert.That(changes, Is.EqualTo(1));
+            client.SetTokens(null, null);
+            Assert.That(changes, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TokensChanged_FiresOnceForAReissue()
+        {
+            JamkkaebiApiClient client = Client("expired");
+            client.SetTokens("expired", "refresh-0");
+            int changes = 0;
+            client.TokensChanged += () => changes++;
+            _responses.Enqueue(Fail("A004"));
+            _responses.Enqueue(Ok(new JObject { ["accessToken"] = "access-1", ["refreshToken"] = "refresh-1" }));
+            _responses.Enqueue(Ok());
+
+            ServerApiResult result = null;
+            Drain(client.Send("GET", "/api/a", null, value => result = value));
+
+            Assert.That(result.Success, Is.True);
+            Assert.That(changes, Is.EqualTo(1), "재발급 한 번에 알림 한 번");
+            CollectionAssert.AreEqual(new[] { "/api/a", "/api/auth/reissue", "/api/a" }, _sent);
+        }
+
+        [Test]
+        public void TokensChanged_FiresWhenTheServerRejectsTheToken([Values("A003", "A005")] string code)
+        {
+            JamkkaebiApiClient client = Client("access");
+            int changes = 0;
+            client.TokensChanged += () => changes++;
+            _responses.Enqueue(Fail(code));
+
+            Drain(client.Send("GET", "/api/a", null, _ => { }));
+
+            Assert.That(client.Authenticated, Is.False);
+            Assert.That(changes, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TokensChanged_FiresForExchangeAndLogout()
+        {
+            JamkkaebiApiClient client = Client(null);
+            int changes = 0;
+            client.TokensChanged += () => changes++;
+
+            _responses.Enqueue(Ok(new JObject { ["accessToken"] = Token(AccountA), ["refreshToken"] = "refresh-1" }));
+            Drain(client.Exchange("handoff", "verifier", _ => { }));
+            Assert.That(changes, Is.EqualTo(1), "교환");
+
+            _responses.Enqueue(Ok());
+            Drain(client.Logout(_ => { }));
+            Assert.That(changes, Is.EqualTo(2), "로그아웃");
+            Assert.That(client.Authenticated, Is.False);
+        }
+
+        // ---------- 토큰이 바뀔 때의 지금 계정 ----------
+
+        [Test]
+        public void Reissue_ForTheSameAccountKeepsTheNickname()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 2));
+            AccountIdentity before = ServerSession.Account;
+            _accountChanges = 0;
+
+            client.SetTokens(Token(AccountA, "reissued"), "refresh-1");
+
+            Assert.That(ServerSession.Account, Is.SameAs(before));
+            Assert.That(_accountChanges, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TokenOfAnotherAccount_ReplacesTheAccountWithoutCarryingTheNickname()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 2));
+
+            client.SetTokens(Token(AccountB), "refresh-b");
+
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
+            Assert.That(ServerSession.Account.Nickname, Is.Null, "앞 계정의 닉네임을 넘겨받지 않는다");
+            Assert.That(ServerSession.Account.SpiritId, Is.Null);
+        }
+
+        [Test]
+        public void ClearedTokens_LeaveNoAccount()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            _accountChanges = 0;
+
+            client.SetTokens(null, null);
+
+            Assert.That(ServerSession.Account, Is.Null);
+            Assert.That(ServerSession.Api, Is.SameAs(client), "클라이언트는 그대로 두고 계정만 비운다");
+            Assert.That(_accountChanges, Is.EqualTo(1));
+        }
+
+        // ---------- 프로필 ----------
+
+        [Test]
+        public void LoadProfile_FillsTheNicknameAndAvatarWithOneRequest()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            _responses.Enqueue(Ok(Profile(AccountA, "달토끼", 8)));
+
+            ServerApiResult result = null;
+            Drain(ServerSession.LoadProfile(value => result = value));
+
+            Assert.That(result.Success, Is.True);
+            CollectionAssert.AreEqual(new[] { "/api/users/me" }, _sent);
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountA));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"));
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(8));
+        }
+
+        [Test]
+        public void ApplyProfile_ReadsAMissingOrNullSpiritAsNoAvatar()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+
+            Assert.That(ServerSession.ApplyProfile(new JObject { ["friendCode"] = AccountA, ["nickname"] = "달토끼" }), Is.True);
+            Assert.That(ServerSession.Account.SpiritId, Is.Null, "키가 없으면 고르지 않은 것이다");
+
+            Assert.That(ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 3)), Is.True);
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(3));
+
+            Assert.That(ServerSession.ApplyProfile(Profile(AccountA, "달토끼", null)), Is.True);
+            Assert.That(ServerSession.Account.SpiritId, Is.Null, "null이면 기본 그림으로 되돌린 것이다");
+
+            var zero = new JObject { ["friendCode"] = AccountA, ["nickname"] = "달토끼", ["spiritId"] = 0 };
+            Assert.That(ServerSession.ApplyProfile(zero), Is.True);
+            Assert.That(ServerSession.Account.SpiritId, Is.Null, "유물 번호가 아닌 값은 고르지 않은 것으로 읽는다");
+        }
+
+        [Test]
+        public void ApplyProfile_CleansTheNicknameForDisplay()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+
+            ServerSession.ApplyProfile(Profile(AccountA, "<b>달\n토끼</b>", null));
+
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("b달 토끼/b"));
+        }
+
+        [Test]
+        public void ApplyProfile_OfAnotherAccountIsRefusedWithAWarning()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            AccountIdentity before = ServerSession.Account;
+            LogAssert.Expect(LogType.Warning, new Regex("토큰의 계정과 달라"));
+
+            bool applied = ServerSession.ApplyProfile(Profile(AccountB, "남의이름", 2));
+
+            Assert.That(applied, Is.False);
+            Assert.That(ServerSession.Account, Is.SameAs(before), "다른 계정의 프로필을 지금 계정에 넣지 않는다");
+        }
+
+        [Test]
+        public void ApplyProfile_WithoutAFriendCodeIsRefused()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            LogAssert.Expect(LogType.Warning, new Regex("친구 코드가 없어"));
+
+            Assert.That(ServerSession.ApplyProfile(new JObject { ["nickname"] = "달토끼" }), Is.False);
+            Assert.That(ServerSession.Account.Nickname, Is.Null);
+        }
+
+        [Test]
+        public void ApplyProfile_TellsTheAccountWhenTheTokenCannot()
+        {
+            ServerSession.Open(Client("not-a-jwt"));
+            Assert.That(ServerSession.Account, Is.Null);
+
+            Assert.That(ServerSession.ApplyProfile(Profile(AccountA, "달토끼", null)), Is.True);
+
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountA));
+        }
+
+        [Test]
+        public void LoadProfile_FailureLeavesTheAccountAndDoesNotRetry()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            _responses.Enqueue(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+
+            ServerApiResult result = null;
+            Drain(ServerSession.LoadProfile(value => result = value));
+
+            Assert.That(result.Success, Is.False);
+            Assert.That(_sent.Count, Is.EqualTo(1), "실패했다고 다시 보내지 않는다");
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountA));
+            Assert.That(ServerSession.Account.Nickname, Is.Null);
+        }
+
+        [Test]
+        public void LoadProfile_AnswerForAnEarlierSessionIsDropped()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            IEnumerator request = ServerSession.LoadProfile(_ => Assert.Fail("앞 세션의 응답을 알리면 안 된다"));
+            _responses.Enqueue(Ok(Profile(AccountA, "달토끼", 2)));
+
+            // 앞 세션의 클라이언트로 요청을 시작한 뒤, 응답이 오기 전에 세션의 클라이언트가 바뀐다.
+            Assert.That(request.MoveNext(), Is.True);
+            var sending = (IEnumerator)request.Current;
+            ServerSession.Open(Client(Token(AccountB)));
+            Drain(sending);
+            Assert.That(request.MoveNext(), Is.False);
+            CollectionAssert.AreEqual(new[] { "/api/users/me" }, _sent);
+
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
+            Assert.That(ServerSession.Account.Nickname, Is.Null);
+        }
+
+        [Test]
+        public void LoadProfile_WithoutAClientSendsNothing()
+        {
+            Drain(ServerSession.LoadProfile(_ => Assert.Fail("모의 모드에서는 부르지 않는다")));
+
+            Assert.That(_sent, Is.Empty);
+        }
+
+        // ---------- 다른 응답의 닉네임 ----------
+
+        [Test]
+        public void ObserveNickname_FromTheSessionClientBecomesTheOneNickname()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 5));
+
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, "별토끼"), Is.EqualTo("별토끼"));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"));
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5), "닉네임만 바꾼다");
+
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, null), Is.EqualTo("별토끼"),
+                "닉네임이 없는 응답은 세션의 닉네임을 지우지 않고, 부른 쪽은 세션의 값을 쓴다");
+        }
+
+        [Test]
+        public void ObserveNickname_FromAnotherClientLeavesTheSessionAlone()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            ServerSession.ApplyProfile(Profile(AccountA, "달토끼", null));
+
+            Assert.That(ServerSession.ObserveNickname(Client(Token(AccountB)), AccountB, "남의이름"), Is.EqualTo("남의이름"));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"));
+        }
+
+        [Test]
+        public void ObserveNickname_ForARequestSentAsAnotherAccountIsSkipped()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            // 요청은 계정 A로 나갔고, 응답이 오기 전에 같은 클라이언트의 토큰이 계정 B의 것으로 바뀌었다.
+            client.SetTokens(Token(AccountB), null);
+
+            Assert.That(ServerSession.ObserveNickname(client, AccountA, "달토끼"), Is.Null,
+                "부른 쪽에도 앞 계정의 닉네임이 아니라 지금 계정의 닉네임을 돌려준다");
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
+            Assert.That(ServerSession.Account.Nickname, Is.Null, "앞 계정의 닉네임을 새 계정에 넣지 않는다");
+
+            // 로그아웃된 뒤에 온 응답도 마찬가지다.
+            client.SetTokens(null, null);
+            Assert.That(ServerSession.ObserveNickname(client, AccountB, "별토끼"), Is.Null);
+            Assert.That(ServerSession.Account, Is.Null);
+        }
+
+        [Test]
+        public void ApplyProfile_AfterTheTokensWereClearedDoesNotBringTheAccountBack()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            client.SetTokens(null, null);
+
+            Assert.That(ServerSession.ApplyProfile(Profile(AccountA, "달토끼", 2)), Is.False);
+            Assert.That(ServerSession.Account, Is.Null, "로그아웃된 뒤에 온 프로필 응답으로 계정을 다시 채우지 않는다");
+        }
+
+        // ---------- 프로필 바의 값 ----------
+
+        [Test]
+        public void AccountProfile_UsesTheNicknameAndKeepsTheSceneValuesForTheRest()
+        {
+            Sprite fallback = NewSprite();
+            var defaults = new ProfileData { nickname = "닉네임", consecutiveDays = 12, avatar = fallback };
+            CollectionCatalog catalog = CatalogWithSpirit("goryeo-celadon", null);
+            try
+            {
+                ProfileData shown = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", 5), defaults, catalog,
+                    WorkbenchRelicSeed.Instance);
+
+                Assert.That(shown.nickname, Is.EqualTo("달토끼"));
+                Assert.That(shown.consecutiveDays, Is.EqualTo(12), "연속 일수는 건드리지 않는다");
+                Assert.That(shown.avatar, Is.SameAs(fallback), "카탈로그에 도깨비 그림이 없으면 기본 그림");
+
+                ProfileData unknown = AccountProfile.Create(new AccountIdentity(AccountA), defaults, catalog, WorkbenchRelicSeed.Instance);
+                Assert.That(unknown.nickname, Is.EqualTo("닉네임"), "닉네임을 모르면 씬의 글자를 둔다");
+                Assert.That(unknown.avatar, Is.SameAs(fallback));
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalog);
+                DestroySprite(fallback);
+            }
+        }
+
+        [Test]
+        public void AccountProfile_FindsTheChosenDokkaebiInTheCatalog()
+        {
+            Sprite spirit = NewSprite();
+            // 서버의 유물 5번은 도감의 goryeo-celadon이다(WorkbenchRelicSeed).
+            CollectionCatalog catalog = CatalogWithSpirit("goryeo-celadon", spirit);
+            var defaults = new ProfileData();
+            try
+            {
+                Assert.That(AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", 5), defaults, catalog,
+                    WorkbenchRelicSeed.Instance).avatar, Is.SameAs(spirit));
+                Assert.That(AccountProfile.FindAvatar(6, catalog, WorkbenchRelicSeed.Instance), Is.Null, "카탈로그에 없는 종류");
+                Assert.That(AccountProfile.FindAvatar(999, catalog, WorkbenchRelicSeed.Instance), Is.Null, "모르는 유물 번호");
+                Assert.That(AccountProfile.FindAvatar(null, catalog, WorkbenchRelicSeed.Instance), Is.Null, "고르지 않음");
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalog);
+                DestroySprite(spirit);
+            }
+        }
+
+        // ---------- 도구 ----------
+
+        private JamkkaebiApiClient Client(string accessToken) =>
+            new JamkkaebiApiClient("https://example.invalid", accessToken, Transport);
+
+        /// <summary>줄 세워 둔 응답을 차례로 준다. 줄이 비었으면 연결 실패다.</summary>
+        private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
+        {
+            _sent.Add(path);
+            completed(_responses.Count > 0
+                ? _responses.Dequeue()
+                : new ServerApiResult(false, "NETWORK_ERROR", "테스트에는 서버가 없습니다."));
+            yield break;
+        }
+
+        private static ServerApiResult Ok(JToken data = null) => new ServerApiResult(true, "OK", "성공", data, 200);
+        private static ServerApiResult Fail(string code) => new ServerApiResult(false, code, "실패", status: 401);
+
+        private static JObject Profile(string friendCode, string nickname, int? spiritId) => new JObject
+        {
+            ["friendCode"] = friendCode,
+            ["nickname"] = nickname,
+            ["spiritId"] = spiritId.HasValue ? new JValue(spiritId.Value) : JValue.CreateNull()
+        };
+
+        private static void Drain(IEnumerator routine)
+        {
+            var stack = new Stack<IEnumerator>();
+            stack.Push(routine);
+            for (int i = 0; i < 1000 && stack.Count > 0; i++)
+            {
+                IEnumerator top = stack.Peek();
+                if (!top.MoveNext()) stack.Pop();
+                else if (top.Current is IEnumerator inner) stack.Push(inner);
+            }
+            Assert.That(stack, Is.Empty, "요청이 끝나지 않았습니다");
+        }
+
+        private static CollectionCatalog CatalogWithSpirit(string relicId, Sprite spirit)
+        {
+            var catalog = ScriptableObject.CreateInstance<CollectionCatalog>();
+            catalog.Configure(
+                new[] { new CollectionEraDefinition("goryeo", "고려", "", "", "", Color.white) },
+                new[] { new CollectionRelicDefinition(relicId, "goryeo", "유물", "도깨비", "", "", Color.white, spiritIllustration: spirit) });
+            return catalog;
+        }
+
+        private static Sprite NewSprite()
+        {
+            var texture = new Texture2D(2, 2);
+            return Sprite.Create(texture, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+        }
+
+        private static void DestroySprite(Sprite sprite)
+        {
+            Texture2D texture = sprite.texture;
+            Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(texture);
+        }
+
+        /// <param name="salt">같은 계정의 다른 토큰을 만들 때 넣는 값.</param>
+        private static string Token(string subject, string salt = "") =>
+            Base64Url("{\"alg\":\"HS256\"}") + "." +
+            Base64Url("{\"sub\":\"" + subject + "\",\"exp\":4102444800,\"jti\":\"" + salt + "\"}") + ".signature";
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+}

@@ -39,6 +39,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _clockMissed;
         // 시각을 새로 묻는 조회가 나가 있다. 그 사이 꺼지면 응답을 버리게 되므로 다시 물어야 한다.
         private bool _refreshingClock;
+        // 지금 나가 있는 요청을 보낼 때의 계정(친구 코드). 응답이 올 때 세션의 계정이 이것과 다르면 그 응답의 닉네임은 앞 계정의 것이다.
+        private string _requestAccount;
 
         /// <summary>서버 배치를 불러와 홈에 반영했는지.</summary>
         public bool Loaded => _schedule != null && _schedule.Loaded;
@@ -118,6 +120,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator Load()
         {
             _busy = true;
+            _requestAccount = ServerSession.Account?.FriendCode;
             int generation = _generation;
             ServerApiResult result = null;
             yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
@@ -136,6 +139,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator Send()
         {
             _busy = true;
+            _requestAccount = ServerSession.Account?.FriendCode;
             int generation = _generation;
             string signature = null;
             ServerApiResult result = null;
@@ -202,6 +206,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_clock == null || !snapshot.Now.HasValue) return;
             // 맞췄으면 앞서 받지 않은 응답 때문에 예약해 둔 재조회도 필요 없다(저장용 조회는 묵었지만 저장 응답은 새것인 경우).
             _clockMissed = !_clock.Sync(snapshot.Today ?? snapshot.Now.Value.Date, snapshot.Now.Value, snapshot.Nickname, requested);
+            // 시계가 묵은 응답으로 보고 받지 않았으면 그 응답의 닉네임도 쓰지 않는다.
+            if (_clockMissed) return;
+            // 닉네임의 원본은 서버 세션의 지금 계정이다. 응답의 닉네임을 세션에 알리고 시계에는 세션의 값을 넣는다.
+            // 셸의 공용 클라이언트가 아니거나(테스트, 홈 씬만 연 경우) 요청을 보낸 뒤 계정이 바뀌었으면 세션을 건드리지 않는다.
+            _clock.SetNickname(ServerSession.ObserveNickname(_client, _requestAccount, snapshot.Nickname));
         }
 
         /// <summary>
@@ -211,6 +220,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator RefreshClock()
         {
             _busy = true;
+            _requestAccount = ServerSession.Account?.FriendCode;
             _clockMissed = false;
             _refreshingClock = true;
             int generation = _generation;

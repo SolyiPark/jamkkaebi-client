@@ -683,6 +683,60 @@ namespace Jamkkaebi.Tests.UI.EditMode
             return sync;
         }
 
+        private static string AccountToken(string subject)
+        {
+            string Encode(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            return Encode("{\"alg\":\"HS256\"}") + "." + Encode("{\"sub\":\"" + subject + "\"}") + ".signature";
+        }
+
+        /// <summary>
+        /// 셸의 공용 클라이언트로 받은 전시관 응답의 닉네임이 서버 세션의 지금 계정에 들어가고 시계가 같은 값을 보는지,
+        /// 요청을 보낸 뒤 계정이 바뀌었으면 그 응답의 닉네임을 새 계정에 넣지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void SessionClientNicknameGoesThroughTheSessionAndSkipsAnAccountChangedMidRequest()
+        {
+            BuildHousing();
+            _sent.Clear(); _responses.Clear();
+            _uptime = TimeSpan.FromSeconds(50);
+            var clock = new GameClock(() => new DateTime(2026, 11, 28, 0, 0, 0, DateTimeKind.Utc), () => _uptime);
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", AccountToken("AAAA1111"), Transport);
+            ServerSession.Open(client);
+            try
+            {
+                var sync = _root.AddComponent<ExhibitionServerSync>();
+                sync.Configure(_housing, client, () => true, clock: clock);
+
+                _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:00:00", "달토끼")));
+                Drain(sync.Load());
+                Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"));
+                Assert.That(clock.Nickname, Is.EqualTo("달토끼"));
+
+                // 닉네임이 빠진 응답은 세션의 닉네임을 지우지 않고, 시계도 세션의 값을 그대로 본다.
+                _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:01:00", null)));
+                Drain(sync.RefreshClock());
+                Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"));
+                Assert.That(clock.Nickname, Is.EqualTo("달토끼"));
+
+                // 요청을 내보낸 뒤 응답이 오기 전에 같은 클라이언트의 토큰이 다른 계정의 것으로 바뀐다.
+                _responses.Enqueue(Ok(ResponseAt("2026-11-30", "2026-11-30T10:02:00", "별토끼")));
+                IEnumerator request = sync.RefreshClock();
+                Assert.That(request.MoveNext(), Is.True);
+                client.SetTokens(AccountToken("BBBB2222"), null);
+                Drain((IEnumerator)request.Current);
+                while (request.MoveNext()) { }
+
+                Assert.That(ServerSession.Account.FriendCode, Is.EqualTo("BBBB2222"));
+                Assert.That(ServerSession.Account.Nickname, Is.Null, "앞 계정의 응답에 실린 닉네임을 새 계정에 넣지 않는다");
+                Assert.That(clock.Nickname, Is.Null, "시계도 앞 계정의 닉네임이 아니라 지금 계정의 값을 본다");
+            }
+            finally
+            {
+                ServerSession.Close();
+            }
+        }
+
         [Test]
         public void LoadSetsTheGameClockFromTheServerResponse()
         {

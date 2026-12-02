@@ -32,6 +32,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
                  "켜도 Android 기기에서 메모리 기준을 채우고 모델 파일이 이미 기기에 있을 때만 모델을 올린다. 모델을 내려받지는 않는다.")]
         [SerializeField] private bool _deviceSlmEnabled;
 
+        [Tooltip("프로필 바의 값을 내는 곳. 서버 모드에서 지금 계정의 닉네임과 프로필 그림을 넣는다. 비우면 넣지 않는다.")]
+        [SerializeField] private ProfileDataSource _profile;
+
         /// <summary>
         /// 모의 모드에서 도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.
         /// 서버 모드는 계정마다 다른 파일을 쓴다(<see cref="DialogueMemoryFileNameFor"/>).
@@ -46,11 +49,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 계정마다 파일이 갈리는지를 실제 플레이 기록을 건드리지 않고 볼 수 있다. <see cref="DialogueMemoryPathOverride"/>가 있으면 그쪽이 먼저다.
         /// </summary>
         internal static string DialogueMemoryDirectoryOverride { get; set; }
-
-        /// <summary>
-        /// 검증용. 서버 주소와 토큰을 찾는 대신 이 클라이언트를 쓴다. 전송을 바꿔 끼운 클라이언트로 서버 모드의 셸을 서버 없이 띄운다.
-        /// </summary>
-        internal static JamkkaebiApiClient ApiOverride { get; set; }
 
         /// <summary>셸에 있는 공유 기록. 탭 씬만 단독으로 열었으면 null이다.</summary>
         public static SharedRecords Current { get; private set; }
@@ -71,12 +69,18 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         public IWorkbenchBackend Workbench { get; private set; }
 
-        /// <summary>공용 서버 API 클라이언트. 모의 모드면 null.</summary>
+        /// <summary>
+        /// 공용 서버 API 클라이언트. 모의 모드면 null. 서버 세션(<see cref="ServerSession"/>)의 것과 같은 객체라
+        /// 셸 씬을 다시 불러와도 바뀌지 않는다.
+        /// </summary>
         public JamkkaebiApiClient Api { get; private set; }
 
         public bool UsesServer => Api != null;
         public CollectionProgress Collection { get; private set; }
         public CollectionRecorder Recorder { get; private set; }
+
+        // 씬에 넣어 둔 프로필 바의 값. 계정이 주지 않는 칸(연속 일수, 기본 그림)을 여기서 채운다.
+        private ProfileData _profileDefaults;
 
         private void Awake()
         {
@@ -96,20 +100,57 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             Clock = () => DateTime.UtcNow;
             GameClock = new GameClock(Clock, () => TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble));
-            Api = ApiOverride ?? ServerConnection.Create(_serverBaseUrl);
+            // 세션에 클라이언트가 있으면(앞서 불러온 셸이 만들었거나 테스트가 넣음) 그것을 쓴다. 없을 때만 만들어 세션에 넣는다.
+            // 토큰이 클라이언트의 메모리에만 있어, 씬마다 새로 만들면 씬을 다시 불러올 때 로그인이 사라진다.
+            Api = ServerSession.Api;
+            if (Api == null)
+            {
+                Api = ServerConnection.Create(_serverBaseUrl);
+                if (Api != null) ServerSession.Open(Api);
+            }
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
             Dialogue = CreateDialogue();
+            if (_profile != null) _profileDefaults = _profile.Current;
 
             Current = this;
+        }
+
+        private void OnEnable()
+        {
+            // Awake에서 쓰지 않기로 한 컴포넌트(중복, 카탈로그 없음)는 듣지 않는다.
+            if (Current != this) return;
+            ServerSession.AccountChanged += ShowAccount;
+            // 씬을 다시 불러온 셸은 세션이 이미 아는 계정을 바로 그린다.
+            ShowAccount();
+        }
+
+        private void OnDisable() => ServerSession.AccountChanged -= ShowAccount;
+
+        /// <summary>
+        /// 서버 세션의 지금 계정을 게임 시계의 닉네임과 프로필 바에 넣는다. 모의 모드는 프로필 바의 더미 값을 그대로 둔다.
+        /// </summary>
+        private void ShowAccount()
+        {
+            if (!UsesServer) return;
+            AccountIdentity account = ServerSession.Account;
+            // 대사가 부르는 이름도 세션의 닉네임을 본다. 로그아웃되면 비운다.
+            GameClock.SetNickname(account?.Nickname);
+            if (_profile == null) return;
+            // 계정이 없어지면(로그아웃, 토큰 폐기) 앞 계정의 닉네임과 그림을 남기지 않고 씬의 값으로 되돌린다.
+            _profile.SetProfile(account == null
+                ? _profileDefaults
+                : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance));
         }
 
         /// <summary>시작할 때 이미 최초 정화를 마친 정령을 도감에 확인한 상태로 채운다(작업대 홈 조회가 먼저 왔으면 그쪽이 이미 채웠다).</summary>
         private IEnumerator Start()
         {
+            // 프로필 바에 넣을 닉네임과 프로필 그림. 작업대 조회와 함께 내보낸다. 실패해도 모의 값으로 바꾸거나 다시 보내지 않는다.
+            if (UsesServer) StartCoroutine(ServerSession.LoadProfile(ReportProfile));
             yield return Workbench.GetWorkbench(
                 snapshot =>
                 {
@@ -120,6 +161,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
                         Dialogue.Expect(spirit.RelicId, new SpiritDialogueState(spirit.Clarity, null, spirit.CareCount));
                 },
                 error => { Debug.LogWarning($"작업대를 조회하지 못했습니다. {error}", this); });
+        }
+
+        private void ReportProfile(ServerApiResult result)
+        {
+            if (result == null || result.Success) return;
+            Debug.LogWarning($"프로필을 조회하지 못했습니다. {result.Code}", this);
         }
 
         private void OnDestroy()
