@@ -83,6 +83,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Clock = () => DateTime.UtcNow;
             GameClock = new GameClock(Clock, () => TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble));
             Api = ServerConnection.Create(_serverBaseUrl);
+            // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
+            if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? new ServerWorkbenchBackend(Api, this) : (IWorkbenchBackend)WorkbenchDemo.CreateBackend(Clock);
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
@@ -113,10 +115,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
             (Dialogue as IDisposable)?.Dispose();
         }
 
-        /// <summary>앱이 뒤로 내려갈 때 아직 남기지 못한 대화 기억을 남긴다. 모바일에서는 이 뒤에 앱이 그대로 꺼질 수 있다.</summary>
+        /// <summary>
+        /// 앱이 뒤로 내려갈 때 아직 남기지 못한 대화 기억을 남긴다. 모바일에서는 이 뒤에 앱이 그대로 꺼질 수 있다.
+        /// 게임 시계에는 내려갈 때와 돌아올 때를 알려, 뒤에 있던 동안 실행 시간이 세지 못한 시간을 메우게 한다.
+        /// </summary>
         private void OnApplicationPause(bool paused)
         {
-            if (paused) SaveDialogue();
+            if (paused)
+            {
+                GameClock?.Suspend();
+                SaveDialogue();
+            }
+            else
+            {
+                GameClock?.Resume();
+            }
         }
 
         private void OnApplicationQuit() => SaveDialogue();

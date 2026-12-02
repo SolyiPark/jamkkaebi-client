@@ -146,6 +146,52 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, _reissues);
         }
 
+        /// <summary>
+        /// 결과에 붙는 시각 표시가 요청 전체의 시작이 아니라 그 응답을 낳은 전송의 것인지 검사합니다.
+        /// 재발급을 기다리는 동안 앱이 뒤로 내려갔다 와도, 돌아온 뒤에 다시 보낸 요청의 응답은 게임 시계가 받아야 합니다.
+        /// </summary>
+        [Test]
+        public void SentMark_BelongsToTheResendAfterRefresh()
+        {
+            DateTime device = new DateTime(2026, 11, 30, 13, 0, 0, DateTimeKind.Utc);
+            TimeSpan uptime = TimeSpan.FromSeconds(100);
+            var clock = new Jamkkaebi.Scripts.Gameplay.Data.GameClock(() => device, () => uptime);
+            JamkkaebiApiClient client = ExpiredClient();
+            client.MarkSend = clock.MarkRequest;
+            ServerApiResult result = null;
+
+            _held.Add("/api/auth/reissue");
+            var request = new Stepper(client.Send("GET", "/api/a", null, value => result = value));
+            request.RunUntil(() => _sent.Contains("/api/auth/reissue"), "재발급 송신");
+
+            // 재발급을 기다리는 사이 앱이 여덟 시간 뒤에 있었다.
+            clock.Suspend();
+            device = device.AddHours(8);
+            clock.Resume();
+            uptime += TimeSpan.FromSeconds(1);
+            device = device.AddSeconds(1);
+
+            _held.Remove("/api/auth/reissue");
+            request.Finish();
+
+            Assert.IsTrue(result.Success, result.Code);
+            Assert.IsTrue(result.Sent.HasValue);
+            Assert.IsTrue(clock.Sync(new DateTime(2026, 12, 1), new DateTime(2026, 12, 1, 6, 0, 1), null, result.Sent),
+                "돌아온 뒤에 다시 보낸 요청의 응답은 새 응답이다");
+        }
+
+        /// <summary>표시를 찍는 함수를 넣지 않았으면 결과에 표시가 없는지 검사합니다(게임 시계는 그런 응답을 그대로 믿습니다).</summary>
+        [Test]
+        public void SentMark_IsAbsentWithoutAMarker()
+        {
+            JamkkaebiApiClient client = ExpiredClient();
+            ServerApiResult result = null;
+            new Stepper(client.Send("GET", "/api/a", null, value => result = value)).Finish();
+
+            Assert.IsTrue(result.Success);
+            Assert.IsFalse(result.Sent.HasValue);
+        }
+
         /// <summary>재발급이 A005로 거절되면 토큰을 지우고 그 실패를 돌려주는지 검사합니다.</summary>
         [Test]
         public void RefreshRejected_ClearsTokens()

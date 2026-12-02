@@ -17,6 +17,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         private ServerApiResult _refreshResult;
         private readonly Func<string, string, JObject, bool, Action<ServerApiResult>, IEnumerator> _transport;
         public string BaseUrl { get; }
+        /// <summary>
+        /// 요청을 실제로 내보내기 직전마다 불러 그 결과에 붙일 시각 표시를 받는다(ServerApiResult.Sent). 셸이 게임 시계의 것을 넣는다.
+        /// 응답의 서버 시각이 언제 것인지 가리는 데 쓴다. 비워 두면 표시를 붙이지 않는다.
+        /// </summary>
+        public Func<Jamkkaebi.Scripts.Gameplay.Data.GameClock.RequestMark> MarkSend { get; set; }
         public bool Authenticated => !string.IsNullOrEmpty(_accessToken);
         /// <summary>HTTP 기본 주소를 검증하고 메모리 토큰으로 API 클라이언트를 초기화합니다.</summary>
         public JamkkaebiApiClient(string baseUrl, string accessToken = null, string refreshToken = null)
@@ -77,6 +82,14 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>UnityWebRequest로 한 번 요청하고 네트워크 오류와 서버 응답 오류를 구분합니다.</summary>
         private IEnumerator SendOnce(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
+            // 인증 갱신을 기다린 뒤의 재전송도 여기를 다시 지나므로, 표시는 늘 이 응답을 낳은 전송의 것이다.
+            Jamkkaebi.Scripts.Gameplay.Data.GameClock.RequestMark? sent = MarkSend?.Invoke();
+            Action<ServerApiResult> deliver = completed;
+            completed = value =>
+            {
+                if (value != null) value.Sent = sent;
+                deliver(value);
+            };
             if (_transport != null)
             {
                 yield return _transport(method, path, body, authenticated, completed);

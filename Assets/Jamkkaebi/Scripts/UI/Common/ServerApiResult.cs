@@ -9,6 +9,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         public string Message { get; }
         public JToken Data { get; }
         public long Status { get; }
+        /// <summary>
+        /// 이 응답의 요청을 실제로 내보내기 직전의 시각 표시. 인증을 갱신하고 다시 보냈으면 다시 보낸 때다.
+        /// 클라이언트에 표시를 찍는 함수가 없거나 요청을 내보내지 않고 만든 결과면 null.
+        /// </summary>
+        public Jamkkaebi.Scripts.Gameplay.Data.GameClock.RequestMark? Sent { get; internal set; }
         /// <summary>성공 여부·응답 코드·메시지·선택 데이터와 HTTP 상태를 보관합니다.</summary>
         public ServerApiResult(bool success, string code, string message, JToken data = null, long status = 0)
         { Success = success; Code = code; Message = message; Data = data; Status = status; }
