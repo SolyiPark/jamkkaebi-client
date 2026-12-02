@@ -208,6 +208,149 @@ public static class DokkaebiRigSetup
         // 수염(whisker)·잎(leaf)·배의 발바닥(paw)은 기본 규칙대로 Body_1에 붙는다. 몸통 윤곽은 C2와 같다
     };
 
+    // ---------- 뒷모습 ----------
+    // 뒷모습 psb(Dokkaebi_코드_Back)는 앞모습 psb에서 얼굴을 빼고 일부 레이어를 평행 이동해 만든다(몸통은 뒤집지 않음).
+    // 사용자가 그린 B2 뒷모습 기준: 뿔은 오른쪽으로 205px·아래로 36px, 빛은 오른쪽으로 228px·위로 6px 옮겨 몸통 뒤에 두고,
+    // 날개는 왼쪽 것을 아래로 59px, 오른쪽 것을 왼쪽으로 340px·아래로 31px 옮겨 등 위(몸통 앞)에 둔다. 손·귀 등 옆 파츠는 앞모습 그대로.
+    // 옮긴 파츠의 본도 같은 만큼 옮긴다(문서 좌표는 위가 +y라 아래로 옮기면 y가 줄어든다)
+
+    private static readonly RigConfig A1Back = new RigConfig
+    {
+        Code = "A1_Back",
+        ExtraBones = new[]
+        {
+            // 사용자가 그린 뒷모습 꼬리는 몸통 왼쪽 아래에 얹혀 있다. 윤곽선이 없는 오른쪽 위 가장자리가 몸에 붙은 뿌리,
+            // 왼쪽 아래 모서리가 끝이다. 이름을 앞모습과 같게 두어 TailWag 클립(Body/Body_1/Tail)을 그대로 쓴다
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(803.5f, 236.0f), End = new Vector2(750.0f, 222.0f) },
+        },
+        BendParts = new[]
+        {
+            // 앞모습처럼 뿌리는 몸에 고정하고 끝(55px)으로 갈수록 꼬리 본을 더 따라간다
+            new BendPart { SpriteName = "tail", RootBone = "Body_1", TipBone = "Tail", BlendFrom = 0f, BlendTo = 50f },
+        },
+        // 등껍질(hat)은 사용자가 뒷모습용으로 새로 그려 맨 위에 둔다. 뿔·빛은 몸통 뒤. 몸통 윤곽은 C2와 같아 기준 메시를 그대로 쓴다
+    };
+
+    private static readonly RigConfig A3Back = new RigConfig
+    {
+        Code = "A3_Back",
+        // 사용자가 그린 뒷모습. 몸통(등 무늬 포함)·손은 앞모습과 같은 자리, 뿔은 좌우 반전해 몸통 뒤 오른쪽에 있고,
+        // 개구리 모자(hat)는 뒷모습용으로 새로 그려 맨 위에 둔다. 앞모습처럼 추가 본이 없고 몸통 윤곽은 C2와 같다
+    };
+
+    private static readonly RigConfig C3Back = new RigConfig
+    {
+        Code = "C3_Back",
+        ExtraBones = new[]
+        {
+            // 사용자가 그린 뒷모습. 귀는 앞모습과 같은 자리라 앞모습 귀 본을 그대로 쓴다(왼쪽 귀는 몸통 뒤, 오른쪽 귀는 머리 위)
+            new ExtraBone { Name = "Ear_L", ParentName = "Body_1", Start = new Vector2(780.2f, 785.4f), End = new Vector2(711.8f, 857.7f) },
+            new ExtraBone { Name = "Ear_R", ParentName = "Body_1", Start = new Vector2(1095.8f, 702.3f), End = new Vector2(1209.3f, 811.4f) },
+            // 꼬리는 몸통 왼쪽 아래에 얹혀 있다. 윤곽선이 끊긴 오른쪽 끝이 몸에 붙은 뿌리, 왼쪽 위로 휘어 올라간 끝이 꼬리 끝이다.
+            // 이름을 앞모습과 같게 두어 TailWag 클립(Body/Body_1/Tail)을 그대로 쓴다
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(772.0f, 265.0f), End = new Vector2(594.0f, 434.0f) },
+        },
+        BendParts = new[]
+        {
+            new BendPart { SpriteName = "ear_L", RootBone = "Body_1", TipBone = "Ear_L", BlendFrom = 0f, BlendTo = 90f, Strength = 0.6f },
+            new BendPart { SpriteName = "ear_R", RootBone = "Body_1", TipBone = "Ear_R", BlendFrom = 15f, BlendTo = 140f, Strength = 0.6f },
+            // 뿌리 이음선이 본 방향으로 ±20px쯤 퍼진다. 그 안은 고정하고 끝(245px)으로 갈수록 꼬리 본을 따라간다
+            new BendPart { SpriteName = "tail", RootBone = "Body_1", TipBone = "Tail", BlendFrom = 30f, BlendTo = 220f },
+        },
+        // 뿔·빛은 몸통 뒤 오른쪽, 손은 앞모습과 같은 자리. 몸통 윤곽은 C2와 같다
+    };
+
+    private static readonly RigConfig B1Back = new RigConfig
+    {
+        Code = "B1_Back",
+        ExtraBones = new[]
+        {
+            // 사용자가 그린 뒷모습 꼬리는 몸통 위에 얹혀 있다. 아래쪽 덩어리가 몸에 붙은 뿌리, 위로 말려 올라간 줄기 끝이 본의 끝.
+            // 이름을 앞모습과 같게 두어 TailWag 클립(Body/Body_1/Tail)을 그대로 쓴다
+            new ExtraBone { Name = "Tail", ParentName = "Body_1", Start = new Vector2(760.0f, 290.0f), End = new Vector2(712.0f, 575.0f) },
+            // 귀는 앞모습 귀를 옮기기만 했으므로(왼쪽 아래로 55px, 오른쪽 위로 42px) 앞모습 귀 본도 같은 만큼 옮긴다
+            new ExtraBone { Name = "Ear_L", ParentName = "Body_1", Start = new Vector2(713.1f, 647.4f), End = new Vector2(622.0f, 710.1f) },
+            new ExtraBone { Name = "Ear_R", ParentName = "Body_1", Start = new Vector2(1164.6f, 567.6f), End = new Vector2(1342.0f, 609.5f) },
+        },
+        BendParts = new[]
+        {
+            // 덩어리와 줄기 아래쪽은 몸에 고정하고 줄기 끝(뿌리에서 290px)으로 갈수록 꼬리 본을 더 따라간다
+            new BendPart { SpriteName = "tail", RootBone = "Body_1", TipBone = "Tail", BlendFrom = 20f, BlendTo = 260f },
+            new BendPart { SpriteName = "ear_L", RootBone = "Body_1", TipBone = "Ear_L", BlendFrom = 0f, BlendTo = 95f },
+            new BendPart { SpriteName = "ear_R", RootBone = "Body_1", TipBone = "Ear_R", BlendFrom = 30f, BlendTo = 160f },
+        },
+        // 몸통은 앞모습과 같다(정수리 석류 꼭지 때문에 C2보다 길어 메시를 새로 맞춘다)
+        FitBodyMesh = true,
+    };
+
+    private static readonly RigConfig B2Back = new RigConfig
+    {
+        Code = "B2_Back",
+        ExtraBones = new[]
+        {
+            new ExtraBone { Name = "Wing_L", ParentName = "Body_1", Start = new Vector2(737.7f, 509.9f), End = new Vector2(683.4f, 799.4f) },
+            new ExtraBone { Name = "Wing_R", ParentName = "Body_1", Start = new Vector2(891.8f, 468.1f), End = new Vector2(1097.1f, 645.7f) },
+            // 구름(hat)은 사용자가 뒷모습용으로 새로 그렸다. 앞모습처럼 구름 무게중심에서 위로 향하는 본 하나로 통째로 움직인다(CloudFloat)
+            new ExtraBone { Name = "Cloud", ParentName = "Body_1", Start = new Vector2(1019.1f, 811.4f), End = new Vector2(1019.1f, 911.4f) },
+        },
+        SpriteBones = new Dictionary<string, string>
+        {
+            { "deco_L", "Wing_L" },
+            { "deco_R", "Wing_R" },
+            { "hat", "Cloud" },
+        },
+    };
+
+    private static readonly RigConfig C1Back = new RigConfig
+    {
+        Code = "C1_Back",
+        ExtraBones = new[]
+        {
+            // 사용자가 psb에서 직접 옮긴 날개 위치에 맞춘 본: 왼쪽 날개는 시계 방향 1.6도 회전 + 아래로 12px, 오른쪽 날개는 (+49, 위로 39px) 이동
+            new ExtraBone { Name = "Wing_L", ParentName = "Body_1", Start = new Vector2(668.7f, 562.6f), End = new Vector2(539.1f, 503.2f) },
+            new ExtraBone { Name = "Wing_R", ParentName = "Body_1", Start = new Vector2(994.8f, 542.5f), End = new Vector2(1177.0f, 455.0f) },
+        },
+        BendParts = new[]
+        {
+            new BendPart { SpriteName = "deco_L", RootBone = "Body_1", TipBone = "Wing_L", BlendFrom = 0f, BlendTo = 135f },
+            new BendPart { SpriteName = "deco_R", RootBone = "Body_1", TipBone = "Wing_R", BlendFrom = 0f, BlendTo = 190f },
+        },
+        // 왕관(hat)은 뒤에서 보면 머리 앞에 오도록 몸통 위에 둔다(위치·기울기는 사용자가 psb에서 직접 조정). 리본(bow)은 앞면 장식이라 뺐다
+        // 날개는 오른손 위에 그린다(사용자 psb의 레이어 순서)
+    };
+
+    private static readonly RigConfig A2Back = new RigConfig
+    {
+        Code = "A2_Back",
+        // 연꽃잎이 몸통 윤곽 밖으로 나와 있어 몸통 메시를 새로 맞춘다.
+        // 리본(hat)은 사용자가 뒷모습용 매듭 리본으로 새로 그려 맨 위에 두었다. 기본 규칙대로 Body_1에 붙는다
+        FitBodyMesh = true,
+    };
+
+    private static readonly RigConfig B3Back = new RigConfig
+    {
+        Code = "B3_Back",
+        ExtraBones = B3.ExtraBones,
+        BendParts = B3.BendParts,
+        // 귀는 사용자가 그린 뒷면 그림(앞모습과 같은 위치·크기)이라 앞모습 귀 본·굽힘을 그대로 쓴다.
+        // 자개 뿔은 앞모습 그대로, 머리 앞쪽 잎 장식(leaf_L·leaf_R)은 몸통 아래에 두어 머리 뒤로 삐져나온 부분만 보인다
+        // 잎은 기본 규칙대로 Body_1에 붙는다
+    };
+
+    [MenuItem("Jamkkaebi/Dokkaebi/Build Back Rigs (A1, A2, A3, B1, B2, B3, C1, C2, C3)")]
+    public static void BuildBackRigs()
+    {
+        Build(A1Back);
+        Build(A2Back);
+        Build(A3Back);
+        Build(B1Back);
+        Build(B2Back);
+        Build(B3Back);
+        Build(C1Back);
+        Build(C2Back);
+        Build(C3Back);
+    }
+
     // C2 솔 장식: 매듭(위 끝)이 뿌리, 술이 퍼지기 시작하는 30% 지점부터 끝 본이 맡는다
     private static readonly ExtraBone[] C2TasselBones =
     {
@@ -222,6 +365,43 @@ public static class DokkaebiRigSetup
         // 끝 본 시작점(매듭 아래) 조금 위부터 섞기 시작해 술의 가운데쯤부터 끝 본만 따라간다
         new BendPart { SpriteName = "deco_L", RootBone = "Tassel_L", TipBone = "Tassel_L_Tip", BlendFrom = -21f, BlendTo = 62f },
         new BendPart { SpriteName = "deco_R", RootBone = "Tassel_R", TipBone = "Tassel_R_Tip", BlendFrom = -21f, BlendTo = 62f },
+    };
+
+    // 뒷모습 술 본 이름 앞에 붙인다. 뒤에서 보면 술이 앞모습과 반대로 흔들려야 하므로,
+    // 공용 술 클립(TasselIdle·TasselWalk)이 이 이름의 본에는 반대 각도를 준다(SetTasselWave)
+    private const string BackTasselPrefix = "Back";
+
+    private static ExtraBone[] WithBackTasselNames(ExtraBone[] bones) => bones
+        .Select(b => new ExtraBone
+        {
+            Name = BackTasselPrefix + b.Name,
+            ParentName = b.ParentName.StartsWith("Tassel_") ? BackTasselPrefix + b.ParentName : b.ParentName,
+            Start = b.Start,
+            End = b.End,
+        })
+        .ToArray();
+
+    private static BendPart[] WithBackTasselNames(BendPart[] parts) => parts
+        .Select(p => new BendPart
+        {
+            SpriteName = p.SpriteName,
+            RootBone = BackTasselPrefix + p.RootBone,
+            TipBone = BackTasselPrefix + p.TipBone,
+            BlendFrom = p.BlendFrom,
+            BlendTo = p.BlendTo,
+            Strength = p.Strength,
+        })
+        .ToArray();
+
+    private static readonly RigConfig C2Back = new RigConfig
+    {
+        // C2TasselBones·C2TasselParts를 쓰므로 그 뒤에 선언한다(정적 필드는 선언 순서대로 초기화된다)
+        Code = "C2_Back",
+        // 사용자가 그린 뒷모습. 술(deco_L·deco_R)·손은 앞모습과 같은 자리라 앞모습 술 본 위치와 휘기를 그대로 쓰되,
+        // 본 이름만 BackTassel_*로 바꿔 술이 앞모습과 반대 방향으로 흔들리게 한다.
+        // 뿔과 빛은 한 레이어(horn)로 합쳐져 몸통 뒤에 있고, 갓(hat)은 새로 그려 맨 위에 둔다. 몸통 윤곽은 기준(C2)과 같다
+        ExtraBones = WithBackTasselNames(C2TasselBones),
+        BendParts = WithBackTasselNames(C2TasselParts),
     };
 
     [MenuItem("Jamkkaebi/Dokkaebi/Build A1 Rig")]
@@ -276,6 +456,7 @@ public static class DokkaebiRigSetup
             return;
         }
 
+        SyncSpriteRectSizes(psbPath);
         ApplyRig(config, psbPath, templatePath);
         SpriteLibraryAsset library = BuildSpriteLibrary(config.Code, psbPath);
         EnsureExtraClipsAndLayers();
@@ -296,6 +477,35 @@ public static class DokkaebiRigSetup
     {
         public Vector2 Position;
         public float Angle;
+    }
+
+    /// <summary>
+    /// psb에서 레이어를 회전하는 등으로 크기가 바뀌어도 스프라이트 rect가 레이어 크기를 따르게 합니다.
+    /// </summary>
+    /// <remarks>
+    /// PSD Importer는 이미 있는 스프라이트의 rect 크기를 사용자가 고친 값으로 보고 그대로 두므로,
+    /// 레이어가 커지면 그림이 잘립니다(C1 뒷모습 왕관). 임포터의 크기 변경 표시가 켜져 있으면
+    /// 임포트할 때마다 rect 크기를 레이어 크기로 맞추므로, 표시를 켜고 한 번 다시 임포트합니다.
+    /// 이 도구로 만드는 psb는 rect를 손으로 고치지 않으므로 잃는 값이 없습니다.
+    /// </remarks>
+    private static void SyncSpriteRectSizes(string psbPath)
+    {
+        AssetImporter importer = AssetImporter.GetAtPath(psbPath);
+        var serialized = new SerializedObject(importer);
+        SerializedProperty sizeChanged = serialized.FindProperty("m_SpriteSizeExpandChanged");
+        if (sizeChanged == null)
+        {
+            Debug.LogWarning($"[DokkaebiRigSetup] {psbPath}: 임포터에 m_SpriteSizeExpandChanged가 없습니다. 레이어 크기가 바뀌었다면 rect를 확인하세요.");
+            return;
+        }
+
+        // 이미 켜져 있으면 마지막 임포트에서 크기가 맞춰졌다
+        if (sizeChanged.boolValue)
+            return;
+
+        sizeChanged.boolValue = true;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        importer.SaveAndReimport();
     }
 
     private static void ApplyRig(RigConfig config, string psbPath, string templatePath)
@@ -1259,10 +1469,16 @@ public static class DokkaebiRigSetup
         float[] tip = times.Select(t =>
             tipDegrees * Mathf.Sin(2f * Mathf.PI * (t / length - 0.12f))
             + bounceDegrees * Mathf.Sin(4f * Mathf.PI * (t / length - 0.18f))).ToArray();
+        // 뒷모습 술은 같은 움직임을 반대 방향으로 한다(Additive 레이어라 각도의 부호만 바꾸면 된다)
+        float[] backRoot = root.Select(d => -d).ToArray();
+        float[] backTip = tip.Select(d => -d).ToArray();
         foreach (string side in new[] { "L", "R" })
         {
             SetRotationOffset(clip, $"Body/Body_1/Tassel_{side}", times, root);
             SetRotationOffset(clip, $"Body/Body_1/Tassel_{side}/Tassel_{side}_Tip", times, tip);
+            string back = BackTasselPrefix + "Tassel_" + side;
+            SetRotationOffset(clip, $"Body/Body_1/{back}", times, backRoot);
+            SetRotationOffset(clip, $"Body/Body_1/{back}/{back}_Tip", times, backTip);
         }
     }
 
