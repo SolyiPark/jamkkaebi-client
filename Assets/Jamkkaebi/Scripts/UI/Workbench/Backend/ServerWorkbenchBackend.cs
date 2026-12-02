@@ -104,9 +104,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             // 정산한 뒤에도 판을 지우지 않는다. 응답을 화면이 버렸을 때(탭 숨김 등) 같은 토큰·같은 결과로 다시 보고하면
             // 서버가 처음 정산을 그대로 돌려준다. 판은 다음 정화 시작 때만 바뀐다.
+            // 정산 응답에는 정산 뒤의 연속 기록이 실려 온다. 요청을 보낼 때의 계정을 기억해 두었다가, 그 계정이 그대로일 때만 세션에 알린다.
+            string account = ServerSession.Account?.FriendCode;
             yield return Call("POST", "/api/purifications/" + Uri.EscapeDataString(sessionToken) + "/result",
                 WorkbenchServerMapper.ReportBody(report),
-                data => WorkbenchServerMapper.Settlement(data, session),
+                data =>
+                {
+                    SettlementResult settlement = WorkbenchServerMapper.Settlement(data, session);
+                    // 화면이 이 응답을 버려도(탭 숨김) 프로필 바는 바뀐다. 읽지 못한 응답이면 위에서 예외가 나 여기까지 오지 않는다.
+                    ServerSession.ObserveSuccessStreak(_client, account, SuccessStreak.Read(data));
+                    return settlement;
+                },
                 completed, failed);
         }
 

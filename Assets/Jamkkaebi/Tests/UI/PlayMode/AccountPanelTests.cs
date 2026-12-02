@@ -83,7 +83,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Shown("Sheet/Sign Out"), Is.True);
             Assert.That(Shown("Sheet/Close"), Is.True);
             Assert.That(Shown("Sheet/Confirm Sign Out"), Is.False);
+            Assert.That(Shown("Sheet/Info/Best Streak Row"), Is.False, "연속 기록을 모르면 최고 기록 줄을 감춘다");
             Assert.That(_sent, Is.Empty, "창을 여는 것만으로는 서버에 보내지 않는다");
+
+            // 연속 기록을 알게 되면 떠 있는 창에 최고 기록이 보인다.
+            ServerSession.ObserveSuccessStreak(ServerSession.Api, Account, new SuccessStreak(2, 7, true));
+            Assert.That(Shown("Sheet/Info/Best Streak Row"), Is.True);
+            Assert.That(Label("Sheet/Info/Best Streak Row/Best Streak"), Is.EqualTo("7일"));
 
             // 프로필이 바뀌면 떠 있는 창도 따라 바뀐다.
             _source.SetProfile(new ProfileData { nickname = "별토끼", consecutiveDays = 3 });
@@ -335,6 +341,22 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             _bar.Click();
             Assert.That(cancelled, Is.EqualTo(1), "이미 떠 있으면 다시 취소시키지 않는다");
+        }
+
+        /// <summary>오늘 아직 성공하지 않았으면 프로필 바의 연속 일수가 흐려지고, 성공하면 원래 글자색으로 돌아오는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator ProfileBar_DimsTheStreakUntilTodayIsDone()
+        {
+            yield return OpenShell("달토끼");
+            Color original = _bar.streak.color;
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼", consecutiveDays = 3, succeededToday = false });
+            Assert.That(_bar.streak.text, Is.EqualTo("연속 3일"));
+            Assert.That(_bar.streak.color.a, Is.EqualTo(original.a * ProfileBar.PendingAlpha).Within(0.001f));
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼", consecutiveDays = 4, succeededToday = true });
+            Assert.That(_bar.streak.text, Is.EqualTo("연속 4일"));
+            Assert.That(_bar.streak.color, Is.EqualTo(original));
         }
 
         // ---------- 셸의 일부 띄우기 ----------

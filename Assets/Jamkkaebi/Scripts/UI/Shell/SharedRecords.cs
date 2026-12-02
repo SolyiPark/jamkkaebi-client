@@ -79,8 +79,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public CollectionProgress Collection { get; private set; }
         public CollectionRecorder Recorder { get; private set; }
 
-        // 씬에 넣어 둔 프로필 바의 값. 계정이 주지 않는 칸(연속 일수, 기본 그림)을 여기서 채운다.
+        // 씬에 넣어 둔 프로필 바의 값. 계정이 주지 않는 칸(모르는 연속 일수, 기본 그림)을 여기서 채운다.
         private ProfileData _profileDefaults;
+
+        // 프로필을 마지막으로 물은 게임 일자. 연속 기록은 날이 바뀌면 달라지므로 날이 바뀌면 한 번 다시 묻는다.
+        private DateTime _profileDay;
+
+        /// <summary>검증용. 기기 시계(UTC) 대신 이것을 쓴다. 셸이 뜨기 전에 넣는다.</summary>
+        internal static Func<DateTime> ClockOverride { get; set; }
 
         private void Awake()
         {
@@ -98,7 +104,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 return;
             }
 
-            Clock = () => DateTime.UtcNow;
+            Clock = ClockOverride ?? (() => DateTime.UtcNow);
             GameClock = new GameClock(Clock, () => TimeSpan.FromSeconds(Time.realtimeSinceStartupAsDouble));
             // 세션에 클라이언트가 있으면(앞서 불러온 셸이 만들었거나 테스트가 넣음) 그것을 쓴다. 없을 때만 만들어 세션에 넣는다.
             // 토큰이 클라이언트의 메모리에만 있어, 씬마다 새로 만들면 씬을 다시 불러올 때 로그인이 사라진다.
@@ -149,8 +155,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>시작할 때 이미 최초 정화를 마친 정령을 도감에 확인한 상태로 채운다(작업대 홈 조회가 먼저 왔으면 그쪽이 이미 채웠다).</summary>
         private IEnumerator Start()
         {
-            // 프로필 바에 넣을 닉네임과 프로필 그림. 작업대 조회와 함께 내보낸다. 실패해도 모의 값으로 바꾸거나 다시 보내지 않는다.
-            if (UsesServer) StartCoroutine(ServerSession.LoadProfile(ReportProfile));
+            // 프로필 바에 넣을 닉네임과 프로필 그림, 연속 기록. 작업대 조회와 함께 내보낸다. 실패해도 모의 값으로 바꾸거나 다시 보내지 않는다.
+            if (UsesServer)
+            {
+                _profileDay = GameClock.Today;
+                StartCoroutine(ServerSession.LoadProfile(ReportProfile));
+            }
             yield return Workbench.GetWorkbench(
                 snapshot =>
                 {
@@ -161,6 +171,23 @@ namespace Jamkkaebi.Scripts.UI.Shell
                         Dialogue.Expect(spirit.RelicId, new SpiritDialogueState(spirit.Clarity, null, spirit.CareCount));
                 },
                 error => { Debug.LogWarning($"작업대를 조회하지 못했습니다. {error}", this); });
+        }
+
+        /// <summary>
+        /// 게임 일자가 바뀌면 프로필을 한 번 다시 묻는다. 연속 기록의 "오늘 성공함"과 끊김은 서버가 그날 기준으로 정해 주는 값이다.
+        /// </summary>
+        /// <remarks>
+        /// 연속 기록을 받은 계정이 있을 때만 묻는다(그 값을 주지 않는 서버에는 다시 물을 것이 없다). 실패해도 그날에는 다시 묻지 않는다.
+        /// 서버 시각으로 게임 시계를 처음 맞출 때 기기 날짜와 다르면 그때도 한 번 묻는다.
+        /// </remarks>
+        private void Update()
+        {
+            if (Current != this || !UsesServer || _profileDay == default) return;
+            DateTime today = GameClock.Today;
+            if (today == _profileDay) return;
+            _profileDay = today;
+            if (Api.Authenticated && ServerSession.Account?.SuccessStreak != null)
+                StartCoroutine(ServerSession.LoadProfile(ReportProfile));
         }
 
         private void ReportProfile(ServerApiResult result)

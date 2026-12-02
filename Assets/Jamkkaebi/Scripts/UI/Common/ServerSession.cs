@@ -30,7 +30,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public static AccountIdentity Account { get; private set; }
 
-        /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림, 로그아웃).</summary>
+        /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림·연속 기록, 로그아웃).</summary>
         public static event Action AccountChanged;
 
         private static ServerSessionRunner _runner;
@@ -62,7 +62,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         public static void Close() => Open(null);
 
         /// <summary>
-        /// <c>GET /api/users/me</c>로 지금 계정의 닉네임과 프로필 그림을 받아 세션에 넣는다. 실패하면 세션을 그대로 두고 다시 보내지 않는다.
+        /// <c>GET /api/users/me</c>로 지금 계정의 닉네임과 프로필 그림, 연속 기록을 받아 세션에 넣는다. 실패하면 세션을 그대로 두고 다시 보내지 않는다.
         /// </summary>
         /// <param name="completed">응답. 클라이언트가 없으면 부르지 않는다.</param>
         public static IEnumerator LoadProfile(Action<ServerApiResult> completed = null)
@@ -77,9 +77,10 @@ namespace Jamkkaebi.Scripts.UI.Common
             completed?.Invoke(result);
         }
 
-        /// <summary>프로필 응답(<c>friendCode</c>, <c>nickname</c>, <c>spiritId</c>)을 지금 계정에 넣는다.</summary>
+        /// <summary>프로필 응답(<c>friendCode</c>, <c>nickname</c>, <c>spiritId</c>, <c>successStreak</c>)을 지금 계정에 넣는다.</summary>
         /// <remarks>
         /// <c>spiritId</c>는 고르지 않았으면 null이거나 키가 없다. 둘 다 "기본 그림"으로 읽는다.
+        /// <c>successStreak</c>가 없으면(그 값을 주기 전의 서버) 연속 기록을 모르는 것으로 둔다.
         /// 응답의 친구 코드가 토큰의 계정과 다르면 다른 계정의 프로필이므로 넣지 않고 경고를 남긴다.
         /// </remarks>
         /// <returns>넣었으면 true. 응답을 읽지 못했거나 토큰의 계정과 달라 넣지 않았으면 false.</returns>
@@ -103,7 +104,25 @@ namespace Jamkkaebi.Scripts.UI.Common
 
             string nickname = Text(data, "nickname");
             SetAccount(new AccountIdentity(friendCode,
-                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data)));
+                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data), SuccessStreak.Read(data)));
+            return true;
+        }
+
+        /// <summary>
+        /// 다른 응답(정화 정산)에 실려 온 연속 기록을 세션에 알린다. 성공한 판을 정산한 직후 프로필 바가 바로 바뀌게 한다.
+        /// </summary>
+        /// <param name="source">그 응답을 받은 클라이언트. 세션의 클라이언트가 아니면 세션을 건드리지 않는다.</param>
+        /// <param name="friendCode">
+        /// 그 응답의 요청을 보낼 때의 지금 계정(친구 코드). 지금 계정과 다르면 요청을 보낸 뒤 계정이 바뀐 것이라 세션을 건드리지 않는다.
+        /// </param>
+        /// <param name="streak">응답의 연속 기록. 없으면 null이고 세션의 기록을 지우지 않는다.</param>
+        /// <returns>세션에 넣었으면(값이 같아 그대로 둔 경우 포함) true.</returns>
+        public static bool ObserveSuccessStreak(JamkkaebiApiClient source, string friendCode, SuccessStreak streak)
+        {
+            if (streak == null || source == null || !ReferenceEquals(source, Api)) return false;
+            if (Account == null || !string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return false;
+            if (!streak.Equals(Account.SuccessStreak))
+                SetAccount(new AccountIdentity(Account.FriendCode, Account.Nickname, Account.SpiritId, streak));
             return true;
         }
 
@@ -125,13 +144,13 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (source == null || !ReferenceEquals(source, Api)) return nickname;
             if (Account == null || !string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return Account?.Nickname;
             if (!string.IsNullOrWhiteSpace(nickname) && !string.Equals(Account.Nickname, nickname, StringComparison.Ordinal))
-                SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId));
+                SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId, Account.SuccessStreak));
             return Account.Nickname;
         }
 
         /// <summary>
         /// 클라이언트의 토큰이 바뀌었다(재발급·교환·로그아웃·A003/A005). 계정이 달라졌을 때만 지금 계정을 갈아 끼운다.
-        /// 같은 계정의 재발급이면 닉네임과 프로필 그림을 그대로 둔다. 토큰을 기기에 남기지 않는다.
+        /// 같은 계정의 재발급이면 닉네임과 프로필 그림, 연속 기록을 그대로 둔다. 토큰을 기기에 남기지 않는다.
         /// </summary>
         private static void OnTokensChanged()
         {

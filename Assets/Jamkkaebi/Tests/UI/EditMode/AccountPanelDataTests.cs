@@ -16,6 +16,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(data.FriendCode, Is.EqualTo("AAAA1111"));
             Assert.That(data.CanCopy, Is.True);
             Assert.That(data.CanSignOut, Is.True);
+            Assert.That(data.BestStreakDays, Is.Null, "연속 기록을 모르면 최고 기록 줄을 감춘다");
+            Assert.That(data.BestStreak, Is.Empty);
+        }
+
+        [Test]
+        public void KnownStreak_ShowsTheBestRecord()
+        {
+            var account = new AccountIdentity("AAAA1111", "달토끼", null, new SuccessStreak(0, 7, false));
+
+            AccountPanelData data = AccountPanelData.Create("달토끼", account, true);
+
+            Assert.That(data.BestStreakDays, Is.EqualTo(7), "지금은 끊겼어도 최고 기록은 보인다");
+            Assert.That(data.BestStreak, Is.EqualTo("7일"));
         }
 
         [Test]
@@ -27,6 +40,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(data.FriendCode, Is.EqualTo(AccountPanelData.NoFriendCode));
             Assert.That(data.CanCopy, Is.False);
             Assert.That(data.CanSignOut, Is.False);
+            Assert.That(data.BestStreakDays, Is.Null);
         }
 
         /// <summary>토큰에서 계정을 읽지 못했어도 로그인해 있으면 로그아웃은 보이고, 모르는 친구 코드는 복사하지 못하는지 검사합니다.</summary>

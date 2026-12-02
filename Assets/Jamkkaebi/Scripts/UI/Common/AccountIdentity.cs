@@ -19,13 +19,19 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public int? SpiritId { get; }
 
+        /// <summary>
+        /// 연속 정화 성공 기록. 아직 받지 못했거나 서버가 주지 않으면 null이고, 그때 화면은 씬의 값을 그대로 둔다.
+        /// </summary>
+        public SuccessStreak SuccessStreak { get; }
+
         /// <exception cref="ArgumentException">friendCode가 비어 있는 경우.</exception>
-        public AccountIdentity(string friendCode, string nickname = null, int? spiritId = null)
+        public AccountIdentity(string friendCode, string nickname = null, int? spiritId = null, SuccessStreak successStreak = null)
         {
             if (string.IsNullOrWhiteSpace(friendCode)) throw new ArgumentException("친구 코드가 필요합니다.", nameof(friendCode));
             FriendCode = friendCode;
             Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
             SpiritId = spiritId;
+            SuccessStreak = successStreak;
         }
     }
 }
