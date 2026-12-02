@@ -191,6 +191,8 @@ namespace Jamkkaebi.Tests.EditMode
             Start(TimeSpan.FromMilliseconds(150));
             var thinking = new List<string>();
             SpiritDialogueLine received = null;
+            // 시간 초과는 모델의 결과 없이 넘어간다. 그때도 기본 대사로 대신한 이유를 콘솔에 남긴다.
+            LogAssert.Expect(LogType.Log, new Regex($"도깨비 {PersonaRelic}의 대사를 모델 대신 기본 대사로 답했습니다.*시간 초과"));
 
             IEnumerator routine = _source.Request(PersonaRelic, SpiritDialogueInput.Tap, ClearState(),
                 line => { received = line; return true; }, thinking.Add);
