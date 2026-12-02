@@ -23,6 +23,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public Func<Jamkkaebi.Scripts.Gameplay.Data.GameClock.RequestMark> MarkSend { get; set; }
         public bool Authenticated => !string.IsNullOrEmpty(_accessToken);
+        /// <summary>
+        /// 지금 가진 토큰의 계정(토큰의 subject, 서버의 친구 코드). 토큰이 없거나 읽을 수 없으면 null.
+        /// 서명을 검증한 값이 아니므로 기기 파일을 계정별로 가르는 데만 쓴다.
+        /// </summary>
+        public string AccountSubject => ServerAccount.SubjectOf(_accessToken) ?? ServerAccount.SubjectOf(_refreshToken);
         /// <summary>HTTP 기본 주소를 검증하고 메모리 토큰으로 API 클라이언트를 초기화합니다.</summary>
         public JamkkaebiApiClient(string baseUrl, string accessToken = null, string refreshToken = null)
         {

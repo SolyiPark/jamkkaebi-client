@@ -32,7 +32,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                  "켜도 Android 기기에서 메모리 기준을 채우고 모델 파일이 이미 기기에 있을 때만 모델을 올린다. 모델을 내려받지는 않는다.")]
         [SerializeField] private bool _deviceSlmEnabled;
 
-        /// <summary>도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.</summary>
+        /// <summary>
+        /// 모의 모드에서 도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.
+        /// 서버 모드는 계정마다 다른 파일을 쓴다(<see cref="DialogueMemoryFileNameFor"/>).
+        /// </summary>
         public const string DialogueMemoryFileName = "npc_memory.json";
 
         /// <summary>검증용. 대화 기억 파일을 이 경로로 바꾼다. 테스트가 실제 플레이 기록을 읽거나 덮어쓰지 않게 한다.</summary>
@@ -142,7 +145,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             {
                 // 모델 오브젝트는 앱이 켜져 있는 동안 남는 이 셸 오브젝트에 붙는다.
                 var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled, DialogueLinesPath());
-                return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(), device);
+                return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(Api), device);
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)
             {
@@ -153,12 +156,35 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
         
         /// <summary>
-        /// 대화 기억 파일의 경로. 기기당 하나이고 계정을 가리지 않는다. 편집 모드(에디터 테스트)에서는 파일을 쓰지 않는다.
+        /// 대화 기억 파일의 이름. 계정이 다르면 파일도 달라, 앞 계정의 이름·감사·이야기 순서가 다음 계정에 넘어가지 않는다.
         /// </summary>
-        private static string DialogueMemoryPath()
+        /// <param name="api">공용 서버 API 클라이언트. 모의 모드면 null.</param>
+        /// <returns>
+        /// 모의 모드는 <see cref="DialogueMemoryFileName"/>, 서버 모드는 토큰의 계정으로 이름 붙인 파일.
+        /// 서버 모드인데 계정을 알 수 없으면(토큰이 없거나 읽을 수 없음) null이고, 그때는 파일에 남기지 않는다.
+        /// </returns>
+        internal static string DialogueMemoryFileNameFor(JamkkaebiApiClient api)
+        {
+            if (api == null) return DialogueMemoryFileName;
+            string key = ServerAccount.FileKey(api.AccountSubject);
+            return key == null ? null : $"npc_memory_{key}.json";
+        }
+
+        /// <summary>
+        /// 대화 기억 파일의 경로. 셸이 뜰 때의 계정으로 한 번 정한다. 편집 모드(에디터 테스트)에서는 파일을 쓰지 않는다.
+        /// 계정을 알 수 없으면 null이라 앱이 켜져 있는 동안만 기억한다. 누구 것인지 모르는 기억을 다른 계정이 읽을 파일에 두지 않는다.
+        /// </summary>
+        private static string DialogueMemoryPath(JamkkaebiApiClient api)
         {
             if (!string.IsNullOrEmpty(DialogueMemoryPathOverride)) return DialogueMemoryPathOverride;
-            return Application.isPlaying ? Path.Combine(Application.persistentDataPath, DialogueMemoryFileName) : null;
+            if (!Application.isPlaying) return null;
+            string fileName = DialogueMemoryFileNameFor(api);
+            if (fileName == null)
+            {
+                Debug.LogWarning("서버 계정을 알 수 없어 도깨비 대화 기억을 파일에 남기지 않습니다. 앱이 켜져 있는 동안만 기억합니다.");
+                return null;
+            }
+            return Path.Combine(Application.persistentDataPath, fileName);
         }
 
         /// <summary>
