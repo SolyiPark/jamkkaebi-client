@@ -561,11 +561,20 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public void Cancel(int relicId) => _manager.Cancel(relicId);
 
         /// <summary>응답을 화면이 띄울 반응으로 바꾼다. 띄울 것이 없는 응답이면 대사 없는 반응이다.</summary>
-        public SpiritDialogueLine LineOf(NpcResponse response)
+        /// <param name="state">요청에 넘긴 정령의 상태. 관리를 부탁하는 대사인지 가를 때 쓴다. 모르면 null.</param>
+        public SpiritDialogueLine LineOf(NpcResponse response, SpiritDialogueState state = null)
         {
             if (response == null || !response.ShouldShow || response.Reaction == null) return new SpiritDialogueLine(null);
-            return new SpiritDialogueLine(response.Reaction.Line, ActionOf(response.Reaction.ActionId));
+            string actionId = response.Reaction.ActionId;
+            return new SpiritDialogueLine(response.Reaction.Line, ActionOf(actionId), AsksForCare(actionId, state?.Clarity));
         }
+
+        /// <summary>
+        /// 관리를 부탁하는 대사인지. 패키지에는 이것을 가르는 표시가 따로 없어, 패키지가 그 대사를 고르는 규칙을 그대로 따른다:
+        /// 안부 답(answer_status)이고 정령이 흐려짐·재봉인이면 "관리해 주실래요" 쪽 대사(변형 faded)다.
+        /// </summary>
+        public static bool AsksForCare(string actionId, Clarity? clarity) =>
+            actionId == NpcActions.AnswerStatus && (clarity == Clarity.Faded || clarity == Clarity.Resealed);
 
         /// <summary>
         /// 생성기의 행동 ID를 몸짓으로 바꾼다. 대응은 패키지의 actions.json을 따른다.

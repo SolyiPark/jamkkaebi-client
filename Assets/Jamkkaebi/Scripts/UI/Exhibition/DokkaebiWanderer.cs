@@ -22,6 +22,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private ExhibitionBehaviorPolicy _policy;
         private bool _dragPaused;
         private Animator[] _animators = Array.Empty<Animator>();
+        private DokkaebiVisualView _view;
 
         /// <summary>하우징 배치 인스턴스 ID. 등록 전이면 0.</summary>
         public int WalkerId => _walker?.Id ?? 0;
@@ -41,6 +42,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>상세 화면이 붙잡고 있는지. 끌기의 정지와 따로 센다.</summary>
         public bool Held { get; private set; }
 
+        /// <summary>리깅 그림이면 앞·뒤 그림을 다루는 표현. 더미 그림이면 null.</summary>
+        public DokkaebiVisualView View => _view;
+
         /// <summary>이동에 사용할 하우징·표면을 지정하고 시작 셀을 예약합니다. 시작 셀이 첫 기준 자리입니다.</summary>
         /// <returns>기준 자리를 쓸 수 없으면(배치물·다른 도깨비와 겹침) false이며 아무것도 등록하지 않습니다.</returns>
         public bool Configure(HousingLayout layout, ExhibitionSurface surface, Vector2Int cell,
@@ -51,7 +55,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _policy = policy;
             _layout = layout; _walker = walker; _surface = surface; _from = _to = cell;
             RelicId = relicId;
-            _animators = GetComponentsInChildren<Animator>(true);
+            _view = GetComponentInChildren<DokkaebiVisualView>(true);
+            _animators = _view ? Array.Empty<Animator>() : GetComponentsInChildren<Animator>(true);
             transform.position = _surface.CellWorldPosition(cell);
             return true;
         }
@@ -64,6 +69,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             _dragPaused = paused;
             if (Paused) SetWalking(false);
+            // 끌기의 정지는 집어 든 동안이다. 그동안 버둥거린다.
+            if (_view) _view.SetDragged(paused);
         }
 
         /// <summary>
@@ -74,6 +81,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             Held = held;
             if (Paused) SetWalking(false);
+            if (!_view) return;
+            // 상세 화면은 도깨비를 확대해 말을 건네므로 얼굴이 보이게 돌려 세운다.
+            if (held) _view.SetFacing(_view.Facing.TowardViewer());
+            // 걷던 길이 남아 있으면 놓자마자 그 칸 쪽으로 다시 돌아선다. 다음 칸을 예약할 때까지 기다리면 남은 길을 엉뚱한 방향으로 걷는다.
+            else if (_from != _to) FaceToward(_to);
         }
 
         /// <summary>반응 동작을 재생합니다. 애니메이터에 같은 이름의 트리거가 있을 때만 재생합니다.</summary>
@@ -82,6 +94,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool TryPlayReaction(string trigger)
         {
             if (string.IsNullOrEmpty(trigger)) return false;
+            if (_view) return _view.TryTrigger(trigger);
             bool played = false;
             foreach (var animator in _animators)
             {
@@ -137,6 +150,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     var next = _from + Directions[(start + i) % Directions.Length];
                     if (!_layout.TryReserveTraversal(_walker.Id, _from, next)) continue;
                     _to = next; _progress = 0;
+                    FaceToward(_to);
                     break;
                 }
             }
@@ -156,8 +170,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
         }
 
+        /// <summary>지금 칸에서 그 칸으로 걸어갈 방향으로 돌아선다. 플랫폼 로컬 공간에서 재므로 확대·시차와 무관하다.</summary>
+        private void FaceToward(Vector2Int cell)
+        {
+            if (!_view || _surface == null) return;
+            var delta = _surface.transform.InverseTransformVector(_surface.CellWorldPosition(cell) - _surface.CellWorldPosition(_from));
+            _view.SetFacing(DokkaebiFacing.FromStep(delta, _view.Facing));
+        }
+
         private void SetWalking(bool walking)
         {
+            if (_view) { _view.SetMoving(walking); return; }
             foreach (var animator in _animators)
                 if (animator && animator.isActiveAndEnabled) animator.SetBool(IsMoving, walking);
         }

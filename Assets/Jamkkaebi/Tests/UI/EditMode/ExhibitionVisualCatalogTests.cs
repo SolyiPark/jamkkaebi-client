@@ -58,6 +58,46 @@ namespace Jamkkaebi.Tests.UI
         }
 
         [Test]
+        public void BackPrefabWithoutFrontIsRejected()
+        {
+            var catalog = ScriptableObject.CreateInstance<ExhibitionVisualCatalog>();
+            var back = new GameObject("Back");
+            try
+            {
+                var backOnly = new ExhibitionVisualDefinition(2, null, Vector3.one, Vector2.zero, new Rect(-.2f, 0, .4f, .5f), back);
+                Assert.Throws<InvalidOperationException>(() => catalog.Configure(
+                    new[] { backOnly }, Array.Empty<ExhibitionVisualDefinition>()));
+                Assert.IsFalse(catalog.IsKnown(false, 2));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(back); UnityEngine.Object.DestroyImmediate(catalog); }
+        }
+
+        [Test]
+        public void FrontAndBackPrefabsAreKept()
+        {
+            var catalog = ScriptableObject.CreateInstance<ExhibitionVisualCatalog>();
+            var front = new GameObject("Front");
+            var back = new GameObject("Back");
+            try
+            {
+                catalog.Configure(new[]
+                {
+                    new ExhibitionVisualDefinition(2, front, Vector3.one, Vector2.zero, new Rect(-.2f, 0, .4f, .5f), back),
+                    new ExhibitionVisualDefinition(8, front, Vector3.one, Vector2.zero, new Rect(-.2f, 0, .4f, .5f))
+                }, Array.Empty<ExhibitionVisualDefinition>());
+                Assert.IsTrue(catalog.TryGet(false, 2, out var withBack));
+                Assert.AreSame(back, withBack.BackPrefab);
+                Assert.IsTrue(catalog.TryGet(false, 8, out var frontOnly));
+                Assert.IsNull(frontOnly.BackPrefab);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(front); UnityEngine.Object.DestroyImmediate(back);
+                UnityEngine.Object.DestroyImmediate(catalog);
+            }
+        }
+
+        [Test]
         public void InputArrayCannotReplaceRegisteredEntriesAfterConfiguration()
         {
             var catalog = ScriptableObject.CreateInstance<ExhibitionVisualCatalog>();

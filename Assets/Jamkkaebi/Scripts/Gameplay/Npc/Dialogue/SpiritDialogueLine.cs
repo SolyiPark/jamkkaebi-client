@@ -13,14 +13,21 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>대사가 없어 말풍선을 띄우지 않는 반응인지.</summary>
         public bool IsSilent => Text.Length == 0;
 
+        /// <summary>
+        /// 흐려지거나 재봉인된 정령이 관리(정화)를 부탁하는 대사인지. 화면은 이 대사와 함께 시무룩한 동작을 재생한다.
+        /// </summary>
+        public bool AsksForCare { get; }
+
         /// <param name="text">한 줄 대사. null이면 빈 문자열로 둔다.</param>
+        /// <param name="asksForCare">관리를 부탁하는 대사인지.</param>
         /// <exception cref="ArgumentException">action이 정의되지 않은 값인 경우.</exception>
-        public SpiritDialogueLine(string text, SpiritDialogueAction action = SpiritDialogueAction.Idle)
+        public SpiritDialogueLine(string text, SpiritDialogueAction action = SpiritDialogueAction.Idle, bool asksForCare = false)
         {
             if (!Enum.IsDefined(typeof(SpiritDialogueAction), action))
                 throw new ArgumentException($"몸짓 {action}은(는) 정의되지 않았습니다.", nameof(action));
             Text = text ?? "";
             Action = action;
+            AsksForCare = asksForCare;
         }
     }
 }

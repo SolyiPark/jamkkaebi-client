@@ -24,7 +24,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private bool _navigationWasLocked;
         private readonly Dictionary<VisitObject, GameObject> _views = new Dictionary<VisitObject, GameObject>();
         private readonly Dictionary<VisitObject, Vector3> _starts = new Dictionary<VisitObject, Vector3>();
-        private readonly Dictionary<VisitObject, Animator[]> _animators = new Dictionary<VisitObject, Animator[]>();
+        private readonly Dictionary<VisitObject, DokkaebiVisualView> _rigs = new Dictionary<VisitObject, DokkaebiVisualView>();
         private Coroutine _request;
         private ExhibitionDummyVisuals _dummy;
         private bool _visiting;
@@ -108,18 +108,17 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 var visual = new GameObject("Visual"); visual.transform.SetParent(view.transform, false);
                 if (_catalog.TryGet(obj.Placement.IsBuilding, obj.Placement.Id, out var definition) && definition.Prefab)
                 {
-                    var instance = Instantiate(definition.Prefab, visual.transform, false);
-                    instance.transform.localPosition = definition.FootOffset;
-                    instance.transform.localScale = definition.Scale;
-                    foreach (var renderer in instance.GetComponentsInChildren<SpriteRenderer>()) renderer.sharedMaterial = _material;
+                    // 홈과 같은 표현을 쓴다. 앞·뒤 그림을 함께 만들고 걷는 방향에 따라 바꾼다.
+                    var rig = visual.AddComponent<DokkaebiVisualView>();
+                    rig.Build(definition, _material);
+                    _rigs.Add(obj, rig);
                 }
                 else if (obj.Placement.IsBuilding) _dummy.ExhibitionStand(visual.transform);
                 else _dummy.Dokkaebi(visual.transform);
                 if (obj.Unknown)
-                    foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>()) renderer.color = new Color(.85f, .65f, .35f);
+                    foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>(true)) renderer.color = new Color(.85f, .65f, .35f);
                 MirrorSceneRoot.SetLayer(view.transform, _root.gameObject.layer);
                 _views.Add(obj, view);
-                _animators.Add(obj, view.GetComponentsInChildren<Animator>());
             }
         }
 
@@ -136,8 +135,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (_policy && !_policy.EnableAmbientMovement)
             {
                 _moveStarted += Time.unscaledDeltaTime; _nextWalk += Time.unscaledDeltaTime;
-                foreach (var animators in _animators.Values)
-                    foreach (var animator in animators) animator.SetBool("IsMoving", false);
+                foreach (var rig in _rigs.Values) rig.SetMoving(false);
                 return;
             }
             if (!_moving && Time.unscaledTime >= _nextWalk && Session.Scene != null && !Session.Loading)
@@ -145,6 +143,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 _starts.Clear();
                 foreach (var pair in _views) _starts.Add(pair.Key, pair.Value.transform.localPosition);
                 Session.Scene.Walk(_walkStep++);
+                FaceDestinations();
                 _moving = true; _moveStarted = Time.unscaledTime;
             }
             if (!_moving) return;
@@ -154,9 +153,22 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 Vector3 destination = _content.InverseTransformPoint(_surface.CellWorldPosition(pair.Key.Cell));
                 bool walking = (_starts[pair.Key] - destination).sqrMagnitude > .000001f && t < 1;
                 pair.Value.transform.localPosition = Vector3.Lerp(_starts[pair.Key], destination, t);
-                foreach (var animator in _animators[pair.Key]) animator.SetBool("IsMoving", walking);
+                if (_rigs.TryGetValue(pair.Key, out var rig)) rig.SetMoving(walking);
             }
             if (t >= 1) { _moving = false; _nextWalk = Time.unscaledTime + WalkPause; }
+        }
+
+        /// <summary>이번 걸음의 출발점에서 목적 칸으로 향하도록 리깅 도깨비를 돌려 세웁니다. 제자리면 방향을 유지합니다.</summary>
+        private void FaceDestinations()
+        {
+            foreach (var pair in _rigs)
+            {
+                if (!_starts.TryGetValue(pair.Key, out var start)) continue;
+                Vector3 destination = _content.InverseTransformPoint(_surface.CellWorldPosition(pair.Key.Cell));
+                // 콘텐츠 로컬 이동량을 플랫폼 로컬로 옮겨 잰다. 홈의 도깨비와 같은 기준이다.
+                var delta = _surface.transform.InverseTransformVector(_content.TransformVector(destination - start));
+                pair.Value.SetFacing(DokkaebiFacing.FromStep(delta, pair.Value.Facing));
+            }
         }
 
         /// <summary>이미 RT 픽셀로 변환된 좌표로 앞쪽 표현물을 선택합니다.</summary>
@@ -209,7 +221,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             if (_selectionController) _selectionController.Clear();
             foreach (var view in _views.Values) if (view) { view.SetActive(false); Destroy(view); }
-            _views.Clear(); _starts.Clear(); _animators.Clear(); _moving = false;
+            _views.Clear(); _starts.Clear(); _rigs.Clear(); _moving = false;
             if (_stage) _stage.SetActive(false);
         }
 
