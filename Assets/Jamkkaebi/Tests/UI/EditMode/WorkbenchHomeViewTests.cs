@@ -211,6 +211,40 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(Hex(80, 144, 147), FindIn(card, "Banner").GetComponent<Image>().color, "그림이 없으면 고려 띠 색");
         }
 
+        /// <summary>
+        /// 선명도 칩 그림이 있으면 선명도에 맞는 그림을 물들이지 않고 시대 칩 비율(123×50을 높이 44로)로 놓는지,
+        /// 글자색은 노란 칩만 어둡고 한 단계 굵은지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Render_ClarityChip_UsesChipArt()
+        {
+            WorkbenchHomeArt art = ArtWithPortraits();
+            art.clarityChips = new[] { NewSprite(4, 4), NewSprite(4, 4), NewSprite(4, 4) };
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(new WorkbenchHomeData(new SlotCardData[0],
+                new[] { Spirit(9, Clarity.Resealed), Spirit(2, Clarity.Faded), Spirit(3, Clarity.Clear) }, false, null,
+                0, 3));
+
+            (int relicId, Clarity clarity, Color ink)[] cases =
+            {
+                (3, Clarity.Clear, Color.white), (2, Clarity.Faded, Hex(51, 51, 51)), (9, Clarity.Resealed, Color.white)
+            };
+            foreach ((int relicId, Clarity clarity, Color ink) in cases)
+            {
+                Image chip = FindIn(Find("Spirit_" + relicId), "Clarity").GetComponent<Image>();
+                Assert.AreSame(art.clarityChips[(int)clarity], chip.sprite, clarity.ToString());
+                Assert.AreEqual(Color.white, chip.color, "그림에 색이 칠해져 있어 물들이지 않는다");
+                Assert.AreEqual(Image.Type.Simple, chip.type);
+                Assert.AreEqual(123f * 44 / 50, chip.rectTransform.rect.width, 1e-3f);
+                Assert.AreEqual(44, chip.rectTransform.rect.height, 1e-3f);
+                TMP_Text label = FindIn(chip.transform, "Label").GetComponent<TMP_Text>();
+                Assert.AreEqual(WorkbenchText.ClarityName(clarity), label.text);
+                Assert.AreEqual(ink, label.color, clarity.ToString());
+                Assert.AreEqual(clarity == Clarity.Faded ? FontWeight.Bold : FontWeight.SemiBold, label.fontWeight,
+                    "어두운 글자는 가늘어 보여 한 단계 굵게");
+            }
+        }
+
         /// <summary>시대 이름을 띠 순서(삼국·고려·조선)로 바꾸고, 모르는 시대는 -1인지 검사합니다.</summary>
         [Test]
         public void EraIndexOf_KnownAndUnknown()
@@ -459,6 +493,59 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 "선명은 페이즈 3처럼 깨어난 배경");
             Assert.Less(FindIn(Find("Spirit_3"), "AwakenedBackdrop").GetSiblingIndex(),
                 FindIn(Find("Spirit_3"), "Dokkaebi").GetSiblingIndex(), "바탕은 도깨비 뒤에 깔린다");
+        }
+
+        /// <summary>
+        /// 카드 가장자리 연출이 선명이면 없고, 흐려짐이면 비네트만, 재봉인이면 검은 반투명 오버레이 위에 더 진한 비네트인지,
+        /// 둘 다 도깨비 위·시대 띠 아래에 놓이고 누름을 막지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Render_SpiritCards_ShadeByClarity()
+        {
+            WorkbenchHomeArt art = ArtWithPortraits();
+            art.cardVignette = NewSprite(4, 4);
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(new WorkbenchHomeData(new SlotCardData[0],
+                new[] { Spirit(9, Clarity.Resealed), Spirit(2, Clarity.Faded), Spirit(3, Clarity.Clear) }, false, null,
+                0, 3));
+
+            Assert.IsNull(FindIn(Find("Spirit_3"), "Vignette"), "선명은 비네트가 없다");
+            Assert.IsNull(FindIn(Find("Spirit_3"), "Overlay"), "선명은 오버레이가 없다");
+
+            Image faded = FindIn(Find("Spirit_2"), "Vignette").GetComponent<Image>();
+            Assert.AreSame(art.cardVignette, faded.sprite);
+            Assert.AreEqual(.6f, faded.color.a, 1e-4f);
+            Assert.IsFalse(faded.raycastTarget, "누름은 카드가 받는다");
+            Assert.IsNull(FindIn(Find("Spirit_2"), "Overlay"), "흐려짐은 오버레이가 없다");
+
+            Transform resealedCard = Find("Spirit_9");
+            Image overlay = FindIn(resealedCard, "Overlay").GetComponent<Image>();
+            Image resealed = FindIn(resealedCard, "Vignette").GetComponent<Image>();
+            Assert.AreEqual(new Color(0, 0, 0, .4f), overlay.color, "검은 반투명");
+            Assert.IsNull(overlay.sprite);
+            Assert.IsFalse(overlay.raycastTarget);
+            Assert.AreEqual(.85f, resealed.color.a, 1e-4f, "재봉인은 흐려짐보다 진한 비네트");
+            Assert.AreEqual(new Vector2(278, 278), overlay.rectTransform.rect.size, "카드 전체를 덮는다");
+            Assert.AreEqual(new Vector2(278, 278), resealed.rectTransform.rect.size);
+
+            int dokkaebi = FindIn(resealedCard, "Dokkaebi").GetSiblingIndex();
+            Assert.Less(dokkaebi, overlay.transform.GetSiblingIndex(), "도깨비 위");
+            Assert.Less(overlay.transform.GetSiblingIndex(), resealed.transform.GetSiblingIndex(), "오버레이 위에 비네트");
+            Assert.Less(resealed.transform.GetSiblingIndex(), FindIn(resealedCard, "Banner").GetSiblingIndex(),
+                "시대 띠·이름·칩은 어둡게 하지 않는다");
+        }
+
+        /// <summary>비네트 그림이 없으면 재봉인은 오버레이만 깔고 흐려짐은 아무것도 얹지 않는지 검사합니다.</summary>
+        [Test]
+        public void Render_SpiritCards_ShadeWithoutVignette()
+        {
+            var view = new WorkbenchHomeView(Root, ArtWithPortraits());
+            view.Render(new WorkbenchHomeData(new SlotCardData[0],
+                new[] { Spirit(9, Clarity.Resealed), Spirit(2, Clarity.Faded) }, false, null, 0, 2));
+
+            Assert.IsNotNull(FindIn(Find("Spirit_9"), "Overlay"));
+            Assert.IsNull(FindIn(Find("Spirit_9"), "Vignette"));
+            Assert.IsNull(FindIn(Find("Spirit_2"), "Vignette"));
         }
 
         /// <summary>

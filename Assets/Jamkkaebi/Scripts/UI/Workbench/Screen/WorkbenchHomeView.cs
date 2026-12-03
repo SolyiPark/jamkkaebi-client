@@ -91,6 +91,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 흐려짐·재봉인 도깨비의 불투명도.
         private const float DimmedAlpha = .6f;
 
+        // 선명도별 카드 가장자리 연출: 흐려짐은 비네트, 재봉인은 더 진한 비네트에 검은 반투명 오버레이.
+        // 선명도 칩: 시대 칩 그림(123×50)을 높이 44로 줄인 크기. 세 글자(재봉인)까지 한 줄에 들어간다.
+        private const float ClarityChipHeight = 44;
+        private const float ClarityChipWidth = 123f * ClarityChipHeight / 50f;
+        private const float FadedVignetteAlpha = .6f;
+        private const float ResealedVignetteAlpha = .85f;
+        private static readonly Color ResealedOverlay = new Color(0, 0, 0, .4f);
+
         private static readonly Color WallTop = new Color32(213, 207, 203, 255);
         private static readonly Color WallFallback = new Color32(202, 194, 188, 255);
         private static readonly Color DeskFallback = new Color32(150, 112, 84, 255);
@@ -463,6 +471,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 ApplyClarity(dokkaebi, spirit.Clarity);
             }
 
+            // 바탕·도깨비만 어둡게 하고 띠·이름·선명도 칩은 그대로 읽히게 그 아래에 둔다.
+            BuildClarityShade(card.rectTransform, spirit.Clarity);
+
             // 시대 색 띠. 모르는 시대는 조선 띠를 회색으로 물들이고, 그림이 없으면 시대 색으로 채운다.
             Sprite banner = _art ? _art.BannerOf(era) : null;
             Color tint = Color.white;
@@ -539,21 +550,54 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
         }
 
+        /// <summary>
+        /// 선명도별 카드 가장자리 연출: 선명은 없음, 흐려짐은 비네트, 재봉인은 검은 반투명 오버레이 위에 더 진한 비네트.
+        /// 카드 마스크 안에 놓여 둥근 카드 모양으로 잘리고, 누름은 카드가 받는다. 비네트 그림이 없으면 오버레이만 깐다.
+        /// </summary>
+        private void BuildClarityShade(RectTransform card, Clarity clarity)
+        {
+            if (clarity == Clarity.Clear) return;
+            if (clarity == Clarity.Resealed)
+            {
+                Image overlay = Fill("Overlay", card, null, ResealedOverlay, 0, 0, CardSize, CardSize);
+                overlay.raycastTarget = false;
+            }
+
+            Sprite vignette = _art ? _art.cardVignette : null;
+            if (!vignette) return;
+            Image edge = Fill("Vignette", card, vignette, Color.white, 0, 0, CardSize, CardSize);
+            edge.color = new Color(1, 1, 1, clarity == Clarity.Resealed ? ResealedVignetteAlpha : FadedVignetteAlpha);
+            edge.raycastTarget = false;
+        }
+
         private void BuildChip(RectTransform card, Clarity clarity, string caption)
         {
-            (Color fill, Color ink) = clarity switch
+            // 선형 색 공간에서 밝은 바탕의 어두운 글자는 어두운 바탕의 흰 글자보다 가늘어 보인다.
+            // 노란 칩(흐려짐)만 한 단계 굵게 써서 다른 칩과 같은 굵기로 보이게 한다.
+            (Color fill, Color ink, FontWeight weight) = clarity switch
             {
-                Clarity.Faded => (ChipFaded, ChipInk),
-                Clarity.Resealed => (ChipResealed, Color.white),
-                _ => (ChipClear, Color.white)
+                Clarity.Faded => (ChipFaded, ChipInk, FontWeight.Bold),
+                Clarity.Resealed => (ChipResealed, Color.white, FontWeight.SemiBold),
+                _ => (ChipClear, Color.white, FontWeight.SemiBold)
             };
+            Sprite art = _art ? _art.ClarityChipOf(clarity) : null;
+            if (art)
+            {
+                // 시대 칩을 선명도 색으로 칠한 그림. 시안 칩(123×50)을 높이 44에 맞춰 같은 비율로 줄인다.
+                Image tag = Fill("Clarity", card, art, fill, 14, 14, ClarityChipWidth, ClarityChipHeight);
+                TMP_Text text = Label("Label", tag.rectTransform, _art.bodyFont, caption, 24, ink,
+                    TextAlignmentOptions.Center, 0, 0, ClarityChipWidth, ClarityChipHeight);
+                text.fontWeight = weight;
+                return;
+            }
+
+            // 칩 그림이 없으면 흰 알약을 선명도 색으로 물들이고(Fill은 그림이 있으면 흰색으로 둔다) 글자 길이에 맞춘다.
             Image chip = Fill("Clarity", card, WorkbenchUI.PillSprite, fill, 14, 14, 100, 44);
-            // 알약 모양은 흰 그림이라 선명도 색으로 물들인다(Fill은 그림이 있으면 흰색으로 둔다).
             chip.color = fill;
             chip.type = Image.Type.Sliced;
             TMP_Text label = Label("Label", chip.rectTransform, _art ? _art.bodyFont : null, caption, 24, ink,
                 TextAlignmentOptions.Center, 0, 0, 100, 44);
-            label.fontWeight = FontWeight.SemiBold;
+            label.fontWeight = weight;
             // 글자 길이에 맞춰 칩 너비를 잡는다(양옆 여백 18).
             float width = Mathf.Max(72, label.GetPreferredValues(caption).x + 36);
             chip.rectTransform.sizeDelta = new Vector2(width, 44);
