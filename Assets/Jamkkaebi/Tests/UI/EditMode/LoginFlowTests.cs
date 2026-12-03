@@ -311,11 +311,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
         }
 
-        [Test]
-        public void Nickname_WhenTheTokenWasRevokedFailsAndNeedsAFreshLogin()
+        [TestCase("A003")]
+        [TestCase("A005")]
+        public void Nickname_WhenTheTokenWasRevokedFailsAndNeedsAFreshLogin(string code)
         {
             ArriveAtNickname();
-            _responses.Enqueue(new ServerApiResult(false, "A003", "유효하지 않은 토큰입니다.", status: 401));
+            _responses.Enqueue(new ServerApiResult(false, code, "유효하지 않은 토큰입니다.", status: 401));
 
             Drain(_flow.SubmitNickname("달토끼"));
 
@@ -323,6 +324,27 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_flow.Failure, Is.EqualTo(LoginFailure.SessionLost));
             Assert.That(_api.Authenticated, Is.False);
             Assert.That(_flow.NicknameBusy, Is.False);
+            Assert.That(_sent.Count, Is.EqualTo(1), "스스로 다시 보내지 않는다");
+        }
+
+        [Test]
+        public void Nickname_ServerErrorStaysSignedInAndASecondPressCompletes()
+        {
+            ArriveAtNickname();
+            _responses.Enqueue(new ServerApiResult(false, "INVALID_RESPONSE", "서버 응답을 읽을 수 없어요.", status: 503));
+
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.Unreachable));
+            Assert.That(_api.Authenticated, Is.True);
+            Assert.That(_sent.Count, Is.EqualTo(1), "스스로 다시 보내지 않는다");
+
+            _responses.Enqueue(Profile("달토끼"));
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
+            Assert.That(_sent.Count, Is.EqualTo(2));
         }
 
         [Test]

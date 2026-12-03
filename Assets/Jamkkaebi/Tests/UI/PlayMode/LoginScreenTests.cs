@@ -38,6 +38,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private bool _newUser;
         private string _nicknameRejection;
         private string _lastNickname;
+        private bool _nicknameRevoked;
+        private string _givenName;
 
         [SetUp]
         public void SetUp()
@@ -52,6 +54,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _newUser = false;
             _nicknameRejection = null;
             _lastNickname = null;
+            _nicknameRevoked = false;
+            _givenName = "달토끼";
             LoginScreen.BrowserOverride = _opened.Add;
             LoginScreen.EnterShellOverride = () => _entered++;
         }
@@ -319,6 +323,38 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_entered, Is.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator NewAccount_WhenTheLoginIsLostAtTheNicknameStep_ReturnsToTheProviderButtons()
+        {
+            SignedOutClient();
+            _newUser = true;
+            LoginScreen screen = Screen();
+            yield return null;
+            yield return ArriveAtNickname(screen);
+
+            _nicknameRevoked = true;
+            screen.NicknameText = "별토끼";
+            screen.PressConfirmNickname();
+            yield return WaitFor(() => screen.Flow.State == LoginState.Failed, "로그인이 풀림");
+
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.For(LoginFailure.SessionLost, null)));
+            Assert.That(screen.NicknameVisible, Is.False);
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            Assert.That(_entered, Is.Zero);
+
+            // 다시 가입 응답을 받으면 앞서 입력한 글이 아니라 그 계정에 붙은 이름이 들어 있다.
+            _nicknameRevoked = false;
+            _givenName = "새이름";
+            DeepLinkListener.ResetStatics();
+            screen.PressKakao();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+            screen.Links.OnActivated("jamkkaebi://auth?code=handoff-2");
+            yield return WaitFor(() => screen.NicknameVisible, "닉네임 단계");
+
+            Assert.That(screen.NicknameText, Is.EqualTo("새이름"));
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.NicknamePrompt));
+        }
+
         private IEnumerator ArriveAtNickname(LoginScreen screen)
         {
             screen.PressGoogle();
@@ -413,7 +449,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                     ["accessToken"] = Token(Account),
                     ["refreshToken"] = Token(Account),
                     ["friendCode"] = Account,
-                    ["nickname"] = "달토끼",
+                    ["nickname"] = _givenName,
                     ["newUser"] = _newUser
                 }, 200));
                 yield break;
@@ -422,6 +458,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (path == "/api/users/me/nickname")
             {
                 _lastNickname = (string)body["nickname"];
+                if (_nicknameRevoked)
+                {
+                    completed(new ServerApiResult(false, "A003", "유효하지 않은 토큰입니다.", null, 401));
+                    yield break;
+                }
+
                 if (_nicknameRejection != null)
                 {
                     completed(ServerApiResult.Parse(new JObject
