@@ -1,8 +1,10 @@
 using System.Linq;
+using System.Reflection;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Friends;
+using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -137,6 +139,54 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(material); }
         }
+
+        [Test]
+        public void ReleasingTheHoldMidStepTurnsBackTowardTheStep()
+        {
+            // 걷는 도중 상세 화면이 붙잡으면 얼굴이 보이게 돌아선다. 놓으면 남은 길 쪽으로 다시 돌아서야 한다.
+            var catalog = AssetDatabase.LoadAssetAtPath<ExhibitionVisualCatalog>(CatalogPath);
+            var grid = ScriptableObject.CreateInstance<ExhibitionGrid>();
+            var root = new GameObject("Home");
+            try
+            {
+                var sceneRoot = root.AddComponent<MirrorSceneRoot>();
+                sceneRoot.sceneCamera = new GameObject("Camera").AddComponent<Camera>();
+                sceneRoot.sceneCamera.transform.SetParent(root.transform, false);
+                sceneRoot.sceneCamera.orthographic = true;
+                root.AddComponent<ExhibitionCameraController>().Configure(sceneRoot.sceneCamera);
+                var surfaceObject = new GameObject("Surface"); surfaceObject.transform.SetParent(root.transform, false);
+                var surface = surfaceObject.AddComponent<ExhibitionSurface>();
+                SetField(surface, "_grid", grid);
+                var content = new GameObject("Content"); content.transform.SetParent(surfaceObject.transform, false);
+                var housing = root.AddComponent<ExhibitionHousing>();
+                SetField(housing, "_surface", surface);
+                SetField(housing, "_content", content.transform);
+                SetField(housing, "_visualCatalog", catalog);
+                // 편집 모드에서는 Unity가 Start를 부르지 않는다.
+                typeof(ExhibitionHousing).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(housing, null);
+                Assert.That(housing.TryAddSpirit(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 2, "향산이"), new Vector2Int(3, 3)), Is.True);
+                var wanderer = housing.FindWanderer(2);
+                Assert.IsNotNull(wanderer.View, "카탈로그가 있으면 리깅 표현을 쓴다");
+
+                // 이웃 세 칸을 다른 도깨비로 막아 첫 걸음이 -U(왼쪽 위, 안쪽)로만 가게 한다. 그 방향은 뒤집은 뒷모습이다.
+                Assert.That(housing.TryAddSpirit(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 1, "a"), new Vector2Int(4, 3)), Is.True);
+                Assert.That(housing.TryAddSpirit(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 3, "b"), new Vector2Int(3, 4)), Is.True);
+                Assert.That(housing.TryAddSpirit(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 4, "c"), new Vector2Int(3, 2)), Is.True);
+                SetField(wanderer, "_idle", -1f);
+                typeof(DokkaebiWanderer).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(wanderer, null);
+                Assert.That(wanderer.TargetCell, Is.EqualTo(new Vector2Int(2, 3)), "남은 한 칸으로 걷기 시작한다");
+                Assert.That(wanderer.View.Facing, Is.EqualTo(new DokkaebiFacing(true, true)), "안쪽 왼쪽으로 걸으면 뒤집은 뒷모습");
+
+                wanderer.SetHeld(true);
+                Assert.That(wanderer.View.Facing, Is.EqualTo(new DokkaebiFacing(false, false)), "붙잡히면 같은 쪽을 보는 앞모습");
+                wanderer.SetHeld(false);
+                Assert.That(wanderer.View.Facing, Is.EqualTo(new DokkaebiFacing(true, true)), "놓으면 걷던 칸 쪽 뒷모습으로 돌아선다");
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(grid); }
+        }
+
+        private static void SetField(object target, string name, object value) =>
+            target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
 
         [Test]
         public void ViewWithoutBackPrefabStaysFrontWhenFacingAway()

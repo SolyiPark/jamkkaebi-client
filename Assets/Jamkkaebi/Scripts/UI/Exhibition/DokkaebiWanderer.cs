@@ -81,8 +81,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             Held = held;
             if (Paused) SetWalking(false);
-            // 상세 화면은 도깨비를 확대해 말을 건네므로 얼굴이 보이게 돌려 세운다. 놓아도 다음 걸음에서 다시 방향을 잡는다.
-            if (held && _view) _view.SetFacing(_view.Facing.TowardViewer());
+            if (!_view) return;
+            // 상세 화면은 도깨비를 확대해 말을 건네므로 얼굴이 보이게 돌려 세운다.
+            if (held) _view.SetFacing(_view.Facing.TowardViewer());
+            // 걷던 길이 남아 있으면 놓자마자 그 칸 쪽으로 다시 돌아선다. 다음 칸을 예약할 때까지 기다리면 남은 길을 엉뚱한 방향으로 걷는다.
+            else if (_from != _to) FaceToward(_to);
         }
 
         /// <summary>반응 동작을 재생합니다. 애니메이터에 같은 이름의 트리거가 있을 때만 재생합니다.</summary>
