@@ -52,6 +52,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     !Finite(offset.x) || !Finite(offset.y) || !Finite(rect.x) || !Finite(rect.y) ||
                     !Finite(rect.width) || !Finite(rect.height) || rect.width <= 0 || rect.height <= 0)
                     throw new InvalidOperationException("전시 표현의 크기·바닥 접점·터치 영역이 올바르지 않습니다.");
+                // 뒷모습은 앞모습의 배율·바닥 접점을 함께 쓰므로 앞모습 없이 둘 수 없다.
+                if (item.BackPrefab && !item.Prefab)
+                    throw new InvalidOperationException($"전시 표현 {item.Id}에 앞모습 없이 뒷모습만 있습니다.");
             }
         }
     }

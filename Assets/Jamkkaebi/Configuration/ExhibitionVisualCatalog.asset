@@ -14,98 +14,108 @@ MonoBehaviour:
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Friends.ExhibitionVisualCatalog
   _relics:
   - _id: 1
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 7422272639807072758, guid: 24268e17cb55542068c747857b41d6fb, type: 3}
+    _backPrefab: {fileID: 8584501329867808737, guid: 6a6cc8cc6ba1b4ef580a5c637faf1522, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.3750661
   - _id: 2
     _prefab: {fileID: 6824029605109763950, guid: acbcd65cb2bdd4ecba3bee2eea2d9284, type: 3}
-    _scale: {x: 0.037128713, y: 0.037128713, z: 0.037128713}
-    _footOffset: {x: -0.0029702587, y: 0.17339109}
+    _backPrefab: {fileID: 6270559491462107114, guid: 25035f14eea9441168096d7e4e483691, type: 3}
+    _scale: {x: 0.033415843, y: 0.033415843, z: 0.033415843}
+    _footOffset: {x: -0.002673233, y: 0.156052}
     _touchRect:
       serializedVersion: 2
-      x: -0.18
+      x: -0.16200002
       y: 0
-      width: 0.36
-      height: 0.4
+      width: 0.32400003
+      height: 0.32914603
   - _id: 3
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 2297613135166125020, guid: 62ebc615ba52d4656b8a2f2731d9fd6b, type: 3}
+    _backPrefab: {fileID: 4859811642280991635, guid: 2568387e4e30741aab6d7d2e42683cdc, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.33700442
   - _id: 4
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 3119086529266542205, guid: 9567a2a0602334180ba0798b1658996e, type: 3}
+    _backPrefab: {fileID: 4462743561131341831, guid: bb1a6ec472c8d4fe2ba30de9f77862e5, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.3750661
   - _id: 5
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 3716489517729835423, guid: b13eb326a9d4f4b83a036dba272214db, type: 3}
+    _backPrefab: {fileID: 6159008632090326306, guid: a7991ab18504546acb3cac4b40875e1a, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.3762555
   - _id: 6
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 4454840970350093879, guid: 72f827f5dc1fb45c78aa0fd4c80b6e67, type: 3}
+    _backPrefab: {fileID: 4771599915255657125, guid: 9ed344965688f4db68873d1f5998fa0b, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.37704846
   - _id: 7
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 826792931488595635, guid: cb61a7754ed50442490eae3698452632, type: 3}
+    _backPrefab: {fileID: 4127444264878631163, guid: 2819f43899b67427faada611230b542d, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.3893392
   - _id: 8
     _prefab: {fileID: 2046087701337448474, guid: d73606155222e45f3a08ac2bcba17409, type: 3}
-    _scale: {x: 0.03984064, y: 0.03984064, z: 0.03984064}
-    _footOffset: {x: -0.005378467, y: 0.18605578}
+    _backPrefab: {fileID: 3352998456786381691, guid: fae440d60a5624a0e8544e7274f0a26d, type: 3}
+    _scale: {x: 0.039589442, y: 0.039589442, z: 0.039589442}
+    _footOffset: {x: 0.000000037755434, y: 0.1848827}
     _touchRect:
       serializedVersion: 2
-      x: -0.18
+      x: -0.16200002
       y: 0
-      width: 0.36
-      height: 0.4
+      width: 0.32400003
+      height: 0.3828299
   - _id: 9
-    _prefab: {fileID: 0}
-    _scale: {x: 1, y: 1, z: 1}
-    _footOffset: {x: 0, y: 0}
+    _prefab: {fileID: 2393014177279274308, guid: 1bced71bd51554bf09cde29815e3e8d7, type: 3}
+    _backPrefab: {fileID: 2050341770773372801, guid: bd97b27466e6b4a6da20d2f884f24cbe, type: 3}
+    _scale: {x: 0.03964758, y: 0.03964758, z: 0.03964758}
+    _footOffset: {x: -0.00019820462, y: 0.1851542}
     _touchRect:
       serializedVersion: 2
-      x: -0.2
+      x: -0.16200002
       y: 0
-      width: 0.4
-      height: 0.5
+      width: 0.32400003
+      height: 0.3750661
   _buildings:
   - _id: 1
     _prefab: {fileID: 0}
+    _backPrefab: {fileID: 0}
     _scale: {x: 1, y: 1, z: 1}
     _footOffset: {x: 0, y: 0}
     _touchRect:
@@ -116,6 +126,7 @@ MonoBehaviour:
       height: 0.5
   - _id: 2
     _prefab: {fileID: 0}
+    _backPrefab: {fileID: 0}
     _scale: {x: 1, y: 1, z: 1}
     _footOffset: {x: 0, y: 0}
     _touchRect:
@@ -126,6 +137,7 @@ MonoBehaviour:
       height: 0.5
   - _id: 3
     _prefab: {fileID: 0}
+    _backPrefab: {fileID: 0}
     _scale: {x: 1, y: 1, z: 1}
     _footOffset: {x: 0, y: 0}
     _touchRect:
