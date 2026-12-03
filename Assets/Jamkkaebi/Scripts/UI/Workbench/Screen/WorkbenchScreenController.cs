@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,10 +17,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 작업대 화면의 흐름을 맡는다. 백엔드를 부르고, 응답을 화면 값으로 바꿔 View에 넘긴다.
     /// 작업대 탭은 숨기면 루트가 비활성화되어(PauseWhileHidden) 코루틴이 멈추므로,
     /// 다시 보일 때 보던 화면을 새로 조회하고, 숨기기 전에 시작한 요청의 늦은 응답은 버린다(수명 번호).
-    /// 화면을 바꿀 때마다 화면 번호를 올린다. 조회(홈·상세)와 명령(상자 열기·정화 시작·보고·이름 저장)의 응답은
+    /// 화면을 바꿀 때마다 화면 번호를 올린다. 조회(홈·상세)와 명령(정화 시작·보고·이름 저장)의 응답은
     /// 시작할 때의 화면 번호가 그대로일 때만 화면을 바꾼다. 그래서 사용자가 다른 화면으로 옮긴 뒤 늦게 온 응답이
     /// 새 화면을 덮지 않는다. 명령이 진행 중(Busy)이면 화면을 떠나는 버튼(뒤로·홈으로·그만두기)을 받지 않는다.
+    /// 새 유물 뽑기(상자 열기)는 홈(전시관)에서 하므로 작업대에는 없다.
     /// </summary>
+    /// <remarks>
+    /// 홈은 셸의 바 아래까지 화면 전체에 그리고, 바가 덮는 높이만 받아 목록 여백을 맞춘다.
+    /// 상세·정화 중·결과 화면은 바가 덮지 않는 자리(<see cref="MirrorSceneRoot.TopInset"/>·<see cref="MirrorSceneRoot.BottomInset"/>를 뺀 곳)에 그린다.
+    /// </remarks>
     public sealed class WorkbenchScreenController : MonoBehaviour
     {
         public enum Page
@@ -34,13 +40,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private MirrorSceneRoot _root;
         private RectTransform _canvas;
+        private RectTransform _homeRoot;   // 홈 화면. 캔버스 전체.
+        private RectTransform _pageLayer;  // 상세·정화 중·결과 화면. 바탕이 캔버스 전체를 덮는다.
+        private RectTransform _pageRoot;   // 상세 화면을 그릴 곳. 셸의 바가 덮는 위아래를 뺀다.
         private IWorkbenchBackend _backend;
         private WorkbenchViewDataBuilder _builder;
         private WorkbenchHomeView _home;
         private WorkbenchDetailView _detail;
         private int _lifetime;         // 숨길 때마다 올린다. 이전 수명에서 시작한 요청의 응답은 버린다.
         private int _viewSequence;     // 화면을 바꿀 때마다 올린다. 이전 화면에서 시작한 요청의 응답은 화면을 바꾸지 않는다.
-        private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
+        private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상세를 열지 못한 이유 등)
         private bool _initialized;
         private CollectionRecorder _recorder; // 셸이 없으면 null. 최초 정화를 마치면 도감에 등록한다.
         private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를, 이름을 저장하면 이름 짓기 반응을 남긴다.
@@ -62,7 +71,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
         private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
 
-        /// <summary>상자 열기·정화 시작·보고처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
+        /// <summary>정화 시작·보고·이름 저장처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
         public bool Busy
         {
             get => _busy;
@@ -75,9 +84,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
         private bool _busy;
 
-        // 결과를 받지 못한 상자 열기 요청 번호. 성공하면 비운다(실패하면 다음 누름에 다시 쓴다).
-        private string _boxRequestId;
-
         public Page CurrentPage { get; private set; } = Page.Home;
         public WorkbenchHomeView Home => _home;
         public WorkbenchDetailView Detail => _detail;
@@ -87,8 +93,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <param name="clock">지금 시각. 백엔드와 같은 시계를 써야 경과일이 맞는다. 생략하면 UTC 현재 시각.</param>
         /// <param name="recorder">최초 정화를 마친 유물을 도감에 등록한다. 생략하면(셸 없이 단독 실행) 등록하지 않는다.</param>
         /// <param name="dialogue">관리 플레이가 성공하면 그 정령이 전할 감사를 남겨 둘 곳. 생략하면(셸 없이 단독 실행) 남기지 않는다.</param>
+        /// <param name="homeArt">홈 화면의 그림·글꼴. 생략하면 홈을 단색 상자와 기본 글꼴로 그린다.</param>
         public void Initialize(MirrorSceneRoot root, Font font, IWorkbenchBackend backend = null, Func<DateTime> clock = null,
-            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null)
+            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null, WorkbenchHomeArt homeArt = null)
         {
             if (_initialized) return;
             _root = root ? root : throw new ArgumentNullException(nameof(root));
@@ -100,17 +107,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _backend = backend ?? WorkbenchDemo.CreateBackend(_clock);
             _builder = new WorkbenchViewDataBuilder(WorkbenchRelicSeed.Instance, IntimacyPolicy.Default, RestorePolicy.Default);
             _canvas = CreateCanvas();
+            _homeRoot = UIFactory.Rect("Home", _canvas, Vector2.zero, Vector2.one);
+            _pageLayer = UIFactory.Rect("Page", _canvas, Vector2.zero, Vector2.one);
+            UIFactory.Image("Page Backdrop", _pageLayer, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
+            _pageRoot = UIFactory.Rect("Page Content", _pageLayer, Vector2.zero, Vector2.one);
             _launcher = GetComponent<MinigameLauncher>();
             if (!_launcher) _launcher = gameObject.AddComponent<MinigameLauncher>();
             _launcher.Initialize(_root);
 
-            _home = new WorkbenchHomeView(_canvas, font);
+            _home = new WorkbenchHomeView(_homeRoot, homeArt);
             _home.Rebuilt += ApplyLayer;
-            _home.RegisterClicked += Register;
             _home.SlotSelected += OpenDetail;
             _home.SpiritSelected += OpenDetail;
 
-            _detail = new WorkbenchDetailView(_canvas, font);
+            _detail = new WorkbenchDetailView(_pageRoot, font);
             _detail.Rebuilt += ApplyLayer;
             _detail.BackClicked += OnBack;
             _detail.PurifyClicked += StartPurification;
@@ -120,6 +130,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _detail.RenameClicked += OpenRename;
             _detail.RenameSubmitted += Rename;
             _detail.RenameCancelled += _detail.HideRenameSheet;
+
+            _root.InsetsChanged += ApplyInsets;
+            ApplyInsets();
+            ApplyLayer();
 
             _initialized = true;
             ShowHome();
@@ -149,7 +163,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_home != null)
             {
                 _home.Rebuilt -= ApplyLayer;
-                _home.RegisterClicked -= Register;
                 _home.SlotSelected -= OpenDetail;
                 _home.SpiritSelected -= OpenDetail;
             }
@@ -165,7 +178,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _detail.RenameSubmitted -= Rename;
                 _detail.RenameCancelled -= _detail.HideRenameSheet;
             }
-            if (_root) _root.SetNavigationLocked(false);
+            if (_root)
+            {
+                _root.InsetsChanged -= ApplyInsets;
+                _root.SetNavigationLocked(false);
+            }
+        }
+
+        /// <summary>셸의 바가 덮는 높이를 홈 목록 여백과 상세 화면 자리에 반영한다.</summary>
+        private void ApplyInsets()
+        {
+            if (!_root) return;
+            _home?.SetInsets(_root.TopInset, _root.BottomInset);
+            if (_pageRoot)
+            {
+                _pageRoot.anchorMin = new Vector2(0, _root.BottomInset);
+                _pageRoot.anchorMax = new Vector2(1, 1 - _root.TopInset);
+                _pageRoot.offsetMin = Vector2.zero;
+                _pageRoot.offsetMax = Vector2.zero;
+            }
         }
 
         // ---------- 홈 ----------
@@ -175,6 +206,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             SetPage(Page.Home);
             if (!isActiveAndEnabled) return;
+            // 처음 열 때는 그린 것이 없다. 응답이 올 때까지 배경과 안내만 보인다.
+            if (!_home.HasContent) _home.RenderMessage("작업대를 불러오는 중…");
             int sequence = _viewSequence;
             Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
                 snapshot =>
@@ -182,7 +215,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 정산 응답을 잃고 홈으로 나왔으면 완료 등록이 빠져 있다. 정령 목록으로 도감을 맞춘다(화면이 바뀌어도 맞춘다).
                     _recorder?.SyncSpirits(snapshot.Spirits);
                     if (sequence != _viewSequence) return;
-                    _home.Render(_builder.Home(snapshot, _boxRequestId != null));
+                    _home.Render(_builder.Home(snapshot));
                     ShowPendingStatus();
                 },
                 error =>
@@ -190,36 +223,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     if (sequence != _viewSequence) return;
                     _home.RenderMessage("작업대를 불러오지 못했어요.\n" + error);
                     _pendingStatus = null;
-                });
-        }
-
-        private void Register()
-        {
-            if (Busy) return;
-            Busy = true;
-            int sequence = _viewSequence;
-            _home.ShowStatus("상자를 여는 중…");
-            // 결과를 받지 못한 요청이 있으면 같은 번호로 다시 보낸다. 서버가 이미 뽑았으면 같은 결과를 돌려주고,
-            // 뽑기 전에 거절했으면(가득 참 등) 처음 요청처럼 처리하므로 두 번 뽑히지 않는다.
-            _boxRequestId ??= Guid.NewGuid().ToString();
-            string requestId = _boxRequestId;
-            Request<BoxOpenOutcome>((done, fail) => _backend.OpenBox(BoxSource.Free, requestId, done, fail),
-                outcome =>
-                {
-                    Busy = false;
-                    if (_boxRequestId == requestId) _boxRequestId = null;
-                    if (sequence != _viewSequence) return;
-                    _pendingStatus = _builder.BoxResult(outcome);
-                    ShowHome();
-                },
-                error =>
-                {
-                    // 실패해도 화면이 지금 상태와 어긋나 있을 수 있으니 다시 조회하고 이유를 보인다.
-                    // 스스로 다시 보내지 않는다. 사용자가 다시 누르면 위의 같은 requestId로 보낸다.
-                    Busy = false;
-                    if (sequence != _viewSequence) return;
-                    _pendingStatus = error;
-                    ShowHome();
                 });
         }
 
@@ -505,6 +508,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!keepSequence) _viewSequence++;
             CurrentPage = page;
+            if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home);
+            if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
             // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다).
             if (_root) _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry);
         }

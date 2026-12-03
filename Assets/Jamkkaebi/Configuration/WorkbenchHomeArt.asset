@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16033e879f04b4a5fb1ad4d9991ac4a0, type: 3}
+  m_Name: WorkbenchHomeArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Workbench.WorkbenchHomeArt
+  wall: {fileID: 21300000, guid: 1e4aca5af1dc74d4a85e29cd0c93d2eb, type: 3}
+  window: {fileID: 21300000, guid: 5c4b3e9daedb04c609aea8d47853908b, type: 3}
+  desk: {fileID: 21300000, guid: c31af2d8400fa4682825f029155f34b3, type: 3}
+  shade: {fileID: 21300000, guid: ac6c4cadc194d4ad1beed4eda9032294, type: 3}
+  slotEmpty: {fileID: 21300000, guid: a7309f6c8d0764ddb9b52aaa88be6124, type: 3}
+  bubble: {fileID: 21300000, guid: c05fdde2e72084fdea3cc333ac8ae9fb, type: 3}
+  pipDone: {fileID: 21300000, guid: 05332c31dfca24a88bea40976b91af0b, type: 3}
+  pipCurrent: {fileID: 21300000, guid: 99d71f53bbb65432a9e5417b5f1c2a4e, type: 3}
+  pipLocked: {fileID: 21300000, guid: 2f208c75c1f4347e699b57f8beb524c4, type: 3}
+  panel: {fileID: 21300000, guid: da582893f80044e77bb695a3c832ec04, type: 3}
+  chevron: {fileID: 21300000, guid: f66dec96477f14857833c44f571a8de6, type: 3}
+  listTabOn: {fileID: 21300000, guid: 91d40bd5edd074ab5886d271d57dc3ad, type: 3}
+  listTabOff: {fileID: 21300000, guid: 0dd6bda0d8afd418c96618f896f3b266, type: 3}
+  labelSpirits: {fileID: 21300000, guid: f0662890d11864154a1e1a6986511f36, type: 3}
+  labelBuildings: {fileID: 21300000, guid: f7e354e10f3a34eb3adb91179974f9a0, type: 3}
+  cardBase: {fileID: 21300000, guid: 344a2bd6116fd4d5b8a38250ec82d615, type: 3}
+  bannerSamguk: {fileID: 21300000, guid: 4218778de76904ea2aa1583cb26b658c, type: 3}
+  bannerGoryeo: {fileID: 21300000, guid: 857186f60efaa48c1a4d58ed1deda292, type: 3}
+  bannerJoseon: {fileID: 21300000, guid: 29649d2a80f16423a912cbe4b9a71b3b, type: 3}
+  titleFont: {fileID: 11400000, guid: f49eba15c36944e49ba34c1f014fc26c, type: 2}
+  bubbleFont: {fileID: 11400000, guid: 26d0f40ea05ee407593da9eb99c556c5, type: 2}
+  bodyFont: {fileID: 11400000, guid: 86e6b31f0cb6c459f8cfe62e50c830b9, type: 2}
+  nameOutlines:
+  - {fileID: 2100000, guid: 7cc9d4b88c615434580d7dc3b1222d0c, type: 2}
+  - {fileID: 2100000, guid: 8ed056ae049f549629649b1bce0b27aa, type: 2}
+  - {fileID: 2100000, guid: 06a3b01f3fde14ded9776f96faeba936, type: 2}
+  sealMediums: {fileID: 11400000, guid: d4d36a2ec02a9409bba0818e256cf6db, type: 2}
+  portraits:
+  - relicId: 1
+    sprite: {fileID: 21300000, guid: 9c0f60d3920c46b996edbb8ea4a330f5, type: 3}
+    feet: {x: 0.5, y: 0.99598396}
+    feetWidth: 0.43220338
+  - relicId: 2
+    sprite: {fileID: 21300000, guid: 86873850a37542dba505635582bb4a59, type: 3}
+    feet: {x: 0.5017182, y: 0.99646646}
+    feetWidth: 0.35051546
+  - relicId: 3
+    sprite: {fileID: 21300000, guid: b599831f1e7c436094b107513827f926, type: 3}
+    feet: {x: 0.5, y: 0.99598396}
+    feetWidth: 0.43220338
+  - relicId: 4
+    sprite: {fileID: 21300000, guid: 5e3b12eb05e243dfac521c92634cb973, type: 3}
+    feet: {x: 0.46125463, y: 0.99615383}
+    feetWidth: 0.37638375
+  - relicId: 5
+    sprite: {fileID: 21300000, guid: d7385c5cad734bb998259884766a3100, type: 3}
+    feet: {x: 0.5, y: 0.9962547}
+    feetWidth: 0.35172415
+  - relicId: 6
+    sprite: {fileID: 21300000, guid: c6bffdacc790471280ca2979706fb61d, type: 3}
+    feet: {x: 0.5, y: 0.99638987}
+    feetWidth: 0.44067797
+  - relicId: 7
+    sprite: {fileID: 21300000, guid: c019e299283f4c9789a94340d5508eb4, type: 3}
+    feet: {x: 0.5, y: 0.9963235}
+    feetWidth: 0.35664335
+  - relicId: 8
+    sprite: {fileID: 21300000, guid: dd40d4f3d91640bc87c923f9283e2b7d, type: 3}
+    feet: {x: 0.49798387, y: 0.9965035}
+    feetWidth: 0.41532257
+  - relicId: 9
+    sprite: {fileID: 21300000, guid: 9d8b7338f57f453b810559561b3305ec, type: 3}
+    feet: {x: 0.472, y: 0.99598396}
+    feetWidth: 0.408
+  grayscale: {fileID: 2100000, guid: 36b85fd84bfa44ab2a27c3d0b8b0e1db, type: 2}
+  phases: {fileID: 11400000, guid: db1d87ecc6d549229234ee0324f1e658, type: 2}

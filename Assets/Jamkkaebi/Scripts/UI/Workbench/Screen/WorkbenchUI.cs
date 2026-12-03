@@ -20,6 +20,43 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public static readonly Color Resealed = new Color32(255, 160, 160, 255);
         public static readonly Color Clear = new Color32(170, 220, 190, 255);
 
+        private static Sprite _pill;
+
+        /// <summary>
+        /// 양 끝이 둥근 알약 모양(9-slice, 반지름 31). 칩·안내 상자의 바탕으로 쓴다. 처음 쓸 때 한 번 만들어 계속 쓴다.
+        /// 높이가 62보다 낮으면 Image가 모서리를 줄여 완전한 알약이 된다.
+        /// </summary>
+        public static Sprite PillSprite
+        {
+            get
+            {
+                if (_pill) return _pill;
+                const int size = 64;
+                const float radius = size / 2f;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    name = "Workbench Pill", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+                var pixels = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + .5f - radius, dy = y + .5f - radius;
+                    // 가장자리 한 픽셀을 부드럽게 깎는다.
+                    float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + .5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255));
+                }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                _pill = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(.5f, .5f), 100, 0,
+                    SpriteMeshType.FullRect, new Vector4(31, 31, 31, 31));
+                _pill.name = "Workbench Pill";
+                _pill.hideFlags = HideFlags.HideAndDontSave;
+                return _pill;
+            }
+        }
+
         /// <summary>부모의 한 점(anchor)에 pivot을 맞춰 크기와 위치를 정한 사각형.</summary>
         public static RectTransform Place(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
         {

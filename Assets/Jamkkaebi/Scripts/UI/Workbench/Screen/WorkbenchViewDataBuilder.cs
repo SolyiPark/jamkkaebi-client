@@ -41,7 +41,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }).ToList();
 
             List<SpiritCardData> spirits = snapshot.Spirits.Select(spirit =>
-                new SpiritCardData(spirit.RelicId, spirit.SpiritName, RealNameOf(spirit.RelicId), spirit.Clarity)).ToList();
+            {
+                bool known = _catalog.TryFind(spirit.RelicId, out WorkbenchRelicInfo info);
+                return new SpiritCardData(spirit.RelicId, spirit.SpiritName, RealNameOf(spirit.RelicId), spirit.Clarity,
+                    known ? info.EraName : WorkbenchText.UnknownEra, known ? info.SealMedium : (SealMedium?)null);
+            }).ToList();
 
             string guide = hasPendingBox ? WorkbenchText.PendingBox
                 : snapshot.IsFull ? WorkbenchText.WorkbenchFull
@@ -49,7 +53,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 : WorkbenchText.RegisterNewRelic;
 
             return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull || hasPendingBox, guide,
-                snapshot.LockedCount);
+                snapshot.LockedCount, snapshot.Capacity);
         }
 
         /// <summary>

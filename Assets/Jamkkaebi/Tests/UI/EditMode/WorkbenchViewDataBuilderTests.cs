@@ -116,6 +116,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("재봉인", home.Spirits[0].ClarityName);
         }
 
+        /// <summary>정령 카드가 카드 띠 색을 고를 시대와 바탕 그림을 고를 봉인 매개체를 카탈로그에서 담는지 검사합니다.</summary>
+        [Test]
+        public void Home_SpiritCards_CarryEraAndSealMedium()
+        {
+            WorkbenchHomeData home = _builder.Home(Snapshot(3, new WorkbenchSlot[0],
+                new WorkbenchSpirit(9, "냥이", Clarity.Clear, 0),
+                new WorkbenchSpirit(5, "구름결", Clarity.Faded, 1),
+                new WorkbenchSpirit(98, "새정령", Clarity.Clear, 0)));
+
+            Assert.AreEqual("조선", home.Spirits[0].EraName);
+            Assert.AreEqual(SealMedium.Soot, home.Spirits[0].SealMedium);
+            Assert.AreEqual("고려", home.Spirits[1].EraName);
+            Assert.AreEqual(SealMedium.Fog, home.Spirits[1].SealMedium);
+            Assert.AreEqual(WorkbenchText.UnknownEra, home.Spirits[2].EraName, "모르는 유물은 시대 미상");
+            Assert.IsNull(home.Spirits[2].SealMedium, "모르는 유물은 매개체를 정하지 않는다");
+        }
+
+        /// <summary>홈이 작업대 슬롯 수를 담아, 진행 중 유물이 없는 칸을 빈 슬롯으로 그릴 수 있는지 검사합니다.</summary>
+        [Test]
+        public void Home_CarriesCapacity()
+        {
+            WorkbenchHomeData home = _builder.Home(Snapshot(3, new[] { new WorkbenchSlot(2, RevealLevel.Silhouette, Phase.Unseal) }));
+
+            Assert.AreEqual(3, home.Capacity);
+            Assert.AreEqual(1, home.Slots.Count);
+        }
+
         /// <summary>모르는 relicId는 예외 없이 "알 수 없는 유물"로 보여 주는지 검사합니다.</summary>
         [Test]
         public void Home_UnknownRelic_ShownAsUnknown()

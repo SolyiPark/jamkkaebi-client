@@ -15,6 +15,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public Button[] toolButtons;
         public Button restartButton;
 
+        [Tooltip("작업대 홈 화면의 그림·글꼴. 메뉴 Jamkkaebi/Workbench/Build Home Art가 넣는다. 비우면 단색 상자로 그린다.")]
+        [SerializeField] private WorkbenchHomeArt _homeArt;
+
         [Tooltip("켜면 예전처럼 씬 안의 미니게임을 바로 보여 준다. 끄면(기본) 작업대 화면을 띄운다. 미니게임 연결은 4단계에서 Minigame 씬으로 옮긴다.")]
         [SerializeField] private bool _showLegacyMinigame;
 
@@ -35,7 +38,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!screen) screen = gameObject.AddComponent<WorkbenchScreenController>();
             SharedRecords shared = SharedRecords.Current;
             screen.Initialize(GetComponent<MirrorSceneRoot>(), summary.font, shared?.Workbench, shared?.Clock, shared?.Recorder,
-                shared?.Dialogue);
+                shared?.Dialogue, _homeArt);
         }
 
         private void OnEnable()

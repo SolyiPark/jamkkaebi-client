@@ -76,13 +76,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public Clarity Clarity { get; }
         public string ClarityName { get; }
 
-        public SpiritCardData(int relicId, string spiritName, string relicName, Clarity clarity)
+        /// <summary>시대 이름(삼국·고려·조선). 카드 아래 띠의 색을 고른다. 모르면 <see cref="WorkbenchText.UnknownEra"/>.</summary>
+        public string EraName { get; }
+
+        /// <summary>봉인 매개체. 카드 바탕 그림을 고른다. 모르면 null.</summary>
+        public SealMedium? SealMedium { get; }
+
+        public SpiritCardData(int relicId, string spiritName, string relicName, Clarity clarity, string eraName = null,
+            SealMedium? sealMedium = null)
         {
             RelicId = relicId;
             SpiritName = spiritName;
             RelicName = relicName;
             Clarity = clarity;
             ClarityName = WorkbenchText.ClarityName(clarity);
+            EraName = eraName ?? WorkbenchText.UnknownEra;
+            SealMedium = sealMedium;
         }
     }
 
@@ -98,14 +107,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public string Guide { get; }
         public int LockedCount { get; }
 
+        /// <summary>작업대 슬롯 수. 진행 중 유물이 없는 칸은 빈 슬롯으로 그린다. 진행 중 유물 수보다 작지 않다.</summary>
+        public int Capacity { get; }
+
+        /// <param name="capacity">작업대 슬롯 수. 0 이하면 진행 중 유물 수로 본다.</param>
         public WorkbenchHomeData(IReadOnlyList<SlotCardData> slots, IReadOnlyList<SpiritCardData> spirits,
-            bool canRegister, string guide, int lockedCount)
+            bool canRegister, string guide, int lockedCount, int capacity = 0)
         {
             Slots = slots;
             Spirits = spirits;
             CanRegister = canRegister;
             Guide = guide;
             LockedCount = lockedCount;
+            Capacity = System.Math.Max(capacity, slots?.Count ?? 0);
         }
     }
 

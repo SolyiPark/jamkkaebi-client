@@ -1,35 +1,98 @@
+using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
-    /// <summary>작업대 홈 화면이 데이터대로 슬롯·등록 버튼·탭·정령 카드를 만들고 선택을 알리는지 검사합니다.</summary>
+    /// <summary>작업대 홈 화면이 데이터대로 슬롯·빈 슬롯·목록 패널·정령 카드를 만들고, 패널을 펼치고 접으며, 선택을 알리는지 검사합니다.</summary>
+    /// <remarks>
+    /// 대부분 그림 묶음 없이(단색 상자·기본 글꼴) 그린다. 도깨비 배치·선명도는 테스트용 그림 묶음으로, 글자 높이는 실제 글꼴로 본다.
+    /// 캔버스는 시안 크기(1080×2400)의 월드 공간 캔버스다.
+    /// </remarks>
     public sealed class WorkbenchHomeViewTests
     {
+        private const float CanvasHeight = 2400;
+
+        // 셸 상단 바(250)·하단 탭 줄(264)이 시안 높이에서 덮는 비율.
+        private const float TopInset = 250 / CanvasHeight;
+        private const float BottomInset = 264 / CanvasHeight;
+
         private GameObject _canvas;
-        private Font _font;
         private WorkbenchHomeView _view;
+        private readonly List<Object> _created = new List<Object>();
 
         [SetUp]
         public void SetUp()
         {
             _canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
-            _font = Font.CreateDynamicFontFromOSFont("Arial", 16);
-            _view = new WorkbenchHomeView((RectTransform)_canvas.transform, _font);
+            _canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            ((RectTransform)_canvas.transform).sizeDelta = new Vector2(1080, CanvasHeight);
+            _view = new WorkbenchHomeView((RectTransform)_canvas.transform);
         }
 
         [TearDown]
         public void TearDown()
         {
             Object.DestroyImmediate(_canvas);
-            Object.DestroyImmediate(_font);
+            foreach (Object created in _created)
+                if (created)
+                    Object.DestroyImmediate(created);
+            _created.Clear();
         }
 
-        private static WorkbenchHomeData Data(bool canRegister, params int[] spiritIds)
+        private RectTransform Root => (RectTransform)_canvas.transform;
+
+        private T Track<T>(T created) where T : Object
+        {
+            _created.Add(created);
+            return created;
+        }
+
+        /// <summary>
+        /// 도깨비 그림 세 장과 흑백 재질만 든 그림 묶음. 크기와 발 자리는 실제 그림(Art/Characters/Portraits)에서 잰 값이다.
+        /// 9번(고양이)은 장식이 거의 없고, 2번(향로)은 장식이 커서 그림이 크다. 모두 발 너비는 102다.
+        /// </summary>
+        private WorkbenchHomeArt ArtWithPortraits()
+        {
+            var art = Track(ScriptableObject.CreateInstance<WorkbenchHomeArt>());
+            art.portraits.Add(Portrait(9, 250, 249, 118, 248));
+            art.portraits.Add(Portrait(2, 291, 283, 146, 282));
+            art.portraits.Add(Portrait(3, 236, 249, 118, 248));
+            art.grayscale = Track(new Material(Shader.Find("UI/Default")));
+            return art;
+        }
+
+        private WorkbenchHomeArt.Portrait Portrait(int relicId, int width, int height, float feetX, float feetY) =>
+            new WorkbenchHomeArt.Portrait
+            {
+                relicId = relicId,
+                sprite = NewSprite(width, height),
+                feet = new Vector2(feetX / width, feetY / height),
+                feetWidth = 102f / width
+            };
+
+        private Sprite NewSprite(int width, int height)
+        {
+            Texture2D texture = Track(new Texture2D(width, height));
+            return Track(Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(.5f, .5f)));
+        }
+
+        /// <summary>그림 사각형 안의 발 가운데 바닥 점(부모 왼쪽 위 기준, 아래가 +)과 그려진 발 너비.</summary>
+        private static (Vector2 feet, float feetWidth) FeetOf(RectTransform image, WorkbenchHomeArt.Portrait portrait)
+        {
+            Vector2 size = image.sizeDelta;
+            Vector2 topLeft = new Vector2(image.anchoredPosition.x, -image.anchoredPosition.y);
+            return (topLeft + Vector2.Scale(portrait.feet, size), portrait.feetWidth * size.x);
+        }
+
+        private static WorkbenchHomeData Data(int capacity, params int[] spiritIds)
         {
             SlotCardData[] slots =
             {
@@ -37,78 +100,219 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 new SlotCardData(5, RevealLevel.Form, "고려, 살결에 새긴 구름", "고려", Phase.Recall, true)
             };
             SpiritCardData[] spirits = spiritIds
-                .Select(id => new SpiritCardData(id, "정령" + id, "유물" + id, Clarity.Clear)).ToArray();
-            return new WorkbenchHomeData(slots, spirits, canRegister, WorkbenchText.ChooseRelic, 3);
+                .Select(id => new SpiritCardData(id, "정령" + id, "유물" + id, Clarity.Clear, "조선")).ToArray();
+            return new WorkbenchHomeData(slots, spirits, false, WorkbenchText.ChooseRelic, 3, capacity);
         }
 
-        private Transform Find(string name) =>
-            _canvas.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+        private Transform Find(string name) => FindIn(_canvas.transform, name);
 
-        /// <summary>슬롯마다 카드를, 빈칸이 있으면 등록 버튼을 만드는지 검사합니다.</summary>
+        private static Transform FindIn(Transform parent, string name) =>
+            parent.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+
+        private static Color Hex(byte r, byte g, byte b) => new Color32(r, g, b, 255);
+
+        /// <summary>진행 중 유물마다 슬롯을, 남은 칸에는 누를 수 없는 빈 슬롯을 만드는지 검사합니다.</summary>
         [Test]
-        public void Render_SlotsAndRegister()
+        public void Render_SlotsAndEmptySlots()
         {
-            _view.Render(Data(true));
+            _view.Render(Data(3));
 
-            Assert.IsNotNull(Find("Slot_2"));
-            Assert.IsNotNull(Find("Slot_5"));
-            Assert.IsNotNull(Find("Register"));
-            Assert.AreEqual(WorkbenchText.ChooseRelic, Find("Guide").GetComponent<Text>().text);
-        }
-
-        /// <summary>가득 차면 등록 버튼을 만들지 않는지 검사합니다.</summary>
-        [Test]
-        public void Render_FullHidesRegister()
-        {
-            _view.Render(Data(false));
-
+            Assert.IsNotNull(Find("Slot_2").GetComponent<Button>());
+            Assert.IsNotNull(Find("Slot_5").GetComponent<Button>());
+            Transform empty = Find("EmptySlot_2");
+            Assert.IsNotNull(empty, "슬롯 3칸 중 남은 1칸");
+            Assert.IsNull(empty.GetComponent<Button>(), "빈 슬롯은 누르지 않는다(뽑기는 홈에서 한다)");
+            Assert.IsNull(Find("EmptySlot_1"));
             Assert.IsNull(Find("Register"));
         }
 
-        /// <summary>정령 카드를 3열로 놓고, 행 수에 맞게 스크롤 내용 높이를 잡는지 검사합니다.</summary>
+        /// <summary>말풍선에 유물 이름을 적고, 슬롯마다 다른 박자로 떠다니게 하는지 검사합니다.</summary>
+        [Test]
+        public void Render_BubbleFloats()
+        {
+            _view.Render(Data(3));
+
+            Transform first = FindIn(Find("Slot_2"), "Bubble");
+            Transform second = FindIn(Find("Slot_5"), "Bubble");
+            Assert.AreEqual("백제, 향이 스민 산맥", FindIn(first, "Title").GetComponent<TMP_Text>().text);
+            WorkbenchFloat a = first.GetComponent<WorkbenchFloat>();
+            WorkbenchFloat b = second.GetComponent<WorkbenchFloat>();
+            Assert.IsNotNull(a);
+            Assert.IsNotNull(b);
+            Assert.AreNotEqual(a.phase, b.phase, "말풍선이 함께 오르내리지 않는다");
+        }
+
+        /// <summary>말풍선의 세 칸이 마친 단계·이번 단계·잠긴 단계 색으로 칠해지는지 검사합니다.</summary>
+        [Test]
+        public void Render_PhasePips()
+        {
+            _view.Render(Data(3));
+
+            Transform slot = Find("Slot_5"); // 이번 단계: 기억(Recall)
+            Assert.AreEqual(Hex(56, 56, 56), FindIn(slot, "Pip_0").GetComponent<Image>().color, "마친 단계");
+            Assert.AreEqual(Hex(133, 171, 166), FindIn(slot, "Pip_1").GetComponent<Image>().color, "이번 단계");
+            Assert.AreEqual(Hex(163, 163, 163), FindIn(slot, "Pip_2").GetComponent<Image>().color, "잠긴 단계");
+        }
+
+        /// <summary>봉인 중인 도깨비는 검은 실루엣으로, 봉인을 푼 도깨비는 흑백(그림이 없으면 회색)으로 그리는지 검사합니다.</summary>
+        [Test]
+        public void Render_RevealLevels()
+        {
+            _view.Render(Data(3));
+
+            Assert.AreEqual(Color.black, FindIn(Find("Slot_2"), "Dokkaebi").GetComponent<Image>().color);
+            Assert.AreEqual(new Color(.6f, .6f, .6f), FindIn(Find("Slot_5"), "Dokkaebi").GetComponent<Image>().color);
+        }
+
+        /// <summary>정령 카드를 3열로 놓고, 카드 줄 수와 하단 탭 줄이 덮는 높이에 맞게 목록 높이를 잡는지 검사합니다.</summary>
         [Test]
         public void Render_SpiritGrid()
         {
-            _view.Render(Data(true, 1, 2, 3, 4));
+            _view.Render(Data(3, 1, 2, 3, 4));
 
             RectTransform first = (RectTransform)Find("Spirit_1");
             RectTransform fourth = (RectTransform)Find("Spirit_4");
             Assert.AreEqual(first.anchoredPosition.x, fourth.anchoredPosition.x, 0.01f);
-            Assert.Less(fourth.anchoredPosition.y, first.anchoredPosition.y);
+            Assert.AreEqual(first.anchoredPosition.y - 303, fourth.anchoredPosition.y, 0.01f);
             Assert.IsNotNull(_view.Scroll);
-            Assert.Greater(_view.Scroll.content.sizeDelta.y, 2 * 300);
+            // 위 여백 16 + 두 줄(303 + 278) + 아래 여백 32
+            Assert.AreEqual(629, _view.Scroll.content.sizeDelta.y, 0.01f);
+
+            _view.SetInsets(TopInset, BottomInset);
+
+            Assert.AreEqual(629 + 264, _view.Scroll.content.sizeDelta.y, 0.01f, "마지막 줄이 하단 탭 줄에 가리지 않게 늘린다");
         }
 
-        /// <summary>건물 탭을 고르면 정령 카드 대신 준비 중 안내를 보이는지 검사합니다.</summary>
+        /// <summary>정령이 없으면 목록에 안내 문구를 보이는지 검사합니다.</summary>
+        [Test]
+        public void Render_NoSpirits_ShowsEmpty()
+        {
+            _view.Render(Data(3));
+
+            Assert.IsNotNull(Find("Empty"));
+            Assert.IsNull(Find("Spirit_1"));
+        }
+
+        /// <summary>정령 카드에 정령·유물 이름과 선명도 칩을 그리고, 칩 색이 선명도를 따르는지 검사합니다.</summary>
+        [Test]
+        public void Render_SpiritCardContents()
+        {
+            SpiritCardData faded = new SpiritCardData(4, "석류동이", "청자 석류 모양 연적", Clarity.Faded, "고려");
+            _view.Render(new WorkbenchHomeData(new SlotCardData[0], new[] { faded }, false, null, 0, 3));
+
+            Transform card = Find("Spirit_4");
+            Assert.AreEqual("석류동이", FindIn(card, "SpiritName").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("청자 석류 모양 연적", FindIn(card, "RelicName").GetComponent<TMP_Text>().text);
+            Transform chip = FindIn(card, "Clarity");
+            Assert.AreEqual(Hex(255, 182, 0), chip.GetComponent<Image>().color);
+            TMP_Text label = FindIn(chip, "Label").GetComponent<TMP_Text>();
+            Assert.AreEqual(WorkbenchText.ClarityName(Clarity.Faded), label.text);
+            Assert.AreEqual(Hex(51, 51, 51), label.color, "노란 칩은 어두운 글자");
+            Assert.AreEqual(Hex(80, 144, 147), FindIn(card, "Banner").GetComponent<Image>().color, "그림이 없으면 고려 띠 색");
+        }
+
+        /// <summary>시대 이름을 띠 순서(삼국·고려·조선)로 바꾸고, 모르는 시대는 -1인지 검사합니다.</summary>
+        [Test]
+        public void EraIndexOf_KnownAndUnknown()
+        {
+            Assert.AreEqual(0, WorkbenchHomeView.EraIndexOf("삼국"));
+            Assert.AreEqual(1, WorkbenchHomeView.EraIndexOf("고려"));
+            Assert.AreEqual(2, WorkbenchHomeView.EraIndexOf("조선"));
+            Assert.AreEqual(-1, WorkbenchHomeView.EraIndexOf(WorkbenchText.UnknownEra));
+            Assert.AreEqual(-1, WorkbenchHomeView.EraIndexOf(null));
+        }
+
+        /// <summary>접혀 있으면 목록 스크롤을 꺼 끌기가 패널로 가고, 펼치면 스크롤을 켜고 패널을 올리는지 검사합니다.</summary>
+        [Test]
+        public void Sheet_ScrollOnlyWhenExpanded()
+        {
+            _view.Render(Data(3, 1, 2, 3, 4, 5, 6, 7));
+            RectTransform sheet = (RectTransform)Find("Sheet");
+
+            Assert.IsFalse(_view.Scroll.enabled, "접혀 있으면 스크롤하지 않는다");
+            Assert.AreEqual(-1440, sheet.offsetMax.y, 0.01f);
+
+            _view.Sheet.SetExpanded(true, true);
+            _view.Advance(0);
+
+            Assert.IsTrue(_view.Scroll.enabled);
+            Assert.AreEqual(-(1440 - WorkbenchSheetMotion.Travel), sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-1, Find("Chevron").localScale.y, 0.001f, "펼치면 꺾쇠가 아래를 가리킨다");
+
+            _view.Scroll.content.anchoredPosition = new Vector2(0, 300);
+            _view.Sheet.SetExpanded(false, true);
+            _view.Advance(0);
+
+            Assert.IsFalse(_view.Scroll.enabled);
+            Assert.AreEqual(Vector2.zero, _view.Scroll.content.anchoredPosition, "접으면 첫 줄로 돌아간다");
+        }
+
+        /// <summary>펼칠 때 작업대가 올라가되, 화면이 짧으면 말풍선이 상단 바 밑으로 들어가지 않을 만큼만 올라가는지 검사합니다.</summary>
+        [Test]
+        public void Sheet_StageRisesBelowTopBar()
+        {
+            _view.SetInsets(TopInset, BottomInset);
+            _view.Render(Data(3));
+            _view.Sheet.SetExpanded(true, true);
+            _view.Advance(0);
+
+            Assert.AreEqual(292, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f, "시안 높이에서는 시안만큼 올린다");
+            Assert.AreEqual(Find("Stage"), Find("Desk").parent, "책상은 올라간다");
+            Assert.AreEqual(Find("Design"), Find("Shade").parent, "그림자는 배경이라 따라 올라가지 않는다(올라간 책상 아래가 비지 않는다)");
+            Assert.AreEqual(-1201, ((RectTransform)Find("Shade")).anchoredPosition.y, 0.01f);
+            Assert.Greater(Find("Shade").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "그림자는 책상 위에 덮인다");
+
+            // 화면이 2000이면 말풍선 윗변은 783 - 400 = 383. 상단 바 250과 여백 16을 빼면 117만 올라갈 수 있다.
+            ((RectTransform)_canvas.transform).sizeDelta = new Vector2(1080, 2000);
+            _view.SetInsets(250 / 2000f, 264 / 2000f);
+
+            Assert.AreEqual(117, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f);
+        }
+
+        /// <summary>꺾쇠를 누르면 패널이 펼쳐지고, 시간이 지나면 끝까지 펼쳐지는지 검사합니다.</summary>
+        [Test]
+        public void Chevron_TogglesSheet()
+        {
+            _view.Render(Data(3, 1));
+
+            Find("Chevron Hit").GetComponent<Button>().onClick.Invoke();
+            _view.Advance(1);
+
+            Assert.IsTrue(_view.Sheet.IsExpanded);
+            Assert.IsTrue(_view.Scroll.enabled);
+        }
+
+        /// <summary>건물 탭을 고르면 정령 카드 대신 준비 중 안내를 보이고, 펼친 상태는 그대로인지 검사합니다.</summary>
         [Test]
         public void SelectTab_Buildings_ShowsComingSoon()
         {
-            _view.Render(Data(true, 1));
+            _view.Render(Data(3, 1));
+            _view.Sheet.SetExpanded(true, true);
 
-            _view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
+            Find("Tab_Buildings").GetComponent<Button>().onClick.Invoke();
 
+            Assert.AreEqual(WorkbenchHomeView.ListTab.Buildings, _view.Tab);
             Assert.IsNull(Find("Spirit_1"));
             Assert.IsNotNull(Find("ComingSoon"));
             Assert.IsNull(_view.Scroll);
+            Assert.IsTrue(_view.Sheet.IsExpanded, "탭을 바꿔도 패널은 펼친 채로 둔다");
+            Assert.AreEqual(-(1440 - WorkbenchSheetMotion.Travel), ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
         }
 
-        /// <summary>슬롯·정령 카드·등록 버튼을 누르면 해당 이벤트가 relicId와 함께 오는지 검사합니다.</summary>
+        /// <summary>슬롯·정령 카드를 누르면 해당 이벤트가 relicId와 함께 오는지 검사합니다.</summary>
         [Test]
         public void Clicks_RaiseEvents()
         {
-            int slot = 0, spirit = 0, register = 0;
+            int slot = 0, spirit = 0;
             _view.SlotSelected += id => slot = id;
             _view.SpiritSelected += id => spirit = id;
-            _view.RegisterClicked += () => register++;
-            _view.Render(Data(true, 7));
+            _view.Render(Data(3, 7));
 
             Find("Slot_5").GetComponent<Button>().onClick.Invoke();
             Find("Spirit_7").GetComponent<Button>().onClick.Invoke();
-            Find("Register").GetComponent<Button>().onClick.Invoke();
 
             Assert.AreEqual(5, slot);
             Assert.AreEqual(7, spirit);
-            Assert.AreEqual(1, register);
         }
 
         /// <summary>다시 그리면 이전 카드가 남지 않고, 그릴 때마다 Rebuilt를 알리는지 검사합니다.</summary>
@@ -117,24 +321,195 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             int rebuilt = 0;
             _view.Rebuilt += () => rebuilt++;
-            _view.Render(Data(true, 1, 2));
+            _view.Render(Data(3, 1, 2));
 
-            _view.Render(Data(true));
+            _view.Render(Data(3));
 
             Assert.IsNull(Find("Spirit_1"));
             Assert.AreEqual(1, _canvas.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Slot_2"));
             Assert.AreEqual(2, rebuilt);
         }
 
-        /// <summary>메시지 화면은 안내 문구만 보이고, 상태 문구를 바꿀 수 있는지 검사합니다.</summary>
+        /// <summary>메시지 화면은 안내 문구만 보이고, 상태 문구를 바꾸거나 감출 수 있는지 검사합니다.</summary>
         [Test]
         public void RenderMessage_ThenStatus()
         {
             _view.RenderMessage("불러오는 중");
-            Assert.AreEqual("불러오는 중", Find("Message").GetComponent<Text>().text);
+            Assert.IsTrue(_view.HasContent);
+            Assert.AreEqual("불러오는 중", Find("Message").GetComponent<TMP_Text>().text);
+            Assert.IsNull(Find("Sheet"));
 
             _view.ShowStatus("실패");
-            Assert.AreEqual("실패", Find("Message").GetComponent<Text>().text);
+            Assert.AreEqual("실패", Find("Message").GetComponent<TMP_Text>().text);
+
+            _view.ShowStatus(string.Empty);
+            Assert.IsFalse(Find("Status").gameObject.activeSelf);
+        }
+
+        /// <summary>안내 문구가 상단 바 바로 아래에 놓이는지 검사합니다.</summary>
+        [Test]
+        public void Status_SitsBelowTopBar()
+        {
+            _view.SetInsets(TopInset, BottomInset);
+            _view.Render(Data(3));
+            _view.ShowStatus("유물을 고를 수 없어요");
+
+            RectTransform status = (RectTransform)Find("Status");
+            Assert.IsTrue(status.gameObject.activeSelf);
+            Assert.AreEqual(-(250 + 24), status.anchoredPosition.y, 0.01f);
+        }
+
+        /// <summary>
+        /// 그림 크기가 달라도 발 너비를 98로 맞춰 몸통을 같은 크기로 그리고, 발 가운데를 카드 가로 가운데·위에서 258에 두는지 검사합니다.
+        /// 큰 장식은 카드 밖으로 나가 카드 모양(Mask)에 잘린다.
+        /// </summary>
+        [Test]
+        public void Render_SpiritCards_SameBodyAtCardCenter()
+        {
+            WorkbenchHomeArt art = ArtWithPortraits();
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(new WorkbenchHomeData(new SlotCardData[0],
+                new[] { Spirit(9, Clarity.Clear), Spirit(2, Clarity.Clear) }, false, null, 0, 3));
+
+            foreach (int id in new[] { 9, 2 })
+            {
+                Assert.IsTrue(art.TryGetPortrait(id, out WorkbenchHomeArt.Portrait portrait));
+                RectTransform dokkaebi = (RectTransform)FindIn(Find("Spirit_" + id), "Dokkaebi");
+                Assert.AreSame(portrait.sprite, dokkaebi.GetComponent<Image>().sprite);
+                (Vector2 feet, float feetWidth) = FeetOf(dokkaebi, portrait);
+                Assert.AreEqual(98, feetWidth, 0.01f, $"{id}번 몸통 크기");
+                Assert.AreEqual(139, feet.x, 0.01f, $"{id}번은 카드 가로 가운데");
+                Assert.AreEqual(258, feet.y, 0.01f, $"{id}번 발 바닥");
+            }
+
+            Assert.IsNotNull(Find("Spirit_2").GetComponent<Mask>(), "카드 밖으로 나간 장식은 카드 모양에 잘린다");
+        }
+
+        /// <summary>슬롯 도깨비도 원래 크기(발 너비 102)로, 발 가운데를 슬롯 가운데·슬롯 위에서 441에 두는지 검사합니다. 그림이 없으면 시안 자리를 상자로 채운다.</summary>
+        [Test]
+        public void Render_Slots_SameBodyAtSlotCenter()
+        {
+            WorkbenchHomeArt art = ArtWithPortraits();
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(Data(3));
+
+            Assert.IsTrue(art.TryGetPortrait(2, out WorkbenchHomeArt.Portrait portrait));
+            (Vector2 feet, float feetWidth) = FeetOf((RectTransform)FindIn(Find("Slot_2"), "Dokkaebi"), portrait);
+            Assert.AreEqual(102, feetWidth, 0.01f);
+            Assert.AreEqual(159.5f, feet.x, 0.01f);
+            Assert.AreEqual(441, feet.y, 0.01f);
+
+            RectTransform missing = (RectTransform)FindIn(Find("Slot_5"), "Dokkaebi");
+            Assert.AreEqual(new Vector2(13, -170), missing.anchoredPosition, "5번은 그림이 없다");
+            Assert.AreEqual(new Vector2(286, 272), missing.sizeDelta);
+        }
+
+        /// <summary>발을 재지 않은 그림은 가운데 아래를 발로, 발 너비를 102로 보고 같은 배율로 놓는지 검사합니다.</summary>
+        [Test]
+        public void PortraitRect_WithoutFeet_UsesBottomCenter()
+        {
+            var portrait = new WorkbenchHomeArt.Portrait { relicId = 1, sprite = NewSprite(204, 100) };
+
+            Rect at = WorkbenchHomeView.PortraitRect(portrait, 139, 258, 51);
+
+            Assert.AreEqual(new Rect(139 - 51, 258 - 50, 102, 50), at, "배율 51/102 = 0.5");
+        }
+
+        /// <summary>
+        /// 선명도에 따라 도깨비는 선명이면 그대로, 흐려짐이면 조금 투명하게, 재봉인이면 조금 투명한 흑백으로 그리고,
+        /// 카드 바탕은 재봉인·흐려짐·선명이 페이즈 1·2·3처럼 봉인된 배경과 깨어난 배경을 섞는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Render_SpiritCards_FollowClarity()
+        {
+            WorkbenchHomeArt art = ArtWithPortraits();
+            Sprite dormant = NewSprite(4, 4);
+            Sprite awakened = NewSprite(4, 4);
+            var fog = Track(ScriptableObject.CreateInstance<SealMediumData>());
+            SetPrivateField(fog, "_sealMedium", SealMedium.Fog);
+            SetPrivateField(fog, "_backgroundSprite", dormant);
+            SetPrivateField(fog, "_awakenedBackgroundSprite", awakened);
+            var mediums = Track(ScriptableObject.CreateInstance<SealMediumCatalog>());
+            SetPrivateField(mediums, "_sealMediums", new[] { fog });
+            art.sealMediums = mediums;
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(new WorkbenchHomeData(new SlotCardData[0],
+                new[] { Spirit(9, Clarity.Resealed), Spirit(2, Clarity.Faded), Spirit(3, Clarity.Clear) }, false, null,
+                0, 3));
+
+            Image resealed = FindIn(Find("Spirit_9"), "Dokkaebi").GetComponent<Image>();
+            Assert.AreSame(art.grayscale, resealed.material, "재봉인은 흑백");
+            Assert.AreEqual(new Color(1, 1, 1, .6f), resealed.color, "재봉인은 조금 투명");
+            Image faded = FindIn(Find("Spirit_2"), "Dokkaebi").GetComponent<Image>();
+            Assert.AreNotSame(art.grayscale, faded.material, "흐려짐은 색을 지킨다");
+            Assert.AreEqual(new Color(1, 1, 1, .6f), faded.color, "흐려짐은 조금 투명");
+            Image clear = FindIn(Find("Spirit_3"), "Dokkaebi").GetComponent<Image>();
+            Assert.AreNotSame(art.grayscale, clear.material);
+            Assert.AreEqual(Color.white, clear.color);
+
+            Image back = FindIn(Find("Spirit_9"), "Backdrop").GetComponent<Image>();
+            Assert.AreSame(dormant, back.sprite);
+            Assert.AreEqual(new Color(.82f, .82f, .84f), back.color, "재봉인은 페이즈 1처럼 봉인된 배경을 어둡게");
+            Assert.IsNull(FindIn(Find("Spirit_9"), "AwakenedBackdrop"), "깨어난 배경은 섞지 않는다");
+            Assert.AreEqual(Color.white, FindIn(Find("Spirit_2"), "Backdrop").GetComponent<Image>().color);
+            Image half = FindIn(Find("Spirit_2"), "AwakenedBackdrop").GetComponent<Image>();
+            Assert.AreSame(awakened, half.sprite);
+            Assert.AreEqual(.5f, half.color.a, 1e-4f, "흐려짐은 페이즈 2처럼 반쯤 섞는다");
+            Assert.AreEqual(1f, FindIn(Find("Spirit_3"), "AwakenedBackdrop").GetComponent<Image>().color.a, 1e-4f,
+                "선명은 페이즈 3처럼 깨어난 배경");
+            Assert.Less(FindIn(Find("Spirit_3"), "AwakenedBackdrop").GetSiblingIndex(),
+                FindIn(Find("Spirit_3"), "Dokkaebi").GetSiblingIndex(), "바탕은 도깨비 뒤에 깔린다");
+        }
+
+        /// <summary>
+        /// 한 줄 글자는 상자가 글꼴의 줄 높이보다 낮으면 TMP가 글자를 모두 줄임표로 지운다(정령 이름이 보이지 않던 원인).
+        /// 실제 글꼴로 그린 화면의 한 줄 글자마다 상자 높이가 줄 높이 이상인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Render_SingleLineLabels_FitTheirFonts()
+        {
+            const string folder = "Assets/Jamkkaebi/Fonts/TMP/";
+            var title = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(folder + "KingSejongInstitute-Bold SDF.asset");
+            var bubble = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(folder + "KingSejongInstitute-Regular SDF.asset");
+            var body = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(folder + "Pretendard-Medium SDF.asset");
+            if (!title || !bubble || !body) Assert.Ignore("작업대 글꼴 에셋이 없습니다: " + folder);
+            var art = Track(ScriptableObject.CreateInstance<WorkbenchHomeArt>());
+            art.titleFont = title;
+            art.bubbleFont = bubble;
+            art.bodyFont = body;
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(new WorkbenchHomeData(new SlotCardData[0],
+                new[] { Spirit(1, Clarity.Clear), Spirit(2, Clarity.Faded), Spirit(3, Clarity.Resealed) }, false, null,
+                0, 3));
+
+            int checkedLabels = 0;
+            foreach (TMP_Text label in _canvas.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (!label.font || label.enableAutoSizing ||
+                    label.textWrappingMode != TextWrappingModes.NoWrap) continue;
+                var face = label.font.faceInfo;
+                float line = Mathf.Max(face.lineHeight, face.ascentLine - face.descentLine) * face.scale
+                    * label.fontSize / face.pointSize;
+                int lines = string.IsNullOrEmpty(label.text) ? 1 : label.text.Split('\n').Length;
+                Assert.LessOrEqual(line * lines, label.rectTransform.rect.height,
+                    $"{label.transform.parent.name}/{label.name}({label.fontSize}pt)의 상자가 줄 높이보다 낮다");
+                checkedLabels++;
+            }
+
+            Assert.IsNotNull(FindIn(Find("Spirit_1"), "SpiritName"));
+            Assert.Greater(checkedLabels, 6, "정령 이름·유물 이름·선명도 칩을 모두 본다");
+        }
+
+        private static SpiritCardData Spirit(int relicId, Clarity clarity) =>
+            new SpiritCardData(relicId, "정령" + relicId, "유물" + relicId, clarity, "조선", SealMedium.Fog);
+
+        /// <summary>ScriptableObject의 직렬화 필드를 채운다(SealMediumCatalogTests와 같은 방식).</summary>
+        private static void SetPrivateField(object target, string fieldName, object value)
+        {
+            var field = target.GetType().GetField(fieldName,
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            Assert.That(field, Is.Not.Null, $"{target.GetType().Name}에 '{fieldName}' 필드가 없습니다.");
+            field.SetValue(target, value);
         }
     }
 }
