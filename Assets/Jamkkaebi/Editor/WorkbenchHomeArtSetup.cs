@@ -17,6 +17,8 @@ using UnityEngine.SceneManagement;
 /// <item>카드 바탕의 선명도별 밝기는 미니게임의 페이즈 카탈로그(ScriptableObjects/Phases)를 그대로 쓴다.</item>
 /// <item>정령 이름 외곽선 재질(시대별)과 흑백 UI 재질이 없으면 만든다. 이미 있으면 색·두께는 그대로 둔다.</item>
 /// <item>유물 상세(시안 WorkbenchDetail_intergrated.psd)의 그림과 글자 외곽선 재질(단계 이름 흰색, 정화 버튼 녹색)도 채운다.</item>
+/// <item>정령 상세(시안 WorkbenchRelicDetail_integrated.psd)의 이름 띠·연필·친밀도 게이지·난이도 버튼 그림과
+/// 난이도 글자(색별·회색)·남은 시간 글자의 외곽선 재질도 채운다.</item>
 /// <item>도깨비 그림마다 틈을 메운 검은 실루엣(Art/Workbench/PortraitSilhouette)과 그 뒤에 깔 흰 빛 그림(Art/Workbench/PortraitGlow)을 만든다. 원본이 바뀌면 다시 실행한다.</item>
 /// <item>흐려짐·재봉인 카드 가장자리의 비네트(Art/Workbench/WorkbenchCardVignette.png)를 만든다.</item>
 /// <item>작업대 씬이 열려 있으면 고치고 저장하지 않은 채 둔다. 열려 있지 않으면 잠깐 열어 고치고 저장한다.</item>
@@ -36,6 +38,7 @@ public static class WorkbenchHomeArtSetup
     private const string TitleFontPath = FontFolder + "/KingSejongInstitute-Bold SDF.asset";
     private const string BubbleFontPath = FontFolder + "/KingSejongInstitute-Regular SDF.asset";
     private const string BodyFontPath = FontFolder + "/Pretendard-Medium SDF.asset";
+    private const string BoldFontPath = FontFolder + "/Pretendard-Bold SDF.asset";
     private const string GlowFolder = ArtFolder + "/PortraitGlow";
     private const string SilhouetteFolder = ArtFolder + "/PortraitSilhouette";
     private const string VignettePath = ArtFolder + "/WorkbenchCardVignette.png";
@@ -49,6 +52,20 @@ public static class WorkbenchHomeArtSetup
     private const float StepOutline = 0.49f;
     private const float PurifyOutline = 0.448f;
     private static readonly Color PurifyOutlineColor = new Color32(61, 115, 108, 255); // #3d736c
+
+    // 정령 상세의 바깥 3px 외곽선(33.3pt). 세종학당체·Pretendard Bold 아틀라스 모두 32pt, 여백 4라 2.88텍셀 → 0.36씩.
+    private const float ThinOutline = 0.36f;
+    // 난이도 글자: 버튼 테두리 색. 쉬움·보통·어려움 순서.
+    private static readonly (string suffix, Color color)[] DifficultyOutlines =
+    {
+        ("Outline Easy", new Color32(67, 85, 51, 255)),    // #435533
+        ("Outline Normal", new Color32(42, 70, 93, 255)),  // #2a465d
+        ("Outline Hard", new Color32(93, 43, 44, 255))     // #5d2b2c
+    };
+    // 고를 수 없는 난이도 글자: 회색 버튼(흑백 재질)의 테두리와 비슷한 회색.
+    private static readonly Color DisabledOutlineColor = new Color32(84, 84, 84, 255);
+    // 남은 시간·경과일 글자 외곽선 #160e0e.
+    private static readonly Color NoticeOutlineColor = new Color32(22, 14, 14, 255);
 
     // 정령 이름 외곽선: 시대 띠보다 어두운 색. 삼국·고려·조선 순서(조선은 시안에서 뽑은 값).
     private static readonly (string suffix, Color color)[] NameOutlines =
@@ -134,6 +151,19 @@ public static class WorkbenchHomeArtSetup
                 NameOutlines[i].color, 0.5f, 0.35f);
         art.stepOutline = FullPaddingOutline(art.titleFont, "Outline Step", Color.white, StepOutline);
         art.purifyOutline = FullPaddingOutline(art.titleFont, "Outline Purify", PurifyOutlineColor, PurifyOutline);
+
+        art.spiritNameBar = Load("WorkbenchSpiritNameBar");
+        art.pencilIcon = Load("WorkbenchIconPencil");
+        art.intimacyFrame = Load("WorkbenchIntimacyFrame");
+        art.intimacyFill = Load("WorkbenchIntimacyFill");
+        art.difficultyButtons = new[] { Load("WorkbenchDifficultyEasy"), Load("WorkbenchDifficultyNormal"), Load("WorkbenchDifficultyHard") };
+        art.difficultyOutlines = new Material[DifficultyOutlines.Length];
+        for (int i = 0; i < DifficultyOutlines.Length; i++)
+            art.difficultyOutlines[i] = FullPaddingOutline(art.titleFont, DifficultyOutlines[i].suffix,
+                DifficultyOutlines[i].color, ThinOutline);
+        art.difficultyDisabledOutline = FullPaddingOutline(art.titleFont, "Outline Disabled", DisabledOutlineColor, ThinOutline);
+        art.boldFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BoldFontPath);
+        art.noticeOutline = FullPaddingOutline(art.boldFont, "Outline Notice", NoticeOutlineColor, ThinOutline);
 
         art.sealMediums = AssetDatabase.LoadAssetAtPath<SealMediumCatalog>(SealMediumCatalogPath);
         if (!art.sealMediums) Debug.LogWarning($"[WorkbenchHomeArtSetup] 봉인 매개체 카탈로그를 찾지 못했습니다: {SealMediumCatalogPath}");

@@ -15,6 +15,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     {
         private static readonly Phase[] AllPhases = { Phase.Unseal, Phase.Recall, Phase.Guard };
         private static readonly Clarity[] AllClarities = { Clarity.Resealed, Clarity.Faded, Clarity.Clear };
+        private static readonly MinigameDifficulty[] AllDifficulties =
+            { MinigameDifficulty.Easy, MinigameDifficulty.Normal, MinigameDifficulty.Hard };
 
         private readonly IWorkbenchRelicCatalog _catalog;
         private readonly IntimacyPolicy _intimacy;
@@ -146,14 +148,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int days = DaysBetween(detail.LastPurifiedAt.Value, now);
             Clarity clarity = detail.Clarity.Value;
 
-            List<DifficultyOption> difficulties = plan.AllowedDifficulties
-                .Select(d => new DifficultyOption(d, _restore.EffectOf(d)))
+            // 난이도 버튼은 늘 셋 다 보이고, 계획이 허용하지 않는 것은 회색으로 둔다. 효과를 모르는 난이도는 뺀다.
+            List<DifficultyOption> difficulties = AllDifficulties
+                .Where(d => _restore.TryGetEffect(d, out _))
+                .Select(d => new DifficultyOption(d, _restore.EffectOf(d), plan.Allows(d)))
                 .ToList();
 
             return new SpiritDetailData(detail.RelicId, detail.SpiritName, info?.RealName ?? WorkbenchText.UnknownRelic,
                 info?.EraName ?? WorkbenchText.UnknownEra, clarity, _intimacy.GaugeOf(detail.CareCount),
                 ClaritySteps(clarity), ClarityNotice(clarity, detail.ClarityChangesAt, now), WorkbenchText.DaysSincePurified(days),
-                WorkbenchText.PurifyPhaseButton(plan.Phase), difficulties.AsReadOnly());
+                WorkbenchText.PurifyButton, difficulties.AsReadOnly(), detail.ClarityChangesAt);
         }
 
         /// <summary>최초 정화 진행: 지금 페이즈 앞은 완료, 지금은 현재, 뒤는 잠김.</summary>

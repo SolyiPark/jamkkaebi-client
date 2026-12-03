@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
@@ -29,8 +30,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TearDown]
         public void TearDown()
         {
-            Object.DestroyImmediate(_canvas);
-            Object.DestroyImmediate(_font);
+            UnityEngine.Object.DestroyImmediate(_canvas);
+            UnityEngine.Object.DestroyImmediate(_font);
         }
 
         private Transform Find(string name) =>
@@ -53,7 +54,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("봉인 해제", Find("Name_Unseal").GetComponent<TMP_Text>().text);
             Assert.AreEqual("기억 회복", Find("Name_Recall").GetComponent<TMP_Text>().text);
             Assert.AreEqual("오염 관리", Find("Name_Guard").GetComponent<TMP_Text>().text);
-            Assert.AreEqual(WorkbenchText.CompleteAllToDisplay, Find("Notice").GetComponent<TMP_Text>().text);
+            Assert.AreEqual(WorkbenchText.PhaseReward(Phase.Recall), Find("Notice").GetComponent<TMP_Text>().text);
             Assert.AreEqual(WorkbenchText.PurifyButton, Find("PurifyCaption").GetComponent<TMP_Text>().text);
             Assert.AreEqual("닫기", Find("CloseCaption").GetComponent<TMP_Text>().text);
             Assert.IsTrue(_view.Buttons.ContainsKey("Purify"));
@@ -142,40 +143,54 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         // ---------- 정령 상세 ----------
 
-        private static SpiritDetailData Spirit(params MinigameDifficulty[] difficulties) => new SpiritDetailData(8, "말발굽", "마패", "조선",
-            Clarity.Faded, new IntimacyGauge(2, 1, 4), WorkbenchViewDataBuilder.ClaritySteps(Clarity.Faded),
-            "선명까지 한 단계 남았어요 · 6일 뒤 재봉인 상태가 돼요", "마지막 정화로부터 7일째", "유물 정화하기 - 기억 회복",
-            difficulties.Select(d => new DifficultyOption(d, RestoreEffect.OneStep)).ToList());
+        private static readonly DateTime Now = new DateTime(2026, 12, 4, 3, 0, 0, DateTimeKind.Utc);
+        private static readonly MinigameDifficulty[] AllDifficulties =
+            { MinigameDifficulty.Easy, MinigameDifficulty.Normal, MinigameDifficulty.Hard };
 
-        /// <summary>정령 상세는 이름·친밀도·선명도 단계·안내·경과일·이름 바꾸기·정화 버튼을 만들고, 고를 수 있으면 난이도 버튼을 만드는지 검사합니다.</summary>
+        /// <summary>흐려진 정령. 난이도 버튼은 셋이고 <paramref name="enabled"/>만 고를 수 있다. 재봉인까지 2일 3시간 4분 5초.</summary>
+        private static SpiritDetailData Spirit(params MinigameDifficulty[] enabled) => new SpiritDetailData(8, "말발굽", "마패", "조선",
+            Clarity.Faded, new IntimacyGauge(2, 1, 4), WorkbenchViewDataBuilder.ClaritySteps(Clarity.Faded),
+            "선명까지 한 단계 남았어요 · 3일 뒤 재봉인 상태가 돼요", "마지막 정화로부터 7일이 지났어요", WorkbenchText.PurifyButton,
+            AllDifficulties.Select(d => new DifficultyOption(d,
+                d == MinigameDifficulty.Easy ? RestoreEffect.RefreshOnly : RestoreEffect.OneStep, enabled.Contains(d))).ToList(),
+            Now + new TimeSpan(2, 3, 4, 5));
+
+        private TMP_Text Tmp(string name) => Find(name).GetComponent<TMP_Text>();
+
+        /// <summary>
+        /// 정령 상세는 이름·유물 이름·친밀도·선명도 매듭·남은 시간·경과일과 이름 바꾸기·정화·돌아가기 버튼,
+        /// 난이도 버튼 셋을 만드는지 검사합니다.
+        /// </summary>
         [Test]
         public void RenderSpirit_BuildsParts()
         {
-            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal, MinigameDifficulty.Hard), MinigameDifficulty.Hard);
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal, MinigameDifficulty.Hard), MinigameDifficulty.Hard, Now);
 
-            Assert.AreEqual("말발굽", Find("Title").GetComponent<Text>().text);
-            Assert.AreEqual("친밀도 Lv.2 · 1/4", Find("IntimacyLabel").GetComponent<Text>().text);
-            Assert.AreEqual("마지막 정화로부터 7일째", Find("Days").GetComponent<Text>().text);
-            Assert.AreEqual("선명까지 한 단계 남았어요 · 6일 뒤 재봉인 상태가 돼요", Find("ClarityNotice").GetComponent<Text>().text);
-            Assert.AreEqual("완료", Find("Step_Resealed").Find("State").GetComponent<Text>().text);
-            Assert.AreEqual("지금", Find("Step_Faded").Find("State").GetComponent<Text>().text);
-            Assert.AreEqual("잠김", Find("Step_Clear").Find("State").GetComponent<Text>().text);
-            Assert.AreEqual("흐려짐", Find("Step_Faded").parent.GetComponentsInChildren<Text>()
-                .First(t => t.name == "Name" && t.text == "흐려짐").text);
-            Assert.IsTrue(_view.Buttons.ContainsKey("Rename"));
-            Assert.IsTrue(_view.Buttons.ContainsKey("Purify"));
-            Assert.IsTrue(_view.Buttons.ContainsKey("Difficulty_Normal"));
-            Assert.IsTrue(_view.Buttons.ContainsKey("Difficulty_Hard"));
-            Assert.AreEqual(WorkbenchUI.Ink, Find("Difficulty_Hard").GetComponent<Image>().color);
+            Assert.AreEqual("말발굽", Tmp("Title").text);
+            Assert.AreEqual("<b>마패</b>의 도깨비", Tmp("RelicName").text);
+            Assert.AreEqual("2단계", Tmp("IntimacyLevel").text);
+            Assert.AreEqual("1/4", Tmp("IntimacyCount").text);
+            Assert.AreEqual("재봉인까지 2일 03:04", Tmp("Countdown").text);
+            Assert.AreEqual("마지막 정화로부터 7일이 지났어요", Tmp("Days").text);
+            Assert.AreEqual("유물 정화하기", Tmp("PurifyCaption").text);
+            Assert.AreEqual("돌아가기", Tmp("CloseCaption").text);
+            Assert.IsNotNull(Find("Step_Resealed").Find("Stamp"), "지나온 재봉인에는 도장");
+            Assert.AreEqual("흐려짐", Tmp("Name_Faded").text);
+            Assert.IsNotNull(Find("Step_Clear"));
+            foreach (string key in new[] { "Rename", "Purify", "Close", "Difficulty_Easy", "Difficulty_Normal", "Difficulty_Hard" })
+                Assert.IsTrue(_view.Buttons.ContainsKey(key), key);
+            Assert.IsNull(_view.Scroll, "시안처럼 한 화면에 그린다");
         }
 
-        /// <summary>난이도가 하나뿐이면 난이도 버튼을 만들지 않는지 검사합니다.</summary>
+        /// <summary>고를 수 있는 난이도가 하나뿐이어도 버튼은 셋 다 보이고, 시작할 때 고르지 않는 계획인지 검사합니다.</summary>
         [Test]
-        public void RenderSpirit_SingleDifficulty_NoChoice()
+        public void RenderSpirit_SingleDifficulty_StillShowsAllButtons()
         {
-            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal), MinigameDifficulty.Normal);
+            SpiritDetailData spirit = Spirit(MinigameDifficulty.Normal);
+            _view.RenderSpirit(spirit, MinigameDifficulty.Normal, Now);
 
-            Assert.IsFalse(_view.Buttons.Keys.Any(key => key.StartsWith("Difficulty_")));
+            Assert.IsFalse(spirit.DifficultySelectable);
+            Assert.AreEqual(3, _view.Buttons.Keys.Count(key => key.StartsWith("Difficulty_")));
         }
 
         /// <summary>난이도 버튼을 누르면 그 난이도를 알리는지 검사합니다.</summary>
@@ -184,11 +199,79 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             MinigameDifficulty? chosen = null;
             _view.DifficultySelected += d => chosen = d;
-            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal, MinigameDifficulty.Hard), MinigameDifficulty.Normal);
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal, MinigameDifficulty.Hard), MinigameDifficulty.Normal, Now);
 
             _view.Buttons["Difficulty_Hard"].onClick.Invoke();
 
             Assert.AreEqual(MinigameDifficulty.Hard, chosen);
+        }
+
+        /// <summary>
+        /// 고를 수 없는 난이도를 누르면 알리지 않고 이유를 띄우며, 안내는 떠오르다 1.2초 뒤 사라지고
+        /// 연달아 누르면 쌓이지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSpirit_DisabledDifficultyShowsReason()
+        {
+            MinigameDifficulty? chosen = null;
+            _view.DifficultySelected += d => chosen = d;
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal, MinigameDifficulty.Hard), MinigameDifficulty.Normal, Now);
+
+            _view.Buttons["Difficulty_Easy"].onClick.Invoke();
+            Assert.IsNull(chosen, "고를 수 없는 난이도는 알리지 않는다");
+            Assert.AreEqual("복구 중에는 쉬움을 고를 수 없어요", _view.DifficultyNotice);
+            float start = -((RectTransform)Find("DifficultyNotice")).anchoredPosition.y;
+
+            _view.Buttons["Difficulty_Easy"].onClick.Invoke();
+            Assert.AreEqual(1, _canvas.GetComponentsInChildren<Transform>(true).Count(t => t.name == "DifficultyNotice"),
+                "연달아 눌러도 하나만");
+
+            _view.Tick(Now, .6f);
+            Assert.AreEqual(start - 90 * .75f, -((RectTransform)Find("DifficultyNotice")).anchoredPosition.y, .01f, "절반 시간에 3/4만큼 떠오른다");
+            Assert.AreEqual(1, Find("DifficultyNotice").GetComponent<CanvasGroup>().alpha, 1e-4f);
+
+            _view.Tick(Now, .7f);
+            Assert.IsNull(_view.DifficultyNotice);
+            Assert.IsNull(Find("DifficultyNotice"));
+        }
+
+        /// <summary>남은 시간은 Tick이 지금 시각으로 고치고, 하루 안이면 초까지 보이는지 검사합니다.</summary>
+        [Test]
+        public void RenderSpirit_CountdownTicks()
+        {
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal), MinigameDifficulty.Normal, Now);
+
+            _view.Tick(Now + new TimeSpan(2, 3, 4, 0), 0);
+            Assert.AreEqual("재봉인까지 00:00:05", Tmp("Countdown").text);
+
+            _view.Tick(Now + TimeSpan.FromDays(3), 0);
+            Assert.AreEqual("재봉인까지 00:00:00", Tmp("Countdown").text, "지나면 0에서 멈춘다");
+        }
+
+        /// <summary>이름 띠를 누르면 이름 바꾸기를 알리는지 검사합니다.</summary>
+        [Test]
+        public void RenderSpirit_NameBarOpensRename()
+        {
+            int clicked = 0;
+            _view.RenameClicked += () => clicked++;
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal), MinigameDifficulty.Normal, Now);
+
+            _view.Buttons["Rename"].onClick.Invoke();
+
+            Assert.AreEqual(1, clicked);
+        }
+
+        /// <summary>돌아가기 버튼은 뒤로 가기를 알리는지 검사합니다.</summary>
+        [Test]
+        public void RenderSpirit_CloseGoesBack()
+        {
+            int back = 0;
+            _view.BackClicked += () => back++;
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal), MinigameDifficulty.Normal, Now);
+
+            _view.Buttons["Close"].onClick.Invoke();
+
+            Assert.AreEqual(1, back);
         }
 
         /// <summary>이름 바꾸기 창은 현재 이름으로 열리고, 저장·취소를 알리는지 검사합니다.</summary>
@@ -292,15 +375,16 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(Find("Status").gameObject.activeSelf);
         }
 
-        /// <summary>정령 상세(난이도 선택 있음·없음)의 정화 버튼과 안내 문구가 스크롤 안에 들어오는지 검사합니다.</summary>
+        /// <summary>정령 상세도 요청 결과 문장을 돌아가기 아래 알약에 보였다 감추는지 검사합니다.</summary>
         [Test]
-        public void RenderSpirit_ControlsInsideScroll()
+        public void RenderSpirit_StatusPill()
         {
-            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal, MinigameDifficulty.Hard), MinigameDifficulty.Normal);
-            AssertInsideScrollContent("Purify", "Status", "Difficulty_Hard");
+            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal), MinigameDifficulty.Normal, Now);
+            Assert.IsFalse(Find("Status").gameObject.activeSelf, "처음에는 감춘다");
 
-            _view.RenderSpirit(Spirit(MinigameDifficulty.Normal), MinigameDifficulty.Normal);
-            AssertInsideScrollContent("Purify", "Status");
+            _view.ShowStatus("저장하는 중…");
+            Assert.IsTrue(Find("Status").gameObject.activeSelf);
+            Assert.AreEqual("저장하는 중…", Find("Status").GetComponentInChildren<TMP_Text>(true).text);
         }
 
         /// <summary>결과 화면의 확인 버튼이 스크롤 안에 들어오고, 패널 없는 화면에서는 스크롤이 없는지 검사합니다.</summary>

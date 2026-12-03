@@ -216,7 +216,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(RevealLevel.Form, data.RevealLevel);
             Assert.AreEqual("백제, 향이 스민 산맥", data.Title);
             Assert.AreEqual("삼국", data.EraName);
-            Assert.AreEqual(WorkbenchText.CompleteAllToDisplay, data.Notice);
+            Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", data.Notice);
             CollectionAssert.AreEqual(new[] { PhaseStepState.Done, PhaseStepState.Current, PhaseStepState.Locked },
                 data.Steps.Select(s => s.State));
             Assert.AreEqual(WorkbenchText.PurifyButton, data.PurifyButton);
@@ -227,6 +227,16 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void RelicDetail_AfterRecall_ShowsRealName()
         {
             Assert.AreEqual("금동대향로", _builder.RelicDetail(InProgressDetail(2, Phase.Guard)).Title);
+        }
+
+        /// <summary>안내 문구는 이번 페이즈를 마치면 생기는 변화(모습 → 색 → 이름)인지 검사합니다.</summary>
+        [Test]
+        public void RelicDetail_NoticeIsPhaseReward()
+        {
+            Assert.AreEqual("완료하면 도깨비의 모습이 나타나요", _builder.RelicDetail(InProgressDetail(2, Phase.Unseal)).Notice);
+            Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", _builder.RelicDetail(InProgressDetail(2, Phase.Recall)).Notice);
+            Assert.AreEqual("완료하면 도깨비가 이름을 알려 줘요",
+                _builder.RelicDetail(InProgressDetail(2, Phase.Guard)).Notice);
         }
 
         /// <summary>완료한 정령을 유물 상세로 만들려고 하면 거부하는지 검사합니다.</summary>
@@ -243,7 +253,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         // ---------- 정령 상세 ----------
 
         /// <summary>
-        /// 흐려진 정령 상세: 이름, 실제 유물 이름, 시대, 선명도, 복구 진행, 경과일, 다음 페이즈 버튼, 난이도 선택지.
+        /// 흐려진 정령 상세: 이름, 실제 유물 이름, 시대, 선명도, 복구 진행, 경과일, 정화 버튼, 난이도 버튼 셋.
+        /// 난이도 버튼은 늘 셋이고, 계획이 허용하지 않는 쉬움은 고를 수 없으며 그 이유를 가진다.
         /// </summary>
         [Test]
         public void SpiritDetail_Faded()
@@ -260,11 +271,16 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { PhaseStepState.Done, PhaseStepState.Current, PhaseStepState.Locked },
                 data.ClaritySteps.Select(s => s.State));
             Assert.AreEqual("선명까지 한 단계 남았어요 · 7일 뒤 재봉인 상태가 돼요", data.ClarityNotice);
-            Assert.AreEqual("마지막 정화로부터 7일째", data.DaysSincePurified);
-            Assert.AreEqual("유물 정화하기 - 기억 회복", data.PurifyButton);
+            Assert.AreEqual("마지막 정화로부터 7일이 지났어요", data.DaysSincePurified);
+            Assert.AreEqual("유물 정화하기", data.PurifyButton);
+            Assert.AreEqual(detail.ClarityChangesAt, data.ClarityChangesAt);
             Assert.IsTrue(data.DifficultySelectable);
-            CollectionAssert.AreEqual(new[] { "보통", "어려움" }, data.Difficulties.Select(d => d.Name));
-            CollectionAssert.AreEqual(new[] { "한 단계 복구", "전체 복구" }, data.Difficulties.Select(d => d.EffectText));
+            CollectionAssert.AreEqual(new[] { "쉬움", "보통", "어려움" }, data.Difficulties.Select(d => d.Name));
+            CollectionAssert.AreEqual(new[] { "흐려짐까지 시간 초기화", "한 단계 복구", "전체 복구" },
+                data.Difficulties.Select(d => d.EffectText));
+            CollectionAssert.AreEqual(new[] { false, true, true }, data.Difficulties.Select(d => d.Enabled));
+            Assert.AreEqual("복구 중에는 쉬움을 고를 수 없어요", data.Difficulties[0].DisabledReason);
+            Assert.IsNull(data.Difficulties[1].DisabledReason);
         }
 
         /// <summary>
@@ -306,7 +322,37 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, WorkbenchViewDataBuilder.DaysBetween(LastPurifiedAt, LastPurifiedAt + TimeSpan.FromHours(24)));
             Assert.AreEqual(0, WorkbenchViewDataBuilder.DaysBetween(LastPurifiedAt, LastPurifiedAt - TimeSpan.FromDays(2)));
             Assert.AreEqual("오늘 정화했어요", WorkbenchText.DaysSincePurified(0));
-            Assert.AreEqual("마지막 정화로부터 14일째", WorkbenchText.DaysSincePurified(14));
+            Assert.AreEqual("마지막 정화로부터 14일이 지났어요", WorkbenchText.DaysSincePurified(14));
+        }
+
+        /// <summary>
+        /// 남은 시간은 하루 이상이면 "N일 HH:MM", 하루 안이면 "HH:MM:SS"이고, 초는 올림이며 지난 시각은 0인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Countdown_Formats()
+        {
+            Assert.AreEqual("2일 03:04", WorkbenchText.Countdown(new TimeSpan(2, 3, 4, 5)));
+            Assert.AreEqual("1일 00:00", WorkbenchText.Countdown(TimeSpan.FromDays(1)));
+            Assert.AreEqual("23:59:59", WorkbenchText.Countdown(TimeSpan.FromDays(1) - TimeSpan.FromSeconds(1)));
+            Assert.AreEqual("00:00:01", WorkbenchText.Countdown(TimeSpan.FromMilliseconds(200)), "초는 올림");
+            Assert.AreEqual("00:00:00", WorkbenchText.Countdown(TimeSpan.Zero));
+            Assert.AreEqual("00:00:00", WorkbenchText.Countdown(TimeSpan.FromMinutes(-3)), "지난 시각");
+            Assert.AreEqual("재봉인까지 00:10:00", WorkbenchText.ClarityCountdown(Clarity.Resealed, TimeSpan.FromMinutes(10)));
+        }
+
+        /// <summary>선명하면 세 난이도를 모두 고를 수 있고, 재봉인이면 남은 시간이 없는지 검사합니다.</summary>
+        [Test]
+        public void SpiritDetail_ClearEnablesAll_ResealedHasNoCountdown()
+        {
+            SpiritDetailData clear = _builder.SpiritDetail(SpiritDetail(2, "향산이", Clarity.Clear, new[] { Phase.Guard },
+                new[] { MinigameDifficulty.Easy, MinigameDifficulty.Normal, MinigameDifficulty.Hard }, 0), LastPurifiedAt);
+            Assert.IsTrue(clear.Difficulties.All(d => d.Enabled));
+            Assert.IsNotNull(clear.ClarityChangesAt);
+
+            SpiritDetailData resealed = _builder.SpiritDetail(SpiritDetail(2, "향산이", Clarity.Resealed,
+                new[] { Phase.Unseal, Phase.Recall }, new[] { MinigameDifficulty.Normal, MinigameDifficulty.Hard }, 0),
+                LastPurifiedAt);
+            Assert.IsNull(resealed.ClarityChangesAt);
         }
 
         /// <summary>모르는 정령도 응답의 이름은 그대로 쓰고 유물 이름·시대만 대체하는지 검사합니다.</summary>
@@ -321,7 +367,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("새정령", data.SpiritName);
             Assert.AreEqual(WorkbenchText.UnknownRelic, data.RelicName);
             Assert.AreEqual(WorkbenchText.UnknownEra, data.EraName);
-            Assert.AreEqual("유물 정화하기 - 봉인 해제", data.PurifyButton);
+            Assert.AreEqual("유물 정화하기", data.PurifyButton);
         }
 
         // ---------- 상자 결과 ----------

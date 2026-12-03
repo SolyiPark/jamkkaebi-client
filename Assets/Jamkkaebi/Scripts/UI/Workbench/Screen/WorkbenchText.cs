@@ -1,3 +1,4 @@
+using System;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 
@@ -13,7 +14,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
         public const string PendingBox = "결과를 받지 못한 상자가 있어요. 등록 버튼을 눌러 결과를 확인하세요.";
         public const string RegisterButton = "신규 미확인\n유물 등록";
-        public const string CompleteAllToDisplay = "모든 단계를 완료하면 유물과 도깨비를 전시관에 배치할 수 있어요";
         public const string PurifyButton = "유물 정화하기";
         public const string BuildingsComingSoon = "건물은 준비 중이에요.";
 
@@ -24,6 +24,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Phase.Recall => "기억 회복",
             Phase.Guard => "오염 관리",
             _ => phase.ToString()
+        };
+
+        /// <summary>
+        /// 이번 페이즈를 마치면 도깨비에게 생기는 변화. 최초 정화 상세의 패널 아래 안내 문구다.
+        /// 봉인 해제는 흑백 형태, 기억 회복은 원래 색, 오염 관리(최초 정화 완료)는 정령 이름이다. 모르는 페이즈면 null.
+        /// </summary>
+        public static string PhaseReward(Phase phase) => phase switch
+        {
+            Phase.Unseal => "완료하면 도깨비의 모습이 나타나요",
+            Phase.Recall => "완료하면 도깨비의 색이 돌아와요",
+            Phase.Guard => "완료하면 도깨비가 이름을 알려 줘요",
+            _ => null
         };
 
         public static string ClarityName(Clarity clarity) => clarity switch
@@ -44,17 +56,39 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public static string RestoreEffectText(RestoreEffect effect) => effect switch
         {
-            RestoreEffect.RefreshOnly => "선명도만 회복",
+            RestoreEffect.RefreshOnly => "흐려짐까지 시간 초기화",
             RestoreEffect.OneStep => "한 단계 복구",
             RestoreEffect.Full => "전체 복구",
             _ => effect.ToString()
         };
 
-        /// <summary>"마지막 정화로부터 n일째". 같은 날(24시간 안)이면 "오늘 정화했어요".</summary>
+        /// <summary>"마지막 정화로부터 n일이 지났어요". 같은 날(24시간 안)이면 "오늘 정화했어요".</summary>
         public static string DaysSincePurified(int days) =>
-            days <= 0 ? "오늘 정화했어요" : $"마지막 정화로부터 {days}일째";
+            days <= 0 ? "오늘 정화했어요" : $"마지막 정화로부터 {days}일이 지났어요";
 
-        public static string PurifyPhaseButton(Phase phase) => $"{PurifyButton} - {PhaseName(phase)}";
+        /// <summary>
+        /// 고를 수 없는 난이도를 눌렀을 때의 이유. 선명도만 회복하는 난이도(쉬움)는 복구 중(흐려짐·재봉인)에 고를 수 없다.
+        /// </summary>
+        public static string DifficultyLocked(MinigameDifficulty difficulty, RestoreEffect effect) =>
+            effect == RestoreEffect.RefreshOnly
+                ? $"복구 중에는 {DifficultyName(difficulty)}을 고를 수 없어요"
+                : "지금은 이 난이도를 고를 수 없어요";
+
+        /// <summary>"재봉인까지 3일 04:12"처럼 다음 선명도까지 남은 시간.</summary>
+        public static string ClarityCountdown(Clarity next, TimeSpan remaining) => $"{ClarityName(next)}까지 {Countdown(remaining)}";
+
+        /// <summary>
+        /// 남은 시간. 하루 이상이면 "N일 HH:MM", 하루 안이면 "HH:MM:SS". 초는 올림이라 0이 되는 순간에만 "00:00:00"이다.
+        /// 지난 시각이면 "00:00:00".
+        /// </summary>
+        public static string Countdown(TimeSpan remaining)
+        {
+            long seconds = remaining <= TimeSpan.Zero ? 0 : (long)Math.Ceiling(remaining.TotalSeconds);
+            long days = seconds / 86400;
+            long hours = seconds / 3600 % 24;
+            long minutes = seconds / 60 % 60;
+            return days > 0 ? $"{days}일 {hours:00}:{minutes:00}" : $"{hours:00}:{minutes:00}:{seconds % 60:00}";
+        }
 
         /// <summary>선명까지 남은 복구 단계(보통 난이도로 한 판씩). 선명이면 null.</summary>
         public static string StepsToClear(Clarity clarity) => clarity switch

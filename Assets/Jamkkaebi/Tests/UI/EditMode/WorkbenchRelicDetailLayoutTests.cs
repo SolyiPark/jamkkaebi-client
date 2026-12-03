@@ -91,12 +91,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             AssertText("Title", 33.33f, new Color32(56, 56, 56, 255), 539.2f, 587.9f);
             AssertText("EraName", 29.17f, Color.white, 539.2f, 506.3f);
-            AssertText("Notice", 25, new Color32(56, 56, 56, 255), 540.3f, 887.2f);
+            AssertText("Notice", 29.17f, new Color32(56, 56, 56, 255), 540.3f, 887.2f);
             AssertText("Name_Unseal", 25, new Color32(112, 105, 105, 255), 391.5f, 793.4f);
             AssertText("Name_Recall", 33.33f, new Color32(161, 96, 96, 255), 540, 814.4f);
             AssertText("Name_Guard", 25, new Color32(112, 105, 105, 255), 690, 793.4f);
             AssertText("PurifyCaption", 62.5f, Color.white, 543.2f, 1780.5f);
             AssertText("CloseCaption", 41.67f, Color.white, 540.7f, 1957.8f);
+            Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", Find("Notice").GetComponent<TMP_Text>().text);
         }
 
         private void AssertText(string name, float size, Color color, float x, float baseline)

@@ -16,7 +16,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>최초 정화 중이면 null.</summary>
         public Clarity? Clarity { get; }
 
-        /// <summary>마지막으로 정화에 성공한 시각("마지막 정화로부터 n일째"). 최초 정화 중이면 null.</summary>
+        /// <summary>마지막으로 정화에 성공한 시각("마지막 정화로부터 n일이 지났어요"). 최초 정화 중이면 null.</summary>
         public DateTime? LastPurifiedAt { get; }
 
         /// <summary>이대로 두면 선명도가 한 칸 떨어지는 시각(선명 → 흐려짐, 흐려짐 → 재봉인). 최초 정화 중이거나 이미 재봉인됐으면 null.</summary>

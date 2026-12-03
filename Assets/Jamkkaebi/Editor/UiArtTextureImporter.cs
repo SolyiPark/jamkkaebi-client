@@ -17,10 +17,17 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     // 9-slice로 늘이는 그림의 테두리(왼쪽, 아래, 오른쪽, 위). 모서리 장식이 150px 안팎이라 여유를 둔다.
     private const string PanelPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchPanel.png";
     private static readonly Vector4 PanelBorder = new Vector4(160, 10, 160, 160);
+    // 친밀도 게이지 채움(493×39, 양 끝이 반원). 친밀도만큼 가로로 늘이고 줄여도 양 끝의 반원(반지름 약 19.5)을 지킨다.
+    private const string IntimacyFillPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchIntimacyFill.png";
+    private static readonly Vector4 IntimacyFillBorder = new Vector4(20, 0, 20, 0);
 
     // 원본보다 훨씬 작게 그려 가는 선이 끊겨 보이는 그림. 밉맵을 켜고 밉맵 사이도 섞어(Trilinear) 줄였을 때 선을 이어 보이게 한다.
-    // 完 도장은 512px 그림을 65 크기로 그린다.
-    private static readonly string[] MipmappedPaths = { "Assets/Jamkkaebi/Art/Workbench/WorkbenchStampDone.png" };
+    // 完 도장은 512px 그림을 65 크기로, 연필 아이콘은 512px 그림을 36 크기로 그린다.
+    private static readonly string[] MipmappedPaths =
+    {
+        "Assets/Jamkkaebi/Art/Workbench/WorkbenchStampDone.png",
+        "Assets/Jamkkaebi/Art/Workbench/WorkbenchIconPencil.png"
+    };
 
     private void OnPreprocessTexture()
     {
@@ -34,6 +41,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     public static void Apply()
     {
         ApplyMipmaps();
+        ApplyBorders();
         foreach (string folder in Folders)
         {
             string trimmed = folder.TrimEnd('/');
@@ -65,6 +73,26 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         }
     }
 
+    /// <summary>
+    /// 9-slice 테두리가 있어야 하는 그림이 테두리 없이 가져와져 있으면(이 설정보다 먼저 가져와 표시가 남은 경우) 테두리만 맞춰 다시 가져온다.
+    /// </summary>
+    private static void ApplyBorders()
+    {
+        foreach (string path in new[] { PanelPath, IntimacyFillPath })
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
+            Vector4 border = BorderOf(path);
+            if (importer.spriteBorder == border) continue;
+            importer.spriteBorder = border;
+            importer.SaveAndReimport();
+        }
+    }
+
+    private static Vector4 BorderOf(string path) =>
+        path == PanelPath ? PanelBorder
+        : path == IntimacyFillPath ? IntimacyFillBorder
+        : Vector4.zero;
+
     private static bool IsTarget(string path)
     {
         foreach (string folder in Folders)
@@ -89,7 +117,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         settings.spriteMeshType = SpriteMeshType.FullRect;
         settings.spriteGenerateFallbackPhysicsShape = false;
         importer.SetTextureSettings(settings);
-        importer.spriteBorder = path == PanelPath ? PanelBorder : Vector4.zero;
+        importer.spriteBorder = BorderOf(path);
         importer.userData = Marker;
     }
 }

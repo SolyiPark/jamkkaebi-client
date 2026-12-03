@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
@@ -123,18 +125,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
     }
 
-    /// <summary>관리 플레이에서 고를 수 있는 난이도 하나.</summary>
+    /// <summary>관리 플레이의 난이도 버튼 하나. 계획이 허용하지 않는 난이도도 회색 버튼으로 보인다.</summary>
     public readonly struct DifficultyOption
     {
         public MinigameDifficulty Difficulty { get; }
         public string Name { get; }
         public string EffectText { get; }
 
-        public DifficultyOption(MinigameDifficulty difficulty, RestoreEffect effect)
+        /// <summary>이번 판에 고를 수 있는지(계획이 허용하는지).</summary>
+        public bool Enabled { get; }
+
+        /// <summary>고를 수 없는 이유. 회색 버튼을 누르면 버튼 위에 띄운다. 고를 수 있으면 null.</summary>
+        public string DisabledReason { get; }
+
+        public DifficultyOption(MinigameDifficulty difficulty, RestoreEffect effect, bool enabled = true)
         {
             Difficulty = difficulty;
             Name = WorkbenchText.DifficultyName(difficulty);
             EffectText = WorkbenchText.RestoreEffectText(effect);
+            Enabled = enabled;
+            DisabledReason = enabled ? null : WorkbenchText.DifficultyLocked(difficulty, effect);
         }
     }
 
@@ -145,7 +155,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public RevealLevel RevealLevel { get; }
         public string Title { get; }
         public string EraName { get; }
+
+        /// <summary>패널 아래 안내 문구: 이번 페이즈(진행 중인 칸)를 마치면 생기는 변화. 진행 중인 칸이 없으면 빈 문자열.</summary>
         public string Notice { get; }
+
         public IReadOnlyList<PhaseStep> Steps { get; }
         public string PurifyButton { get; }
 
@@ -156,9 +169,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             RevealLevel = revealLevel;
             Title = title;
             EraName = eraName;
-            Notice = WorkbenchText.CompleteAllToDisplay;
             Steps = steps;
             PurifyButton = purifyButton;
+            // 진행 중인 칸은 steps가 이미 알려 주므로 페이즈를 따로 받지 않는다(둘이 어긋날 일이 없다).
+            Notice = steps?.Where(step => step.State == PhaseStepState.Current)
+                .Select(step => WorkbenchText.PhaseReward(step.Phase))
+                .FirstOrDefault() ?? string.Empty;
         }
     }
 
@@ -179,17 +195,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>선명까지 남은 단계와 다음에 선명도가 바뀌는 때. 예: "선명까지 한 단계 남았어요 · 7일 뒤 재봉인 상태가 돼요".</summary>
         public string ClarityNotice { get; }
 
+        /// <summary>선명도가 한 단계 떨어지는 때(UTC). 화면이 남은 시간을 1초마다 센다. 재봉인이거나 모르면 null.</summary>
+        public DateTime? ClarityChangesAt { get; }
+
         public string DaysSincePurified { get; }
         public string PurifyButton { get; }
 
-        /// <summary>고를 수 있는 난이도. 하나뿐이면 화면은 고르지 않고 그 난이도로 시작한다.</summary>
+        /// <summary>난이도 버튼(쉬운 순). 고를 수 없는 난이도는 <see cref="DifficultyOption.Enabled"/>가 false다.</summary>
         public IReadOnlyList<DifficultyOption> Difficulties { get; }
 
-        public bool DifficultySelectable => Difficulties.Count > 1;
+        /// <summary>고를 수 있는 난이도가 둘 이상인지. 하나뿐이면 시작할 때 난이도를 보내지 않는다(계획의 그 난이도로 시작).</summary>
+        public bool DifficultySelectable => Difficulties.Count(option => option.Enabled) > 1;
 
         public SpiritDetailData(int relicId, string spiritName, string relicName, string eraName, Clarity clarity,
             IntimacyGauge intimacy, IReadOnlyList<ClarityStep> claritySteps, string clarityNotice,
-            string daysSincePurified, string purifyButton, IReadOnlyList<DifficultyOption> difficulties)
+            string daysSincePurified, string purifyButton, IReadOnlyList<DifficultyOption> difficulties,
+            DateTime? clarityChangesAt = null)
         {
             RelicId = relicId;
             SpiritName = spiritName;
@@ -203,6 +224,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DaysSincePurified = daysSincePurified;
             PurifyButton = purifyButton;
             Difficulties = difficulties;
+            ClarityChangesAt = clarity == Clarity.Resealed ? null : clarityChangesAt;
         }
     }
 

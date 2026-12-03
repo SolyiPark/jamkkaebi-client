@@ -18,7 +18,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Relic
         /// <summary>최초 정화에서 다음에 할 페이즈. 완료 후에는 Guard에 머문다.</summary>
         public Phase CurrentPhase { get; private set; }
 
-        /// <summary>마지막으로 정화에 성공한 시각("마지막 정화로부터 n일째"). 완료 전에는 null.</summary>
+        /// <summary>마지막으로 정화에 성공한 시각("마지막 정화로부터 n일이 지났어요"). 완료 전에는 null.</summary>
         public DateTime? LastPurifiedAt { get; private set; }
 
         /// <summary>선명도를 계산하는 기준 시각. 복구 단계를 깨면 선명도가 한 칸 오르도록 당겨진다. 완료 전에는 null.</summary>

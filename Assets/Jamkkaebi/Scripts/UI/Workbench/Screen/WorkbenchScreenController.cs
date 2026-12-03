@@ -150,6 +150,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             else if (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail) OpenDetail(_relicId);
         }
 
+        private void Update()
+        {
+            // 정령 상세의 남은 시간과 난이도 안내 말풍선. 탭이 숨겨져 비활성이면 멈춘다.
+            if (_initialized) _detail.Tick(_clock(), Time.unscaledDeltaTime);
+        }
+
         private void OnDisable()
         {
             // 비활성화되면 코루틴은 멈춘다. 끝나지 못한 요청의 늦은 콜백이 와도 무시하도록 수명을 올린다.
@@ -257,7 +263,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _spiritDetail = detail;
                         _difficulty = ChooseDifficulty(_spirit, _difficulty);
                         SetPage(Page.SpiritDetail, keepSequence: true);
-                        _detail.RenderSpirit(_spirit, _difficulty);
+                        _detail.RenderSpirit(_spirit, _difficulty, _clock());
                     }
                     if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
                     _pendingDetailStatus = null;
@@ -432,16 +438,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (_spirit == null || CurrentPage != Page.SpiritDetail) return;
             _difficulty = difficulty;
-            _detail.RenderSpirit(_spirit, _difficulty);
+            _detail.RenderSpirit(_spirit, _difficulty, _clock());
         }
 
-        /// <summary>계획이 허용하는 난이도 중 이전에 고른 것을, 없으면 보통을, 그것도 없으면 첫 번째를 고른다.</summary>
+        /// <summary>고를 수 있는(회색이 아닌) 난이도 중 이전에 고른 것을, 없으면 보통을, 그것도 없으면 첫 번째를 고른다.</summary>
         public static MinigameDifficulty ChooseDifficulty(SpiritDetailData spirit, MinigameDifficulty previous)
         {
-            if (spirit.Difficulties.Count == 0) return previous;
-            if (spirit.Difficulties.Any(option => option.Difficulty == previous)) return previous;
-            if (spirit.Difficulties.Any(option => option.Difficulty == MinigameDifficulty.Normal)) return MinigameDifficulty.Normal;
-            return spirit.Difficulties[0].Difficulty;
+            List<DifficultyOption> enabled = spirit.Difficulties.Where(option => option.Enabled).ToList();
+            if (enabled.Count == 0) return previous;
+            if (enabled.Any(option => option.Difficulty == previous)) return previous;
+            if (enabled.Any(option => option.Difficulty == MinigameDifficulty.Normal)) return MinigameDifficulty.Normal;
+            return enabled[0].Difficulty;
         }
 
         private void OpenRename()

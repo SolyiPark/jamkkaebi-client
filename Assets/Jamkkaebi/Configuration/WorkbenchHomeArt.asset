@@ -117,3 +117,18 @@ MonoBehaviour:
   closeButton: {fileID: 21300000, guid: 3197da2c97c464da98c6a08d38334ea4, type: 3}
   stepOutline: {fileID: 2100000, guid: 2b12ee73f97a2494b817dd7769c8d510, type: 2}
   purifyOutline: {fileID: 2100000, guid: 9959f3ca3d5ff480e9fb15f9f9187d58, type: 2}
+  spiritNameBar: {fileID: 21300000, guid: 95809da488ada4f93b6abbd0c0170177, type: 3}
+  pencilIcon: {fileID: 21300000, guid: 3df9e5a771a6a4b1fbb18e0744403760, type: 3}
+  intimacyFrame: {fileID: 21300000, guid: 9cf12e2ac35a54ce6b46e6b965a0a596, type: 3}
+  intimacyFill: {fileID: 21300000, guid: 0c85abfb9832347849a5c3bed692abde, type: 3}
+  difficultyButtons:
+  - {fileID: 21300000, guid: af721ea18f69949db9b3738bc8ac0a2b, type: 3}
+  - {fileID: 21300000, guid: 743f6552ad77a4946993b1bc32b7d29a, type: 3}
+  - {fileID: 21300000, guid: 762b277030ae741a2b6353e8d1697dd9, type: 3}
+  difficultyOutlines:
+  - {fileID: 2100000, guid: 6f1eeab192d4c4bd38c07ecaf376781c, type: 2}
+  - {fileID: 2100000, guid: 35c15e2190b454cecbf305bbfa1f2db3, type: 2}
+  - {fileID: 2100000, guid: 3bea3cecdd8df4a918e4fb7c1d6cf3cf, type: 2}
+  difficultyDisabledOutline: {fileID: 2100000, guid: 0fb8dd8ba183349f0a6b4a45562d9f92, type: 2}
+  boldFont: {fileID: 11400000, guid: 4215dc4eb713b45fc9a6470a64718b90, type: 2}
+  noticeOutline: {fileID: 2100000, guid: 6aa63a145b8d94bf58746a4df8da361a, type: 2}

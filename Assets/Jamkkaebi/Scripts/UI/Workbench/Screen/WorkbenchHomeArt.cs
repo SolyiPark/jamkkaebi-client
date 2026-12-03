@@ -141,6 +141,39 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         [Tooltip("'유물 정화하기'의 녹색 외곽선(세종학당체 Bold). 시안은 바깥 7px이다.")]
         public Material purifyOutline;
 
+        [Header("정령 상세(시안 WorkbenchRelicDetail_integrated.psd)")]
+        [Tooltip("정령 이름을 담는 흰 띠. 연필 아이콘과 함께 이름 바꾸기 버튼이다.")]
+        public Sprite spiritNameBar;
+        [Tooltip("이름 띠 오른쪽의 연필 아이콘(흰색 그림, 화면이 회색으로 칠한다).")]
+        public Sprite pencilIcon;
+        [Tooltip("친밀도 게이지의 테두리(흰 바탕에 녹색 테두리).")]
+        public Sprite intimacyFrame;
+        [Tooltip("친밀도 게이지의 채움. 양 끝 반원을 9-slice로 지키며 가로로 늘인다.")]
+        public Sprite intimacyFill;
+        [Tooltip("난이도 버튼. 쉬움·보통·어려움 순서(녹색·파랑·빨강).")]
+        public Sprite[] difficultyButtons = new Sprite[3];
+        [Tooltip("난이도 글자의 외곽선(세종학당체 Bold, 바깥 3px). 쉬움·보통·어려움 순서.")]
+        public Material[] difficultyOutlines = new Material[3];
+        [Tooltip("고를 수 없는 난이도 글자의 회색 외곽선.")]
+        public Material difficultyDisabledOutline;
+        [Tooltip("남은 시간·경과일 글자(Pretendard Bold).")]
+        public TMP_FontAsset boldFont;
+        [Tooltip("남은 시간·경과일 글자의 어두운 외곽선(바깥 3px).")]
+        public Material noticeOutline;
+
+        /// <summary>난이도 버튼 그림. 없으면 null.</summary>
+        public Sprite DifficultyButtonOf(MinigameDifficulty difficulty) => ItemOf(difficultyButtons, difficulty);
+
+        /// <summary>난이도 글자의 외곽선 재질. 없으면 null.</summary>
+        public Material DifficultyOutlineOf(MinigameDifficulty difficulty) => ItemOf(difficultyOutlines, difficulty);
+
+        // 난이도 값은 쉬움 1부터 시작한다.
+        private static T ItemOf<T>(T[] items, MinigameDifficulty difficulty) where T : class
+        {
+            int index = (int)difficulty - (int)MinigameDifficulty.Easy;
+            return items != null && index >= 0 && index < items.Length ? items[index] : null;
+        }
+
         /// <summary>시대 번호의 칩 그림. 모르는 시대면 null.</summary>
         public Sprite EraChipOf(int era) => eraChips != null && era >= 0 && era < eraChips.Length ? eraChips[era] : null;
 
