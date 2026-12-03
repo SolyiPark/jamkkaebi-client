@@ -25,7 +25,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("도감 씬과 같은 CollectionCatalog.asset. 다른 인스턴스면 도감이 기록을 거부한다.")]
         [SerializeField] private CollectionCatalog _collectionCatalog;
 
-        [Tooltip("서버 기본 주소. 비우면 환경 변수 JAMKKAEBI_SERVER_URL을 쓰고, 그것도 없으면 모의 모드다. 토큰은 Inspector에 넣지 않는다.")]
+        [Tooltip("서버 기본 주소. 비우면 환경 변수 JAMKKAEBI_SERVER_URL을 쓰고, 그것도 없으면 모의 모드다. 토큰은 Inspector에 넣지 않는다. " +
+                 "로딩 씬(LoadingScreen)의 서버 기본 주소에도 같은 값을 넣는다. 로딩 화면이 그 주소로 로그인 화면을 거칠지 정한다.")]
         [SerializeField] private string _serverBaseUrl = "";
 
         [Tooltip("기기 안의 대사 모델(SLM)을 쓴다. 꺼 두면 도깨비는 기본 대사로만 말한다. " +

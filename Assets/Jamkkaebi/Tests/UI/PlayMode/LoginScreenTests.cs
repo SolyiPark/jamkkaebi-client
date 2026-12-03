@@ -1,0 +1,352 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Shell;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.UI.PlayMode
+{
+    /// <summary>
+    /// 로그인 화면이 로그인 왕복의 상태를 그리고, 버튼과 돌아온 주소를 넘기고, 끝나면 셸로 넘어가는지 확인한다.
+    /// 로딩 씬이 토큰이 없을 때 로그인 씬으로 보내는지도 본다.
+    /// </summary>
+    /// <remarks>
+    /// 서버도 브라우저도 없다. 전송을 바꿔 끼운 클라이언트가 답하고, 브라우저 열기와 돌아온 주소는 테스트가 흉내 낸다.
+    /// 토큰과 인계 코드는 테스트가 지어낸 것이다. 실제 구글·카카오 로그인, 실제 딥링크, 기기는 확인하지 않는다.
+    /// </remarks>
+    public sealed class LoginScreenTests
+    {
+        private const string Account = "AAAA1111";
+        private const string AuthorizeUrl = "https://accounts.example.invalid/authorize";
+        private const string ReturnLink = "jamkkaebi://auth?code=handoff-1";
+        private const string CancelLink = "jamkkaebi://auth?error=login_failed";
+        private const float Timeout = 30f;
+
+        private readonly List<string> _sent = new List<string>();
+        private readonly List<string> _opened = new List<string>();
+        private GameObject _object;
+        private int _entered;
+        private bool _unreachable;
+        private bool _newUser;
+
+        [SetUp]
+        public void SetUp()
+        {
+            ServerSession.Close();
+            ServerSession.Secrets = new MemorySecretStore();
+            DeepLinkListener.ResetStatics();
+            _sent.Clear();
+            _opened.Clear();
+            _entered = 0;
+            _unreachable = false;
+            _newUser = false;
+            LoginScreen.BrowserOverride = _opened.Add;
+            LoginScreen.EnterShellOverride = () => _entered++;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (_object) Object.Destroy(_object);
+            LoginScreen.BrowserOverride = null;
+            LoginScreen.EnterShellOverride = null;
+            DeepLinkListener.ResetStatics();
+            ServerSession.Close();
+            ServerSession.Secrets = new MemorySecretStore();
+
+            // 씬을 실제로 읽은 테스트가 남긴 것을 내린다.
+            var empty = SceneManager.CreateScene("Empty " + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(empty);
+            var loaded = new List<Scene>();
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+                if (SceneManager.GetSceneAt(i) != empty) loaded.Add(SceneManager.GetSceneAt(i));
+            foreach (Scene scene in loaded)
+                if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            yield return null;
+        }
+
+        private static IEnumerator WaitFor(Func<bool> condition, string what)
+        {
+            float deadline = Time.realtimeSinceStartup + Timeout;
+            while (!condition())
+            {
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail("시간 안에 일어나지 않았습니다: " + what);
+                yield return null;
+            }
+        }
+
+        private JamkkaebiApiClient SignedOutClient()
+        {
+            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
+            ServerSession.Open(client);
+            return client;
+        }
+
+        private LoginScreen Screen()
+        {
+            if (_object) Object.Destroy(_object);
+            _object = new GameObject("Login Screen (test)");
+            return _object.AddComponent<LoginScreen>();
+        }
+
+        [UnityTest]
+        public IEnumerator PressingAProvider_OpensTheBrowser_AndTheReturnLinkEntersTheShell()
+        {
+            JamkkaebiApiClient client = SignedOutClient();
+            LoginScreen screen = Screen();
+            yield return null;
+
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            Assert.That(screen.GetComponentInChildren<GraphicRaycaster>(), Is.Not.Null, "버튼을 누를 수 있어야 한다");
+            Assert.That(Array.Exists(screen.GetComponentsInChildren<Text>(), label => label.text == LoadingBackdrop.Title), Is.True,
+                "로딩 화면과 같은 제목이 보인다");
+
+            screen.PressGoogle();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+
+            Assert.That(_opened, Is.EqualTo(new[] { AuthorizeUrl }));
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.AwaitingReturn));
+            Assert.That(screen.ProvidersEnabled, Is.True, "브라우저에서 그냥 돌아왔으면 다시 누를 수 있다");
+            Assert.That(_entered, Is.Zero);
+
+            screen.Links.OnActivated(ReturnLink);
+            yield return WaitFor(() => screen.Entering, "셸로 넘어가기");
+
+            Assert.That(client.Authenticated, Is.True);
+            Assert.That(ServerSession.Account?.FriendCode, Is.EqualTo(Account));
+            Assert.That(_entered, Is.EqualTo(1));
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.Entering));
+            Assert.That(screen.ProvidersEnabled, Is.False);
+            Assert.That(_sent, Is.EqualTo(new[] { "/api/auth/login/start", "/api/auth/exchange" }));
+        }
+
+        [UnityTest]
+        public IEnumerator ServerUnreachable_ShowsGuidance_AndPressingAgainRetries()
+        {
+            SignedOutClient();
+            LoginScreen screen = Screen();
+            yield return null;
+            _unreachable = true;
+
+            screen.PressKakao();
+            yield return WaitFor(() => screen.Flow.State == LoginState.Failed, "실패 안내");
+
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.For(LoginFailure.Unreachable, null)));
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            Assert.That(_opened, Is.Empty);
+            Assert.That(_entered, Is.Zero, "모의 모드로 들어가지 않는다");
+            Assert.That(_sent, Has.Count.EqualTo(1), "스스로 다시 보내지 않는다");
+
+            _unreachable = false;
+            screen.PressKakao();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "다시 시도");
+
+            Assert.That(_opened, Has.Count.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator CancelledInTheBrowser_ShowsGuidanceEachTime()
+        {
+            SignedOutClient();
+            LoginScreen screen = Screen();
+            yield return null;
+
+            for (int round = 0; round < 2; round++)
+            {
+                screen.PressGoogle();
+                yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+                // 취소하고 돌아온 주소는 매번 같다. 두 번째도 받아야 한다.
+                screen.Links.OnActivated(CancelLink);
+                yield return WaitFor(() => screen.Flow.State == LoginState.Failed, "취소 안내 " + round);
+                Assert.That(screen.Message, Is.EqualTo(LoginMessages.For(LoginFailure.ProviderFailed, null)));
+                Assert.That(screen.ProvidersEnabled, Is.True);
+            }
+
+            Assert.That(_entered, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchedByTheReturnLink_ContinuesWithTheStoredValue_AndDoesNotReuseTheLinkAfterSignOut()
+        {
+            JamkkaebiApiClient client = SignedOutClient();
+            ServerSession.Secrets.Save(LoginFlow.VerifierKey, JamkkaebiApiClient.CreateVerifier());
+            DeepLinkListener.LaunchUrlOverride = () => ReturnLink;
+
+            LoginScreen screen = Screen();
+            yield return WaitFor(() => screen.Entering, "켜질 때의 주소로 로그인");
+
+            Assert.That(client.Authenticated, Is.True);
+            Assert.That(_sent, Is.EqualTo(new[] { "/api/auth/exchange" }));
+            Assert.That(ServerSession.Secrets.Load(LoginFlow.VerifierKey), Is.Null, "한 번 쓴 값은 지운다");
+
+            // 로그아웃하고 로그인 화면으로 돌아온다. 켜질 때의 주소는 그대로 남아 있지만 다시 쓰지 않는다.
+            client.SetTokens(null, null);
+            _sent.Clear();
+            screen = Screen();
+            yield return null;
+            yield return null;
+
+            Assert.That(_sent, Is.Empty);
+            Assert.That(screen.Flow.State, Is.EqualTo(LoginState.Idle));
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
+            Assert.That(screen.ProvidersEnabled, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchedByTheReturnLink_WithoutTheStoredValue_AsksToSignInAgain()
+        {
+            SignedOutClient();
+            DeepLinkListener.LaunchUrlOverride = () => ReturnLink;
+
+            LoginScreen screen = Screen();
+            yield return null;
+            yield return null;
+
+            Assert.That(screen.Flow.State, Is.EqualTo(LoginState.Failed));
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.For(LoginFailure.PendingLost, null)));
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            Assert.That(_sent, Is.Empty, "값이 없으면 교환을 보내지 않는다");
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchedWithoutALink_ClearsWhatAnEarlierRunLeft()
+        {
+            SignedOutClient();
+            ServerSession.Secrets.Save(LoginFlow.VerifierKey, JamkkaebiApiClient.CreateVerifier());
+            DeepLinkListener.LaunchUrlOverride = () => "";
+
+            LoginScreen screen = Screen();
+            yield return null;
+
+            Assert.That(ServerSession.Secrets.Load(LoginFlow.VerifierKey), Is.Null);
+            Assert.That(screen.Flow.State, Is.EqualTo(LoginState.Idle));
+        }
+
+        [UnityTest]
+        public IEnumerator NewAccount_EntersTheShellWithoutANicknameStep()
+        {
+            SignedOutClient();
+            _newUser = true;
+            LoginScreen screen = Screen();
+            yield return null;
+
+            screen.PressGoogle();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+            screen.Links.OnActivated(ReturnLink);
+            yield return WaitFor(() => screen.Entering, "셸로 넘어가기");
+
+            Assert.That(screen.Flow.NewUser, Is.True);
+            Assert.That(screen.Flow.State, Is.EqualTo(LoginState.Completed));
+            Assert.That(_entered, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator AlreadySignedIn_EntersTheShellAtOnce()
+        {
+            ServerSession.Open(new JamkkaebiApiClient("https://example.invalid", Token(Account), Transport));
+
+            LoginScreen screen = Screen();
+            yield return null;
+
+            Assert.That(screen.Entering, Is.True);
+            Assert.That(_entered, Is.EqualTo(1));
+            Assert.That(screen.Flow, Is.Null);
+            Assert.That(_sent, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutAServer_ExplainsAndDisablesTheButtons()
+        {
+            LoginScreen screen = Screen();
+            yield return null;
+
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.NoServer));
+            Assert.That(screen.ProvidersEnabled, Is.False);
+            screen.PressGoogle();
+            yield return null;
+            Assert.That(_sent, Is.Empty);
+            Assert.That(_entered, Is.Zero);
+        }
+
+        [Test]
+        public void LoadingScreen_ChoosesTheLoginSceneOnlyWhenAServerHasNoToken()
+        {
+            ServerSession.Open(new JamkkaebiApiClient("https://example.invalid", null, Transport));
+            Assert.That(LoadingScreen.DecideNextScene(), Is.EqualTo(LoadingScreen.LoginScenePath));
+
+            ServerSession.Open(new JamkkaebiApiClient("https://example.invalid", Token(Account), Transport));
+            Assert.That(LoadingScreen.DecideNextScene(), Is.EqualTo(LoadingScreen.ShellScenePath));
+        }
+
+        /// <summary>실제 로딩 씬을 띄워, 토큰 없는 서버 세션이면 셸이 아니라 실제 로그인 씬으로 넘어가는지 본다.</summary>
+        [UnityTest]
+        public IEnumerator LoadingScene_WithAServerButNoToken_HandsOverToTheLoginScene()
+        {
+            SignedOutClient();
+            DeepLinkListener.LaunchUrlOverride = () => "";
+
+            yield return SceneManager.LoadSceneAsync("Assets/Jamkkaebi/Scenes/Loading.unity", LoadSceneMode.Single);
+            var loading = Object.FindFirstObjectByType<LoadingScreen>();
+            Assert.That(loading, Is.Not.Null);
+            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null, "로그인 씬으로 넘어가기");
+            yield return null;
+
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(LoadingScreen.LoginScenePath));
+            Assert.That(Object.FindFirstObjectByType<LoadingScreen>(), Is.Null, "로딩 화면은 남지 않는다");
+            Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "셸은 켜지지 않았다");
+            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(10), "로딩 화면과 같은 배경 10장");
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            Assert.That(_sent, Is.Empty, "로그인 전에는 서버에 아무것도 보내지 않는다");
+            Assert.That(_entered, Is.Zero);
+        }
+
+        private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
+        {
+            _sent.Add(path);
+            yield return null;
+            if (_unreachable)
+            {
+                completed(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+                yield break;
+            }
+
+            if (path == "/api/auth/login/start")
+            {
+                completed(new ServerApiResult(true, "S000", "성공", new JObject { ["authorizeUrl"] = AuthorizeUrl }, 200));
+                yield break;
+            }
+
+            if (path == "/api/auth/exchange")
+            {
+                completed(new ServerApiResult(true, "S000", "성공", new JObject
+                {
+                    ["accessToken"] = Token(Account),
+                    ["refreshToken"] = Token(Account),
+                    ["friendCode"] = Account,
+                    ["nickname"] = "달토끼",
+                    ["newUser"] = _newUser
+                }, 200));
+                yield break;
+            }
+
+            completed(new ServerApiResult(false, "TEST_UNEXPECTED", "테스트가 기대하지 않은 요청입니다.", null, 500));
+        }
+
+        private static string Token(string subject) =>
+            Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"" + subject + "\",\"exp\":4102444800}") + ".signature";
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+}

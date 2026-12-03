@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Jamkkaebi/Scenes/Loading.unity
     guid: 6ec23212f598f0346990b7be19fe41ba
   - enabled: 1
+    path: Assets/Jamkkaebi/Scenes/Login.unity
+    guid: 5fd65516ec6288741be5359b8faba173
+  - enabled: 1
     path: Assets/Jamkkaebi/Scenes/UIPrototype.unity
     guid: a00cae362a876024e8d072d0ffcbdb90
   - enabled: 1

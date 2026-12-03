@@ -30,6 +30,12 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public static AccountIdentity Account { get; private set; }
 
+        /// <summary>
+        /// 로그인 도중의 값(verifier)을 잠깐 두는 곳. 씬이 바뀌어도 같은 것을 쓴다.
+        /// 지금은 메모리에만 두는 구현이라 앱이 꺼지면 사라진다. 기기에 남기는 구현은 그것을 만드는 변경에서 갈아 끼운다.
+        /// </summary>
+        public static ISecretStore Secrets { get; set; } = new MemorySecretStore();
+
         /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림·연속 기록, 로그아웃).</summary>
         public static event Action AccountChanged;
 
@@ -239,6 +245,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             Api = null;
             Account = null;
             AccountChanged = null;
+            Secrets = new MemorySecretStore();
             _runner = null;
             _streakObserved = 0;
             _profileRequests = 0;

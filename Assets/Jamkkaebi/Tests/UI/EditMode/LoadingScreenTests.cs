@@ -50,9 +50,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
 
-            Assert.That(scenes.Length, Is.GreaterThanOrEqualTo(2));
+            Assert.That(scenes.Length, Is.GreaterThanOrEqualTo(3));
             Assert.That(scenes[0].path, Is.EqualTo(LoadingScene), "빌드는 목록의 첫 씬에서 시작한다");
-            Assert.That(scenes[1].path, Is.EqualTo(LoadingScreen.ShellScenePath));
+            // 로그인 씬이 그 사이에 있다. 로딩 화면이 서버 주소는 있는데 토큰이 없을 때 읽는다.
+            Assert.That(scenes[1].path, Is.EqualTo(LoadingScreen.LoginScenePath));
+            Assert.That(scenes[2].path, Is.EqualTo(LoadingScreen.ShellScenePath));
             Assert.That(scenes.Count(scene => scene.path == LoadingScreen.ShellScenePath), Is.EqualTo(1),
                 "로딩 화면이 읽을 셸 씬이 빌드에 들어 있어야 한다");
         }
