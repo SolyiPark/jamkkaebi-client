@@ -97,6 +97,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void AllNineDokkaebiShareOnePixelScaleAndFootOffset()
+        {
+            // 18개 psb는 같은 캔버스·같은 픽셀 크기로 그려 다리가 픽셀까지 같다. 배율이 하나여야 몸통 크기가 같다.
+            var catalog = AssetDatabase.LoadAssetAtPath<ExhibitionVisualCatalog>(CatalogPath);
+            Assert.IsTrue(catalog.TryGet(false, 1, out var first));
+            for (int id = 2; id <= 9; id++)
+            {
+                Assert.IsTrue(catalog.TryGet(false, id, out var definition), $"relicId {id}");
+                Assert.That(definition.Scale, Is.EqualTo(first.Scale), $"relicId {id} 배율");
+                Assert.That(definition.FootOffset, Is.EqualTo(first.FootOffset), $"relicId {id} 바닥 접점");
+            }
+        }
+
+        [Test]
         public void ViewSwitchesBetweenFrontAndBackAndFlips()
         {
             var catalog = AssetDatabase.LoadAssetAtPath<ExhibitionVisualCatalog>(CatalogPath);
