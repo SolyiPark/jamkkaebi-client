@@ -82,14 +82,4 @@ namespace Jamkkaebi.Editor.Build
             }
         }
     }
-
-#if UNITY_ANDROID
-    /// <summary>Unity가 Gradle 프로젝트를 만든 직후에 <see cref="AndroidDeepLinkManifest.Apply"/>를 부른다.</summary>
-    internal sealed class AndroidDeepLinkManifestStep : UnityEditor.Android.IPostGenerateGradleAndroidProject
-    {
-        public int callbackOrder => 0;
-
-        public void OnPostGenerateGradleAndroidProject(string path) => AndroidDeepLinkManifest.Apply(path);
-    }
-#endif
 }
