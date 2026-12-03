@@ -19,8 +19,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public GameObject profileBar;
         public RectTransform toolbar;
         public Text status;
-        public float headerHeight = 178;
-        public float toolbarHeight = 124;
+        [Tooltip("하단 탭 아래에 까는 그라데이션. 탭마다 TabDefinition.toolbarGradient로 켜고 끕니다.")]
+        public Image toolbarShade;
+        [Tooltip("상단 바의 높이. 바가 겹치지 않는 탭은 이만큼 위를 비우고, 겹치는 탭에는 이만큼 덮는다고 알립니다.")]
+        public float headerHeight = 250;
+        [Tooltip("하단 탭 줄의 높이. headerHeight와 같은 방식으로 씁니다.")]
+        public float toolbarHeight = 264;
+        [Tooltip("탭 아이콘 그림을 원본 크기의 몇 배로 그릴지.")]
+        [UnityEngine.Range(0.3f, 1.5f)] public float iconScale = 0.85f;
         public int ActiveIndex { get; private set; } = -1;
         public bool IsReady { get; private set; }
         private bool _loading;
@@ -28,7 +34,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public bool IsBusy { get => _loading || (_transition && _transition.IsActive); private set => _loading = value; }
         public TabTransition Transition => _transition;
         public MirrorSceneRoot ActiveRoot => ActiveIndex >= 0 ? roots[ActiveIndex] : null;
-        /// <summary>활성 탭 화면이 실제로 그려지는 영역입니다. 프로필 바가 있는 탭은 뷰포트보다 위쪽이 짧습니다.</summary>
+        /// <summary>
+        /// 활성 탭 화면이 실제로 그려지는 영역입니다. 바가 겹치는 탭(<see cref="TabDefinition.overlayBars"/>)은 뷰포트 전체이고,
+        /// 아닌 탭은 프로필 바와 하단 탭 줄이 차지한 만큼 짧습니다.
+        /// </summary>
         public RectTransform DisplayRect => mirror.rectTransform;
         private MirrorSceneRoot[] roots;
         private RenderTexture[] textures;
@@ -37,6 +46,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private readonly List<Text> labels = new List<Text>();
         private readonly List<Image> markers = new List<Image>();
         private readonly List<Image> icons = new List<Image>();
+        // 하단 탭 아이콘의 가로 중심은 화면 양 끝에서 이 비율만큼 들어온 두 점 사이를 고르게 나눈다(1080 기준 160).
+        private const float TabEdge = 160f / 1080f;
+        // 하단 탭 아이콘 아래 여백.
+        private const float IconBottom = 40;
+        // 고르지 않은 탭 아이콘의 크기와 밝기. 고른 탭은 원래 크기·색으로 그린다.
+        private const float UnselectedScale = 0.92f;
+        private const float UnselectedTint = 0.78f;
         private Vector2Int[] textureSizes;
         private int pendingTab = -1;
         private bool _navigationLocked;
@@ -136,6 +152,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             textures[index] = NewTexture(index);
             roots[index].Configure(8 + index, textures[index]);
+            PublishInsets(index);
             roots[index].SetPaused(index != ActiveIndex && definition.backgroundPolicy != BackgroundPolicy.ContinueRunning);
         }
         /// <summary>
@@ -150,40 +167,69 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return texture;
         }
         /// <summary>
-        /// 탭의 프로필 표시 여부를 적용하고 하단 탭 영역을 확보합니다.
-        /// 뷰포트는 프로필 영역까지 포함한 고정 크기로 두고, 프로필 여백은 표시 이미지에만 줍니다.
+        /// 탭의 프로필·하단 탭 줄·그라데이션 표시 여부를 적용합니다.
+        /// 뷰포트는 화면 전체로 고정하고, 바가 차지할 여백은 탭마다 표시 이미지에만 줍니다.
         /// 탭을 바꿀 때 뷰포트 크기가 바뀌면 모든 렌더 텍스처를 다시 만들어야 해서 화면이 끊기기 때문입니다.
+        /// 바는 뷰포트 위에 겹쳐 그리며, 바의 바탕이 누르기를 받아 그 아래 탭 화면으로 입력이 가지 않습니다.
         /// </summary>
         private void Layout(int index)
         {
             profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered);
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
             toolbar.gameObject.SetActive(!locked && !_shellCovered);
-            // Tabs의 부모가 배경·구분선을 포함한 하단 바입니다.
+            // Tabs의 부모가 바탕·그라데이션을 포함한 하단 바입니다.
             toolbar.parent.gameObject.SetActive(!locked && !_shellCovered);
-            viewport.offsetMin = new Vector2(0, locked ? 0 : toolbarHeight);
+            if (toolbarShade)
+            {
+                toolbarShade.gameObject.SetActive(catalog.tabs[index].toolbarGradient);
+                toolbarShade.color = Color.white;
+            }
+            viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = Vector2.zero;
             FitDisplay(mirror, index);
+            if (roots != null) for (int i = 0; i < roots.Length; i++) PublishInsets(i);
         }
         /// <summary>
-        /// 탭 화면 이미지를 뷰포트에 채우되 프로필 바가 있는 탭이면 위쪽을 프로필 높이만큼 비웁니다. 수평 위치는 0으로 되돌립니다.
+        /// 탭 화면 이미지를 뷰포트에 채우되, 바가 겹치지 않는 탭이면 프로필 바와 하단 탭 줄이 차지한 만큼 비웁니다. 수평 위치는 0으로 되돌립니다.
         /// </summary>
         public void FitDisplay(RawImage image, int index)
         {
             var rect = image.rectTransform;
             rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = new Vector2(0, -ProfileInset(index));
+            rect.offsetMin = new Vector2(0, ReservedBottom(index));
+            rect.offsetMax = new Vector2(0, -ReservedTop(index));
         }
-        /// <summary>프로필 바를 표시하는 탭이 화면 위쪽에서 비워 둘 높이입니다.</summary>
-        private float ProfileInset(int index) => catalog.tabs[index].showProfile ? headerHeight : 0;
+        /// <summary>바가 겹치지 않는 탭이 화면 위쪽에서 비워 둘 높이입니다.</summary>
+        private float ReservedTop(int index) => catalog.tabs[index].overlayBars ? 0 : ProfileHeight(index);
+        /// <summary>바가 겹치지 않는 탭이 화면 아래쪽에서 비워 둘 높이입니다.</summary>
+        private float ReservedBottom(int index) => catalog.tabs[index].overlayBars ? 0 : ToolbarHeight(index);
+        /// <summary>그 탭을 보일 때 상단 바의 높이. 프로필을 보이지 않는 탭은 0입니다.</summary>
+        private float ProfileHeight(int index) => catalog.tabs[index].showProfile ? headerHeight : 0;
+        /// <summary>그 탭을 보일 때 하단 탭 줄의 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 0입니다.</summary>
+        private float ToolbarHeight(int index) =>
+            index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked ? 0 : toolbarHeight;
+        /// <summary>
+        /// 바가 겹치는 탭의 콘텐츠에 바가 덮는 높이를 탭 화면 높이에 대한 비율로 알립니다. 바가 겹치지 않는 탭은 0입니다.
+        /// 콘텐츠의 캔버스 배율과 상관없이 쓸 수 있도록 비율로 줍니다.
+        /// </summary>
+        private void PublishInsets(int index)
+        {
+            var root = roots != null ? roots[index] : null;
+            if (!root) return;
+            float height = DisplayHeight(index);
+            bool overlay = catalog.tabs[index].overlayBars;
+            root.SetShellInsets(overlay ? ProfileHeight(index) / height : 0, overlay ? ToolbarHeight(index) / height : 0);
+        }
+        /// <summary>탭 화면 이미지의 높이(셸 캔버스 단위)입니다.</summary>
+        private float DisplayHeight(int index) =>
+            Mathf.Max(1, viewport.rect.height - ReservedTop(index) - ReservedBottom(index));
         /// <summary>
         /// 캔버스 배율과 해당 탭의 표시 영역 비율로 렌더 텍스처 크기를 계산하되 최소 크기와 최대 해상도를 제한합니다.
         /// </summary>
         private Vector2Int MeasureTexture(int index)
         {
             var rect = viewport.rect;
-            float displayHeight = rect.height - ProfileInset(index);
+            float displayHeight = DisplayHeight(index);
             float aspect = Mathf.Max(0.01f, rect.width / Mathf.Max(1, displayHeight));
             float screenWidth = rect.width * viewport.GetComponentInParent<Canvas>().scaleFactor;
             int width = Mathf.Clamp(Mathf.RoundToInt(screenWidth), 256, catalog.maximumTextureWidth);
@@ -229,7 +275,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             if (resized) mirror.texture = textures[ActiveIndex];
             for (int i = 0; i < roots.Length; i++)
-                if (roots[i]) roots[i].SetPaused(i != ActiveIndex && catalog.tabs[i].backgroundPolicy != BackgroundPolicy.ContinueRunning);
+            {
+                if (!roots[i]) continue;
+                roots[i].SetPaused(i != ActiveIndex && catalog.tabs[i].backgroundPolicy != BackgroundPolicy.ContinueRunning);
+                // 화면 크기가 바뀌면 같은 높이라도 비율이 달라진다. 값이 같으면 알리지 않는다.
+                PublishInsets(i);
+            }
             RefreshStyles();
         }
         /// <summary>
@@ -370,16 +421,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
         /// <summary>
         /// 기존 하단 항목을 제거하고 카탈로그 순서대로 선택 버튼·마커·아이콘·제목을 생성해 탭 선택에 연결합니다.
+        /// 아이콘 그림에는 탭 이름이 그려져 있어, 제목 글자는 아이콘이 없는 탭에만 보입니다.
         /// </summary>
         private void BuildToolbar()
         {
+            // 하단 바의 바탕이 누르기를 받아야 바 아래의 탭 화면으로 입력이 가지 않는다.
+            if (toolbar.parent.TryGetComponent(out Graphic bar)) bar.raycastTarget = true;
             for (int i = toolbar.childCount - 1; i >= 0; i--) Destroy(toolbar.GetChild(i).gameObject);
-            for (int i = 0; i < catalog.tabs.Count; i++)
+            int count = catalog.tabs.Count;
+            float half = TabSlotWidth(count) / 2;
+            for (int i = 0; i < count; i++)
             {
                 var tab = catalog.tabs[i]; int index = i;
-                var min = new Vector2((float)i / catalog.tabs.Count, 0);
-                var max = new Vector2((float)(i + 1) / catalog.tabs.Count, 1);
-                var background = UIFactory.Image("Tab_" + tab.id, toolbar, catalog.surface, min, max);
+                float center = TabCenter(i, count);
+                var min = new Vector2(center - half, 0);
+                var max = new Vector2(center + half, 1);
+                var background = UIFactory.Image("Tab_" + tab.id, toolbar, Color.clear, min, max);
                 background.raycastTarget = true;
                 var button = background.gameObject.AddComponent<Button>();
                 button.targetGraphic = background;
@@ -388,14 +445,25 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 buttons.Add(button);
                 markers.Add(UIFactory.Image("Selection", background.transform, tab.markerColor,
                     new Vector2(0,1), Vector2.one, new Vector2(0,-8), Vector2.zero));
-                var icon = UIFactory.Image("Icon", background.transform, Color.white,
-                    new Vector2(0.5f,0.65f), new Vector2(0.5f,0.65f), new Vector2(-23,-23), new Vector2(23,23));
+                var icon = UIFactory.Image("Icon", background.transform, Color.white, new Vector2(0.5f, 0), new Vector2(0.5f, 0));
+                // 아래 가운데를 기준으로 크기를 바꿔, 고르지 않은 탭이 작아져도 바닥선이 맞는다.
+                icon.rectTransform.pivot = new Vector2(0.5f, 0);
+                icon.rectTransform.anchoredPosition = new Vector2(0, IconBottom);
                 icon.preserveAspect = true; icons.Add(icon);
                 labels.Add(UIFactory.Label("Label", background.transform, catalog.font, tab.title, 34, tab.normalColor,
                     Vector2.zero, Vector2.one, new Vector2(8,8), new Vector2(-8,-8)));
             }
             RefreshStyles();
         }
+        /// <summary>i번째 탭 칸의 가로 중심(하단 바 너비에 대한 비율). 탭이 하나면 가운데입니다.</summary>
+        public static float TabCenter(int index, int count) =>
+            count <= 1 ? 0.5f : TabEdge + index * (1 - 2 * TabEdge) / (count - 1);
+        /// <summary>
+        /// 탭 칸 하나의 너비(하단 바 너비에 대한 비율). 이웃 칸과 겹치지 않고, 양 끝 칸도 바 밖으로 나가지 않습니다.
+        /// 양 끝 칸의 가운데가 바 가장자리에서 TabEdge만큼 떨어져 있으므로 너비는 그 두 배를 넘지 않습니다.
+        /// </summary>
+        public static float TabSlotWidth(int count) =>
+            count <= 1 ? 1 : Mathf.Min(2 * TabEdge, (1 - 2 * TabEdge) / (count - 1));
         /// <summary>
         /// 준비 상태와 활성 탭에 맞춰 버튼의 입력 가능 여부·배경·마커·아이콘·글자 스타일을 갱신합니다.
         /// </summary>
@@ -407,14 +475,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 buttons[i].interactable = IsReady;
                 var image = (Image)buttons[i].targetGraphic;
                 image.sprite = selected && tab.selectedBackground ? tab.selectedBackground : tab.background;
-                image.color = image.sprite ? Color.white : catalog.surface;
+                // 아이콘 탭은 바탕 없이 아이콘만 그린다. 투명해도 누르기는 받는다.
+                image.color = image.sprite ? Color.white : tab.icon ? Color.clear : catalog.surface;
                 markers[i].sprite = tab.selectionMarker; markers[i].color = tab.markerColor;
-                markers[i].gameObject.SetActive(selected);
+                markers[i].gameObject.SetActive(selected && (!tab.icon || tab.selectionMarker));
                 labels[i].text = tab.title;
                 labels[i].color = selected ? tab.selectedColor : tab.normalColor;
                 labels[i].fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
+                labels[i].gameObject.SetActive(!tab.icon);
                 icons[i].sprite = tab.icon; icons[i].gameObject.SetActive(tab.icon);
-                labels[i].rectTransform.anchorMax = new Vector2(1, tab.icon ? 0.50f : 1);
+                if (!tab.icon) continue;
+                icons[i].rectTransform.sizeDelta = tab.icon.rect.size * iconScale;
+                icons[i].rectTransform.localScale = Vector3.one * (selected ? 1 : UnselectedScale);
+                icons[i].color = selected ? Color.white : new Color(UnselectedTint, UnselectedTint, UnselectedTint, 1);
             }
         }
         /// <summary>

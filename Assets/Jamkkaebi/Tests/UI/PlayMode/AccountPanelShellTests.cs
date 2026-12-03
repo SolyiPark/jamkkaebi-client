@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 namespace Jamkkaebi.Tests.UI.PlayMode
 {
     /// <summary>
-    /// 실제 셸 씬(UIPrototype)에서 프로필 바가 화면의 누르기를 받는지, 누르면 계정 창이 셸 화면 맨 위에 떠
+    /// 실제 셸 씬(UIPrototype)에서 프로필 바가 화면의 누르기를 받는지, 설정 버튼을 누르면 계정 창이 셸 화면 맨 위에 떠
     /// 아래의 탭 화면과 하단 탭을 가리는지 확인한다.
     /// </summary>
     /// <remarks>
@@ -70,14 +70,21 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(panel.IsOpen, Is.False, "응답으로 판이 시작된 뒤 로그아웃이 그 판을 끊지 않게 한다");
             host.ActiveRoot.SetCommandPending(false);
 
-            // 프로필 바 한가운데의 맨 위 객체가 프로필 바(또는 그 자식)여야 누르기가 바로 간다.
+            // 프로필 바 자리의 누르기는 바가 받는다. 바가 탭 화면 위에 겹쳐도 그 아래로 가지 않는다.
             Vector2 barPoint = Center((RectTransform)bar.transform);
-            GameObject top = TopAt(barPoint);
-            Assert.That(top, Is.Not.Null, "프로필 바 자리에서 누르기를 받는 것이 없다");
-            Assert.That(top.transform.IsChildOf(bar.transform), Is.True, "프로필 바 자리의 맨 위: " + top.name);
-            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(top), Is.SameAs(bar.gameObject));
+            GameObject barTop = TopAt(barPoint);
+            Assert.That(barTop, Is.Not.Null, "프로필 바 자리에서 누르기를 받는 것이 없다");
+            Assert.That(barTop.transform.IsChildOf(bar.transform), Is.True, "프로필 바 자리의 맨 위: " + barTop.name);
 
-            ExecuteEvents.ExecuteHierarchy(top, new PointerEventData(EventSystem.current) { position = barPoint }, ExecuteEvents.pointerClickHandler);
+            // 설정 버튼 한가운데의 맨 위 객체가 설정 버튼(또는 그 자식)이어야 누르기가 바로 간다.
+            Assert.That(bar.settings, Is.Not.Null, "프로필 바에 설정 버튼이 있다");
+            Vector2 settingsPoint = Center((RectTransform)bar.settings.transform);
+            GameObject top = TopAt(settingsPoint);
+            Assert.That(top, Is.Not.Null, "설정 버튼 자리에서 누르기를 받는 것이 없다");
+            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(top), Is.SameAs(bar.settings.gameObject),
+                "설정 버튼 자리의 맨 위: " + top.name);
+
+            ExecuteEvents.ExecuteHierarchy(top, new PointerEventData(EventSystem.current) { position = settingsPoint }, ExecuteEvents.pointerClickHandler);
 
             Assert.That(panel.IsOpen, Is.True);
             Assert.That(panel.Shown.Nickname, Is.EqualTo(bar.nickname.text), "프로필 바와 같은 닉네임을 보인다");

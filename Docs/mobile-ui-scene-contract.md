@@ -35,3 +35,24 @@
 - `Loading.unity`에는 화면을 지우는 카메라(AudioListener 포함)와 `LoadingScreen` 하나만 있다. `LoadingScreen`이 오버레이 Canvas를 실행 중에 만들고, 셸 씬을 `LoadSceneMode.Single`로 뒤에서 읽은 뒤 넘어간다. 넘어가면 로딩 씬은 통째로 내려가므로 셸의 공용 EventSystem·AudioListener·Overlay Canvas와 겹치지 않는다. 로딩 화면에는 EventSystem이 없고 입력을 받지 않는다.
 - 셸은 로딩 화면이 있었는지 알지 못한다. 셸 씬을 직접 열어 Play하거나 테스트가 셸을 직접 읽어도 동작이 같다.
 - 씬은 `LoadingSetup.Apply`(메뉴 `Jamkkaebi > Loading > Build Scene`)가 만든다. 씬 전체를 새로 만들어 덮어쓰므로 다시 돌려도 되지만, 씬에 손으로 넣은 것은 사라진다. `PrototypeSetup.SyncBuildScenes`는 로딩 씬이 있으면 목록의 맨 앞에, 셸을 그다음에 둔다.
+
+## 2026-12-03 셸 바 시안
+
+시안 `Workbench.psd`·`Workbench0.psd`에 맞춰 공용 상단 바·하단 탭 줄을 다시 만들었다. 셸 캔버스는 너비 1080 기준이라 시안 픽셀이 곧 캔버스 단위다.
+
+- **바 크기:** 상단 프로필 바 `headerHeight` 250, 하단 탭 줄 `toolbarHeight` 264. 탭 버튼은 글자 없이 `TabDefinition.icon`만 보이고 크기는 `TabHost.iconScale`(기본 0.85)로 줄인다. 아이콘 가운데는 시안의 x 160·413·667·920이다(`TabHost.TabCenter`·`TabSlotWidth`).
+- **바 겹치기(`TabDefinition.overlayBars`):**
+  - 켠 탭은 화면을 뷰포트 전체에 그리고, 바가 그 위에 겹친다.
+  - 바가 덮는 높이는 화면 높이에 대한 비율로 `MirrorSceneRoot.SetShellInsets`가 콘텐츠에 넘긴다. 콘텐츠는 `TopInset`·`BottomInset`과 `InsetsChanged`로 받는다. 탭 잠금으로 하단 바를 숨기면 아래 비율은 0이다.
+  - 끈 탭은 예전처럼 바 자리를 뺀 영역에 그린다. 지금은 작업대만 켜져 있고, 홈·도감·친구는 바가 커진 만큼 화면이 줄었다.
+- **바 아래 터치:** 두 바의 바탕은 투명한 Raycast Target 이미지라 바 아래의 누름이 `MirrorInput`으로 가지 않는다.
+- **탭 줄 그라데이션(`TabDefinition.toolbarGradient`):** 켠 탭에서만 `TabHost.toolbarShade`를 보인다. 탭을 바꾸는 동안 `TabTransition`이 두 탭 사이에서 투명도를 섞는다. 탭마다 켤지는 디자인에서 정한다.
+- **프로필 바(`ProfileBar`):**
+  - 글자는 TMP다: 닉네임(세종학당체 Bold, 외곽선), 연속 출석 일수(불꽃 그림 옆이라 숫자만), 정성.
+  - 정성은 아직 `ProfileData.jeongseong`의 샘플 값이고 서버 값은 연결하지 않았다.
+  - 프로필 그림은 물결무늬 원판 안의 원(159×159)으로 자른다. 그림 뒤에는 고른 도깨비의 봉인 매개체 타일(`SealMediumData.TileSprite`)을 깐다. `AccountProfile`이 `SharedRecords`의 `SealMediumCatalog`에서 찾는다. 도깨비를 고르지 않았거나 그림·타일을 찾지 못하면 씬에 넣어 둔 바탕(시안의 안개 타일)을 둔다.
+  - 설정 버튼은 설정 화면이 생기기 전까지 계정 창을 연다(`ProfileBar.Clicked`).
+- **에디터 메뉴:**
+  - `Jamkkaebi > Shell > Build Top Bar And Tabs`는 셸 씬의 두 바 자식을 지우고 새로 짓는다. `ProfileBar.source`와 TabHost의 다른 연결은 그대로 둔다. `MainTabs.asset`의 탭 아이콘을 채우고, 어느 탭도 겹치기·그라데이션을 켜지 않았을 때만 작업대에 둘 다 켠다. 다시 실행해도 된다.
+  - 메뉴는 고칠 씬이 열려 있으면 고치고 저장하지 않은 채 두고, 닫혀 있으면 열어 고친 뒤 저장한다(`EditorSceneAccess`).
+- **그림 가져오기:** `Art/Shell`과 `Art/Workbench`의 PNG는 `UiArtTextureImporter`가 UI 스프라이트로 가져온다. 패널 그림은 9분할 경계를 쓴다.

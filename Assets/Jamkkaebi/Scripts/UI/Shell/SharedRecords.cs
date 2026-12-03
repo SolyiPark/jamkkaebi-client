@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -34,6 +35,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         [Tooltip("프로필 바의 값을 내는 곳. 서버 모드에서 지금 계정의 닉네임과 프로필 그림을 넣는다. 비우면 넣지 않는다.")]
         [SerializeField] private ProfileDataSource _profile;
+
+        [Tooltip("프로필 그림 뒤에 까는 봉인 매개체 타일을 찾는 목록(SealMediumCatalog.asset). 비우면 프로필 바의 기본 바탕을 둔다.")]
+        [SerializeField] private SealMediumCatalog _sealMediums;
 
         /// <summary>
         /// 모의 모드에서 도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.
@@ -162,7 +166,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 계정이 없어지면(로그아웃, 토큰 폐기) 앞 계정의 닉네임과 그림을 남기지 않고 씬의 값으로 되돌린다.
             _profile.SetProfile(account == null
                 ? _profileDefaults
-                : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance));
+                : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance, _sealMediums));
         }
 
         /// <summary>시작할 때 이미 최초 정화를 마친 정령을 도감에 확인한 상태로 채운다(작업대 홈 조회가 먼저 왔으면 그쪽이 이미 채웠다).</summary>

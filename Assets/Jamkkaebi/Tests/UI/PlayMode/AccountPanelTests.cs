@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -40,6 +41,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private ProfileBar _bar;
         private ProfileDataSource _source;
         private AccountPanel _panel;
+        // 테스트가 만든 그림(씬에 넣어 둔 프로필 바탕, 매개체 타일 대신). 끝나면 지운다.
+        private readonly List<Sprite> _sprites = new List<Sprite>();
+        private Sprite _sceneBackdrop;
 
         [SetUp]
         public void SetUp()
@@ -62,18 +66,29 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             AccountPanel.ReloadOverride = null;
             AccountPanel.CopyOverride = null;
             ServerSession.Close();
+            foreach (Sprite sprite in _sprites)
+            {
+                UnityEngine.Object.Destroy(sprite.texture);
+                UnityEngine.Object.Destroy(sprite);
+            }
+            _sprites.Clear();
+            _sceneBackdrop = null;
         }
 
         [UnityTest]
-        public IEnumerator ClickingTheBar_OpensThePanelWithTheNicknameAndFriendCode()
+        public IEnumerator ClickingSettings_OpensThePanelWithTheNicknameAndFriendCode()
         {
             ServerSession.Open(ServerClient());
             yield return OpenShell("달토끼");
             Assert.That(_panel.IsOpen, Is.False);
-            Assert.That(_bar.GetComponent<Image>().raycastTarget, Is.True, "바가 누르기를 받는다");
+            Assert.That(_bar.GetComponent<Image>().raycastTarget, Is.True, "바가 누르기를 받아 아래 탭 화면으로 보내지 않는다");
 
-            // 화면의 누르기가 가는 길(IPointerClickHandler)로 누른다.
+            // 바 바탕을 눌러서는 열리지 않는다. 설정 버튼만 연다(설정 창이 생기기 전까지 계정 창).
             ExecuteEvents.Execute(_bar.gameObject, new PointerEventData(null), ExecuteEvents.pointerClickHandler);
+            Assert.That(_panel.IsOpen, Is.False, "바 바탕을 누른 것으로는 열지 않는다");
+
+            // 화면의 누르기가 가는 길(IPointerClickHandler)로 설정 버튼을 누른다.
+            ExecuteEvents.Execute(_bar.settings.gameObject, new PointerEventData(null), ExecuteEvents.pointerClickHandler);
 
             Assert.That(_panel.IsOpen, Is.True);
             Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.Info));
@@ -351,12 +366,40 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Color original = _bar.streak.color;
 
             _source.SetProfile(new ProfileData { nickname = "달토끼", consecutiveDays = 3, succeededToday = false });
-            Assert.That(_bar.streak.text, Is.EqualTo("연속 3일"));
+            Assert.That(_bar.streak.text, Is.EqualTo("3"), "불꽃 그림 옆이라 숫자만 쓴다");
             Assert.That(_bar.streak.color.a, Is.EqualTo(original.a * ProfileBar.PendingAlpha).Within(0.001f));
 
             _source.SetProfile(new ProfileData { nickname = "달토끼", consecutiveDays = 4, succeededToday = true });
-            Assert.That(_bar.streak.text, Is.EqualTo("연속 4일"));
+            Assert.That(_bar.streak.text, Is.EqualTo("4"));
             Assert.That(_bar.streak.color, Is.EqualTo(original));
+        }
+
+        /// <summary>프로필 바가 정성을 숫자로 그리고, 음수는 0으로 보이는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator ProfileBar_ShowsJeongseong()
+        {
+            yield return OpenShell("달토끼");
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼", jeongseong = 128 });
+            Assert.That(_bar.jeongseong.text, Is.EqualTo("128"));
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼", jeongseong = -3 });
+            Assert.That(_bar.jeongseong.text, Is.EqualTo("0"));
+        }
+
+        /// <summary>프로필 그림 뒤에 프로필 값의 바탕(고른 도깨비의 매개체 타일)을 깔고, 값에 없으면 씬의 바탕으로 돌아가는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator ProfileBar_ShowsTheAvatarBackdrop()
+        {
+            yield return OpenShell("달토끼");
+            Assert.That(_bar.avatarBackdrop.sprite, Is.SameAs(_sceneBackdrop), "바탕을 모르면 씬의 바탕을 둔다");
+
+            Sprite tile = NewSprite();
+            _source.SetProfile(new ProfileData { nickname = "달토끼", avatarBackdrop = tile });
+            Assert.That(_bar.avatarBackdrop.sprite, Is.SameAs(tile));
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼" });
+            Assert.That(_bar.avatarBackdrop.sprite, Is.SameAs(_sceneBackdrop), "계정이 바뀌어 바탕이 없어지면 씬의 바탕으로 돌아간다");
         }
 
         // ---------- 셸의 일부 띄우기 ----------
@@ -382,9 +425,18 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _bar = barObject.AddComponent<ProfileBar>();
             _bar.source = _source;
             _bar.nickname = NewText("Nickname", barObject.transform);
-            _bar.streak = NewText("Consecutive days", barObject.transform);
+            _bar.streak = NewText("Streak", barObject.transform);
+            _bar.jeongseong = NewText("Jeongseong", barObject.transform);
+            _bar.panelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _bar.avatar = new GameObject("Avatar", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             _bar.avatar.transform.SetParent(barObject.transform, false);
+            // 씬처럼 프로필 그림 뒤에 기본 바탕(시안의 안개 타일 자리)을 넣어 둔다.
+            if (!_sceneBackdrop) _sceneBackdrop = NewSprite();
+            _bar.avatarBackdrop = new GameObject("Avatar Backdrop", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            _bar.avatarBackdrop.transform.SetParent(barObject.transform, false);
+            _bar.avatarBackdrop.sprite = _sceneBackdrop;
+            _bar.settings = new GameObject("Settings", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Button>();
+            _bar.settings.transform.SetParent(barObject.transform, false);
             barObject.SetActive(true);
 
             var host = new GameObject("Tab Host (test)");
@@ -394,11 +446,18 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
         }
 
-        private static Text NewText(string name, Transform parent)
+        private Sprite NewSprite()
         {
-            var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            var texture = new Texture2D(2, 2);
+            Sprite sprite = Sprite.Create(texture, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f));
+            _sprites.Add(sprite);
+            return sprite;
+        }
+
+        private static TMP_Text NewText(string name, Transform parent)
+        {
+            var text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             text.transform.SetParent(parent, false);
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             return text;
         }
 

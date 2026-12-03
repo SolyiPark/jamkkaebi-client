@@ -279,7 +279,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 return false;
             }
 
-            Font font = _bar.nickname ? _bar.nickname.font : null;
+            Font font = _bar.panelFont;
             Transform parent = canvas.rootCanvas.transform;
 
             // 바탕: 화면 전체를 덮어 아래의 누르기를 막는다. 바탕을 누르면 닫힌다.

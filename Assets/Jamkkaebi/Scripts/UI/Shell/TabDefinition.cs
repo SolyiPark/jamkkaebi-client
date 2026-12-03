@@ -11,6 +11,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("Scene asset path. Add this scene to the Build Settings scene list.")]
         [ScenePath] public string scenePath;
         public bool showProfile;
+        [Tooltip("탭 화면을 상단 바·하단 탭 아래까지 그립니다. 바가 화면 위에 겹치고, 바 아래는 눌리지 않습니다. " +
+                 "끄면 바가 차지한 자리를 빼고 그립니다.")]
+        public bool overlayBars;
+        [Tooltip("하단 탭 아래에 그라데이션을 깝니다.")]
+        public bool toolbarGradient;
         public Sprite icon;
         public Sprite background;
         public Sprite selectedBackground;

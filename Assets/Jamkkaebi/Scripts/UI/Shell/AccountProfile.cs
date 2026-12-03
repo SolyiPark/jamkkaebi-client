@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Collection;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -16,21 +17,27 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <param name="defaults">씬에 넣어 둔 기본값. 닉네임을 아직 모를 때의 글자, 연속 일수, 기본 그림을 여기서 가져온다.</param>
         /// <param name="catalog">도깨비 그림을 찾을 도감 카탈로그.</param>
         /// <param name="relics">서버의 유물 번호를 도감 종류 ID로 바꾸는 목록.</param>
+        /// <param name="mediums">프로필 그림 뒤에 깔 봉인 매개체 타일을 찾는 목록. null이면 기본 바탕을 둔다.</param>
         /// <exception cref="ArgumentNullException">account나 defaults가 null인 경우.</exception>
         public static ProfileData Create(AccountIdentity account, ProfileData defaults, CollectionCatalog catalog,
-            IWorkbenchRelicCatalog relics)
+            IWorkbenchRelicCatalog relics, SealMediumCatalog mediums = null)
         {
             if (account == null) throw new ArgumentNullException(nameof(account));
             if (defaults == null) throw new ArgumentNullException(nameof(defaults));
 
             Sprite avatar = FindAvatar(account.SpiritId, catalog, relics);
+            // 바탕은 그림과 짝을 맞춘다. 고른 도깨비의 그림을 찾았을 때만 그 도깨비의 매개체 타일을 깐다.
+            Sprite backdrop = avatar ? FindBackdrop(account.SpiritId, relics, mediums) : null;
             return new ProfileData
             {
                 nickname = account.Nickname ?? defaults.nickname,
                 // 연속 기록을 모르면(아직 받지 못했거나 서버가 주지 않음) 씬의 값을 그대로 둔다.
                 consecutiveDays = account.SuccessStreak?.Days ?? defaults.consecutiveDays,
                 succeededToday = account.SuccessStreak?.SucceededToday ?? defaults.succeededToday,
-                avatar = avatar ? avatar : defaults.avatar
+                avatar = avatar ? avatar : defaults.avatar,
+                avatarBackdrop = backdrop ? backdrop : defaults.avatarBackdrop,
+                // 정성은 아직 서버에서 받지 않는다. 씬의 값을 그대로 둔다.
+                jeongseong = defaults.jeongseong
             };
         }
 
@@ -42,6 +49,24 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!relics.TryFind(spiritId.Value, out WorkbenchRelicInfo relic)) return null;
             CollectionRelicDefinition definition = catalog.FindRelic(relic.CollectionId);
             return definition?.SpiritIllustration;
+        }
+
+        /// <summary>프로필 그림으로 고른 도깨비의 봉인 매개체 타일을 찾는다. 프로필 그림 뒤의 바탕으로 쓴다.</summary>
+        /// <returns>타일 그림. 고르지 않았거나, 모르는 번호이거나, 매개체 목록에 그 매개체나 타일 그림이 없으면 null.</returns>
+        public static Sprite FindBackdrop(int? spiritId, IWorkbenchRelicCatalog relics, SealMediumCatalog mediums)
+        {
+            if (!spiritId.HasValue || relics == null || mediums == null) return null;
+            if (!relics.TryFind(spiritId.Value, out WorkbenchRelicInfo relic)) return null;
+            try
+            {
+                SealMediumData data = mediums.GetSealMediumData(relic.SealMedium);
+                return data ? data.TileSprite : null;
+            }
+            catch (InvalidOperationException)
+            {
+                // 목록이 비었거나 그 매개체가 없으면 기본 바탕을 둔다. 프로필 바 때문에 셸이 멈추지 않게 한다.
+                return null;
+            }
         }
     }
 }
