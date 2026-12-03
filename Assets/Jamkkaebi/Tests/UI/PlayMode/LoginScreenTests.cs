@@ -40,6 +40,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private string _lastNickname;
         private bool _nicknameRevoked;
         private string _givenName;
+        private bool _reissueRejected;
 
         [SetUp]
         public void SetUp()
@@ -56,6 +57,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _lastNickname = null;
             _nicknameRevoked = false;
             _givenName = "달토끼";
+            _reissueRejected = false;
             LoginScreen.BrowserOverride = _opened.Add;
             LoginScreen.EnterShellOverride = () => _entered++;
         }
@@ -426,6 +428,39 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_entered, Is.Zero);
         }
 
+        [UnityTest]
+        public IEnumerator LoadingScene_WithAKeptLoginAndNoServer_OffersRetry_AndARejectedTokenLeadsToLogin()
+        {
+            JamkkaebiApiClient client = SignedOutClient();
+            DeepLinkListener.LaunchUrlOverride = () => "";
+            ServerSession.Secrets.Save(ServerSession.RefreshTokenKey, client.BaseUrl + "\n" + Token(Account));
+            _unreachable = true;
+
+            yield return SceneManager.LoadSceneAsync("Assets/Jamkkaebi/Scenes/Loading.unity", LoadSceneMode.Single);
+            var loading = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return WaitFor(() => loading.RetryVisible, "다시 시도 버튼");
+
+            Assert.That(loading.Resumed, Is.EqualTo(SessionResume.Unreachable));
+            Assert.That(loading.Message, Is.EqualTo(LoadingScreen.UnreachableMessage));
+            Assert.That(loading.NextScenePath, Is.EqualTo(LoadingScreen.LoginScenePath), "아직 어느 씬도 읽지 않았다");
+            Assert.That(loading.GetComponentInChildren<GraphicRaycaster>(), Is.Not.Null, "버튼을 누를 수 있어야 한다");
+            Assert.That(_sent, Is.EqualTo(new[] { "/api/auth/reissue" }), "스스로 다시 보내지 않는다");
+            Assert.That(ServerSession.Secrets.Load(ServerSession.RefreshTokenKey), Is.Not.Null, "남긴 로그인은 그대로다");
+            Assert.That(Object.FindFirstObjectByType<LoginScreen>(), Is.Null, "로그인 화면으로 넘기지 않는다");
+
+            // 서버가 돌아왔는데 남긴 토큰은 만료됐다. 남긴 것을 지우고 로그인 화면으로 간다.
+            _unreachable = false;
+            _reissueRejected = true;
+            loading.PressRetry();
+            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null, "로그인 씬으로 넘어가기");
+            yield return null;
+
+            Assert.That(_sent.Count, Is.EqualTo(2));
+            Assert.That(ServerSession.Secrets.Load(ServerSession.RefreshTokenKey), Is.Null);
+            Assert.That(Object.FindFirstObjectByType<LoginScreen>().ProvidersEnabled, Is.True);
+            Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "셸은 켜지지 않았다");
+        }
+
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
             _sent.Add(path);
@@ -433,6 +468,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (_unreachable)
             {
                 completed(new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요."));
+                yield break;
+            }
+
+            if (path == "/api/auth/reissue" && _reissueRejected)
+            {
+                completed(new ServerApiResult(false, "A005", "유효하지 않은 리프레시 토큰입니다.", null, 401));
                 yield break;
             }
 

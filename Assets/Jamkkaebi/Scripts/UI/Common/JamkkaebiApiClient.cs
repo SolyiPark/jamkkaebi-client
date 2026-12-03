@@ -31,6 +31,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         public Func<Jamkkaebi.Scripts.Gameplay.Data.GameClock.RequestMark> MarkSend { get; set; }
         public bool Authenticated => !string.IsNullOrEmpty(_accessToken);
         /// <summary>
+        /// 지금 가진 refresh 토큰. 없으면 null. 서버 세션이 기기의 안전한 보관소에 남기는 데만 쓴다. 기록하거나 다른 곳에 넘기지 않는다.
+        /// </summary>
+        internal string RefreshToken => string.IsNullOrEmpty(_refreshToken) ? null : _refreshToken;
+        /// <summary>
         /// 지금 가진 토큰의 계정(토큰의 subject, 서버의 친구 코드). 토큰이 없거나 읽을 수 없으면 null.
         /// 서명을 검증한 값이 아니므로 기기 파일을 계정별로 가르는 데만 쓴다.
         /// </summary>

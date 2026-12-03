@@ -12,7 +12,10 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <remarks>
     /// <list type="bullet">
     /// <item>클라이언트는 하나다. 셸은 여기 것이 있으면 그것을 쓰고, 없을 때만 만들어 넣는다(회전하는 refresh 토큰을 둘이 나눠 쓰지 않는다).</item>
-    /// <item>토큰은 클라이언트의 메모리에만 있다. 여기서 기기에 남기지 않고, 토큰과 친구 코드를 기록하지 않는다.</item>
+    /// <item>
+    /// access 토큰은 클라이언트의 메모리에만 있다. refresh 토큰만 <see cref="Secrets"/>에 남겨 앱을 다시 켰을 때 잇는다(<see cref="Resume"/>).
+    /// 토큰이 바뀔 때마다 남긴 것을 맞추고, 로그아웃이나 폐기로 토큰이 없어지면 지운다. 평문으로 기기에 쓰지 않고, 토큰과 친구 코드를 기록하지 않는다.
+    /// </item>
     /// <item>모의 모드에는 클라이언트도 계정도 없다.</item>
     /// <item>토큰을 바꾸는 요청(재발급, 로그인 교환)은 화면의 코루틴이 아니라 씬과 함께 내려가지 않는 세션의 것에서 돈다.
     /// 요청을 부른 탭이 꺼지거나 씬이 내려가도 응답의 새 토큰이 클라이언트에 들어간다.</item>
@@ -30,10 +33,14 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public static AccountIdentity Account { get; private set; }
 
+        /// <summary>보관소에서 refresh 토큰을 두는 열쇠. 값에는 그 토큰을 준 서버의 주소가 함께 들어 있다.</summary>
+        public const string RefreshTokenKey = "session.refresh";
+
         /// <summary>
-        /// 로그인 도중의 값(verifier)을 잠깐 두는 곳. 씬이 바뀌어도 같은 것을 쓴다.
-        /// 지금은 메모리에만 두는 구현이라 앱이 꺼지면 사라진다. 기기에 남기는 구현은 그것을 만드는 변경에서 갈아 끼운다.
+        /// 로그인 도중의 값(verifier)과 refresh 토큰을 두는 곳. 씬이 바뀌어도 같은 것을 쓴다.
+        /// Android 기기에서는 Keystore로 감싸 기기에 남기고(<see cref="AndroidKeystoreSecretStore"/>), 에디터와 그 밖의 플랫폼에서는 메모리에만 둔다.
         /// </summary>
+        /// <remarks>기기용 구현은 Play에 들어갈 때(<c>ResetOnPlay</c>) 넣는다. 그 전의 값은 메모리 구현이다.</remarks>
         public static ISecretStore Secrets { get; set; } = new MemorySecretStore();
 
         /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림·연속 기록, 로그아웃).</summary>
@@ -176,11 +183,12 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         /// <summary>
         /// 클라이언트의 토큰이 바뀌었다(재발급·교환·로그아웃·A003/A005). 계정이 달라졌을 때만 지금 계정을 갈아 끼운다.
-        /// 같은 계정의 재발급이면 닉네임과 프로필 그림, 연속 기록을 그대로 둔다. 토큰을 기기에 남기지 않는다.
+        /// 같은 계정의 재발급이면 닉네임과 프로필 그림, 연속 기록을 그대로 둔다. 기기에 남긴 refresh 토큰도 이때 맞춘다.
         /// </summary>
         private static void OnTokensChanged()
         {
             if (Api == null) return;
+            KeepRefreshToken();
             if (!Api.Authenticated)
             {
                 SetAccount(null);
@@ -192,6 +200,120 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (subject == null || (Account != null && string.Equals(Account.FriendCode, subject, StringComparison.Ordinal))) return;
             SetAccount(new AccountIdentity(subject));
         }
+
+        /// <summary>
+        /// 앱을 켤 때 기기에 남긴 refresh 토큰으로 재발급을 한 번 해 로그인을 잇는다. 스스로 되풀이하지 않는다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>서버가 받아 주지 않으면(만료, 폐기, 그 밖의 거절) 남긴 것을 지우고 <see cref="SessionResume.NeedsLogin"/>이다.</item>
+        /// <item>서버에 닿지 못하면 남긴 것을 그대로 두고 <see cref="SessionResume.Unreachable"/>이다. 다시 부르면 다시 해 본다.
+        /// 모의 모드로 떨어뜨리지 않는다.</item>
+        /// <item>재발급은 클라이언트의 관문을 지나므로 다른 재발급과 겹쳐 같은 토큰이 두 번 나가지 않는다.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="completed">결과. 성공이면 새 토큰이 클라이언트에 들어가고 기기에 남긴 것도 새 것으로 바뀐 뒤다.</param>
+        public static IEnumerator Resume(Action<SessionResume> completed)
+        {
+            JamkkaebiApiClient api = Api;
+            if (api == null || api.Authenticated)
+            {
+                completed(SessionResume.NotNeeded);
+                yield break;
+            }
+
+            if (api.RefreshToken == null)
+            {
+                string stored = LoadRefreshToken(api.BaseUrl);
+                if (stored == null)
+                {
+                    completed(SessionResume.NeedsLogin);
+                    yield break;
+                }
+                api.SetTokens(null, stored);
+            }
+
+            ServerApiResult result = null;
+            yield return api.Reissue(value => result = value);
+            // 기다리는 사이 세션의 클라이언트가 바뀌었으면 지금 클라이언트의 상태로 답한다.
+            if (!ReferenceEquals(api, Api))
+            {
+                completed(Api != null && Api.Authenticated ? SessionResume.SignedIn : SessionResume.NeedsLogin);
+                yield break;
+            }
+
+            if (api.Authenticated)
+            {
+                completed(SessionResume.SignedIn);
+                yield break;
+            }
+
+            // 서버가 꺼져 있거나 다시 뜨는 중(응답 봉투 없는 5xx), 재발급이 도중에 멈춘 경우다. 남긴 것은 아직 쓸 수 있을지 모른다.
+            if (result == null || result.Code == "NETWORK_ERROR" || result.Status >= 500 || result.Code == "AUTH_REFRESH_INTERRUPTED")
+            {
+                completed(SessionResume.Unreachable);
+                yield break;
+            }
+
+            // 서버가 거절했다. 같은 토큰으로 다시 물어도 같으므로 버린다.
+            api.SetTokens(null, null);
+            DeleteRefreshToken();
+            completed(SessionResume.NeedsLogin);
+        }
+
+        /// <summary>
+        /// 클라이언트의 refresh 토큰을 기기의 보관소에 맞춘다. 있으면 그 서버의 주소와 함께 남기고, 없으면(로그아웃, A003·A005) 지운다.
+        /// access 토큰은 남기지 않는다. 남기지 못해도 이번 실행은 그대로 가고, 다음에 켤 때 다시 로그인하게 된다.
+        /// </summary>
+        private static void KeepRefreshToken()
+        {
+            string token = Api.RefreshToken;
+            if (token == null)
+            {
+                DeleteRefreshToken();
+                return;
+            }
+
+            try { Secrets.Save(RefreshTokenKey, Api.BaseUrl + "\n" + token); }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[Server] 로그인 정보를 기기에 남기지 못했습니다. (" + error.GetType().Name + ")");
+            }
+        }
+
+        /// <summary>기기에 남긴 refresh 토큰. 없거나 다른 서버의 것이면 null이고, 다른 서버의 것은 지운다(다른 서버에 보내지 않는다).</summary>
+        private static string LoadRefreshToken(string baseUrl)
+        {
+            string stored;
+            try { stored = Secrets.Load(RefreshTokenKey); }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[Server] 기기에 남긴 로그인 정보를 읽지 못했습니다. (" + error.GetType().Name + ")");
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(stored)) return null;
+            int split = stored.IndexOf('\n');
+            if (split <= 0 || split == stored.Length - 1 || !string.Equals(stored.Substring(0, split), baseUrl, StringComparison.Ordinal))
+            {
+                DeleteRefreshToken();
+                return null;
+            }
+            return stored.Substring(split + 1);
+        }
+
+        private static void DeleteRefreshToken()
+        {
+            try { Secrets.Delete(RefreshTokenKey); }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[Server] 기기에 남긴 로그인 정보를 지우지 못했습니다. (" + error.GetType().Name + ")");
+            }
+        }
+
+        /// <summary>실행 환경에 맞는 보관소. Android 기기에서는 Keystore로 감싸 남기고, 그 밖에는(에디터 포함) 메모리에만 둔다.</summary>
+        private static ISecretStore CreateSecrets() =>
+            Application.platform == RuntimePlatform.Android ? new AndroidKeystoreSecretStore() : (ISecretStore)new MemorySecretStore();
 
         /// <summary>
         /// 클라이언트가 맡긴 코루틴(재발급, 로그인 교환)을 씬과 함께 내려가지 않는 곳에서 돌린다.
@@ -245,7 +367,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             Api = null;
             Account = null;
             AccountChanged = null;
-            Secrets = new MemorySecretStore();
+            Secrets = CreateSecrets();
             _runner = null;
             _streakObserved = 0;
             _profileRequests = 0;

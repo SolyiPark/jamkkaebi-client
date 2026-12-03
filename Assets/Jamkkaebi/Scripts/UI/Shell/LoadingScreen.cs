@@ -25,7 +25,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 셸은 이 화면이 있었는지 알지 못한다.
     /// </item>
     /// <item>
-    /// 보통은 입력을 받지 않는다. 대사 모델을 받을지 물을 때만 버튼과 EventSystem을 만든다(<see cref="ModelDownloadOffer"/>).
+    /// 보통은 입력을 받지 않는다. 대사 모델을 받을지 물을 때(<see cref="ModelDownloadOffer"/>)와, 기기에 남긴 로그인으로 잇다가
+    /// 서버에 닿지 못해 "다시 시도"를 보일 때만 버튼과 EventSystem을 만든다.
     /// 물음은 조건을 채운 기기에서 스위치를 켠 빌드에만 뜬다.
     /// </item>
     /// </list>
@@ -65,6 +66,23 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private Text _message;
         private Transform _canvasRoot;
         private GameObject _askPanel;
+        private Button _retry;
+        private bool _retryPressed;
+
+        /// <summary>불러오는 동안의 안내 글.</summary>
+        public const string LoadingMessage = "불러오는 중…";
+
+        /// <summary>남긴 로그인으로 잇다가 서버에 닿지 못했을 때의 안내 글.</summary>
+        public const string UnreachableMessage = "서버에 연결하지 못했어요.";
+
+        /// <summary>기기에 남긴 로그인으로 이어 본 마지막 결과. 이어 보지 않았으면 <see cref="SessionResume.NotNeeded"/>.</summary>
+        public SessionResume Resumed { get; private set; }
+
+        /// <summary>"다시 시도" 버튼이 보이는지.</summary>
+        public bool RetryVisible => _retry && _retry.gameObject.activeSelf;
+
+        /// <summary>지금 보이는 안내 글. 검증용.</summary>
+        public string Message => _message ? _message.text : null;
 
         /// <summary>검증용. 기기에서 읽는 대신 이 상황으로 판정한다.</summary>
         internal static Func<ModelDownloadSituation> SituationOverride { get; set; }
@@ -106,7 +124,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <remarks>
         /// <list type="bullet">
         /// <item>서버 주소가 없으면 모의 모드로 셸.</item>
-        /// <item>서버 주소가 있고 토큰이 있으면(환경 변수, 개발용 세션 파일, 방금 로그인) 셸.</item>
+        /// <item>서버 주소가 있고 토큰이 있으면(환경 변수, 개발용 세션 파일, 방금 로그인, 기기에 남긴 로그인으로 이음) 셸.</item>
         /// <item>서버 주소가 있는데 토큰이 없으면 로그인 씬. 로그아웃해 이 씬을 다시 불렀을 때도 이 길이다. 모의 모드로 떨어뜨리지 않는다.</item>
         /// <item>
         /// 셸의 Inspector에만 주소를 넣고 이 화면에는 넣지 않으면 이 화면은 서버를 모르고 셸로 넘어가, 셸이 토큰 없는 클라이언트를 만든다.
@@ -149,6 +167,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             float started = Time.realtimeSinceStartup;
             NextScenePath = DecideNextScene(_serverBaseUrl);
+            if (NextScenePath == LoginScenePath)
+            {
+                // 토큰이 없다. 기기에 남긴 로그인이 있으면 그것으로 이어 보고, 그 결과로 다시 정한다.
+                yield return ResumeSession();
+                NextScenePath = DecideNextScene(_serverBaseUrl);
+            }
+
             AsyncOperation load = SceneManager.LoadSceneAsync(NextScenePath, LoadSceneMode.Single);
             if (load == null)
             {
@@ -168,6 +193,58 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield return null;
             }
             load.allowSceneActivation = true;
+        }
+
+        /// <summary>
+        /// 기기에 남긴 로그인으로 이어 본다(<see cref="ServerSession.Resume"/>). 서버에 닿지 못하면 안내와 "다시 시도" 버튼을 보이고
+        /// 누를 때까지 머문다. 스스로 되풀이하지 않고, 모의 모드나 로그인 화면으로 넘기지도 않는다(남긴 로그인은 아직 쓸 수 있을지 모른다).
+        /// </summary>
+        private IEnumerator ResumeSession()
+        {
+            while (true)
+            {
+                SessionResume outcome = SessionResume.NeedsLogin;
+                yield return ServerSession.Resume(value => outcome = value);
+                Resumed = outcome;
+                if (outcome != SessionResume.Unreachable) yield break;
+
+                ShowRetry();
+                _retryPressed = false;
+                while (!_retryPressed) yield return null;
+                _retry.gameObject.SetActive(false);
+                if (_message) _message.text = LoadingMessage;
+            }
+        }
+
+        private void ShowRetry()
+        {
+            EnsureInput();
+            if (_message) _message.text = UnreachableMessage;
+            if (!_retry)
+            {
+                Image image = Box("Retry", _canvasRoot, BarFill, new Vector2(0.5f, 0.09f), new Vector2(480, 96));
+                image.raycastTarget = true;
+                _retry = image.gameObject.AddComponent<Button>();
+                _retry.targetGraphic = image;
+                _retry.onClick.AddListener(PressRetry);
+                Text label = Label("Caption", image.transform, "다시 시도", 36, new Vector2(0.5f, 0.5f), new Vector2(460, 90));
+                label.color = new Color(0.15f, 0.13f, 0.1f);
+            }
+            _retry.gameObject.SetActive(true);
+        }
+
+        /// <summary>서버에 닿지 못했다는 안내에서 다시 시도한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
+        public void PressRetry()
+        {
+            if (RetryVisible) _retryPressed = true;
+        }
+
+        // 이 화면에서 입력을 받는 것은 물음과 "다시 시도"뿐이다. 필요할 때만 입력 장치를 만든다. 다음 씬으로 넘어가면 씬과 함께 사라진다.
+        private void EnsureInput()
+        {
+            if (!FindFirstObjectByType<EventSystem>())
+                new GameObject("Loading EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
+            if (!_canvasRoot.GetComponent<GraphicRaycaster>()) _canvasRoot.gameObject.AddComponent<GraphicRaycaster>();
         }
 
         /// <summary>
@@ -241,10 +318,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void ShowQuestion(bool mobileData)
         {
-            // 이 화면에서 입력을 받는 것은 이 물음뿐이다. 필요할 때만 입력 장치를 만든다. 셸로 넘어가면 씬과 함께 사라진다.
-            if (!FindFirstObjectByType<EventSystem>())
-                new GameObject("Loading EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
-            if (!_canvasRoot.GetComponent<GraphicRaycaster>()) _canvasRoot.gameObject.AddComponent<GraphicRaycaster>();
+            EnsureInput();
 
             Image shade = Fill("Ask Shade", _canvasRoot, new Color(0f, 0f, 0f, 0.55f));
             shade.raycastTarget = true;
@@ -277,7 +351,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _canvasRoot = root;
             BackgroundLayerCount = layerCount;
 
-            _message = Label("Message", root, "불러오는 중…", 40, new Vector2(0.5f, 0.2f), new Vector2(900, 70));
+            _message = Label("Message", root, LoadingMessage, 40, new Vector2(0.5f, 0.2f), new Vector2(900, 70));
 
             Image back = Box("Progress Back", root, BarBack, new Vector2(0.5f, 0.15f), new Vector2(640, 14));
             _fill = Fill("Progress Fill", back.transform, BarFill);
