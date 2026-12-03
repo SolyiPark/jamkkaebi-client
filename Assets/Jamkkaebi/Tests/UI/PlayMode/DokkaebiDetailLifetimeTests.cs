@@ -128,8 +128,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => !_screen.WaitingForLine, "늦게 온 인사");
             Assert.That(_screen.View.BubbleLabel.text, Is.EqualTo("인사"));
             Assert.That(_screen.View.AskStatusButton.interactable, Is.True);
-            Assert.That(Logged("행동 요청됨 relicId=2 행동=Positive, 애니메이터에 없어 재생 생략"), Is.True,
-                "재생할 동작이 없는 몸짓은 콘솔에 남는다");
+            Assert.That(Logged("행동 요청됨 relicId=2 행동=Thankful, 애니메이터에 없어 재생 생략"), Is.True,
+                "기뻐함은 감사 트리거로 부르며, 재생할 동작이 없으면 콘솔에 남는다");
 
             _screen.View.ListenStoryButton.onClick.Invoke();
             Assert.That(_screen.WaitingForLine, Is.True);

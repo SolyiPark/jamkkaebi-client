@@ -225,10 +225,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var touch = new Rect(-.12f, 0, .24f, .45f);
             if (_visualCatalog && _visualCatalog.TryGet(false, spirit.ServerId, out var definition) && definition.Prefab)
             {
-                var instance = Instantiate(definition.Prefab, visual.transform, false);
-                instance.transform.localPosition = definition.FootOffset;
-                instance.transform.localScale = definition.Scale;
-                foreach (var renderer in instance.GetComponentsInChildren<SpriteRenderer>()) renderer.sharedMaterial = _material;
+                // 앞·뒤 그림을 함께 만들고 걷는 방향에 따라 바꾼다(DokkaebiWanderer).
+                visual.AddComponent<DokkaebiVisualView>().Build(definition, _material);
                 touch = definition.TouchRect;
             }
             else _visuals.Dokkaebi(visual.transform);

@@ -406,3 +406,16 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - **스위치가 둘이다.** 로딩 화면의 "받을지 묻기"와 셸의 "기기 안의 모델 쓰기"(`SharedRecords._deviceSlmEnabled`)가 서로 다른 씬에 있다. 한쪽만 켜면 받아 놓고 쓰지 않거나 쓰려는데 받을 길이 없다. `ModelDownloadTests`가 두 씬 파일의 값이 같은지 본다. 켤 때는 두 씬에서 함께 켠다.
 - `.gitignore`에 LLMUnity가 빌드하는 동안 만드는 `Assets/Plugins/Android/LLMUnity/`와 `Assets/StreamingAssets/LLMManager.json`을 더했다. 빌드가 중간에 실패하면 남는다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드, 스위치 꺼짐): EditMode 1124개 중 1121개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 18개 통과. 받는 길은 테스트가 정하는 대역이고 파일은 임시 폴더에 쓴다. 물음 창의 화면(`Logs/Loading/shots/loading-ask.png`)을 눈으로 확인했다. **확인하지 않은 것:** 실제 주소에서 1.5GB를 받는 것, 이어 받기와 끊김 감지의 실제 동작, 기기의 저장 공간 읽기, 받은 모델이 다음 실행에서 올라오는 것, 모바일 데이터 판정. 모두 스위치를 켠 빌드와 기기가 있어야 한다.
+
+## 리깅 도깨비 연결 (2026-12-03)
+
+사용자 결정에 따라 홈과 친구 방문의 도깨비를 리깅 프리팹(`Prefabs/Characters/Dokkaebi_{A1..C3}`, `_Back`)과 공용 애니메이터로 그린다. 위 "도깨비 상세 화면 뼈대"의 "실제 아트가 있는 정령은 2번과 8번뿐"과 "공용 도깨비 애니메이터에는 `IsMoving`만 있어"는 더 이상 유효하지 않다.
+
+- 카탈로그: `ExhibitionVisualDefinition`에 뒷모습 프리팹(`_backPrefab`)을 더했다. 앞모습 없이 뒷모습만 있으면 거부한다. 메뉴 `Jamkkaebi/Exhibition/Sync Dokkaebi Visuals`(`DokkaebiVisualCatalogSync`)가 relicId 1~9(A1·A2·A3·B1·B2·B3·C1·C2·C3)의 앞·뒤 프리팹을 적는다. 건물 항목은 그대로다. `FriendsSetup.Apply`는 다시 실행하지 않는다.
+- 크기: 9종 모두 몸통(`body` 스프라이트) 너비가 0.27이 되도록 배율을 정한다(사용자 결정). 날개·꼬리가 있으면 전체가 더 크다(전체 폭 A2 0.27 ~ C1 0.37). 0.27은 날개 없는 C2가 이전 카탈로그(전체 폭 0.3 맞춤)와 같은 크기가 되는 값이다. 가로는 몸통 중심, 세로는 전체 그림의 최저점을 바닥 접점에 맞춘다. 뒷모습은 앞모습과 같은 캔버스·몸통이라 앞모습의 배율·바닥 접점을 함께 쓴다(메뉴가 몸통이 다르면 경고한다, 9종 모두 일치). 터치 영역은 몸통 너비의 1.2배, 높이는 전체 높이다.
+- 방향(`DokkaebiFacing`): 리깅 그림은 앞모습이 화면 왼쪽 아래, 뒷모습이 오른쪽 위를 본다. 플랫폼 로컬 이동량으로 위로 가면 뒷모습, 아래로 가면 앞모습이고, 기본과 반대쪽 좌우로 가면 뒤집는다. 격자로는 +V 앞, +U 앞 뒤집기, −V 뒤, −U 뒤 뒤집기다. 움직이지 않으면 방향을 유지한다.
+- 표현(`DokkaebiVisualView`): 표현 자식(`Visual`)에 앞·뒤 인스턴스를 함께 만들고 하나만 켠다. 뒤집기는 이 자식의 배율 x 부호로 하고, 바닥 접점이 몸통 중심이라 뒤집어도 칸 가운데에 선다. 앞·뒤를 바꾸면 새로 켠 애니메이터에 `IsMoving`·`IsDragged`를 다시 넣는다. 부모의 위치·`ExhibitionDepth`(바닥 접점 Sorting Order)·터치 영역·카메라 격리 Layer는 그대로다. 꺼 둔 뒷모습에도 재질과 Layer가 들어간다.
+- 홈: `DokkaebiWanderer`가 칸을 예약하며 걸음을 시작할 때 방향을 정한다. 끌기 시작·끝(`SetPaused`)에 `IsDragged`를 켜고 꺼 버둥거린다. 상세 화면이 붙잡으면(`SetHeld`) 보던 좌우 쪽을 유지한 채 앞모습으로 돌려 세운다.
+- 친구 방문: `FriendExhibitionRebuilder`도 같은 표현을 쓰고 걸음마다 출발점→목적 칸으로 방향을 정한다. 모르는 종류의 색 표시는 꺼 둔 뒷모습에도 칠한다.
+- 반응 동작: 상세 화면은 대사의 몸짓 Positive를 `Thankful`로 재생한다. `Negative`는 **관리(정화)를 부탁하는 대사에서만** 재생한다(사용자 결정, 인사에서 시무룩하면 어색함). 대사 패키지에는 그 대사를 가르는 표시가 따로 없어, 패키지가 그 대사를 고르는 규칙을 그대로 따른다: 행동 `answer_status`이고 정령이 흐려짐·재봉인이면 "관리해 주실래요" 쪽 변형(`faded`)이다(`NpcDialogueService.AsksForCare`, `SpiritDialogueLine.AsksForCare`). 대사의 Struggle은 리그의 Struggle이 집어 들린 동안의 반복 동작(`IsDragged`)이라 재생하지 않는다.
+- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드, 메인 체크아웃 복제본): EditMode 1386개 중 1383개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 61개 통과. `DokkaebiRigPresentationTests`가 방향 규칙, 앞·뒤 전환과 뒤집기, 뒷모습 없는 정의, 9종 카탈로그, 몸짓→트리거 대응, 관리 부탁 판정을 본다. `DokkaebiDetailShellTests`(실제 셸 씬)는 재봉인 도깨비(9번)의 부탁 대사에서 실제 리그 애니메이터가 `Negative`를 재생하고, 흐려진 도깨비(8번)의 인사에서는 아무 동작도 재생하지 않으며, 상세 화면의 도깨비가 앞모습인지 본다. `ExhibitionChecks.Run`·`ExhibitionBehaviorChecks.Run`·`ReviewRegressionChecks.Run`·`IntegratedSetup.ValidateScenes`는 관리 부탁 판정을 바꾸기 전 코드로 통과했다. 네 방향 그림은 배치 렌더로 몸통이 칸 가운데·발이 바닥선에 있는지 확인했다. 확인하지 않은 것: 에디터에서 손으로 하는 Play(걷다가 돌아서기, 끌기 버둥거림, 방문 화면), 실기기 성능(도깨비마다 앞·뒤 두 리그를 만든다), 서버 모드.
