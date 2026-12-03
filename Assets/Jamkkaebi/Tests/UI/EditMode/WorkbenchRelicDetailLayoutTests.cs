@@ -213,6 +213,185 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
+        /// 성공 화면은 방을 검은 반투명으로 가리고, 가운데 도깨비가 실루엣(빛 포함)에서 흑백으로 서서히 바뀐 뒤
+        /// 제목(닉네임과 같은 외곽선)·변화 문장·확인 버튼이 나타나는지, 연출 중에 누르면 끝 모습으로 건너뛰고 확인을 누르면
+        /// <see cref="WorkbenchDetailView.SuccessFinished"/>를 알리는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_MorphsBeforeToAfter()
+        {
+            WorkbenchHomeArt art = Art();
+            art.successTitleOutline = Track(new Material(Shader.Find("UI/Default")));
+            WorkbenchDetailView view = View(art);
+            int finished = 0;
+            view.SuccessFinished += () => finished++;
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, "도깨비의 모습이 나타났어요"));
+            CanvasGroup info = Find("SuccessInfo").GetComponent<CanvasGroup>();
+            Assert.AreEqual(0, info.alpha, 1e-4f, "글자·버튼은 연출이 끝나야 나타난다");
+            Assert.IsFalse(info.blocksRaycasts);
+            AssertText("SuccessTitle", 62.5f, Color.white, 540, 1675);
+            Assert.AreEqual("정화 성공", Find("SuccessTitle").GetComponent<TMP_Text>().text);
+            Assert.AreSame(art.successTitleOutline, Find("SuccessTitle").GetComponent<TMP_Text>().fontSharedMaterial);
+            AssertText("SuccessLine", 33.33f, Color.white, 540, 1752);
+            Assert.AreEqual("도깨비의 모습이 나타났어요", Find("SuccessLine").GetComponent<TMP_Text>().text);
+            AssertRect(new Rect(409, 1850, 261, 92), Find("SuccessConfirm"), "확인");
+            Assert.AreEqual("확인", Find("SuccessConfirmCaption").GetComponent<TMP_Text>().text);
+            Image dim = Find("SuccessDim").GetComponent<Image>();
+            Image before = Find("SuccessBefore").GetComponent<Image>();
+            Image after = Find("SuccessAfter").GetComponent<Image>();
+            Image glow = Find("SuccessGlow").GetComponent<Image>();
+            Assert.IsNotNull(Find("Wall"), "뒤에 작업대 방");
+            Assert.IsNull(Find("Panel"), "패널이 없다");
+            Assert.AreEqual(0, dim.color.a, 1e-4f, "처음에는 가리지 않음");
+            TMP_Text hint = Find("SuccessSkipHint").GetComponent<TMP_Text>();
+            Assert.AreEqual("화면을 터치하면 넘어가요", hint.text);
+            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1713);
+            Assert.AreSame(art.portraits[0].silhouette, before.sprite);
+            Assert.AreEqual(Color.black, before.color);
+            Assert.AreSame(art.portraits[0].sprite, after.sprite);
+            Assert.AreSame(art.grayscale, after.material);
+            Assert.AreEqual(0, after.color.a, 1e-4f);
+            // 발 너비 0.5(100px)를 260으로 → 2.6배, 발 가운데 (540, 1560)
+            Assert.AreEqual(520, before.rectTransform.rect.width, .01f);
+            Assert.AreEqual(260, before.rectTransform.rect.height, .01f);
+
+            view.Tick(System.DateTime.UtcNow, 1f); // 가리기·멈춤이 끝나고 바뀌기 직전
+            Assert.AreEqual(.72f, dim.color.a, 1e-4f);
+            // 1.2초 주기의 코사인: 1초 지점은 0.4 + 0.6 × (0.5 + 0.5 cos(5π/3)) = 0.85
+            Assert.AreEqual(.85f, hint.color.a, 1e-3f, "연출 중에는 건너뛰기 안내가 깜빡인다");
+            Assert.AreEqual(0, after.color.a, 1e-4f);
+            Assert.IsFalse(view.SuccessDone);
+
+            view.Tick(System.DateTime.UtcNow, .8f); // 바뀌는 중간
+            Assert.AreEqual(.5f, after.color.a, 1e-3f);
+            Assert.IsTrue(before.gameObject.activeSelf, "다 바뀌기 전에는 이전 모습을 남긴다");
+
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.IsTrue(view.SuccessDone, "바뀌는 중에 누르면 끝 모습");
+            Assert.IsFalse(hint.gameObject.activeSelf, "끝 모습에서는 안내가 없다");
+            Assert.AreEqual(1, after.color.a, 1e-4f);
+            Assert.AreEqual(0, glow.color.a, 1e-4f);
+            Assert.IsFalse(before.gameObject.activeSelf);
+            Assert.AreEqual(1, info.alpha, 1e-4f);
+            Assert.IsTrue(info.blocksRaycasts);
+            Assert.AreEqual(0, finished);
+
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.AreEqual(0, finished, "끝난 뒤 빈 곳을 눌러도 닫지 않는다");
+            view.Buttons["SuccessConfirm"].onClick.Invoke();
+            Assert.AreEqual(1, finished, "확인을 누르면 알린다");
+        }
+
+        /// <summary>
+        /// 봉인 해제 성공의 도장 연출: 따로 그린 매듭 줄이 나타나 봉인 해제 매듭을 화면 가운데로 1.8배 확대하고,
+        /// 도장을 내려찍어 끝난 매듭으로 바꾼 뒤 기억 회복 매듭으로 옮겨 가 진행 중 그림으로 바꾸고,
+        /// 줄이 사라진 다음에야 도깨비가 나타나는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_StampsKnotBeforeDokkaebi()
+        {
+            WorkbenchHomeArt art = Art();
+            WorkbenchDetailView view = View(art);
+            SuccessShowData data = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Silhouette,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, null, false, RevealLevel.Form));
+            view.RenderSuccess(data);
+
+            RectTransform rig = Find("KnotRig");
+            CanvasGroup layer = Find("SuccessKnots").GetComponent<CanvasGroup>();
+            CanvasGroup first = Find("Knots_0").GetComponent<CanvasGroup>();
+            CanvasGroup stamped = Find("Knots_0_Stamped").GetComponent<CanvasGroup>();
+            CanvasGroup last = Find("Knots_1").GetComponent<CanvasGroup>();
+            CanvasGroup dokkaebi = Find("SuccessStage").GetComponent<CanvasGroup>();
+            Image flying = Find("StampDrop_0").GetComponent<Image>();
+            Assert.AreEqual(1, first.alpha, 1e-4f, "처음에는 플레이 전 줄");
+            Assert.AreEqual(0, stamped.alpha, 1e-4f);
+            Assert.AreEqual(0, last.alpha, 1e-4f);
+            Assert.AreSame(art.stepCurrent, first.transform.Find("Step_Unseal").GetComponent<Image>().sprite);
+            Assert.AreSame(art.stepLocked, first.transform.Find("Step_Recall").GetComponent<Image>().sprite);
+            Assert.AreEqual(1, rig.localScale.x, 1e-4f, "처음에는 줄 전체");
+            Assert.AreEqual(0, rig.anchoredPosition.x, .01f);
+            Assert.AreEqual(-1200 + 707.5f, rig.anchoredPosition.y, .01f, "매듭 가운데가 보이는 화면의 가운데");
+            Assert.IsFalse(flying.gameObject.activeSelf);
+
+            view.Tick(System.DateTime.UtcNow, .9f); // 확대가 끝남
+            Assert.AreEqual(1.8f, rig.localScale.x, 1e-3f);
+            Assert.AreEqual(540 - 1.8f * 391.5f, rig.anchoredPosition.x, .1f, "봉인 해제 매듭이 가운데");
+            Assert.AreEqual(-1200 + 1.8f * 707.5f, rig.anchoredPosition.y, .1f);
+
+            view.Tick(System.DateTime.UtcNow, .125f); // 도장이 내려오는 중간
+            Assert.IsTrue(flying.gameObject.activeSelf);
+            Assert.AreSame(art.stepStamp, flying.sprite);
+            Assert.AreEqual(2.2f, flying.rectTransform.localScale.x, 1e-2f, "2.6배에서 점점 빨리 작아진다");
+            Assert.AreEqual(.5f, flying.color.a, 1e-2f);
+
+            view.Tick(System.DateTime.UtcNow, .325f); // 찍고 멈춤
+            Assert.IsFalse(flying.gameObject.activeSelf, "찍힌 뒤에는 끝난 매듭의 도장이 남는다");
+            Assert.AreEqual(0, first.alpha, 1e-4f);
+            Assert.AreEqual(1, stamped.alpha, 1e-4f);
+            Assert.AreSame(art.stepDone, stamped.transform.Find("Step_Unseal").GetComponent<Image>().sprite);
+            Assert.IsNotNull(stamped.transform.Find("Step_Unseal/Stamp"));
+            Assert.AreSame(art.stepLocked, stamped.transform.Find("Step_Recall").GetComponent<Image>().sprite,
+                "옮겨 가기 전에는 다음 매듭이 그대로");
+
+            view.Tick(System.DateTime.UtcNow, .5f); // 다음 매듭으로 옮겨 가는 중간(1.85초)
+            Assert.AreEqual(540 - 1.8f * (391.5f + 540) / 2, rig.anchoredPosition.x, .5f);
+            Assert.AreEqual(1, stamped.alpha, 1e-4f);
+
+            view.Tick(System.DateTime.UtcNow, .55f); // 바꾸고 멈춤(2.4초)
+            Assert.AreEqual(540 - 1.8f * 540, rig.anchoredPosition.x, .1f, "기억 회복 매듭이 가운데");
+            Assert.AreEqual(0, stamped.alpha, 1e-4f);
+            Assert.AreEqual(1, last.alpha, 1e-4f);
+            Assert.AreSame(art.stepCurrent, last.transform.Find("Step_Recall").GetComponent<Image>().sprite);
+            Assert.AreEqual(0, dokkaebi.alpha, 1e-4f, "매듭 줄이 있는 동안 도깨비는 없다");
+
+            view.Tick(System.DateTime.UtcNow, .55f); // 줄이 사라지는 중간(2.95초)
+            Assert.AreEqual(.5f, layer.alpha, 1e-2f);
+            Assert.AreEqual(0, dokkaebi.alpha, 1e-4f);
+
+            view.Tick(System.DateTime.UtcNow, .4f); // 줄이 사라지고 도깨비가 나타나는 중(3.35초)
+            Assert.IsFalse(layer.gameObject.activeSelf);
+            Assert.Greater(dokkaebi.alpha, 0);
+            Assert.IsFalse(view.SuccessDone);
+
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.IsTrue(view.SuccessDone, "누르면 끝 모습");
+            Assert.AreEqual(1, dokkaebi.alpha, 1e-4f);
+        }
+
+        /// <summary>
+        /// 정화 실패 문장은 보이는 높이의 가운데에 양 끝이 반원인 흰 캡슐로 뜨고, 떠오르지 않고 그 자리에서 투명해지다
+        /// 1.2초 뒤 사라지는지 검사합니다(시안 높이와 짧은 화면).
+        /// </summary>
+        [Test]
+        public void ShowCenterNotice_FloatsAtScreenCenterAndFades()
+        {
+            WorkbenchDetailView view = View();
+            view.RenderRelic(Relic(Phase.Recall, RevealLevel.Form));
+            view.ShowCenterNotice(WorkbenchText.PurifyFailed);
+
+            var notice = (RectTransform)Find("CenterNotice");
+            Assert.AreEqual(WorkbenchText.PurifyFailed, notice.GetComponentInChildren<TMP_Text>(true).text);
+            Assert.AreEqual(540, notice.anchoredPosition.x, .01f);
+            // 아래쪽 = 화면 가운데 1200 + 캡슐 높이 절반 48
+            Assert.AreEqual(-1248, notice.anchoredPosition.y, .01f);
+            Image box = notice.GetComponent<Image>();
+            Assert.AreEqual(48, box.sprite.border.x / box.pixelsPerUnitMultiplier, .01f, "둥근 끝의 반지름이 높이의 절반");
+
+            view.Tick(System.DateTime.UtcNow, .9f);
+            Assert.AreEqual(-1248, notice.anchoredPosition.y, .01f, "떠오르지 않는다");
+            Assert.Less(notice.GetComponent<CanvasGroup>().alpha, 1, "절반 뒤부터 투명해진다");
+
+            view.Tick(System.DateTime.UtcNow, .4f);
+            Assert.IsNull(Find("CenterNotice"), "1.2초 뒤 사라진다");
+
+            _root.sizeDelta = new Vector2(1080, 1920);
+            view.ShowCenterNotice(WorkbenchText.PurifyFailed);
+            // 보이는 곳은 시안 y 480~2400 → 가운데 1440
+            Assert.AreEqual(-(1440 + 48), ((RectTransform)Find("CenterNotice")).anchoredPosition.y, .01f, "짧은 화면");
+        }
+
+        /// <summary>
         /// 화면이 시안보다 짧아 패널이 상단 바 밑으로 들어가면 바 아래(16)로 내리고, 시안 높이에서는 그대로 두는지 검사합니다.
         /// </summary>
         [Test]

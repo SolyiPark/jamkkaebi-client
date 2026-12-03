@@ -66,6 +66,7 @@ public static class WorkbenchHomeArtSetup
     private static readonly Color DisabledOutlineColor = new Color32(84, 84, 84, 255);
     // 남은 시간·경과일 글자 외곽선 #160e0e.
     private static readonly Color NoticeOutlineColor = new Color32(22, 14, 14, 255);
+    private static readonly Color NicknameOutlineColor = new Color32(48, 48, 48, 255); // #303030, ShellBarsSetup.Ink
 
     // 정령 이름 외곽선: 시대 띠보다 어두운 색. 삼국·고려·조선 순서(조선은 시안에서 뽑은 값).
     private static readonly (string suffix, Color color)[] NameOutlines =
@@ -164,6 +165,8 @@ public static class WorkbenchHomeArtSetup
         art.difficultyDisabledOutline = FullPaddingOutline(art.titleFont, "Outline Disabled", DisabledOutlineColor, ThinOutline);
         art.boldFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BoldFontPath);
         art.noticeOutline = FullPaddingOutline(art.boldFont, "Outline Notice", NoticeOutlineColor, ThinOutline);
+        // 상단 바 닉네임(ShellBarsSetup)과 같은 재질을 같이 쓴다. 이미 있으면 그 재질을 그대로 돌려받는다.
+        art.successTitleOutline = TmpOutlineMaterials.GetOrCreate(art.titleFont, "Outline Ink", NicknameOutlineColor);
 
         art.sealMediums = AssetDatabase.LoadAssetAtPath<SealMediumCatalog>(SealMediumCatalogPath);
         if (!art.sealMediums) Debug.LogWarning($"[WorkbenchHomeArtSetup] 봉인 매개체 카탈로그를 찾지 못했습니다: {SealMediumCatalogPath}");

@@ -48,6 +48,6 @@ Windows Development Player 통합 검증(`IntegratedVerification`, `Tools/Verify
 
 작업대 탭의 기존 미니게임을 숨기고 시안 기준 작업대 화면을 실행 중에 생성한다. 코드는 `Scripts/UI/Workbench/Backend`(서버 API와 1:1인 `IWorkbenchBackend`, 모의 구현)와 `Scripts/UI/Workbench/Screen`(화면 데이터 빌더, 홈·상세 View, 컨트롤러)에 있다. 유물 이름·별칭·기본 정령 이름은 서버 `ContentSeedData`를 옮긴 `WorkbenchRelicSeed`를 쓴다. 도감 카탈로그는 relicId 대응과 별칭이 없고 일부가 서버와 달라 쓰지 않는다. 미니게임 자리는 임시 성공·실패 보고 버튼이다.
 
-상세·결과 패널은 세로가 짧은 화면을 위해 세로 스크롤을 쓴다.
+상세 화면은 시안처럼 한 화면에 그려 세로 스크롤이 없다. 결과 패널은 2026-12-04에 없앴다(성공은 성공 화면, 실패는 바로 상세로 돌아간다. `mobile-ui-scene-contract.md`의 성공 화면 단락).
 
 검증 범위: EditMode 테스트(작업대 계약·모의 백엔드·화면 데이터·View)는 macOS Unity Editor에서 통과했다. 실제 기기 터치·키보드 입력은 확인하지 않았다.

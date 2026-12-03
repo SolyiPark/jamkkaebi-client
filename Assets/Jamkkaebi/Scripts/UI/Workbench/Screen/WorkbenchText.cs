@@ -15,6 +15,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string PendingBox = "결과를 받지 못한 상자가 있어요. 등록 버튼을 눌러 결과를 확인하세요.";
         public const string RegisterButton = "신규 미확인\n유물 등록";
         public const string PurifyButton = "유물 정화하기";
+        /// <summary>성공 화면의 제목.</summary>
+        public const string SuccessTitle = "정화 성공";
+
+        /// <summary>성공 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출의 안내와 같은 문장이다.</summary>
+        public const string SkipHint = "화면을 터치하면 넘어가요";
+
+        /// <summary>정화에 실패해 상세로 돌아왔을 때 화면 가운데에 잠깐 띄우는 문장.</summary>
+        public const string PurifyFailed = "정화에 실패했어요. 다시 도전해 보세요";
         public const string BuildingsComingSoon = "건물은 준비 중이에요.";
 
         /// <summary>페이즈 화면 이름. 3페이즈는 "오염 관리"(enum은 서버와 같은 Guard).</summary>
@@ -35,6 +43,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Phase.Unseal => "완료하면 도깨비의 모습이 나타나요",
             Phase.Recall => "완료하면 도깨비의 색이 돌아와요",
             Phase.Guard => "완료하면 도깨비가 이름을 알려 줘요",
+            _ => null
+        };
+
+        /// <summary>성공 화면의 문장: 이번 페이즈를 마쳐 도깨비에게 생긴 변화(<see cref="PhaseReward"/>의 완료형). 모르는 페이즈면 null.</summary>
+        public static string PhaseDone(Phase phase) => phase switch
+        {
+            Phase.Unseal => "도깨비의 모습이 나타났어요",
+            Phase.Recall => "도깨비의 색이 돌아왔어요",
+            Phase.Guard => "도깨비가 이름을 알려 줬어요",
+            _ => null
+        };
+
+        /// <summary>관리 플레이 성공 화면의 문장: 오른 선명도로 도깨비에게 생긴 변화. 재봉인이면 null.</summary>
+        public static string ClarityRestored(Clarity clarity) => clarity switch
+        {
+            Clarity.Faded => "도깨비의 색이 돌아왔어요",
+            Clarity.Clear => "도깨비가 다시 선명해졌어요",
             _ => null
         };
 

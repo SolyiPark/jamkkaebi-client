@@ -62,6 +62,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private SpiritDialogueState _careBefore = SpiritDialogueState.Unknown; // 시작한 판의 관리 전 상태
         private MinigameDifficulty _difficulty = MinigameDifficulty.Normal; // 관리 플레이에서 고른 난이도
         private string _pendingDetailStatus;   // 다음에 상세를 그린 뒤 보일 문장(이름 저장 등)
+        private string _pendingDetailNotice;   // 다음에 상세를 그린 뒤 화면 가운데에 잠깐 띄울 문장(정화 실패)
         // 이름 저장 응답을 기다리는 유물. 이 요청은 셸에서 돌아 화면을 숨겨도 끝까지 가므로 Busy와 따로 둔다.
         // 같은 정령에 저장을 겹쳐 보내면 응답이 뒤바뀌어 올 때 이름 짓기 반응이 예전 이름으로 남는다.
         private readonly HashSet<int> _renaming = new HashSet<int>();
@@ -69,6 +70,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private MinigameLauncher _launcher;
         private PlayReport _reported;          // 보낸 보고. 보고가 실패하면 이것을 그대로 다시 보낸다(서버는 같은 내용이어야 정산을 돌려줌)
         private SettlementData _settlement;
+        private DokkaebiLook? _shownLook;      // 상세 화면이 보여 주는 도깨비 모습. 상세를 그릴 때 정한다.
+        private DokkaebiLook? _lookBefore;     // 시작한 판의 정화 전 모습(성공 연출의 시작 모습)
         private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
         private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
 
@@ -126,7 +129,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _detail.Rebuilt += ApplyLayer;
             _detail.BackClicked += OnBack;
             _detail.PurifyClicked += StartPurification;
-            _detail.ConfirmClicked += ConfirmResult;
+            _detail.SuccessFinished += ReturnFromResult;
             _detail.RetryClicked += RetryReport;
             _detail.DifficultySelected += SelectDifficulty;
             _detail.RenameClicked += OpenRename;
@@ -152,7 +155,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private void Update()
         {
-            // 정령 상세의 남은 시간과 난이도 안내 말풍선. 탭이 숨겨져 비활성이면 멈춘다.
+            // 정령 상세의 남은 시간·난이도 안내 말풍선과 성공 화면의 연출. 탭이 숨겨져 비활성이면 멈춘다.
             if (_initialized) _detail.Tick(_clock(), Time.unscaledDeltaTime);
         }
 
@@ -179,7 +182,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _detail.Rebuilt -= ApplyLayer;
                 _detail.BackClicked -= OnBack;
                 _detail.PurifyClicked -= StartPurification;
-                _detail.ConfirmClicked -= ConfirmResult;
+                _detail.SuccessFinished -= ReturnFromResult;
                 _detail.RetryClicked -= RetryReport;
                 _detail.DifficultySelected -= SelectDifficulty;
                 _detail.RenameClicked -= OpenRename;
@@ -242,6 +245,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (relicId != _relicId) _spirit = null;
             _relicId = relicId;
+            _shownLook = null;
             SetPage(_spirit != null ? Page.SpiritDetail : Page.RelicDetail);
             if (!isActiveAndEnabled) return;
             int sequence = _viewSequence;
@@ -255,7 +259,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _spirit = null;
                         _spiritDetail = null;
                         SetPage(Page.RelicDetail, keepSequence: true);
-                        _detail.RenderRelic(_builder.RelicDetail(detail));
+                        RelicDetailData relic = _builder.RelicDetail(detail);
+                        _shownLook = WorkbenchViewDataBuilder.LookOf(relic.RevealLevel);
+                        _detail.RenderRelic(relic);
                     }
                     else
                     {
@@ -263,15 +269,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _spiritDetail = detail;
                         _difficulty = ChooseDifficulty(_spirit, _difficulty);
                         SetPage(Page.SpiritDetail, keepSequence: true);
+                        _shownLook = WorkbenchViewDataBuilder.LookOf(_spirit.Clarity);
                         _detail.RenderSpirit(_spirit, _difficulty, _clock());
                     }
                     if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
                     _pendingDetailStatus = null;
+                    if (_pendingDetailNotice != null) _detail.ShowCenterNotice(_pendingDetailNotice);
+                    _pendingDetailNotice = null;
                 },
                 error =>
                 {
                     if (sequence != _viewSequence) return;
                     _pendingStatus = error;
+                    _pendingDetailNotice = null; // 상세를 열지 못했으면 띄울 곳이 없다
                     ShowHome();
                 });
         }
@@ -295,6 +305,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _session = session;
                     // 정화를 시작할 때 화면이 보여 주던 값이 관리 전의 값이다. 정산 뒤에는 어느 응답에서도 얻을 수 없다.
                     _careBefore = CareStateBefore(session.RelicId, _spiritDetail);
+                    _lookBefore = session.RelicId == relicId ? _shownLook : null;
                     SetPage(Page.Playing);
                     _playingTitle = WorkbenchText.PhaseName(session.Phase)
                         + (session.Route == EntryRoute.Care ? " · 관리 플레이" : "");
@@ -332,6 +343,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int relicId = _session.RelicId;
             EntryRoute route = _session.Route;
             SpiritDialogueState careBefore = _careBefore;
+            DokkaebiLook? lookBefore = _lookBefore;
             int sequence = _viewSequence;
             _detail.ShowStatus("결과를 보내는 중…");
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
@@ -346,7 +358,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _session = null;
                     _settlement = _builder.Settlement(relicId, settlement);
                     SetPage(Page.Result);
-                    _detail.RenderResult(_settlement);
+                    // 성공은 성공 화면(도깨비가 성공 후 모습으로 바뀌는 연출)을 보이고, 끝난 뒤 누르면 상세로 돌아간다.
+                    // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다.
+                    SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement);
+                    if (show != null) _detail.RenderSuccess(show);
+                    else
+                    {
+                        _pendingDetailNotice = WorkbenchText.PurifyFailed;
+                        ReturnFromResult();
+                    }
                 },
                 error =>
                 {
@@ -409,9 +429,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return spiritShown ? _spirit.SpiritName : TitleOf(session.RelicId);
         }
 
-        private void ConfirmResult()
+        private void ReturnFromResult()
         {
-            // 결과를 확인하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
+            // 성공 화면을 닫거나 실패하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
             SettlementData settlement = _settlement;
             _settlement = null;
             if (settlement == null) ShowHome();

@@ -160,6 +160,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public TMP_FontAsset boldFont;
         [Tooltip("남은 시간·경과일 글자의 어두운 외곽선(바깥 3px).")]
         public Material noticeOutline;
+        [Tooltip("성공 화면 「정화 성공」의 외곽선(세종학당체 Bold). 상단 바 닉네임과 같은 재질(Outline Ink, #303030)이다.")]
+        public Material successTitleOutline;
 
         /// <summary>난이도 버튼 그림. 없으면 null.</summary>
         public Sprite DifficultyButtonOf(MinigameDifficulty difficulty) => ItemOf(difficultyButtons, difficulty);

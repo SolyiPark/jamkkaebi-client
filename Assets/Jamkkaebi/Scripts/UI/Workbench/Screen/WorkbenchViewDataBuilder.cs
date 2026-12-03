@@ -118,6 +118,76 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 result.NextPlan == null);
         }
 
+        /// <summary>공개 단계에 맞는 도깨비 모습.</summary>
+        public static DokkaebiLook LookOf(RevealLevel level) => level switch
+        {
+            RevealLevel.Silhouette => DokkaebiLook.Silhouette,
+            RevealLevel.Form => DokkaebiLook.Form,
+            _ => DokkaebiLook.Color
+        };
+
+        /// <summary>선명도에 맞는 정령 모습.</summary>
+        public static DokkaebiLook LookOf(Clarity clarity) => clarity switch
+        {
+            Clarity.Faded => DokkaebiLook.Faded,
+            Clarity.Resealed => DokkaebiLook.Resealed,
+            _ => DokkaebiLook.Color
+        };
+
+        /// <summary>
+        /// 성공 화면(결과 패널 대신). 최초 정화는 오른 공개 단계(<see cref="SettlementResult.Revealed"/>),
+        /// 관리 플레이는 오른 선명도(<see cref="SettlementResult.Clarity"/>)가 성공 후 모습이다.
+        /// 모습이 그대로인 성공(오염 관리 완료 등)은 같은 모습을 보인다. 실패면 null(결과 패널을 쓴다).
+        /// </summary>
+        /// <param name="before">정화를 시작할 때 상세 화면이 보여 주던 모습. 모르면 성공 후 모습에서 시작한다.</param>
+        /// <exception cref="ArgumentNullException">result가 null인 경우.</exception>
+        public static SuccessShowData SuccessShow(int relicId, EntryRoute route, DokkaebiLook? before, SettlementResult result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            if (result.Result != PlayResult.Success) return null;
+
+            DokkaebiLook? after = null;
+            string line = null;
+            var knots = new List<IReadOnlyList<KnotStep>>();
+            if (route == EntryRoute.First)
+            {
+                if (result.Revealed.HasValue) after = LookOf(result.Revealed.Value);
+                // 최초 정화의 페이즈는 오른 공개 단계로 안다: 흑백 = 봉인 해제, 원래 색 = 기억 회복, 완료 = 오염 관리.
+                Phase? played = result.CompletedNow ? Phase.Guard
+                    : result.Revealed == RevealLevel.Form ? Phase.Unseal
+                    : result.Revealed == RevealLevel.Named ? Phase.Recall
+                    : (Phase?)null;
+                if (played.HasValue)
+                {
+                    line = WorkbenchText.PhaseDone(played.Value);
+                    knots.Add(Knots(FirstRouteSteps(played.Value)));
+                    // 오염 관리를 마치면 세 매듭이 모두 끝난다.
+                    knots.Add(played == Phase.Guard
+                        ? AllPhases.Select(phase => new KnotStep(phase.ToString(), WorkbenchText.PhaseName(phase),
+                            PhaseStepState.Done)).ToList().AsReadOnly()
+                        : Knots(FirstRouteSteps(played.Value + 1)));
+                }
+            }
+            else if (result.Clarity.HasValue)
+            {
+                after = LookOf(result.Clarity.Value);
+                line = WorkbenchText.ClarityRestored(result.Clarity.Value);
+                // 관리는 플레이 전 선명도에서 오른 선명도까지 한 단계씩 찍는다(전체 복구면 두 번). 오르지 않았으면 찍지 않는다.
+                Clarity? from = before switch
+                {
+                    DokkaebiLook.Resealed => Clarity.Resealed,
+                    DokkaebiLook.Faded => Clarity.Faded,
+                    DokkaebiLook.Color => Clarity.Clear,
+                    _ => null
+                };
+                if (from.HasValue && result.Clarity.Value < from.Value)
+                    for (Clarity clarity = from.Value; clarity >= result.Clarity.Value; clarity--)
+                        knots.Add(Knots(ClaritySteps(clarity)));
+            }
+            DokkaebiLook end = after ?? before ?? DokkaebiLook.Color;
+            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly());
+        }
+
         /// <summary>최초 정화 중인 유물의 상세. 완료한 정령은 SpiritDetail을 쓴다.</summary>
         public RelicDetailData RelicDetail(RelicDetail detail)
         {
@@ -161,6 +231,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>최초 정화 진행: 지금 페이즈 앞은 완료, 지금은 현재, 뒤는 잠김.</summary>
+        private static IReadOnlyList<KnotStep> Knots(IEnumerable<PhaseStep> steps) =>
+            steps.Select(step => new KnotStep(step.Phase.ToString(), step.Name, step.State)).ToList().AsReadOnly();
+
+        private static IReadOnlyList<KnotStep> Knots(IEnumerable<ClarityStep> steps) =>
+            steps.Select(step => new KnotStep(step.Clarity.ToString(), step.Name, step.State)).ToList().AsReadOnly();
+
         public static IReadOnlyList<PhaseStep> FirstRouteSteps(Phase current)
         {
             return AllPhases.Select(phase => new PhaseStep(phase,

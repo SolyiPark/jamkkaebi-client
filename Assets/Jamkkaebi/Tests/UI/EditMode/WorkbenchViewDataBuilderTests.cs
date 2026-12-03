@@ -413,6 +413,86 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("정체가 드러났어요 · 금동대향로", data.Lines[0]);
         }
 
+        /// <summary>
+        /// 성공 화면은 최초 정화면 오른 공개 단계, 관리 플레이면 오른 선명도로 바뀌고, 모습이 그대로면 같은 모습이며,
+        /// 실패면 만들지 않는지(결과 패널) 검사합니다.
+        /// </summary>
+        [Test]
+        public void SuccessShow_LooksBeforeAndAfter()
+        {
+            SuccessShowData unseal = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Silhouette,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall), false, RevealLevel.Form));
+            Assert.AreEqual(2, unseal.RelicId);
+            Assert.AreEqual(DokkaebiLook.Silhouette, unseal.Before);
+            Assert.AreEqual(DokkaebiLook.Form, unseal.After);
+            Assert.AreEqual("도깨비의 모습이 나타났어요", unseal.Line);
+
+            SuccessShowData recall = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Form,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Guard), false, RevealLevel.Named));
+            Assert.AreEqual(DokkaebiLook.Color, recall.After);
+            Assert.AreEqual("도깨비의 색이 돌아왔어요", recall.Line);
+
+            SuccessShowData guard = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Color,
+                new SettlementResult(PlayResult.Success, NextAction.Done, null, true, null));
+            Assert.AreEqual(DokkaebiLook.Color, guard.Before, "오염 관리 완료는 모습이 그대로");
+            Assert.AreEqual(DokkaebiLook.Color, guard.After);
+            Assert.AreEqual("도깨비가 이름을 알려 줬어요", guard.Line);
+
+            PlayPlan next = new PlayPlan(EntryRoute.Care, new[] { Phase.Recall },
+                new[] { MinigameDifficulty.Normal, MinigameDifficulty.Hard }, Clarity.Faded);
+            SuccessShowData care = WorkbenchViewDataBuilder.SuccessShow(8, EntryRoute.Care, DokkaebiLook.Resealed,
+                new SettlementResult(PlayResult.Success, NextAction.ContinueRestore, next, false, null, Clarity.Faded));
+            Assert.AreEqual(DokkaebiLook.Resealed, care.Before);
+            Assert.AreEqual(DokkaebiLook.Faded, care.After);
+            Assert.AreEqual("도깨비의 색이 돌아왔어요", care.Line);
+
+            SuccessShowData unknown = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall), false, RevealLevel.Form));
+            Assert.AreEqual(DokkaebiLook.Form, unknown.Before, "이전 모습을 모르면 성공 후 모습에서 시작");
+
+            Assert.IsNull(WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Silhouette,
+                new SettlementResult(PlayResult.Failure, NextAction.Retry, Plan(Phase.Unseal), false, null)));
+        }
+
+        /// <summary>
+        /// 도장 연출의 매듭 줄: 최초 정화는 플레이한 페이즈 전·후 두 줄(오염 관리를 마치면 모두 끝남),
+        /// 관리는 플레이 전 선명도부터 오른 선명도까지 한 단계씩이고, 오르지 않으면 줄이 없는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void SuccessShow_KnotStates()
+        {
+            SuccessShowData unseal = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Silhouette,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall), false, RevealLevel.Form));
+            Assert.AreEqual(2, unseal.KnotStates.Count);
+            Assert.AreEqual("Unseal", unseal.KnotStates[0][0].Id);
+            Assert.AreEqual("봉인 해제", unseal.KnotStates[0][0].Name);
+            Assert.AreEqual(PhaseStepState.Current, unseal.KnotStates[0][0].State);
+            Assert.AreEqual(PhaseStepState.Done, unseal.KnotStates[1][0].State);
+            Assert.AreEqual(PhaseStepState.Current, unseal.KnotStates[1][1].State);
+
+            SuccessShowData guard = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Color,
+                new SettlementResult(PlayResult.Success, NextAction.Done, null, true, null));
+            Assert.AreEqual(2, guard.KnotStates.Count);
+            Assert.AreEqual(PhaseStepState.Current, guard.KnotStates[0][2].State);
+            Assert.IsTrue(guard.KnotStates[1].All(step => step.State == PhaseStepState.Done), "오염 관리를 마치면 모두 끝남");
+
+            SuccessShowData oneStep = WorkbenchViewDataBuilder.SuccessShow(8, EntryRoute.Care, DokkaebiLook.Resealed,
+                new SettlementResult(PlayResult.Success, NextAction.ContinueRestore, null, false, null, Clarity.Faded));
+            Assert.AreEqual(2, oneStep.KnotStates.Count);
+            Assert.AreEqual("Resealed", oneStep.KnotStates[0][0].Id);
+            Assert.AreEqual(PhaseStepState.Current, oneStep.KnotStates[0][0].State);
+            Assert.AreEqual(PhaseStepState.Current, oneStep.KnotStates[1][1].State);
+
+            SuccessShowData full = WorkbenchViewDataBuilder.SuccessShow(8, EntryRoute.Care, DokkaebiLook.Resealed,
+                new SettlementResult(PlayResult.Success, NextAction.Done, null, false, null, Clarity.Clear));
+            Assert.AreEqual(3, full.KnotStates.Count, "전체 복구는 두 번 찍는다");
+            Assert.AreEqual(PhaseStepState.Current, full.KnotStates[2][2].State);
+
+            SuccessShowData refresh = WorkbenchViewDataBuilder.SuccessShow(8, EntryRoute.Care, DokkaebiLook.Color,
+                new SettlementResult(PlayResult.Success, NextAction.Done, null, false, null, Clarity.Clear));
+            Assert.AreEqual(0, refresh.KnotStates.Count, "선명도가 오르지 않으면 찍지 않는다");
+        }
+
         /// <summary>복구 한 단계를 깨면 오른 선명도와 남은 복구를 알리는지 검사합니다.</summary>
         [Test]
         public void Settlement_ContinueRestore()

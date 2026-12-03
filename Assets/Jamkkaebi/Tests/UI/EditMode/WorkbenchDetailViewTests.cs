@@ -98,20 +98,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("결과를 보내는 중…", Find("Status").GetComponent<Text>().text);
         }
 
-        /// <summary>결과 화면은 제목과 문장을 보이고 확인을 알리는지 검사합니다.</summary>
-        [Test]
-        public void RenderResult_ShowsLinesAndConfirm()
-        {
-            int confirm = 0;
-            _view.ConfirmClicked += () => confirm++;
-            _view.RenderResult(new SettlementData(2, true, "정화 성공", new[] { "가", "나" }, false));
-
-            Assert.AreEqual("정화 성공", Find("Title").GetComponent<Text>().text);
-            Assert.AreEqual("가\n나", Find("Lines").GetComponent<Text>().text);
-            _view.Buttons["Confirm"].onClick.Invoke();
-            Assert.AreEqual(1, confirm);
-        }
-
         /// <summary>재전송 화면은 다시 보내기와 홈으로 버튼을 만드는지 검사합니다.</summary>
         [Test]
         public void RenderRetry_Buttons()
@@ -179,7 +165,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNotNull(Find("Step_Clear"));
             foreach (string key in new[] { "Rename", "Purify", "Close", "Difficulty_Easy", "Difficulty_Normal", "Difficulty_Hard" })
                 Assert.IsTrue(_view.Buttons.ContainsKey(key), key);
-            Assert.IsNull(_view.Scroll, "시안처럼 한 화면에 그린다");
         }
 
         /// <summary>고를 수 있는 난이도가 하나뿐이어도 버튼은 셋 다 보이고, 시작할 때 고르지 않는 계획인지 검사합니다.</summary>
@@ -340,31 +325,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Spirit(MinigameDifficulty.Hard), MinigameDifficulty.Easy));
         }
 
-        // ---------- 짧은 화면 ----------
-
-        /// <summary>버튼과 안내 문구의 아래쪽이 스크롤 내용 높이 안에 들어오는지 확인합니다.</summary>
-        private void AssertInsideScrollContent(params string[] names)
-        {
-            Assert.IsNotNull(_view.Scroll, "패널에 세로 스크롤이 있어야 합니다.");
-            float height = _view.Scroll.content.sizeDelta.y;
-            foreach (string name in names)
-            {
-                RectTransform rect = (RectTransform)Find(name);
-                Assert.IsNotNull(rect, name);
-                Assert.IsTrue(rect.IsChildOf(_view.Scroll.content), name + "은 스크롤 내용 안에 있어야 합니다.");
-                float bottom = -rect.anchoredPosition.y + rect.sizeDelta.y * rect.pivot.y;
-                Assert.LessOrEqual(bottom, height, name + "의 아래쪽이 스크롤 내용 밖으로 나갑니다.");
-                Assert.IsFalse(_view.Scroll.horizontal);
-                Assert.IsTrue(_view.Scroll.vertical);
-            }
-        }
-
-        /// <summary>유물 상세는 시안처럼 한 화면에 그려 스크롤이 없고, 요청 결과 문장은 닫기 아래 알약에 보였다 감춰지는지 검사합니다.</summary>
+        /// <summary>유물 상세의 요청 결과 문장은 닫기 아래 알약에 보였다 감춰지는지 검사합니다.</summary>
         [Test]
-        public void RenderRelic_StatusWithoutScroll()
+        public void RenderRelic_StatusPill()
         {
             _view.RenderRelic(Relic());
-            Assert.IsNull(_view.Scroll);
             Assert.IsFalse(Find("Status").gameObject.activeSelf, "처음에는 감춘다");
 
             _view.ShowStatus("정화를 준비하는 중…");
@@ -385,17 +350,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _view.ShowStatus("저장하는 중…");
             Assert.IsTrue(Find("Status").gameObject.activeSelf);
             Assert.AreEqual("저장하는 중…", Find("Status").GetComponentInChildren<TMP_Text>(true).text);
-        }
-
-        /// <summary>결과 화면의 확인 버튼이 스크롤 안에 들어오고, 패널 없는 화면에서는 스크롤이 없는지 검사합니다.</summary>
-        [Test]
-        public void RenderResult_ConfirmInsideScroll()
-        {
-            _view.RenderResult(new SettlementData(2, true, "정화 성공", new[] { "가" }, false));
-            AssertInsideScrollContent("Confirm");
-
-            _view.RenderPlaying("기억 회복", "");
-            Assert.IsNull(_view.Scroll);
         }
     }
 }

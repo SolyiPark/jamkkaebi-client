@@ -228,6 +228,61 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
     }
 
+    /// <summary>
+    /// 상세 화면의 도깨비 모습. 최초 정화 중에는 공개 단계(검은 실루엣 → 흑백 → 원래 색),
+    /// 정령은 선명도(원래 색 → 반투명 → 흑백 반투명)가 정한다.
+    /// </summary>
+    public enum DokkaebiLook
+    {
+        Silhouette = 0, // 봉인 해제 전: 검은 실루엣에 흰 빛
+        Form = 1,       // 봉인 해제 뒤: 흑백
+        Color = 2,      // 기억 회복 뒤·선명: 원래 색
+        Faded = 3,      // 흐려짐: 반투명
+        Resealed = 4    // 재봉인: 흑백 반투명
+    }
+
+    /// <summary>성공 화면: 어둡게 가린 화면에서 도깨비가 이전 모습에서 성공 후 모습으로 서서히 바뀌고, 제목·문장·확인 버튼이 나타난다.</summary>
+    public sealed class SuccessShowData
+    {
+        public int RelicId { get; }
+        public DokkaebiLook Before { get; }
+        public DokkaebiLook After { get; }
+
+        /// <summary>제목 아래 문장: 도깨비에게 생긴 변화. 없으면 null.</summary>
+        public string Line { get; }
+
+        /// <summary>
+        /// 도장 연출에 쓸 매듭 줄의 차례. 첫 줄은 플레이 전, 마지막 줄은 성공 후이고, 사이 줄마다 지금 매듭에 도장을 하나 찍는다.
+        /// 두 줄보다 적으면 도장 연출 없이 도깨비만 보인다.
+        /// </summary>
+        public IReadOnlyList<IReadOnlyList<KnotStep>> KnotStates { get; }
+
+        public SuccessShowData(int relicId, DokkaebiLook before, DokkaebiLook after, string line = null,
+            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null)
+        {
+            RelicId = relicId;
+            Before = before;
+            After = after;
+            Line = line;
+            KnotStates = knotStates ?? Array.Empty<IReadOnlyList<KnotStep>>();
+        }
+    }
+
+    /// <summary>성공 화면 도장 연출의 매듭 하나. 최초 정화의 페이즈와 관리의 선명도를 같은 모양으로 그린다.</summary>
+    public readonly struct KnotStep
+    {
+        public string Id { get; }
+        public string Name { get; }
+        public PhaseStepState State { get; }
+
+        public KnotStep(string id, string name, PhaseStepState state)
+        {
+            Id = id;
+            Name = name;
+            State = state;
+        }
+    }
+
     /// <summary>정화 한 판의 정산 결과 화면.</summary>
     public sealed class SettlementData
     {

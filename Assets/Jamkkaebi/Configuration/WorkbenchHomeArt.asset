@@ -132,3 +132,4 @@ MonoBehaviour:
   difficultyDisabledOutline: {fileID: 2100000, guid: 0fb8dd8ba183349f0a6b4a45562d9f92, type: 2}
   boldFont: {fileID: 11400000, guid: 4215dc4eb713b45fc9a6470a64718b90, type: 2}
   noticeOutline: {fileID: 2100000, guid: 6aa63a145b8d94bf58746a4df8da361a, type: 2}
+  successTitleOutline: {fileID: 2100000, guid: ffe224e299d2e4ea08a2385a27847361, type: 2}
