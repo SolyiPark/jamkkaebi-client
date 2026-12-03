@@ -20,6 +20,15 @@ namespace Jamkkaebi.Scripts.UI.Common
         public const string AccessTokenVariable = "JAMKKAEBI_ACCESS_TOKEN";
         public const string RefreshTokenVariable = "JAMKKAEBI_REFRESH_TOKEN";
 
+        /// <summary>
+        /// 빌드할 때 넣은 서버 주소를 담는 Resources의 글 자산 이름. 빌드 단계(<c>ServerAddressBuildStep</c>)가 빌드 직전에 만들고
+        /// 끝나면 지운다. 저장소에는 없다(씬과 자산에 운영 주소를 커밋하지 않는다).
+        /// </summary>
+        public const string BuiltInAddressResource = "JamkkaebiServerAddress";
+
+        /// <summary>검증용. 빌드에 넣은 주소 대신 이것을 쓴다.</summary>
+        internal static Func<string> BuiltInAddressOverride { get; set; }
+
         /// <summary>개발용 세션 파일의 경로를 따로 정하는 환경 변수. 비어 있으면 <see cref="DefaultDevSessionPath"/>를 쓴다.</summary>
         public const string DevSessionVariable = "JAMKKAEBI_WORKBENCH_CONTRACT";
 
@@ -44,7 +53,8 @@ namespace Jamkkaebi.Scripts.UI.Common
             Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserSettings", "ServerContract", "workbench-session.json"));
 
         /// <summary>
-        /// Inspector 주소, 없으면 환경 변수 주소로 클라이언트를 만든다. 둘 다 없으면 에디터에서만 개발용 세션 파일을 본다.
+        /// Inspector 주소, 없으면 환경 변수 주소, 그것도 없으면 빌드할 때 넣은 주소로 클라이언트를 만든다.
+        /// 모두 없으면 에디터에서만 개발용 세션 파일을 본다.
         /// </summary>
         /// <param name="inspectorBaseUrl">Inspector에 넣은 주소. 비우면 환경 변수를 쓴다.</param>
         /// <returns>클라이언트. 서버 주소가 없거나 올바르지 않으면 null(모의 모드).</returns>
@@ -53,6 +63,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             string baseUrl = string.IsNullOrWhiteSpace(inspectorBaseUrl)
                 ? Environment.GetEnvironmentVariable(UrlVariable)
                 : inspectorBaseUrl;
+            if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = BuiltInAddress();
             string access = Environment.GetEnvironmentVariable(AccessTokenVariable);
             string refresh = Environment.GetEnvironmentVariable(RefreshTokenVariable);
 
@@ -78,6 +89,29 @@ namespace Jamkkaebi.Scripts.UI.Common
                 Debug.LogError("서버 기본 주소가 올바르지 않아 서버에 연결하지 않습니다.");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// 빌드할 때 넣은 서버 주소. 없으면 null. 에디터에서는 읽지 않는다: 실패한 빌드가 남긴 파일 때문에
+        /// 에디터의 Play가 말없이 운영 서버로 가지 않게 한다.
+        /// </summary>
+        internal static string BuiltInAddress()
+        {
+            if (BuiltInAddressOverride != null) return ParseBuiltInAddress(BuiltInAddressOverride());
+#if UNITY_EDITOR
+            return null;
+#else
+            var asset = Resources.Load<TextAsset>(BuiltInAddressResource);
+            return asset ? ParseBuiltInAddress(asset.text) : null;
+#endif
+        }
+
+        /// <summary>글 자산의 내용에서 주소를 읽는다. 앞뒤 공백과 BOM을 떼고, 비어 있으면 null.</summary>
+        internal static string ParseBuiltInAddress(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string address = text.Trim().Trim('\uFEFF').Trim();
+            return address.Length == 0 ? null : address;
         }
 
 #if UNITY_EDITOR

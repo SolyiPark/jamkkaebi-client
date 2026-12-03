@@ -35,13 +35,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>이 화면 다음에 읽을 셸 씬.</summary>
         public const string ShellScenePath = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
 
+        /// <summary>서버 주소는 있는데 로그인돼 있지 않을 때 셸 대신 읽을 로그인 씬.</summary>
+        public const string LoginScenePath = "Assets/Jamkkaebi/Scenes/Login.unity";
+
         /// <summary>화면을 보여 주는 가장 짧은 시간(초). 셸을 더 빨리 읽어도 이만큼은 머문다.</summary>
         public const float MinimumSeconds = 1.5f;
 
         // Unity는 씬을 다 읽고 켜기 직전에 진행률을 0.9에서 멈춘다.
         private const float LoadedProgress = 0.9f;
 
-        private static readonly Color Dim = new Color(0.05f, 0.07f, 0.12f, 0.45f);
         private static readonly Color BarBack = new Color(1f, 1f, 1f, 0.25f);
         private static readonly Color BarFill = new Color(1f, 0.93f, 0.72f, 1f);
 
@@ -89,14 +91,30 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 값은 <c>ExhibitionArtworkSetup</c>과 같게 둔다.
         /// </summary>
         /// <param name="number">배경 그림 번호. 1부터.</param>
-        public static float LayerOpacity(int number)
+        public static float LayerOpacity(int number) => LoadingBackdrop.LayerOpacity(number);
+
+        /// <summary>이 화면이 넘어가기로 한 씬. 검증용.</summary>
+        public string NextScenePath { get; private set; }
+
+        /// <summary>
+        /// 이 화면 다음에 읽을 씬을 정한다. 서버 세션에 클라이언트가 없으면 여기서 만들어 넣는다(셸은 세션의 것을 그대로 쓴다).
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>서버 주소가 없으면 모의 모드로 셸.</item>
+        /// <item>서버 주소가 있고 토큰이 있으면(환경 변수, 개발용 세션 파일, 방금 로그인) 셸.</item>
+        /// <item>서버 주소가 있는데 토큰이 없으면 로그인 씬. 로그아웃해 이 씬을 다시 불렀을 때도 이 길이다. 모의 모드로 떨어뜨리지 않는다.</item>
+        /// </list>
+        /// </remarks>
+        public static string DecideNextScene()
         {
-            switch (number)
+            JamkkaebiApiClient api = ServerSession.Api;
+            if (api == null)
             {
-                case 10: return 0.075f;
-                case 9: return 0.22f;
-                default: return 1f;
+                api = ServerConnection.Create(null);
+                if (api != null) ServerSession.Open(api);
             }
+            return api != null && !api.Authenticated ? LoginScenePath : ShellScenePath;
         }
 
         /// <summary>
@@ -118,11 +136,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private IEnumerator Start()
         {
             float started = Time.realtimeSinceStartup;
-            AsyncOperation load = SceneManager.LoadSceneAsync(ShellScenePath, LoadSceneMode.Single);
+            NextScenePath = DecideNextScene();
+            AsyncOperation load = SceneManager.LoadSceneAsync(NextScenePath, LoadSceneMode.Single);
             if (load == null)
             {
-                // 빌드 씬 목록에 셸이 없다. 설정 오류이므로 머무르며 알린다.
-                Debug.LogError($"로딩 화면이 셸 씬을 읽지 못했습니다. 빌드 씬 목록에 {ShellScenePath}가 있는지 확인합니다.", this);
+                // 빌드 씬 목록에 다음 씬이 없다. 설정 오류이므로 머무르며 알린다.
+                Debug.LogError($"로딩 화면이 다음 씬을 읽지 못했습니다. 빌드 씬 목록에 {NextScenePath}가 있는지 확인합니다.", this);
                 yield break;
             }
 
@@ -242,39 +261,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Build()
         {
-            var canvasObject = new GameObject("Loading Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            canvasObject.transform.SetParent(transform, false);
-            var canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight = 0.5f;
-            Transform root = canvasObject.transform;
+            Transform root = LoadingBackdrop.Build(transform, "Loading Canvas", _backgroundLayers, _font, out int layerCount);
             _canvasRoot = root;
+            BackgroundLayerCount = layerCount;
 
-            // 배경: 전시관의 그림을 뒤에서 앞 순서로 겹친다. 화면 비율이 그림과 달라도 빈 곳이 없게 화면을 덮는다.
-            BackgroundLayerCount = 0;
-            if (_backgroundLayers != null)
-            {
-                for (int i = 0; i < _backgroundLayers.Length; i++)
-                {
-                    Sprite sprite = _backgroundLayers[i];
-                    if (!sprite) continue;
-                    Image layer = Fill("Background " + (i + 1).ToString("00"), root, new Color(1f, 1f, 1f, LayerOpacity(i + 1)));
-                    layer.sprite = sprite;
-                    layer.preserveAspect = false;
-                    var fitter = layer.gameObject.AddComponent<AspectRatioFitter>();
-                    fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                    fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
-                    BackgroundLayerCount++;
-                }
-            }
-
-            // 글자가 배경에 묻히지 않게 전체를 살짝 어둡게 한다.
-            Fill("Dim", root, Dim);
-
-            Label("Title", root, "잠깨비", 120, new Vector2(0.5f, 0.62f), new Vector2(900, 180));
             _message = Label("Message", root, "불러오는 중…", 40, new Vector2(0.5f, 0.2f), new Vector2(900, 70));
 
             Image back = Box("Progress Back", root, BarBack, new Vector2(0.5f, 0.15f), new Vector2(640, 14));
@@ -288,54 +278,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _fill.fillAmount = 0f;
         }
 
-        private static Image Fill(string name, Transform parent, Color color)
-        {
-            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false);
-            var rect = image.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
+        private static Image Fill(string name, Transform parent, Color color) => LoadingBackdrop.Fill(name, parent, color);
 
-        private static Image Box(string name, Transform parent, Color color, Vector2 anchor, Vector2 size)
-        {
-            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false);
-            var rect = image.rectTransform;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = size;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
+        private static Image Box(string name, Transform parent, Color color, Vector2 anchor, Vector2 size) =>
+            LoadingBackdrop.Box(name, parent, color, anchor, size);
 
-        private Text Label(string name, Transform parent, string text, int size, Vector2 anchor, Vector2 box)
-        {
-            var label = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            label.transform.SetParent(parent, false);
-            var rect = label.rectTransform;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = box;
-            label.font = _font;
-            label.text = text;
-            label.fontSize = size;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = Color.white;
-            label.raycastTarget = false;
-            // 글자 둘레에 옅은 그림자를 둬 밝은 배경 위에서도 읽히게 한다.
-            var shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
-            shadow.effectDistance = new Vector2(2f, -2f);
-            return label;
-        }
+        private Text Label(string name, Transform parent, string text, int size, Vector2 anchor, Vector2 box) =>
+            LoadingBackdrop.Label(name, parent, _font, text, size, anchor, box);
     }
 }

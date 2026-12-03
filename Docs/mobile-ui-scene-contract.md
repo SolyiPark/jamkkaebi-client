@@ -35,3 +35,15 @@
 - `Loading.unity`에는 화면을 지우는 카메라(AudioListener 포함)와 `LoadingScreen` 하나만 있다. `LoadingScreen`이 오버레이 Canvas를 실행 중에 만들고, 셸 씬을 `LoadSceneMode.Single`로 뒤에서 읽은 뒤 넘어간다. 넘어가면 로딩 씬은 통째로 내려가므로 셸의 공용 EventSystem·AudioListener·Overlay Canvas와 겹치지 않는다. 로딩 화면에는 EventSystem이 없고 입력을 받지 않는다.
 - 셸은 로딩 화면이 있었는지 알지 못한다. 셸 씬을 직접 열어 Play하거나 테스트가 셸을 직접 읽어도 동작이 같다.
 - 씬은 `LoadingSetup.Apply`(메뉴 `Jamkkaebi > Loading > Build Scene`)가 만든다. 씬 전체를 새로 만들어 덮어쓰므로 다시 돌려도 되지만, 씬에 손으로 넣은 것은 사라진다. `PrototypeSetup.SyncBuildScenes`는 로딩 씬이 있으면 목록의 맨 앞에, 셸을 그다음에 둔다.
+
+## 2026-12-03 로그인 씬
+
+- 빌드 씬은 8개가 됐다: `Loading`, `Login`, `UIPrototype`(셸), 탭 넷, `Minigame`. 순서는 `PrototypeSetup.SyncBuildScenes`가 맞춘다.
+- 로딩 화면이 다음 씬을 정한다(`LoadingScreen.DecideNextScene`). 서버 주소가 없으면 모의 모드로 셸, 서버 주소와 토큰이 있으면 셸, **서버 주소는 있는데 토큰이 없으면 `Login.unity`**다. 로그아웃해 로딩 씬을 다시 불렀을 때도 이 길이다. 로딩 화면은 서버 세션에 클라이언트가 없으면 여기서 만들어 넣고(`ServerConnection.Create`), 셸은 세션의 것을 그대로 쓴다.
+- `Login.unity`도 화면을 지우는 카메라와 `LoginScreen` 하나만 있다. 바탕(캔버스, 전시관 배경, 제목)은 로딩 화면과 같은 `LoadingBackdrop`으로 실행 중에 짓는다. 씬은 `LoadingSetup.ApplyLogin`(메뉴 `Jamkkaebi > Loading > Build Login Scene`)이 로딩 씬과 같은 코드로 만든다.
+- `LoginScreen`은 `LoginFlow`의 상태를 그리고 구글·카카오 버튼과 돌아온 주소를 넘긴다. 끝나면 셸을 `LoadSceneMode.Single`로 읽는다. 실패하면 사유별 안내(`LoginMessages`)를 보이고 버튼을 다시 누르면 처음부터 다시 한다. 스스로 되풀이하지 않고 모의 모드로 가지 않는다. 버튼과 문구는 임시다.
+- 돌아온 주소는 `DeepLinkListener`가 듣는다(`Application.deepLinkActivated`, 켜질 때는 `Application.absoluteURL`). 한 번 넘긴 주소는 켜질 때의 주소로 다시 넘기지 않는다(로그아웃 뒤 로그인 화면에 돌아와도 앞의 주소를 다시 쓰지 않는다).
+- **아직 없는 것:** 로그인 도중의 값(verifier)은 메모리에만 있어(`ServerSession.Secrets`), 브라우저에 가 있는 동안 앱이 꺼지면 돌아와도 "다시 로그인" 안내가 뜬다. 토큰도 메모리에만 있어 앱을 다시 켜면 다시 로그인한다. 새 가입자의 닉네임 단계가 없어 서버가 붙인 닉네임으로 들어간다. 셸에 있는 동안 토큰이 폐기됐을 때 로그인 화면으로 보내는 처리도 없다.
+- Android 빌드는 Unity가 만든 매니페스트의 앱을 여는 activity에 `jamkkaebi://auth`의 intent-filter를 더한다(`Editor/Build/AndroidDeepLinkManifest`, Gradle 프로젝트를 만든 직후). 매니페스트를 통째로 저장소에 두지 않는다(Custom Main Manifest는 꺼 둔다).
+- 빌드가 바라볼 서버 주소는 빌드할 때 넣는다. 빌드하는 쪽의 환경 변수 `JAMKKAEBI_SERVER_URL`을 `Editor/Build/ServerAddressBuildStep`이 `Assets/Jamkkaebi/Resources/JamkkaebiServerAddress.txt`로 썼다가 빌드가 끝나면 지운다(git이 무시하는 자리). `ServerConnection`은 Inspector 주소, 환경 변수 다음에 이것을 읽고, 에디터에서는 읽지 않는다. 환경 변수 없이 빌드하면 모의 모드 빌드다.
+- 확인한 것은 에디터의 테스트뿐이다(전송과 브라우저를 바꿔 끼움). 실제 Android 빌드에 intent-filter와 주소가 들어가는지, 기기에서 브라우저가 앱으로 돌아오는지, 실제 구글·카카오 로그인은 확인하지 않았다.
