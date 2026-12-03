@@ -57,6 +57,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                  "셸(SharedRecords)의 기기 안의 대사 모델 스위치와 함께 켜고 끈다.")]
         [SerializeField] private bool _offerModelDownload;
 
+        [Tooltip("서버 기본 주소. 셸(SharedRecords)의 서버 기본 주소와 같은 값을 넣는다. 다르면 로딩 화면과 셸이 서로 다른 서버를 본다. " +
+                 "비우면 환경 변수 JAMKKAEBI_SERVER_URL, 그다음 빌드에 넣은 주소를 쓴다. 토큰은 Inspector에 넣지 않는다.")]
+        [SerializeField] private string _serverBaseUrl = "";
+
         private Image _fill;
         private Text _message;
         private Transform _canvasRoot;
@@ -104,14 +108,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <item>서버 주소가 없으면 모의 모드로 셸.</item>
         /// <item>서버 주소가 있고 토큰이 있으면(환경 변수, 개발용 세션 파일, 방금 로그인) 셸.</item>
         /// <item>서버 주소가 있는데 토큰이 없으면 로그인 씬. 로그아웃해 이 씬을 다시 불렀을 때도 이 길이다. 모의 모드로 떨어뜨리지 않는다.</item>
+        /// <item>
+        /// 셸의 Inspector에만 주소를 넣고 이 화면에는 넣지 않으면 이 화면은 서버를 모르고 셸로 넘어가, 셸이 토큰 없는 클라이언트를 만든다.
+        /// 그래서 두 씬의 값이 같은지를 테스트가 본다.
+        /// </item>
         /// </list>
         /// </remarks>
-        public static string DecideNextScene()
+        /// <param name="inspectorBaseUrl">
+        /// Inspector에 넣은 서버 주소. 셸(<see cref="SharedRecords"/>)의 것과 같은 값이어야 하고, 셸과 같은 순서로 찾는다
+        /// (Inspector, 환경 변수, 빌드에 넣은 주소). 비우면 환경 변수부터 본다.
+        /// </param>
+        public static string DecideNextScene(string inspectorBaseUrl = null)
         {
             JamkkaebiApiClient api = ServerSession.Api;
             if (api == null)
             {
-                api = ServerConnection.Create(null);
+                api = ServerConnection.Create(inspectorBaseUrl);
                 if (api != null) ServerSession.Open(api);
             }
             return api != null && !api.Authenticated ? LoginScenePath : ShellScenePath;
@@ -136,7 +148,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private IEnumerator Start()
         {
             float started = Time.realtimeSinceStartup;
-            NextScenePath = DecideNextScene();
+            NextScenePath = DecideNextScene(_serverBaseUrl);
             AsyncOperation load = SceneManager.LoadSceneAsync(NextScenePath, LoadSceneMode.Single);
             if (load == null)
             {

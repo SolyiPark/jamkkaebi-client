@@ -172,6 +172,61 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(paths.Take(3), Is.EqualTo(new[] { "Assets/Jamkkaebi/Scenes/Loading.unity", LoadingScreen.LoginScenePath, LoadingScreen.ShellScenePath }));
         }
 
+        // 씬 글에서 컴포넌트의 서버 기본 주소 칸을 읽는다. 칸이 아직 저장되지 않았으면 기본값(빈 글)이다.
+        private static string[] InspectorAddresses(string scenePath) =>
+            System.IO.File.ReadAllLines(scenePath)
+                .Select(line => line.Trim())
+                .Where(line => line.StartsWith("_serverBaseUrl:", StringComparison.Ordinal))
+                .Select(line => line.Substring("_serverBaseUrl:".Length).Trim().Trim('"', '\''))
+                .DefaultIfEmpty("")
+                .Distinct()
+                .ToArray();
+
+        [Test]
+        public void Scenes_LoadingAndShellHoldTheSameInspectorAddress()
+        {
+            string[] loading = InspectorAddresses("Assets/Jamkkaebi/Scenes/Loading.unity");
+            string[] shell = InspectorAddresses(LoadingScreen.ShellScenePath);
+
+            // 값은 기록하지 않는다. 다르면 로딩 화면이 로그인을 건너뛰거나 셸과 다른 서버를 본다.
+            Assert.That(loading.SequenceEqual(shell), Is.True,
+                "Loading.unity의 LoadingScreen과 셸의 SharedRecords에 넣은 서버 기본 주소가 다릅니다.");
+        }
+
+        [Test]
+        public void DecideNextScene_InspectorAddressWithoutAToken_GoesToLogin()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(ServerConnection.AccessTokenVariable)))
+                Assert.Ignore("토큰 환경 변수가 설정돼 있습니다.");
+            ServerSession.Close();
+            try
+            {
+                Assert.That(LoadingScreen.DecideNextScene("https://inspector.invalid"), Is.EqualTo(LoadingScreen.LoginScenePath));
+                Assert.That(ServerSession.Api.BaseUrl, Is.EqualTo("https://inspector.invalid"), "셸이 이 클라이언트를 그대로 쓴다");
+            }
+            finally
+            {
+                ServerSession.Close();
+            }
+        }
+
+        [Test]
+        public void DecideNextScene_InspectorAddressComesBeforeTheBuiltInAddress()
+        {
+            ServerConnection.BuiltInAddressOverride = () => "https://built-in.invalid";
+            ServerSession.Close();
+            try
+            {
+                LoadingScreen.DecideNextScene("https://inspector.invalid");
+
+                Assert.That(ServerSession.Api.BaseUrl, Is.EqualTo("https://inspector.invalid"));
+            }
+            finally
+            {
+                ServerSession.Close();
+            }
+        }
+
         [Test]
         public void Messages_EveryFailureHasItsOwnGuidance()
         {

@@ -39,7 +39,7 @@
 ## 2026-12-03 로그인 씬
 
 - 빌드 씬은 8개가 됐다: `Loading`, `Login`, `UIPrototype`(셸), 탭 넷, `Minigame`. 순서는 `PrototypeSetup.SyncBuildScenes`가 맞춘다.
-- 로딩 화면이 다음 씬을 정한다(`LoadingScreen.DecideNextScene`). 서버 주소가 없으면 모의 모드로 셸, 서버 주소와 토큰이 있으면 셸, **서버 주소는 있는데 토큰이 없으면 `Login.unity`**다. 로그아웃해 로딩 씬을 다시 불렀을 때도 이 길이다. 로딩 화면은 서버 세션에 클라이언트가 없으면 여기서 만들어 넣고(`ServerConnection.Create`), 셸은 세션의 것을 그대로 쓴다.
+- 로딩 화면이 다음 씬을 정한다(`LoadingScreen.DecideNextScene`). 서버 주소가 없으면 모의 모드로 셸, 서버 주소와 토큰이 있으면 셸, **서버 주소는 있는데 토큰이 없으면 `Login.unity`**다. 로그아웃해 로딩 씬을 다시 불렀을 때도 이 길이다. 로딩 화면은 서버 세션에 클라이언트가 없으면 여기서 만들어 넣고(`ServerConnection.Create`), 셸은 세션의 것을 그대로 쓴다. 로딩 화면도 셸과 같은 순서(Inspector 주소, 환경 변수, 빌드에 넣은 주소)로 주소를 찾는다. Inspector 주소를 쓸 때는 `LoadingScreen`과 `SharedRecords`의 서버 기본 주소에 **같은 값**을 넣는다(다르면 로딩 화면이 로그인을 건너뛰거나 셸과 다른 서버를 본다. 두 씬의 값이 같은지는 `LoginBuildTests`가 본다).
 - `Login.unity`도 화면을 지우는 카메라와 `LoginScreen` 하나만 있다. 바탕(캔버스, 전시관 배경, 제목)은 로딩 화면과 같은 `LoadingBackdrop`으로 실행 중에 짓는다. 씬은 `LoadingSetup.ApplyLogin`(메뉴 `Jamkkaebi > Loading > Build Login Scene`)이 로딩 씬과 같은 코드로 만든다.
 - `LoginScreen`은 `LoginFlow`의 상태를 그리고 구글·카카오 버튼과 돌아온 주소를 넘긴다. 끝나면 셸을 `LoadSceneMode.Single`로 읽는다. 실패하면 사유별 안내(`LoginMessages`)를 보이고 버튼을 다시 누르면 처음부터 다시 한다. 스스로 되풀이하지 않고 모의 모드로 가지 않는다. 버튼과 문구는 임시다.
 - 돌아온 주소는 `DeepLinkListener`가 듣는다(`Application.deepLinkActivated`, 켜질 때는 `Application.absoluteURL`). 한 번 넘긴 주소는 켜질 때의 주소로 다시 넘기지 않는다(로그아웃 뒤 로그인 화면에 돌아와도 앞의 주소를 다시 쓰지 않는다).
