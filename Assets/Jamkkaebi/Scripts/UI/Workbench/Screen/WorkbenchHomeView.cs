@@ -281,8 +281,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_art && _art.TryGetPortrait(slot.RelicId, out WorkbenchHomeArt.Portrait portrait))
             {
                 Rect at = PortraitRect(portrait, SlotWidth / 2, SlotFeetY, SlotFeetWidth);
-                dokkaebi = Fill("Dokkaebi", hit.rectTransform, portrait.sprite, Color.white, at.x, at.y, at.width,
-                    at.height);
+                dokkaebi = Fill("Dokkaebi", hit.rectTransform, portrait.SpriteFor(slot.RevealLevel), Color.white, at.x,
+                    at.y, at.width, at.height);
             }
             else
             {
@@ -684,7 +684,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>부모의 왼쪽 위를 원점으로 시안 좌표(x, y, 너비, 높이)에 빈 사각형을 놓는다.</summary>
-        private static RectTransform Rect(string name, RectTransform parent, float x, float y, float width,
+        internal static RectTransform Rect(string name, RectTransform parent, float x, float y, float width,
             float height)
         {
             RectTransform rect = UIFactory.Rect(name, parent, Vector2.zero, Vector2.zero);
@@ -693,7 +693,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>시안 좌표에 그림을 놓는다. 그림이 없으면 대신할 색으로 채운다.</summary>
-        private static Image Fill(string name, RectTransform parent, Sprite sprite, Color fallback, float x, float y,
+        internal static Image Fill(string name, RectTransform parent, Sprite sprite, Color fallback, float x, float y,
             float width, float height)
         {
             Image image = UIFactory.Image(name, parent, sprite ? Color.white : fallback, Vector2.zero, Vector2.zero);
@@ -721,7 +721,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>그림을 누를 수 있게 한다. 누를 때 살짝 어두워진다.</summary>
-        private static void Press(Image image, Action click)
+        internal static void Press(Image image, Action click)
         {
             Button button = WorkbenchUI.Button(image, click);
             button.navigation = new Navigation { mode = Navigation.Mode.None };

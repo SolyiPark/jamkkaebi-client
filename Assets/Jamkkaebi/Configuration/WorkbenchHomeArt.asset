@@ -28,6 +28,11 @@ MonoBehaviour:
   labelSpirits: {fileID: 21300000, guid: f0662890d11864154a1e1a6986511f36, type: 3}
   labelBuildings: {fileID: 21300000, guid: f7e354e10f3a34eb3adb91179974f9a0, type: 3}
   cardBase: {fileID: 21300000, guid: 344a2bd6116fd4d5b8a38250ec82d615, type: 3}
+  cardVignette: {fileID: 21300000, guid: 530754abbae2040f4bea1fe6252daf56, type: 3}
+  clarityChips:
+  - {fileID: 21300000, guid: f67a6ddf650c842c2a5a165a5fe10c27, type: 3}
+  - {fileID: 21300000, guid: 0e9a502365cbc4d8aa0d29ba7a8f10f8, type: 3}
+  - {fileID: 21300000, guid: 3fbf148d9e1184945ba3d915dab3e345, type: 3}
   bannerSamguk: {fileID: 21300000, guid: 4218778de76904ea2aa1583cb26b658c, type: 3}
   bannerGoryeo: {fileID: 21300000, guid: 857186f60efaa48c1a4d58ed1deda292, type: 3}
   bannerJoseon: {fileID: 21300000, guid: 29649d2a80f16423a912cbe4b9a71b3b, type: 3}
@@ -44,37 +49,71 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 9c0f60d3920c46b996edbb8ea4a330f5, type: 3}
     feet: {x: 0.5, y: 0.99598396}
     feetWidth: 0.43220338
+    glow: {fileID: 21300000, guid: 9f197a0f3183d4332ade55ef0dca4821, type: 3}
+    silhouette: {fileID: 21300000, guid: 777b2f8f194ff4186882a5820b73ff52, type: 3}
   - relicId: 2
     sprite: {fileID: 21300000, guid: 86873850a37542dba505635582bb4a59, type: 3}
     feet: {x: 0.5017182, y: 0.99646646}
     feetWidth: 0.35051546
+    glow: {fileID: 21300000, guid: f3bdd092fc05342eb9234de6951d2e44, type: 3}
+    silhouette: {fileID: 21300000, guid: 676a1f3586144482d9a411046b6f820d, type: 3}
   - relicId: 3
     sprite: {fileID: 21300000, guid: b599831f1e7c436094b107513827f926, type: 3}
     feet: {x: 0.5, y: 0.99598396}
     feetWidth: 0.43220338
+    glow: {fileID: 21300000, guid: 0818a9b6348044b4e8129006e659a063, type: 3}
+    silhouette: {fileID: 21300000, guid: 94a7f6a04f66b448283b5dda4fa161e9, type: 3}
   - relicId: 4
     sprite: {fileID: 21300000, guid: 5e3b12eb05e243dfac521c92634cb973, type: 3}
     feet: {x: 0.46125463, y: 0.99615383}
     feetWidth: 0.37638375
+    glow: {fileID: 21300000, guid: 2007d79e1f97e4889aa7bf1b6c1087ba, type: 3}
+    silhouette: {fileID: 21300000, guid: b3f594e216d164fc2b4972329d1a0726, type: 3}
   - relicId: 5
     sprite: {fileID: 21300000, guid: d7385c5cad734bb998259884766a3100, type: 3}
     feet: {x: 0.5, y: 0.9962547}
     feetWidth: 0.35172415
+    glow: {fileID: 21300000, guid: 33037824ef92b4084b793b550e70ae9a, type: 3}
+    silhouette: {fileID: 21300000, guid: 2119af76c08dc430b8fba13b68422863, type: 3}
   - relicId: 6
     sprite: {fileID: 21300000, guid: c6bffdacc790471280ca2979706fb61d, type: 3}
     feet: {x: 0.5, y: 0.99638987}
     feetWidth: 0.44067797
+    glow: {fileID: 21300000, guid: 725fc7faf6bbd44928b6a45a5e6e4ec3, type: 3}
+    silhouette: {fileID: 21300000, guid: a1b8093ee88f7499282fdfb971304473, type: 3}
   - relicId: 7
     sprite: {fileID: 21300000, guid: c019e299283f4c9789a94340d5508eb4, type: 3}
     feet: {x: 0.5, y: 0.9963235}
     feetWidth: 0.35664335
+    glow: {fileID: 21300000, guid: f32504e10d9ad47488c09694f06e5e4f, type: 3}
+    silhouette: {fileID: 21300000, guid: 00b0ac30760fa4b75a595fed2ad5c7e4, type: 3}
   - relicId: 8
     sprite: {fileID: 21300000, guid: dd40d4f3d91640bc87c923f9283e2b7d, type: 3}
     feet: {x: 0.49798387, y: 0.9965035}
     feetWidth: 0.41532257
+    glow: {fileID: 21300000, guid: afef3d87c99ca41aaa1652b7cbe84da3, type: 3}
+    silhouette: {fileID: 21300000, guid: 0fe3ee334fa884efa9e66e5c32ca6254, type: 3}
   - relicId: 9
     sprite: {fileID: 21300000, guid: 9d8b7338f57f453b810559561b3305ec, type: 3}
     feet: {x: 0.472, y: 0.99598396}
     feetWidth: 0.408
+    glow: {fileID: 21300000, guid: 0a594eb18b9464a6b9cca790ab39cc82, type: 3}
+    silhouette: {fileID: 21300000, guid: 8d2a81485387945f889c72493d566cbe, type: 3}
   grayscale: {fileID: 2100000, guid: 36b85fd84bfa44ab2a27c3d0b8b0e1db, type: 2}
   phases: {fileID: 11400000, guid: db1d87ecc6d549229234ee0324f1e658, type: 2}
+  detailWindow: {fileID: 21300000, guid: 27218996b8d844611b3260474eca60cf, type: 3}
+  detailDesk: {fileID: 21300000, guid: 0bdcbca3b160a417691b482c8c451e28, type: 3}
+  detailPanel: {fileID: 21300000, guid: 1370ee04db39c45e48b3ef30f46f682b, type: 3}
+  titleBar: {fileID: 21300000, guid: 72d6f3ddb0f794ff080a255042978d88, type: 3}
+  eraChips:
+  - {fileID: 21300000, guid: 76467ac09aa024ba983a6fed612b2d1f, type: 3}
+  - {fileID: 21300000, guid: e8b12b7b9dbf5430286a2c5da435c9be, type: 3}
+  - {fileID: 21300000, guid: 35825eae1aad14fa8a63a591aa4978aa, type: 3}
+  stepDone: {fileID: 21300000, guid: cbb09c679dba94be6b5c1b4a29473b37, type: 3}
+  stepCurrent: {fileID: 21300000, guid: b6448ccb41ae94426a65d86b48276676, type: 3}
+  stepLocked: {fileID: 21300000, guid: 0d725502f3248400f854c429791637ba, type: 3}
+  stepStamp: {fileID: 21300000, guid: 813a7fc8b4fed4790880ee9d042dd9e0, type: 3}
+  purifyButton: {fileID: 21300000, guid: bfcc599e6444f4775a9942ffb3041cff, type: 3}
+  closeButton: {fileID: 21300000, guid: 3197da2c97c464da98c6a08d38334ea4, type: 3}
+  stepOutline: {fileID: 2100000, guid: 2b12ee73f97a2494b817dd7769c8d510, type: 2}
+  purifyOutline: {fileID: 2100000, guid: 9959f3ca3d5ff480e9fb15f9f9187d58, type: 2}

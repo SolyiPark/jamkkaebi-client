@@ -23,8 +23,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 새 유물 뽑기(상자 열기)는 홈(전시관)에서 하므로 작업대에는 없다.
     /// </summary>
     /// <remarks>
-    /// 홈은 셸의 바 아래까지 화면 전체에 그리고, 바가 덮는 높이만 받아 목록 여백을 맞춘다.
-    /// 상세·정화 중·결과 화면은 바가 덮지 않는 자리(<see cref="MirrorSceneRoot.TopInset"/>·<see cref="MirrorSceneRoot.BottomInset"/>를 뺀 곳)에 그린다.
+    /// 홈과 최초 정화 중인 유물 상세는 셸의 바 아래까지 화면 전체에 그리고, 바가 덮는 높이만 받아 여백을 맞춘다.
+    /// 정령 상세·정화 중·결과 화면은 바가 덮지 않는 자리(<see cref="MirrorSceneRoot.TopInset"/>·<see cref="MirrorSceneRoot.BottomInset"/>를 뺀 곳)에 그린다.
     /// </remarks>
     public sealed class WorkbenchScreenController : MonoBehaviour
     {
@@ -43,6 +43,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private RectTransform _homeRoot;   // 홈 화면. 캔버스 전체.
         private RectTransform _pageLayer;  // 상세·정화 중·결과 화면. 바탕이 캔버스 전체를 덮는다.
         private RectTransform _pageRoot;   // 상세 화면을 그릴 곳. 셸의 바가 덮는 위아래를 뺀다.
+        private RectTransform _relicRoot;  // 최초 정화 중인 유물 상세. 캔버스 전체(바가 위에 겹친다).
         private IWorkbenchBackend _backend;
         private WorkbenchViewDataBuilder _builder;
         private WorkbenchHomeView _home;
@@ -93,7 +94,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <param name="clock">지금 시각. 백엔드와 같은 시계를 써야 경과일이 맞는다. 생략하면 UTC 현재 시각.</param>
         /// <param name="recorder">최초 정화를 마친 유물을 도감에 등록한다. 생략하면(셸 없이 단독 실행) 등록하지 않는다.</param>
         /// <param name="dialogue">관리 플레이가 성공하면 그 정령이 전할 감사를 남겨 둘 곳. 생략하면(셸 없이 단독 실행) 남기지 않는다.</param>
-        /// <param name="homeArt">홈 화면의 그림·글꼴. 생략하면 홈을 단색 상자와 기본 글꼴로 그린다.</param>
+        /// <param name="homeArt">홈·유물 상세 화면의 그림·글꼴. 생략하면 단색 상자와 기본 글꼴로 그린다.</param>
         public void Initialize(MirrorSceneRoot root, Font font, IWorkbenchBackend backend = null, Func<DateTime> clock = null,
             CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null, WorkbenchHomeArt homeArt = null)
         {
@@ -111,6 +112,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _pageLayer = UIFactory.Rect("Page", _canvas, Vector2.zero, Vector2.one);
             UIFactory.Image("Page Backdrop", _pageLayer, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
             _pageRoot = UIFactory.Rect("Page Content", _pageLayer, Vector2.zero, Vector2.one);
+            _relicRoot = UIFactory.Rect("Relic Content", _pageLayer, Vector2.zero, Vector2.one);
             _launcher = GetComponent<MinigameLauncher>();
             if (!_launcher) _launcher = gameObject.AddComponent<MinigameLauncher>();
             _launcher.Initialize(_root);
@@ -120,7 +122,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _home.SlotSelected += OpenDetail;
             _home.SpiritSelected += OpenDetail;
 
-            _detail = new WorkbenchDetailView(_pageRoot, font);
+            _detail = new WorkbenchDetailView(_pageRoot, font, _relicRoot, homeArt);
             _detail.Rebuilt += ApplyLayer;
             _detail.BackClicked += OnBack;
             _detail.PurifyClicked += StartPurification;
@@ -190,6 +192,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!_root) return;
             _home?.SetInsets(_root.TopInset, _root.BottomInset);
+            _detail?.SetInsets(_root.TopInset, _root.BottomInset);
             if (_pageRoot)
             {
                 _pageRoot.anchorMin = new Vector2(0, _root.BottomInset);

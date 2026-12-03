@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -37,24 +39,28 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private static RelicDetailData Relic() => new RelicDetailData(2, RevealLevel.Form, "백제, 향이 스민 산맥", "삼국",
             WorkbenchViewDataBuilder.FirstRouteSteps(Phase.Recall), WorkbenchText.PurifyButton);
 
-        /// <summary>유물 상세는 제목·시대·3단계 진행 표시·정화 버튼·뒤로가기를 만드는지 검사합니다.</summary>
+        /// <summary>유물 상세는 제목·시대·3단계 매듭과 이름·안내·정화 버튼·닫기 버튼을 만드는지 검사합니다.</summary>
         [Test]
         public void RenderRelic_BuildsParts()
         {
             _view.RenderRelic(Relic());
 
-            Assert.AreEqual("백제, 향이 스민 산맥", Find("Title").GetComponent<Text>().text);
+            Assert.AreEqual("백제, 향이 스민 산맥", Find("Title").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("삼국", Find("EraName").GetComponent<TMP_Text>().text);
             Assert.IsNotNull(Find("Step_Unseal"));
             Assert.IsNotNull(Find("Step_Recall"));
             Assert.IsNotNull(Find("Step_Guard"));
-            Assert.AreEqual("완료", Find("Step_Unseal").Find("State").GetComponent<Text>().text);
-            Assert.AreEqual("진행", Find("Step_Recall").Find("State").GetComponent<Text>().text);
-            Assert.AreEqual("잠김", Find("Step_Guard").Find("State").GetComponent<Text>().text);
+            Assert.AreEqual("봉인 해제", Find("Name_Unseal").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("기억 회복", Find("Name_Recall").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("오염 관리", Find("Name_Guard").GetComponent<TMP_Text>().text);
+            Assert.AreEqual(WorkbenchText.CompleteAllToDisplay, Find("Notice").GetComponent<TMP_Text>().text);
+            Assert.AreEqual(WorkbenchText.PurifyButton, Find("PurifyCaption").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("닫기", Find("CloseCaption").GetComponent<TMP_Text>().text);
             Assert.IsTrue(_view.Buttons.ContainsKey("Purify"));
-            Assert.IsTrue(_view.Buttons.ContainsKey("Back"));
+            Assert.IsTrue(_view.Buttons.ContainsKey("Close"));
         }
 
-        /// <summary>상세의 정화·뒤로가기 버튼이 이벤트를 알리는지 검사합니다.</summary>
+        /// <summary>상세의 정화·닫기 버튼이 이벤트를 알리는지 검사합니다(닫기는 뒤로가기).</summary>
         [Test]
         public void RenderRelic_ButtonsRaiseEvents()
         {
@@ -64,7 +70,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _view.RenderRelic(Relic());
 
             _view.Buttons["Purify"].onClick.Invoke();
-            _view.Buttons["Back"].onClick.Invoke();
+            _view.Buttons["Close"].onClick.Invoke();
 
             Assert.AreEqual(1, purify);
             Assert.AreEqual(1, back);
@@ -270,13 +276,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
-        /// <summary>유물 상세의 정화 버튼과 안내 문구가 스크롤 안에 들어오는지 검사합니다.</summary>
+        /// <summary>유물 상세는 시안처럼 한 화면에 그려 스크롤이 없고, 요청 결과 문장은 닫기 아래 알약에 보였다 감춰지는지 검사합니다.</summary>
         [Test]
-        public void RenderRelic_ControlsInsideScroll()
+        public void RenderRelic_StatusWithoutScroll()
         {
             _view.RenderRelic(Relic());
+            Assert.IsNull(_view.Scroll);
+            Assert.IsFalse(Find("Status").gameObject.activeSelf, "처음에는 감춘다");
 
-            AssertInsideScrollContent("Purify", "Status");
+            _view.ShowStatus("정화를 준비하는 중…");
+            Assert.IsTrue(Find("Status").gameObject.activeSelf);
+            Assert.AreEqual("정화를 준비하는 중…", Find("Status").GetComponentInChildren<TMP_Text>(true).text);
+
+            _view.ShowStatus("");
+            Assert.IsFalse(Find("Status").gameObject.activeSelf);
         }
 
         /// <summary>정령 상세(난이도 선택 있음·없음)의 정화 버튼과 안내 문구가 스크롤 안에 들어오는지 검사합니다.</summary>

@@ -74,6 +74,99 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
+        /// 실루엣 빛은 사방이 GlowMargin만큼 큰 흰 그림이고, 윤곽 안쪽은 진하며 바깥으로 갈수록 옅어져 가장자리에서 사라지는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void BuildGlow_SoftWhiteAroundTheShape()
+        {
+            // 40×40 그림 가운데 20×20이 불투명하다.
+            var pixels = new Color32[40 * 40];
+            for (int y = 10; y < 30; y++)
+                for (int x = 10; x < 30; x++)
+                    pixels[y * 40 + x] = new Color32(10, 20, 30, 255);
+
+            Color32[] glow = WorkbenchHomeArt.BuildGlow(pixels, 40, 40, out int width, out int height);
+
+            int m = WorkbenchHomeArt.GlowMargin;
+            Assert.AreEqual(40 + m * 2, width);
+            Assert.AreEqual(40 + m * 2, height);
+            Assert.AreEqual(width * height, glow.Length);
+            Color32 At(int x, int y) => glow[(y + m) * width + x + m];   // 원본 좌표
+            Assert.AreEqual(255, At(20, 20).r, "흰색");
+            Assert.Greater(At(20, 20).a, At(5, 20).a, "윤곽 안이 바깥보다 진하다");
+            Assert.Greater(At(5, 20).a, 0, "윤곽 바깥으로 번진다");
+            Assert.AreEqual(0, glow[0].a, "가장자리에서는 사라진다");
+            Assert.AreEqual(At(20, 5).a, At(20, 34).a, 1, "위아래가 같다");
+            Assert.AreEqual(At(5, 20).a, At(34, 20).a, 1, "좌우가 같다");
+            Assert.IsNull(WorkbenchHomeArt.BuildGlow(new Color32[3], 2, 2, out _, out _), "크기가 맞지 않음");
+        }
+
+        /// <summary>
+        /// 실루엣은 검은색이고, 안쪽 구멍과 바깥까지 이어진 좁은 틈·반투명 이음매는 불투명하게 메우며,
+        /// 넓게 트인 바깥과 윤곽(바깥에서 2칸 안)의 부드러운 가장자리는 원래 알파를 지키는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void BuildSilhouette_FillsHolesAndSeams()
+        {
+            const int size = 30;
+            var pixels = new Color32[size * size];
+            void Paint(int left, int bottom, int right, int top, byte alpha)
+            {
+                for (int y = bottom; y <= top; y++)
+                    for (int x = left; x <= right; x++)
+                        pixels[y * size + x] = new Color32(200, 100, 50, alpha);
+            }
+
+            Paint(5, 5, 24, 24, 255);   // 몸통
+            Paint(12, 12, 14, 14, 0);   // 안쪽 구멍
+            Paint(5, 18, 9, 18, 0);     // 왼쪽 바깥과 이어진 1px 틈
+            Paint(16, 8, 16, 20, 180);  // 반투명 이음매
+            Paint(4, 10, 4, 12, 90);    // 윤곽 바깥의 부드러운 가장자리
+            Paint(5, 10, 5, 12, 200);   // 윤곽 안쪽의 부드러운 가장자리
+
+            Color32[] silhouette = WorkbenchHomeArt.BuildSilhouette(pixels, size, size);
+
+            Assert.AreEqual(pixels.Length, silhouette.Length);
+            Color32 At(int x, int y) => silhouette[y * size + x];
+            Assert.AreEqual(new Color32(0, 0, 0, 255), At(10, 10), "몸통은 검은 불투명");
+            Assert.AreEqual(255, At(13, 13).a, "안쪽 구멍을 메운다");
+            Assert.AreEqual(255, At(7, 18).a, "바깥과 이어진 좁은 틈도 메운다");
+            Assert.AreEqual(255, At(16, 14).a, "반투명 이음매를 불투명하게");
+            Assert.AreEqual(90, At(4, 11).a, "윤곽 가장자리는 원래 알파");
+            Assert.AreEqual(200, At(5, 11).a, "윤곽 안쪽 가장자리도 원래 알파");
+            Assert.AreEqual(255, At(6, 18).a, "틈 입구도 메운다(원래 투명)");
+            Assert.AreEqual(0, At(0, 0).a, "바깥은 투명");
+            Assert.AreEqual(0, At(1, 15).a, "몸통에서 떨어진 바깥");
+            Assert.IsNull(WorkbenchHomeArt.BuildSilhouette(new Color32[3], 2, 2), "크기가 맞지 않음");
+        }
+
+        /// <summary>
+        /// 비네트는 검은색이고 가운데(inner 안쪽)는 투명하며, 가장자리로 갈수록 진해져 모서리가 가장 어둡고 상하좌우가 대칭인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void BuildVignette_ClearCenterDarkEdge()
+        {
+            const int size = 64;
+            Color32[] pixels = WorkbenchHomeArt.BuildVignette(size, .5f);
+
+            Assert.AreEqual(size * size, pixels.Length);
+            Color32 At(int x, int y) => pixels[y * size + x];
+            Assert.AreEqual(0, At(32, 32).a, "가운데는 투명");
+            Assert.AreEqual(0, At(32, 44).a, "inner 안쪽도 투명");
+            Assert.AreEqual(0, At(0, 32).r, "검은색");
+            Assert.Greater(At(0, 32).a, At(8, 32).a, "가장자리로 갈수록 진하다");
+            Assert.Greater(At(8, 32).a, 0);
+            Assert.AreEqual(255, At(0, 0).a, "모서리는 불투명");
+            Assert.AreEqual(At(0, 32).a, At(size - 1, 32).a, "좌우가 같다");
+            Assert.AreEqual(At(32, 0).a, At(32, size - 1).a, "위아래가 같다");
+            Assert.AreEqual(At(0, 32).a, At(32, 0).a, "가로세로가 같다");
+
+            Assert.IsNull(WorkbenchHomeArt.BuildVignette(1, .5f), "크기가 너무 작음");
+            Assert.IsNull(WorkbenchHomeArt.BuildVignette(64, 1f), "투명 영역이 가장자리를 넘음");
+            Assert.IsNull(WorkbenchHomeArt.BuildVignette(64, -.1f));
+        }
+
+        /// <summary>
         /// 페이즈 카탈로그가 없으면 재봉인·흐려짐·선명이 페이즈 1·2·3의 기본값(어둡게·반쯤 섞음·깨어난 배경)을 쓰는지 검사합니다.
         /// </summary>
         [Test]
