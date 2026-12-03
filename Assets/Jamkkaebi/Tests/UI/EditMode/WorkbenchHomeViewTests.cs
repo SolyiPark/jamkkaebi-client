@@ -587,6 +587,30 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.Greater(checkedLabels, 6, "정령 이름·유물 이름·선명도 칩을 모두 본다");
         }
 
+        /// <summary>슬롯 말풍선 제목은 굵은 세종학당체(titleFont)로, 굵은 글꼴이 없으면 말풍선 글꼴로 쓰는지 검사합니다.</summary>
+        [Test]
+        public void Render_SlotBubbleTitle_UsesBoldFont()
+        {
+            const string folder = "Assets/Jamkkaebi/Fonts/TMP/";
+            var bold = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(folder + "KingSejongInstitute-Bold SDF.asset");
+            var regular = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(folder + "KingSejongInstitute-Regular SDF.asset");
+            if (!bold || !regular) Assert.Ignore("작업대 글꼴 에셋이 없습니다: " + folder);
+            var art = Track(ScriptableObject.CreateInstance<WorkbenchHomeArt>());
+            art.titleFont = bold;
+            art.bubbleFont = regular;
+            var slots = new[]
+            {
+                new SlotCardData(4, RevealLevel.Silhouette, "고려, 석류를 끌어안은 원숭이", "고려", Phase.Unseal, true)
+            };
+            var view = new WorkbenchHomeView(Root, art);
+            view.Render(new WorkbenchHomeData(slots, new SpiritCardData[0], false, null, 1, 3));
+            Assert.AreSame(bold, FindIn(Find("Slot_4"), "Title").GetComponent<TMP_Text>().font);
+
+            art.titleFont = null;
+            view.Render(new WorkbenchHomeData(slots, new SpiritCardData[0], false, null, 1, 3));
+            Assert.AreSame(regular, FindIn(Find("Slot_4"), "Title").GetComponent<TMP_Text>().font, "굵은 글꼴이 없을 때");
+        }
+
         private static SpiritCardData Spirit(int relicId, Clarity clarity) =>
             new SpiritCardData(relicId, "정령" + relicId, "유물" + relicId, clarity, "조선", SealMedium.Fog);
 

@@ -303,13 +303,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image bubble = Fill("Bubble", hit.rectTransform, _art ? _art.bubble : null, Color.white, 27, 0, 274, 156);
             var floating = bubble.gameObject.AddComponent<WorkbenchFloat>();
             floating.phase = index * 0.37f % 1;
-            TMP_Text title = Label("Title", bubble.rectTransform, _art ? _art.bubbleFont : null, slot.Title, 33,
+            // 말풍선 제목은 굵은 세종학당체(Bold)로 쓴다. 굵은 글꼴이 없으면 말풍선 글꼴(Regular)로 대신한다.
+            TMP_FontAsset titleFont = _art ? _art.titleFont ? _art.titleFont : _art.bubbleFont : null;
+            TMP_Text title = Label("Title", bubble.rectTransform, titleFont, slot.Title, 33,
                 BubbleInk,
                 TextAlignmentOptions.Center, 19, 16, 236, 84);
             title.textWrappingMode = TextWrappingModes.Normal;
             title.enableAutoSizing = true;
             title.fontSizeMin = 24;
             title.fontSizeMax = 33;
+            title.lineSpacing = -15;
+            title.characterSpacing = -1;
 
             // 진행 단계 세 칸: 마친 단계, 이번 단계, 잠긴 단계.
             PhaseStepState[] states = PhaseStates(slot.NextPhase);
@@ -321,7 +325,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     PhaseStepState.Current => (_art ? _art.pipCurrent : null, PipCurrent),
                     _ => (_art ? _art.pipLocked : null, PipLocked)
                 };
-                Fill("Pip_" + i, bubble.rectTransform, sprite, color, 78 + i * 40, 106, 37, 10);
+                Fill("Pip_" + i, bubble.rectTransform, sprite, color, 78 + i * 40, 110, 37, 10);
             }
         }
 
