@@ -36,6 +36,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private int _entered;
         private bool _unreachable;
         private bool _newUser;
+        private string _nicknameRejection;
+        private string _lastNickname;
 
         [SetUp]
         public void SetUp()
@@ -48,6 +50,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _entered = 0;
             _unreachable = false;
             _newUser = false;
+            _nicknameRejection = null;
+            _lastNickname = null;
             LoginScreen.BrowserOverride = _opened.Add;
             LoginScreen.EnterShellOverride = () => _entered++;
         }
@@ -232,21 +236,96 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator NewAccount_EntersTheShellWithoutANicknameStep()
+        public IEnumerator NewAccount_ChoosesANicknameBeforeEnteringTheShell()
         {
             SignedOutClient();
             _newUser = true;
             LoginScreen screen = Screen();
             yield return null;
+            Assert.That(screen.NicknameVisible, Is.False, "로그인 전에는 닉네임 칸이 없다");
 
+            yield return ArriveAtNickname(screen);
+
+            Assert.That(screen.ProvidersEnabled, Is.False, "제공자 버튼은 내려간다");
+            Assert.That(screen.NicknameText, Is.EqualTo("달토끼"), "서버가 붙여 준 이름이 먼저 들어 있다");
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.NicknamePrompt));
+            Assert.That(_entered, Is.Zero, "이름을 정하기 전에는 들어가지 않는다");
+
+            // 규칙에 걸리면 보내지 않고 사유를 보인다.
+            int sent = _sent.Count;
+            screen.NicknameText = "가";
+            screen.PressConfirmNickname();
+            yield return null;
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.ForNickname(NicknameFailure.TooShort, null)));
+            Assert.That(_sent.Count, Is.EqualTo(sent));
+
+            // 서버가 거절하면 서버가 적은 사유를 보이고, 고쳐서 다시 누를 수 있다.
+            _nicknameRejection = "사용할 수 없는 단어가 들어 있습니다.";
+            screen.NicknameText = "나쁜말";
+            screen.PressConfirmNickname();
+            yield return WaitFor(() => screen.Message == _nicknameRejection, "거절 사유");
+            Assert.That(screen.ConfirmEnabled, Is.True);
+            Assert.That(screen.NicknameText, Is.EqualTo("나쁜말"), "입력한 글은 그대로 둔다");
+            Assert.That(_entered, Is.Zero);
+
+            _nicknameRejection = null;
+            screen.NicknameText = " 별토끼 ";
+            screen.PressConfirmNickname();
+            yield return WaitFor(() => screen.Entering, "셸로 넘어가기");
+
+            Assert.That(_lastNickname, Is.EqualTo("별토끼"));
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"));
+            Assert.That(screen.Flow.State, Is.EqualTo(LoginState.Completed));
+            Assert.That(screen.ConfirmEnabled, Is.False);
+            Assert.That(_entered, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator NewAccount_KeepingTheGivenNameEntersWithoutARequest()
+        {
+            SignedOutClient();
+            _newUser = true;
+            LoginScreen screen = Screen();
+            yield return null;
+            yield return ArriveAtNickname(screen);
+            int sent = _sent.Count;
+
+            screen.PressConfirmNickname();
+            yield return WaitFor(() => screen.Entering, "셸로 넘어가기");
+
+            Assert.That(_sent.Count, Is.EqualTo(sent));
+            Assert.That(_entered, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator NewAccount_WhenTheServerGoesDownAtTheNicknameStep_StaysAndCanRetry()
+        {
+            SignedOutClient();
+            _newUser = true;
+            LoginScreen screen = Screen();
+            yield return null;
+            yield return ArriveAtNickname(screen);
+
+            _unreachable = true;
+            screen.NicknameText = "별토끼";
+            screen.PressConfirmNickname();
+            yield return WaitFor(() => screen.Message == LoginMessages.ForNickname(NicknameFailure.Unreachable, null), "연결 실패 안내");
+            Assert.That(screen.NicknameVisible, Is.True);
+            Assert.That(_entered, Is.Zero, "모의 모드로 들어가지 않는다");
+
+            _unreachable = false;
+            screen.PressConfirmNickname();
+            yield return WaitFor(() => screen.Entering, "셸로 넘어가기");
+            Assert.That(_entered, Is.EqualTo(1));
+        }
+
+        private IEnumerator ArriveAtNickname(LoginScreen screen)
+        {
             screen.PressGoogle();
             yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
             screen.Links.OnActivated(ReturnLink);
-            yield return WaitFor(() => screen.Entering, "셸로 넘어가기");
-
+            yield return WaitFor(() => screen.NicknameVisible, "닉네임 단계");
             Assert.That(screen.Flow.NewUser, Is.True);
-            Assert.That(screen.Flow.State, Is.EqualTo(LoginState.Completed));
-            Assert.That(_entered, Is.EqualTo(1));
         }
 
         [UnityTest]
@@ -337,6 +416,26 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                     ["nickname"] = "달토끼",
                     ["newUser"] = _newUser
                 }, 200));
+                yield break;
+            }
+
+            if (path == "/api/users/me/nickname")
+            {
+                _lastNickname = (string)body["nickname"];
+                if (_nicknameRejection != null)
+                {
+                    completed(ServerApiResult.Parse(new JObject
+                    {
+                        ["success"] = false,
+                        ["code"] = "C001",
+                        ["message"] = "잘못된 입력입니다.",
+                        ["errors"] = new JArray { new JObject { ["field"] = "nickname", ["reason"] = _nicknameRejection } }
+                    }.ToString(), 400));
+                    yield break;
+                }
+
+                completed(new ServerApiResult(true, "NICKNAME_UPDATED", "닉네임을 변경했습니다.",
+                    new JObject { ["friendCode"] = Account, ["nickname"] = _lastNickname }, 200));
                 yield break;
             }
 

@@ -25,7 +25,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 켜질 때 로그인에서 돌아온 주소가 없으면 앞 실행이 남긴 로그인 도중의 값을 지운다.
     /// 주소가 있으면 그것으로 교환을 이어 가는데, 도중의 값을 기기에 남기는 구현이 들어오기 전에는 앱이 꺼지면 값도 사라져 다시 로그인하라는 안내가 뜬다.
     /// </item>
-    /// <item>새로 가입한 계정의 닉네임 단계는 아직 없다. 서버가 붙인 닉네임 그대로 셸로 들어간다.</item>
+    /// <item>
+    /// 새로 가입한 계정은 셸로 가기 전에 닉네임을 정한다. 제공자 버튼 자리에 입력 칸과 확인 버튼이 뜨고, 서버가 붙여 준 이름이 먼저 들어 있다.
+    /// 그대로 시작하면 서버에 보내지 않는다. 거절되면(길이, 글자, 금칙어) 사유를 보이고 고쳐서 다시 누르게 한다.
+    /// 이 단계는 가입한 그 로그인에서만 뜬다. 정하기 전에 앱을 끄면 다음 로그인에서는 서버가 붙인 이름으로 들어간다.
+    /// </item>
     /// <item>토큰, 인계 코드, 돌아온 주소를 기록하지 않는다.</item>
     /// </list>
     /// </remarks>
@@ -35,6 +39,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private static readonly Color GoogleText = new Color(0.15f, 0.15f, 0.15f);
         private static readonly Color KakaoBack = new Color(0.996f, 0.898f, 0f, 1f);
         private static readonly Color KakaoText = new Color(0.1f, 0.1f, 0.1f);
+        private static readonly Color InputBack = new Color(1f, 1f, 1f, 0.95f);
+        private static readonly Color InputText = new Color(0.15f, 0.15f, 0.15f);
+        private static readonly Color InputHint = new Color(0.15f, 0.15f, 0.15f, 0.45f);
+        private static readonly Color ConfirmBack = new Color(1f, 0.93f, 0.72f, 1f);
+        private static readonly Color ConfirmText = new Color(0.15f, 0.13f, 0.1f);
 
         [Tooltip("전시관 배경 그림 1~10번. 뒤에서 앞 순서다. 로딩 화면과 같은 자산이다.")]
         [SerializeField] private Sprite[] _backgroundLayers;
@@ -45,6 +54,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private Text _message;
         private Button _google;
         private Button _kakao;
+        private InputField _nickname;
+        private Button _confirm;
+        private bool _nicknameFilled;
         private DeepLinkListener _links;
         private bool _entering;
 
@@ -64,7 +76,20 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public string Message => _message ? _message.text : null;
 
         /// <summary>구글·카카오 버튼을 누를 수 있는지.</summary>
-        public bool ProvidersEnabled => _google && _google.interactable;
+        public bool ProvidersEnabled => _google && _google.gameObject.activeSelf && _google.interactable;
+
+        /// <summary>닉네임 단계(입력 칸과 확인 버튼)가 보이는지.</summary>
+        public bool NicknameVisible => _nickname && _nickname.gameObject.activeSelf;
+
+        /// <summary>닉네임 입력 칸의 글. 테스트가 입력을 흉내 낼 때 넣는다.</summary>
+        public string NicknameText
+        {
+            get => _nickname ? _nickname.text : null;
+            set { if (_nickname) _nickname.text = value; }
+        }
+
+        /// <summary>닉네임 확인 버튼을 누를 수 있는지.</summary>
+        public bool ConfirmEnabled => NicknameVisible && _confirm && _confirm.interactable;
 
         /// <summary>셸로 넘어가기로 했는지.</summary>
         public bool Entering => _entering;
@@ -117,6 +142,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             StartCoroutine(Flow.Begin(provider));
         }
 
+        /// <summary>입력한 닉네임으로 시작한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
+        public void PressConfirmNickname()
+        {
+            if (Flow == null || _entering || !ConfirmEnabled) return;
+            StartCoroutine(Flow.SubmitNickname(_nickname.text));
+        }
+
         private void OnLink(string url)
         {
             if (Flow == null || _entering) return;
@@ -145,8 +177,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                     Show(LoginMessages.For(Flow.Failure, Flow.FailureMessage), true);
                     break;
                 case LoginState.NicknameRequired:
-                    // 닉네임 단계는 아직 없다. 서버가 붙인 닉네임으로 그대로 들어간다.
-                    Flow.CompleteNickname();
+                    ShowNickname();
                     break;
                 case LoginState.Completed:
                     EnterShell();
@@ -175,6 +206,41 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (_message) _message.text = message;
             if (_google) _google.interactable = providersEnabled;
             if (_kakao) _kakao.interactable = providersEnabled;
+            // 닉네임 단계가 아니면 제공자 버튼을 보인다. 셸로 넘어가는 중에는 보이던 것을 그대로 두고 누르지 못하게만 한다.
+            if (_entering)
+            {
+                if (_nickname) _nickname.interactable = false;
+                if (_confirm) _confirm.interactable = false;
+                return;
+            }
+            SetStep(false);
+        }
+
+        // 닉네임 단계: 제공자 버튼 자리에 입력 칸과 확인 버튼을 보인다.
+        private void ShowNickname()
+        {
+            if (!_nicknameFilled)
+            {
+                // 서버가 붙여 준 이름(소셜 이름이거나 기본값)을 먼저 넣어 둔다. 그대로 두고 시작해도 된다.
+                _nicknameFilled = true;
+                _nickname.text = Flow.Nickname ?? "";
+            }
+
+            SetStep(true);
+            bool busy = Flow.NicknameBusy;
+            _nickname.interactable = !busy;
+            _confirm.interactable = !busy;
+            _message.text = busy ? LoginMessages.NicknameSaving : LoginMessages.ForNickname(Flow.NicknameFailure, Flow.NicknameFailureMessage);
+        }
+
+        private void SetStep(bool nickname)
+        {
+            if (_google) _google.gameObject.SetActive(!nickname);
+            if (_kakao) _kakao.gameObject.SetActive(!nickname);
+            if (_nickname) _nickname.gameObject.SetActive(nickname);
+            if (_confirm) _confirm.gameObject.SetActive(nickname);
+            // 다시 로그인하게 되면(닉네임을 정하는 사이 로그인이 풀림) 다음 계정의 이름으로 다시 채운다.
+            if (!nickname) _nicknameFilled = false;
         }
 
         private void Build()
@@ -189,7 +255,34 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _message.lineSpacing = 1.2f;
             _google = AddButton("Google", root, LoginMessages.Google, GoogleBack, GoogleText, new Vector2(0.5f, 0.29f), PressGoogle);
             _kakao = AddButton("Kakao", root, LoginMessages.Kakao, KakaoBack, KakaoText, new Vector2(0.5f, 0.21f), PressKakao);
+            _nickname = AddInput("Nickname", root, new Vector2(0.5f, 0.29f));
+            _confirm = AddButton("Confirm Nickname", root, LoginMessages.NicknameConfirm, ConfirmBack, ConfirmText, new Vector2(0.5f, 0.21f),
+                PressConfirmNickname);
             Show(LoginMessages.Prompt, false);
+        }
+
+        private InputField AddInput(string name, Transform parent, Vector2 anchor)
+        {
+            Image image = LoadingBackdrop.Box(name, parent, InputBack, anchor, new Vector2(720, 110));
+            image.raycastTarget = true;
+            var input = image.gameObject.AddComponent<InputField>();
+            input.targetGraphic = image;
+            input.textComponent = InputLabel("Text", image.transform, "", InputText);
+            input.placeholder = InputLabel("Placeholder", image.transform, LoginMessages.NicknamePlaceholder, InputHint);
+            input.lineType = InputField.LineType.SingleLine;
+            // 이모지는 UTF-16 두 칸이라 넉넉히 받고, 실제 길이는 NicknameRule이 코드포인트로 센다.
+            input.characterLimit = NicknameRule.MaxLength * 2;
+            return input;
+        }
+
+        private Text InputLabel(string name, Transform parent, string text, Color color)
+        {
+            Text label = LoadingBackdrop.Label(name, parent, _font, text, 40, new Vector2(0.5f, 0.5f), new Vector2(660, 100));
+            label.color = color;
+            // 입력한 글의 꺾쇠가 서식으로 읽히지 않게 한다.
+            label.supportRichText = false;
+            Destroy(label.GetComponent<Shadow>());
+            return label;
         }
 
         private Button AddButton(string name, Transform parent, string caption, Color back, Color text, Vector2 anchor,

@@ -10,7 +10,8 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>순서: <see cref="Begin"/>(시작 요청 → 브라우저) → 앱으로 돌아온 주소를 <see cref="HandleDeepLink"/>에 → 토큰 교환 → 끝.</item>
+    /// <item>순서: <see cref="Begin"/>(시작 요청 → 브라우저) → 앱으로 돌아온 주소를 <see cref="HandleDeepLink"/>에 → 토큰 교환 → 끝.
+    /// 새로 가입한 계정이면 끝나기 전에 닉네임 단계(<see cref="SubmitNickname"/>)를 거친다.</item>
     /// <item>스스로 되풀이하지 않는다. 실패하면 <see cref="LoginState.Failed"/>에 머물고, 다시 하려면 <see cref="Begin"/>을 다시 부른다.</item>
     /// <item>verifier는 브라우저에 가 있는 동안만 보관소에 둔다. 그사이 앱이 꺼졌다 켜져도 돌아온 인계 코드와 함께 교환을 이어 간다.
     /// 교환을 시작할 때 지우므로 한 번만 쓰인다.</item>
@@ -44,7 +45,21 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>이번 로그인으로 새로 가입했는지. 교환이 성공한 뒤에만 뜻이 있다.</summary>
         public bool NewUser { get; private set; }
 
-        /// <summary><see cref="State"/>가 바뀌었다.</summary>
+        /// <summary>
+        /// 로그인한 계정의 지금 닉네임(서버가 소셜 이름으로 붙였거나 기본값). 닉네임 단계의 입력 칸에 먼저 넣어 둔다. 없으면 null.
+        /// </summary>
+        public string Nickname { get; private set; }
+
+        /// <summary>닉네임 요청이 진행 중인지.</summary>
+        public bool NicknameBusy { get; private set; }
+
+        /// <summary>닉네임을 정하지 못한 사유. 없으면 <see cref="Common.NicknameFailure.None"/>.</summary>
+        public NicknameFailure NicknameFailure { get; private set; }
+
+        /// <summary>서버가 닉네임을 거절하며 적은 사유(사용자에게 그대로 보여도 되는 문장). 없으면 null.</summary>
+        public string NicknameFailureMessage { get; private set; }
+
+        /// <summary><see cref="State"/>나 닉네임 단계의 진행(<see cref="NicknameBusy"/>, <see cref="NicknameFailure"/>)이 바뀌었다.</summary>
         public event Action StateChanged;
 
         /// <param name="api">공용 API 클라이언트.</param>
@@ -76,6 +91,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             int attempt = ++_attempt;
             ForgetVerifier();
             _handledLink = null;
+            NicknameBusy = false;
+            NicknameFailure = NicknameFailure.None;
+            NicknameFailureMessage = null;
             string verifier = JamkkaebiApiClient.CreateVerifier();
             Set(LoginState.Starting);
 
@@ -146,15 +164,75 @@ namespace Jamkkaebi.Scripts.UI.Common
             var data = result.Data as JObject;
             string friendCode = data?["friendCode"]?.Type == JTokenType.String ? (string)data["friendCode"] : null;
             NewUser = data?["newUser"]?.Type == JTokenType.Boolean && (bool)data["newUser"];
+            string nickname = data?["nickname"]?.Type == JTokenType.String ? (string)data["nickname"] : null;
+            Nickname = string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname);
             // 교환 응답에 실린 닉네임을 세션의 지금 계정에 넣는다(닉네임의 원본은 세션 하나다).
             if (ReferenceEquals(ServerSession.Api, _api) && friendCode != null) ServerSession.ApplyProfile(data);
             Set(NewUser ? LoginState.NicknameRequired : LoginState.Completed);
         }
 
-        /// <summary>새 가입자의 닉네임을 정했다. <see cref="LoginState.NicknameRequired"/>에서만 듣는다.</summary>
-        public void CompleteNickname()
+        /// <summary>
+        /// 새 가입자가 고른 닉네임을 서버에 보낸다. <see cref="LoginState.NicknameRequired"/>에서만 듣고, 앞 요청이 진행 중이면 무시한다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>규칙(<see cref="NicknameRule"/>)에 걸리면 보내지 않는다. 서버가 붙여 준 이름 그대로면 바꿀 것이 없어 보내지 않고 끝낸다.</item>
+        /// <item>실패하면 같은 단계에 머물고 사유를 <see cref="NicknameFailure"/>에 둔다. 스스로 다시 보내지 않는다. 고쳐서 다시 부르면 된다.</item>
+        /// <item>보내는 사이 토큰이 폐기됐으면(A003·A005) 로그인이 풀린 것이라 <see cref="LoginFailure.SessionLost"/>로 실패한다.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="nickname">입력한 닉네임. 앞뒤 공백은 뗀다.</param>
+        public IEnumerator SubmitNickname(string nickname)
         {
-            if (State == LoginState.NicknameRequired) Set(LoginState.Completed);
+            if (State != LoginState.NicknameRequired || NicknameBusy) yield break;
+            NicknameFailure problem = NicknameRule.Check(nickname, out string normalized);
+            if (problem != NicknameFailure.None)
+            {
+                SetNickname(false, problem, null);
+                yield break;
+            }
+
+            if (string.Equals(normalized, Nickname, StringComparison.Ordinal))
+            {
+                SetNickname(false, NicknameFailure.None, null);
+                Set(LoginState.Completed);
+                yield break;
+            }
+
+            int attempt = _attempt;
+            SetNickname(true, NicknameFailure.None, null);
+            ServerApiResult result = null;
+            yield return _api.Send("PATCH", "/api/users/me/nickname", new JObject { ["nickname"] = normalized }, value => result = value);
+            if (attempt != _attempt || State != LoginState.NicknameRequired) yield break;
+
+            if (result != null && result.Success)
+            {
+                if (ReferenceEquals(ServerSession.Api, _api)) ServerSession.ApplyProfile(result.Data);
+                NicknameBusy = false;
+                Set(LoginState.Completed);
+                yield break;
+            }
+
+            if (!_api.Authenticated)
+            {
+                NicknameBusy = false;
+                _attempt++;
+                Fail(LoginFailure.SessionLost, null);
+                yield break;
+            }
+
+            if (result == null || result.Code == "NETWORK_ERROR" || result.Status >= 500)
+                SetNickname(false, NicknameFailure.Unreachable, null);
+            else
+                SetNickname(false, NicknameFailure.Rejected, result.FieldReason("nickname") ?? result.Message);
+        }
+
+        private void SetNickname(bool busy, NicknameFailure failure, string message)
+        {
+            NicknameBusy = busy;
+            NicknameFailure = failure;
+            NicknameFailureMessage = string.IsNullOrWhiteSpace(message) ? null : message;
+            StateChanged?.Invoke();
         }
 
         /// <summary>
