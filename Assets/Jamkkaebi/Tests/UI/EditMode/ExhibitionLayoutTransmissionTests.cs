@@ -45,12 +45,25 @@ namespace Jamkkaebi.Tests.UI
         [TestCase(1, 0, 1, 2, 2)] // 건물은 2×2여야 한다
         [TestCase(1, 0, 3, 2, 2)] // 건물은 2×2여야 한다
         [TestCase(1, 0, 2, 6, 0)] // 2×2가 격자 밖으로 나감
+        [TestCase(1, 0, 2, int.MaxValue, 0)] // 칸 수를 더하면 넘치는 좌표
+        [TestCase(1, 0, 2, 0, int.MaxValue)]
+        [TestCase(1, 0, 2, int.MaxValue - 1, int.MaxValue - 1)]
         [TestCase(1, 0, 2, 4, 4)] // 보존 대상과 기준 칸이 충돌
         [TestCase(1, 0, 2, 3, 3)] // 보존 대상과 2×2의 다른 칸이 충돌
         public void UnsupportedOrDestructiveDraftIsRejected(int id, int turns, int size, int x, int y)
         {
             var draft = new ExhibitionLayoutDraft(new Vector2Int(7,7), new[] {
                 new ExhibitionBuildingData("building",id,true,new Vector2Int(x,y),new Vector2Int(size,size),turns) });
+            Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(draft, Baseline()));
+        }
+
+        /// <summary>도깨비 좌표에 1을 더하면 넘치는 값이어도 격자 밖으로 거부되는지 검증합니다.</summary>
+        [TestCase(int.MaxValue, 0)]
+        [TestCase(0, int.MaxValue)]
+        public void SpiritAtACoordinateThatOverflowsWhenItsSizeIsAddedIsRejected(int x, int y)
+        {
+            var draft = new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(x,y)) });
             Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(draft, Baseline()));
         }
 

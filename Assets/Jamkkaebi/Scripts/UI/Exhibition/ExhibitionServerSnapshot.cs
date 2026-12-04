@@ -100,8 +100,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     string.IsNullOrWhiteSpace(name) ? "건물 " + buildingId : name));
                 if (!(bool)row["displayed"]) continue;
                 var corner = Position(row["position"]);
-                if (corner.x < 0 || corner.y < 0 || corner.x + ExhibitionPlaceable.BuildingSize > size.x
-                    || corner.y + ExhibitionPlaceable.BuildingSize > size.y)
+                // 좌표에 칸 수를 더하지 않는다. 아주 큰 좌표에서 넘쳐 음수가 되면 검사를 지나간다.
+                if (corner.x < 0 || corner.y < 0 || corner.x > size.x - ExhibitionPlaceable.BuildingSize
+                    || corner.y > size.y - ExhibitionPlaceable.BuildingSize)
                     throw new FormatException("서버 건물 배치가 격자 밖에 있습니다.");
                 buildingAnchors.Add(buildingId, corner);
             }
