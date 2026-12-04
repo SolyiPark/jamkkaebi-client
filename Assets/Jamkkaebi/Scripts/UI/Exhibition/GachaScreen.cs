@@ -254,7 +254,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_openRequested && can && !IsOpen) Open();
             BoxDesk desk = Desk;
             // 창을 열어 두거나 홈에 머문 채 일일 초기화 시각을 넘기면 무료 상자·구매 상한이 풀렸는지 한 번 다시 묻는다.
-            if (desk != null && !desk.LoadingStatus && GachaDataBuilder.ResetPassed(desk.Status, NowUtc(), _resetAsked))
+            // 여는 중에는 미룬다. 초기화 전에 처리된 열기 응답이 늦게 와 옛 상태를 실으면 그 뒤에 물어야 바로잡힌다.
+            if (desk != null && !desk.Opening && !desk.LoadingStatus
+                && GachaDataBuilder.ResetPassed(desk.Status, NowUtc(), _resetAsked))
             {
                 _resetAsked = desk.Status.NextResetAt;
                 desk.Refresh();
