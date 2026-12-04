@@ -166,7 +166,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private void OnBoxesOrNoticesChanged()
         {
-            if (isActiveAndEnabled && CurrentPage == Page.Home) ShowHome();
+            if (!isActiveAndEnabled) return;
+            if (CurrentPage == Page.Home)
+            {
+                ShowHome();
+                return;
+            }
+            // 결과를 확인하고 상세로 넘어온 뒤에 계정이 확인된 경우다. 홈으로 돌아갈 때까지 미루지 않고 여기서 알린 뒤 보던 상세로 돌아온다.
+            // 요청이 가는 중이면 건드리지 않는다. 그때는 홈으로 돌아갈 때 뜬다. 정화 중·결과·재전송 화면은 결과 확인이 알림으로 이어 준다.
+            bool onDetail = CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail;
+            if (!onDetail || Busy || !_notices.HasPending) return;
+            int relicId = _relicId;
+            ShowBuildingNotice(() => OpenDetail(relicId));
         }
 
         private void UnwatchBoxes()

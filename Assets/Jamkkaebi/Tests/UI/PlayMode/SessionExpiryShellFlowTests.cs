@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
+using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Minigame;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -494,6 +495,46 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
             for (int i = 0; i < 10; i++) yield return null;
             Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "같은 건물을 두 번 알리지 않는다");
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator NoticeHeldUntilTheAccountIsConfirmed_ShowsRightAwayOnHomeAndOnDetail()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            string owner = ServerSession.Account.FriendCode;
+            BuildingAwardNotices notices = BuildingAwardNotices.Shared;
+
+            // 계정을 아직 모르는 동안 온 조회는 새 건물이 있어도 알리지 못하고 홈을 그린다.
+            notices.AwaitOwner();
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "계정을 확인하기 전에는 알리지 않는다");
+
+            // 계정이 확인되면 다음 조회를 기다리지 않고 바로 알린다.
+            notices.ClaimFor(owner);
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "계정 확인 뒤의 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home, "알림 뒤의 홈");
+
+            // 상세를 보는 중에 계정이 확인되면 그 자리에서 알리고 보던 상세로 돌아온다.
+            workbench.OpenDetail(RelicId);
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "유물 상세");
+            notices.AwaitOwner();
+            notices.Award(new AwardedBuilding(2, "수덕사"));
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.RelicDetail));
+            notices.ClaimFor(owner);
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice));
+            Assert.That(NoticeName(workbench), Is.EqualTo("수덕사"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
             Assert.That(_exceptions, Is.Empty);
         }
 
