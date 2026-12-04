@@ -31,8 +31,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
         /// <summary>이번 판으로 얻은 것. 알 수 없으면(모의 백엔드, 보상을 싣지 않은 응답) null이다.</summary>
         public SettlementReward Reward { get; }
 
+        /// <summary>
+        /// 이번 판으로 받은 건물. 한 시대의 마지막 유물을 깨운 판에만 있고, 그 밖에는 null이다.
+        /// 결과 화면이 아니라 그 뒤의 건물 획득 알림이 쓴다.
+        /// </summary>
+        public AwardedBuilding AwardedBuilding { get; }
+
         public SettlementResult(PlayResult result, NextAction next, PlayPlan nextPlan,
-            bool completedNow, RevealLevel? revealed, Clarity? clarity = null, SettlementReward reward = null)
+            bool completedNow, RevealLevel? revealed, Clarity? clarity = null, SettlementReward reward = null,
+            AwardedBuilding awardedBuilding = null)
         {
             if ((next == NextAction.Done) ^ (nextPlan == null))
                 throw new ArgumentException("최초 정화 또는 관리가 모두 완료되었다면 다음 계획이 존재하지 않아야 합니다.", nameof(nextPlan));
@@ -56,6 +63,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             Revealed = revealed;
             Clarity = clarity;
             Reward = reward;
+            AwardedBuilding = awardedBuilding;
         }
+
+        /// <summary>받은 건물만 바꾼 같은 정산.</summary>
+        public SettlementResult WithAwardedBuilding(AwardedBuilding awardedBuilding) =>
+            new SettlementResult(Result, Next, NextPlan, CompletedNow, Revealed, Clarity, Reward, awardedBuilding);
     }
 }

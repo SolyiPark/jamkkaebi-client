@@ -65,7 +65,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 응답 ----------
 
-        /// <summary>GET /api/workbench. 건물 목록(buildings)은 아직 쓰지 않는다.</summary>
+        /// <summary>
+        /// GET /api/workbench. 건물 목록(buildings)은 번호와 이름만 읽는다(건물 획득 알림용). 레벨은 읽지 않는다.
+        /// 목록이 없는 응답이면 모르는 값(null)으로 둔다.
+        /// </summary>
         public static WorkbenchSnapshot Snapshot(JToken data)
         {
             JObject root = Object(data, "작업대");
@@ -81,7 +84,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 return Build(() => new WorkbenchSpirit(Int(spirit, "relicId"), DisplayName.Clean(String(spirit, "spiritName")),
                     Enum<Clarity>(spirit, "clarity"), Int(spirit, "careCount"), OptionalBool(spirit, "codexUnread")));
             }).ToList();
-            return Build(() => new WorkbenchSnapshot(Int(root, "capacity"), slots, spirits, Int(root, "lockedCount")));
+            JToken owned = root["buildings"];
+            List<AwardedBuilding> buildings = owned == null || owned.Type == JTokenType.Null
+                ? null
+                : Array(root, "buildings").Select(token => Building(Object(token, "건물"))).ToList();
+            return Build(() => new WorkbenchSnapshot(Int(root, "capacity"), slots, spirits, Int(root, "lockedCount"), buildings));
         }
 
         /// <summary>GET /api/relics/{relicId}. 최초 정화 중이면 정령 이름·선명도·시각을 버린다(서버도 아직 공개 전이다).</summary>
@@ -227,12 +234,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 최초 정화 중인 유물은 공개 전이라 서버가 보내도 버린다.
             Clarity? settled = status == RelicStatus.Completed ? OptionalEnum<Clarity>(root, "clarity") : null;
             SettlementReward reward = Reward(root);
-            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled, reward));
+            // 한 시대의 마지막 유물을 깨운 판에만 있다. 같은 판을 다시 보고해도 그대로 실려 온다.
+            JObject awarded = OptionalObject(root, "buildingAwarded");
+            AwardedBuilding building = awarded == null ? null : Building(awarded);
+            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled, reward, building));
+        }
+
+        /// <summary>서버 BuildingView에서 번호와 이름만 읽는다. 이름이 없으면 모르는 값으로 둔다.</summary>
+        private static AwardedBuilding Building(JObject building)
+        {
+            int buildingId = Int(building, "buildingId");
+            string name = OptionalName(building, "name");
+            return Build(() => new AwardedBuilding(buildingId, name));
         }
 
         /// <summary>
         /// 정산이 준 것(정성, 완벽 여부, 연속 완벽). 보상 묶음이 없는 응답이면 모르는 값(null)으로 둔다.
-        /// 지급된 건물(buildingAwarded)은 여기서 읽지 않는다. 결과 화면이 아니라 별도 알림의 몫이다.
+        /// 지급된 건물(buildingAwarded)은 여기가 아니라 정산 결과의 AwardedBuilding에 담는다. 결과 화면이 아니라 별도 알림의 몫이다.
         /// </summary>
         private static SettlementReward Reward(JObject root)
         {

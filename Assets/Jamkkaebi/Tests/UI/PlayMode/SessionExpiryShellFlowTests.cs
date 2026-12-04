@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
@@ -70,6 +71,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             LoginScreen.BrowserOverride = _ => { };
             _rejectTokens = false;
             _hold = false;
+            _ownedBuildings = new JArray();
+            _awardedBuilding = null;
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
             // 로딩 화면이 대사 모델을 받을지 묻지 않게 한다.
@@ -361,6 +364,81 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>작업대 탭으로 가서 유물 상세의 정화 버튼을 눌러 미니게임 씬이 뜰 때까지 기다린다.</summary>
+        // ---------- 건물 획득 알림 ----------
+
+        // 작업대 조회가 주는 보유 건물과, 정산이 지급했다고 알리는 건물. 테스트가 바꾼다.
+        private JArray _ownedBuildings = new JArray();
+        private JObject _awardedBuilding;
+
+        private static JObject Building(int buildingId, string name) => new JObject
+        {
+            ["buildingId"] = buildingId, ["era"] = "JOSEON", ["name"] = name, ["level"] = 1, ["maxLevel"] = 3
+        };
+
+        private static string NoticeName(WorkbenchScreenController workbench) =>
+            workbench.GetComponentsInChildren<Text>(true).First(text => text.name == "Building Name").text;
+
+        [UnityTest]
+        public IEnumerator SettlementThatAwardsABuilding_ShowsTheNoticeAfterTheResultIsConfirmed_AndOnlyOnce()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+
+            // 다시 보낸 판의 정산이 건물을 지급했다고 알린다(같은 판을 다시 보고해도 서버는 그대로 싣는다).
+            _awardedBuilding = Building(3, "경복궁");
+            workbench.Home.ResendButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            Assert.That(workbench.Detail.Buttons.ContainsKey("NoticeConfirm"), Is.False, "결과를 확인하기 전에는 알리지 않는다");
+
+            workbench.Detail.Buttons["Confirm"].onClick.Invoke();
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice));
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            // 확인할 때까지 탭을 넘기지 못한다.
+            host.SelectTab(host.IndexOf(ShellNavigator.HomeTabId));
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(host.ActiveIndex, Is.EqualTo(index));
+
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
+
+            // 그 뒤의 작업대 조회에 그 건물이 보여도 다시 알리지 않는다.
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home));
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator BuildingThatOnlyTheWorkbenchListShows_IsAnnouncedBeforeHome_AndOnlyOnce()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+
+            // 정산 응답을 받지 못했는데 서버에는 건물이 생겨 있다. 다음 작업대 조회의 건물 목록으로 알린다.
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            workbench.ShowHome();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "건물 획득 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+
+            // 확인하면 홈을 다시 조회해 그린다. 못 보낸 결과의 안내도 그대로 나온다.
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home
+                && workbench.Home.ResendButton != null, "알림 뒤의 홈");
+
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "같은 건물을 두 번 알리지 않는다");
+            Assert.That(_exceptions, Is.Empty);
+        }
+
         private IEnumerator StartPurification(TabHost host)
         {
             int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
@@ -440,7 +518,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                     {
                         new JObject { ["relicId"] = RelicId, ["era"] = "JOSEON", ["revealLevel"] = "SILHOUETTE", ["currentPhase"] = "UNSEAL" }
                     },
-                    ["spirits"] = new JArray(), ["lockedCount"] = 8, ["buildings"] = new JArray()
+                    ["spirits"] = new JArray(), ["lockedCount"] = 8, ["buildings"] = _ownedBuildings.DeepClone()
                 }));
             else if (method == "GET" && path == "/api/exhibition")
                 completed(Ok(new JObject
@@ -456,7 +534,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 completed(Ok(session));
             }
             else if (report)
-                completed(Ok(JObject.Parse(SettlementJson)));
+            {
+                JObject settlement = JObject.Parse(SettlementJson);
+                if (_awardedBuilding != null) settlement["buildingAwarded"] = _awardedBuilding.DeepClone();
+                completed(Ok(settlement));
+            }
             else if (path == "/api/auth/login/start")
                 completed(Ok(new JObject { ["authorizeUrl"] = "https://accounts.example.invalid/authorize" }));
             else if (path == "/api/auth/exchange")

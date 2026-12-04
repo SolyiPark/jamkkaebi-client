@@ -193,6 +193,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     }
 
     /// <summary>정화 한 판의 정산 결과 화면.</summary>
+    /// <summary>건물 획득 알림 창에 그릴 값.</summary>
+    public sealed class BuildingNoticeData
+    {
+        public int BuildingId { get; }
+        public string Title { get; }
+
+        /// <summary>건물 이름.</summary>
+        public string Name { get; }
+        public IReadOnlyList<string> Lines { get; }
+
+        public BuildingNoticeData(int buildingId, string title, string name, IReadOnlyList<string> lines)
+        {
+            BuildingId = buildingId;
+            Title = title;
+            Name = name;
+            Lines = lines;
+        }
+    }
+
     public sealed class SettlementData
     {
         public int RelicId { get; }

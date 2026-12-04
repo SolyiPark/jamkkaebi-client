@@ -35,6 +35,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public event Action BackClicked;
         public event Action PurifyClicked;
         public event Action ConfirmClicked;
+
+        /// <summary>건물 획득 알림의 확인을 눌렀다.</summary>
+        public event Action NoticeConfirmed;
         public event Action RetryClicked;
         public event Action<MinigameDifficulty> DifficultySelected;
         public event Action RenameClicked;
@@ -221,6 +224,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             WorkbenchUI.Label("Lines", panel, _font, string.Join("\n", data.Lines), 30, WorkbenchUI.Ink,
                 new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -150), new Vector2(940, 260));
             ActionButton(panel, "Confirm", "확인", -470, () => ConfirmClicked?.Invoke());
+            End();
+        }
+
+        /// <summary>건물 획득 알림. 확인을 누르면 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다.</summary>
+        public void RenderBuildingNotice(BuildingNoticeData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            Begin();
+            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
+            RectTransform panel = Panel(PanelTop, ResultPanelHeight);
+            WorkbenchUI.Label("Title", panel, _font, data.Title, 34, WorkbenchUI.Muted, new Vector2(.5f, 1),
+                new Vector2(.5f, 1), new Vector2(0, -50), new Vector2(900, 56));
+            Text name = WorkbenchUI.Label("Building Name", panel, _font, data.Name, 52, WorkbenchUI.Ink, new Vector2(.5f, 1),
+                new Vector2(.5f, 1), new Vector2(0, -130), new Vector2(900, 84));
+            name.fontStyle = FontStyle.Bold;
+            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
+            name.supportRichText = false;
+            WorkbenchUI.Label("Lines", panel, _font, string.Join("\n", data.Lines), 30, WorkbenchUI.Ink,
+                new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -250), new Vector2(940, 200));
+            ActionButton(panel, "NoticeConfirm", "확인", -470, () => NoticeConfirmed?.Invoke());
             End();
         }
 
