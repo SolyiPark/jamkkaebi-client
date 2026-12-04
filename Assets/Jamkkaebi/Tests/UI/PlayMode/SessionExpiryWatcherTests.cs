@@ -93,6 +93,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             JamkkaebiApiClient client = SignedInClient();
             Watcher(null);
             yield return null;
+            Assert.That(ServerSession.Secrets.Load(ServerSession.RefreshTokenKey), Does.EndWith((char)10 + "refresh-0"),
+                "로그인해 있는 동안에는 refresh 토큰이 기기에 남아 있다(지워지는 것을 보려면 먼저 있어야 한다)");
 
             _profileCode = "A004";
             _reissueRejected = true;
@@ -201,9 +203,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         private JamkkaebiApiClient SignedInClient()
         {
-            var client = new JamkkaebiApiClient("https://example.invalid", Token(Account), Transport);
-            client.SetTokens(Token(Account), "refresh-0");
+            // 세션을 먼저 연다. 세션이 토큰 알림을 듣고 있어야 refresh 토큰이 보관소에 남는다.
+            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
             ServerSession.Open(client);
+            client.SetTokens(Token(Account), "refresh-0");
             return client;
         }
 
