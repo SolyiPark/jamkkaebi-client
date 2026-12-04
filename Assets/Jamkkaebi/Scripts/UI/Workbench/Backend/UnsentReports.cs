@@ -1,6 +1,7 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Purification;
+using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
@@ -38,6 +39,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 정산을 받지 못한 정화 결과를 씬보다 오래 들고 있는 자리. 작업대 화면이나 셸이 내려가도(홈으로 나감, 로그인이 풀림)
     /// 같은 계정으로 돌아오면 다시 보낼 수 있다. 서버는 한 사람에게 보고하지 않은 판을 하나만 두므로 하나만 든다.
     /// 판의 토큰이 들어 있어 메모리에만 두고 기기에 남기지 않는다. 앱을 끄면 사라진다.
+    /// 계정의 것은 세션의 계정이 다른 계정으로 바뀌는 순간 버린다(화면이 묻기를 기다리지 않는다). 로그아웃이나 로그인이 풀려
+    /// 계정이 비는 것은 버리지 않는다. 같은 계정으로 돌아오면 다시 보낼 수 있어야 한다.
     /// </summary>
     public static class UnsentReports
     {
@@ -48,6 +51,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public static void Hold(UnsentReport report)
         {
             _held = report ?? throw new ArgumentNullException(nameof(report));
+            // 세션은 Play를 시작할 때 구독을 모두 비우므로 맡길 때마다 다시 건다(겹쳐 걸리지 않게 먼저 뺀다).
+            ServerSession.AccountChanged -= OnAccountChanged;
+            ServerSession.AccountChanged += OnAccountChanged;
+        }
+
+        // 계정(친구 코드)의 것만 본다. 모의 판의 주인은 백엔드라 계정과 무관하다.
+        private static void OnAccountChanged()
+        {
+            string account = ServerSession.Account?.FriendCode;
+            if (account == null || _held == null || !(_held.Owner is string owner)) return;
+            if (!string.Equals(owner, account, StringComparison.Ordinal)) _held = null;
         }
 
         /// <summary>
