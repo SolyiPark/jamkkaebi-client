@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Purification;
+using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
 {
@@ -24,15 +25,32 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private readonly Queue<AwardedBuilding> _pending = new Queue<AwardedBuilding>();
         private bool _hasBaseline;
         private string _owner;
+        // 주인을 기다리는 동안 들어온 것. 주인이 정해지면 그때 반영한다.
+        private bool _awaitingOwner;
+        private List<AwardedBuilding> _heldOwned;
+        private readonly List<AwardedBuilding> _heldAwards = new List<AwardedBuilding>();
 
         /// <summary>셸이 쓰는 하나. 씬을 다시 불러와도 남는다.</summary>
         public static BuildingAwardNotices Shared { get; } = new BuildingAwardNotices();
 
-        /// <summary>아직 보여 주지 않은 알림이 있는지.</summary>
-        public bool HasPending => _pending.Count > 0;
+        // 도메인 다시 불러오기를 끈 에디터에서는 static이 Play 사이에 남는다. 앞 실행의 알림과 기준을 새 실행에 넘기지 않는다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnPlay() => Shared.Reset();
+
+        /// <summary>지금 보여 줄 알림이 있는지. 주인을 기다리는 동안에는 없다.</summary>
+        public bool HasPending => !_awaitingOwner && _pending.Count > 0;
 
         /// <summary>다음에 보여 줄 건물. 없으면 null.</summary>
-        public AwardedBuilding Next => _pending.Count > 0 ? _pending.Peek() : null;
+        public AwardedBuilding Next => HasPending ? _pending.Peek() : null;
+
+        /// <summary>
+        /// 지금 계정이 누구인지 아직 모른다(토큰만 있고 프로필이 오기 전). <see cref="ClaimFor"/>로 주인이 정해질 때까지
+        /// 알림을 보여 주지 않고, 그사이 들어온 정산의 건물과 건물 목록은 쥐고만 있는다.
+        /// </summary>
+        /// <remarks>
+        /// 앞 셸에서 넘어온 기억이 다른 계정의 것일 수 있다. 그대로 쓰면 앞 계정의 알림이 뜨거나 새 계정의 건물이 새로 받은 것으로 보인다.
+        /// </remarks>
+        public void AwaitOwner() => _awaitingOwner = true;
 
         /// <summary>정산 응답이 건물을 지급했다고 알렸다. 이미 알림 줄에 세운 건물이면 다시 세우지 않는다.</summary>
         /// <remarks>
@@ -42,6 +60,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public void Award(AwardedBuilding building)
         {
             if (building == null) throw new ArgumentNullException(nameof(building));
+            if (_awaitingOwner)
+            {
+                _heldAwards.Add(building);
+                return;
+            }
             _known.Add(building.BuildingId);
             if (_announced.Add(building.BuildingId)) _pending.Enqueue(building);
         }
@@ -53,6 +76,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public void SyncOwned(IEnumerable<AwardedBuilding> owned)
         {
             if (owned == null) return;
+            if (_awaitingOwner)
+            {
+                // 가장 나중 목록 하나면 된다. 주인이 같으면 앞서 잡은 기준과 견주고, 다르면 이것이 새 기준이 된다.
+                _heldOwned = new List<AwardedBuilding>(owned);
+                return;
+            }
             foreach (AwardedBuilding building in owned)
             {
                 if (building == null || !_known.Add(building.BuildingId)) continue;
@@ -64,28 +93,51 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>맨 앞의 알림을 보여 주었다. 줄에서 뺀다.</summary>
         public void Dismiss()
         {
-            if (_pending.Count > 0) _pending.Dequeue();
+            if (HasPending) _pending.Dequeue();
         }
 
         /// <summary>
         /// 이 기억의 주인(친구 코드)을 알린다. 앞서 알린 주인과 다르면 앞 계정의 것이므로 모두 버린다.
-        /// 주인을 처음 알릴 때도, 주인 없이 쌓인 것이 있으면 버리지 않는다(같은 계정의 프로필이 늦게 온 경우).
+        /// 주인을 처음 알릴 때는, 주인 없이 쌓인 것이 있어도 버리지 않는다(같은 계정의 프로필이 늦게 온 경우).
+        /// 주인을 기다리던 중이었으면(<see cref="AwaitOwner"/>) 그사이 쥐고 있던 것을 이제 반영한다.
         /// </summary>
         public void ClaimFor(string owner)
         {
-            if (string.IsNullOrEmpty(owner) || owner == _owner) return;
-            if (_owner != null) Reset();
-            _owner = owner;
+            if (string.IsNullOrEmpty(owner)) return;
+            if (owner != _owner)
+            {
+                if (_owner != null) Forget();
+                _owner = owner;
+            }
+            if (!_awaitingOwner) return;
+
+            _awaitingOwner = false;
+            List<AwardedBuilding> awards = new List<AwardedBuilding>(_heldAwards);
+            List<AwardedBuilding> owned = _heldOwned;
+            _heldAwards.Clear();
+            _heldOwned = null;
+            // 정산이 알린 건물을 먼저 세운다. 이름은 정산이 준 것이 있다.
+            foreach (AwardedBuilding building in awards) Award(building);
+            SyncOwned(owned);
         }
 
         /// <summary>다른 계정으로 바뀌었다. 앞 계정의 건물 기억을 모두 버린다.</summary>
         public void Reset()
         {
+            Forget();
+            _owner = null;
+            _awaitingOwner = false;
+            _heldAwards.Clear();
+            _heldOwned = null;
+        }
+
+        // 가진 건물과 알림의 기억만 버린다. 주인과, 주인을 기다리며 쥐고 있는 것은 그대로다.
+        private void Forget()
+        {
             _known.Clear();
             _announced.Clear();
             _pending.Clear();
             _hasBaseline = false;
-            _owner = null;
         }
     }
 }

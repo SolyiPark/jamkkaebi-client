@@ -199,6 +199,63 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void WhileAwaitingTheOwnerNothingIsShownAndTheSameOwnerThenGetsEverything()
+        {
+            var notices = new BuildingAwardNotices();
+            notices.ClaimFor("AAAA1111");
+            notices.SyncOwned(new[] { new AwardedBuilding(1) });
+            notices.Award(new AwardedBuilding(2, "수덕사"));
+
+            // 셸이 다시 떴는데 계정을 아직 모른다. 그사이 작업대 조회와 정산이 먼저 왔다.
+            notices.AwaitOwner();
+            Assert.That(notices.HasPending, Is.False, "주인을 확인하기 전에는 앞서 쌓인 알림도 보이지 않는다");
+            Assert.That(notices.Next, Is.Null);
+            notices.Dismiss();
+            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(2), new AwardedBuilding(3, "경복궁") });
+            notices.Award(new AwardedBuilding(3, "경복궁"));
+            Assert.That(notices.HasPending, Is.False);
+
+            notices.ClaimFor("AAAA1111");
+
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(2), "보류하는 동안 Dismiss는 아무것도 빼지 않는다");
+            notices.Dismiss();
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(3));
+            notices.Dismiss();
+            Assert.That(notices.HasPending, Is.False, "정산과 목록이 같은 건물을 알려도 한 번이다");
+        }
+
+        [Test]
+        public void WhileAwaitingTheOwnerAnotherAccountsMemoryIsNeverShown()
+        {
+            var notices = new BuildingAwardNotices();
+            notices.ClaimFor("AAAA1111");
+            notices.SyncOwned(Array.Empty<AwardedBuilding>());
+            notices.Award(new AwardedBuilding(2, "앞 계정의 건물"));
+
+            notices.AwaitOwner();
+            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(3) });
+            notices.ClaimFor("BBBB2222");
+
+            Assert.That(notices.HasPending, Is.False, "앞 계정의 알림은 버리고, 새 계정의 첫 목록은 기준으로만 삼는다");
+            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(3), new AwardedBuilding(2) });
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(2), "그 뒤에 생긴 건물은 알린다");
+        }
+
+        [Test]
+        public void ResetAlsoEndsTheWaitForAnOwner()
+        {
+            var notices = new BuildingAwardNotices();
+            notices.AwaitOwner();
+            notices.Award(new AwardedBuilding(2));
+
+            notices.Reset();
+            notices.SyncOwned(Array.Empty<AwardedBuilding>());
+            notices.Award(new AwardedBuilding(3));
+
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(3), "쥐고 있던 것은 버리고 다시 바로 받는다");
+        }
+
+        [Test]
         public void AwardedBuildingRejectsABadIdAndTreatsABlankNameAsUnknown()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new AwardedBuilding(0));

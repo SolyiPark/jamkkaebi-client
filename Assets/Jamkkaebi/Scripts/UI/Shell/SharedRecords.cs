@@ -136,9 +136,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Boxes = new BoxDesk(Workbench, routine => StartCoroutine(routine));
             // 건물 알림의 기억은 앞 셸에서 넘어온다. 모의 모드는 백엔드가 새로 만들어져 앞의 것이 뜻이 없으니 비운다.
             // 서버 모드는 같은 계정이면 그대로 잇는다(보지 못한 알림도, 가진 건물의 기준도). 로그인해 들어왔으면 계정을 이미 알고 있어,
-            // 작업대 조회가 오기 전에 여기서 다른 계정의 기억을 버린다.
+            // 작업대 조회가 오기 전에 여기서 다른 계정의 기억을 버린다. 계정을 아직 모르면(토큰만 있음) 프로필이 올 때까지 알림을 보류한다.
             if (Api == null) BuildingNotices.Reset();
             else if (ServerSession.Account != null) BuildingNotices.ClaimFor(ServerSession.Account.FriendCode);
+            else BuildingNotices.AwaitOwner();
             _boxAccount = ServerSession.Account?.FriendCode;
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
