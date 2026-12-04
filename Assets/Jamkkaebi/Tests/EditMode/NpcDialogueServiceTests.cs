@@ -270,6 +270,28 @@ namespace Jamkkaebi.Tests.EditMode
             List<string> pool = _lines.Find(StoryRelic).FindLines(NpcActions.AnswerStatus, "faded");
             Assume.That(pool, Is.Not.Null.And.Not.Empty, "흐려짐·재봉인 안부 대사 묶음");
             Assert.That(pool, Does.Contain(line.Text), "선명도를 넘겨야 닦아 달라는 부탁이 나온다");
+            Assert.That(line.AsksForCare, Is.True, "패키지가 정화 부탁이라고 알린 대사는 시무룩한 동작으로 나간다");
+        }
+
+        // 정화 부탁인지는 패키지의 값(ReactionResult.AsksCare)을 그대로 따른다: 안부 답하기이고 흐려짐·재봉인일 때만이다.
+        [TestCase(SpiritDialogueInput.AskStatus, Clarity.Faded, true)]
+        [TestCase(SpiritDialogueInput.AskStatus, Clarity.Resealed, true)]
+        [TestCase(SpiritDialogueInput.AskStatus, Clarity.Clear, false)]
+        [TestCase(SpiritDialogueInput.Tap, Clarity.Faded, false)]
+        [TestCase(SpiritDialogueInput.Tap, Clarity.Resealed, false)]
+        public void OnlyStatusAnswerOfAFadedSpiritAsksForCare(SpiritDialogueInput input, Clarity clarity, bool expected)
+        {
+            SpiritDialogueLine line = Ask(StoryRelic, input,
+                state: new SpiritDialogueState(clarity, new DateTime(2026, 11, 1, 3, 0, 0, DateTimeKind.Utc), 0));
+
+            Assert.That(line.IsSilent, Is.False);
+            Assert.That(line.AsksForCare, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void StatusAnswerWithUnknownStateDoesNotAskForCare()
+        {
+            Assert.That(Ask(StoryRelic, SpiritDialogueInput.AskStatus).AsksForCare, Is.False);
         }
 
         // ---------- 마무리는 요청마다 한 번 ----------

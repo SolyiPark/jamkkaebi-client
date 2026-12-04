@@ -139,7 +139,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             bool shown = false;
             try
             {
-                shown = completed(_service.LineOf(response, state));
+                shown = completed(_service.LineOf(response));
             }
             finally
             {
