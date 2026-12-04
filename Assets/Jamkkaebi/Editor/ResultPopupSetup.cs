@@ -146,7 +146,7 @@ public static class ResultPopupSetup
         damage.text = "손상도 0%";
         PlaceCenter(damage.rectTransform, 0f, 9f, new Vector2(700f, 60f));
         TMP_Text bonus = CreateText("Bonus", success, bodyFont, 42f, BrownText);
-        bonus.text = "획득한 정성 0개";
+        bonus.text = "정성 타일 0개";
         PlaceCenter(bonus.rectTransform, 0f, -55.5f, new Vector2(700f, 60f));
         Image jeongseong = CreateImage("Jeongseong", success, "ResultJeongseong");
         jeongseong.SetNativeSize();

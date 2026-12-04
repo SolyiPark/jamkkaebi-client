@@ -107,6 +107,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var settled = new Box<SettlementResult>();
             yield return Await<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, report, done, fail), settled);
             SettlementResult result = Ok(settled, "결과 보고");
+            Assert.IsNotNull(result.Reward, "정산은 이번 판으로 얻은 것을 싣는다");
             Assert.AreEqual(NextAction.NextPhase, result.Next);
             Assert.AreEqual(Phase.Recall, result.NextPlan.Phase);
             Assert.AreEqual(RevealLevel.Form, result.Revealed);

@@ -330,6 +330,34 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(data.Finished);
         }
 
+        /// <summary>서버가 알려 준 보상을 다음 행동 줄 뒤에 적는지, 모르면(모의) 적지 않는지 검사합니다.</summary>
+        [Test]
+        public void Settlement_ListsTheRewardWhenKnown()
+        {
+            SettlementData Of(SettlementReward reward) => _builder.Settlement(2,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall), false, RevealLevel.Form, null, reward));
+
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복" }, Of(null).Lines, "모르면 적지 않는다");
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +36" },
+                Of(new SettlementReward(36, false)).Lines);
+            CollectionAssert.AreEqual(
+                new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54", WorkbenchText.RewardPerfect, "완벽 정화 연속 3회" },
+                Of(new SettlementReward(54, true, 3)).Lines);
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54", WorkbenchText.RewardPerfect },
+                Of(new SettlementReward(54, true, 1)).Lines, "한 번은 연속이 아니다");
+        }
+
+        /// <summary>실패한 판은 얻은 정성이 0이라 보상 줄이 없는지 검사합니다.</summary>
+        [Test]
+        public void Settlement_FailureWithNoReward_AddsNoRewardLine()
+        {
+            SettlementData data = _builder.Settlement(2, new SettlementResult(PlayResult.Failure, NextAction.Retry,
+                Plan(Phase.Unseal), false, null, null, new SettlementReward(0, false, 0)));
+
+            Assert.AreEqual(1, data.Lines.Count);
+            StringAssert.StartsWith("다시 도전하세요", data.Lines[0]);
+        }
+
         /// <summary>기억 회복 성공: 실제 이름을 공개하는지 검사합니다.</summary>
         [Test]
         public void Settlement_RecallReveal()

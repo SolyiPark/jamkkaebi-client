@@ -13,6 +13,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
         public const string PendingBox = "결과를 받지 못한 상자가 있어요. 등록 버튼을 눌러 결과를 확인하세요.";
         public const string RegisterButton = "신규 미확인\n유물 등록";
+        public const string RewardPerfect = "완벽한 정화! 손상 없이 마쳤어요.";
+
+        /// <summary>결과 화면에 보일, 이번 판으로 얻은 정성.</summary>
+        public static string RewardJeongseong(int amount) => $"정성 +{amount}";
+
+        /// <summary>결과 화면에 보일, 이 도깨비의 연속 완벽 정화 수.</summary>
+        public static string RewardPerfectStreak(int count) => $"완벽 정화 연속 {count}회";
+
         public const string UnsentResend = "다시 보내기";
         public const string UnsentDiscard = "버리기";
         public const string UnsentBlocksStart = "보내지 못한 정화 결과가 있어요. 홈에서 다시 보내거나 버려 주세요.";
