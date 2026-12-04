@@ -153,7 +153,13 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             int revision = _serverRevision;
             ServerApiResult result = null;
-            yield return _server.Send(method, path, body, value => result = value);
+            yield return _server.Send(method, path, body, value =>
+            {
+                result = value;
+                // 방문 보상은 정성을 준다. 잔액은 프로필에서만 오므로 받은 양을 더하지 않고 다시 조회하게 한다.
+                // 화면이 그사이 다른 요청으로 넘어갔어도(아래의 세대 검사) 받은 응답이면 알린다.
+                if (value.Success && value.Data is JObject && value.Data["jeongseongGained"] != null) ServerSession.MarkProfileStale(_server);
+            });
             if (revision != _serverRevision) yield break;
             // 재화 요청은 네트워크 실패 시 자동 재시도하지 않습니다. 성공 후 서버 상태를 다시 읽습니다.
             if (result.Success)

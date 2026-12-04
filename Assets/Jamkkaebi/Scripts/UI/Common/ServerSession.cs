@@ -43,8 +43,13 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <remarks>기기용 구현은 Play에 들어갈 때(<c>ResetOnPlay</c>) 넣는다. 그 전의 값은 메모리 구현이다.</remarks>
         public static ISecretStore Secrets { get; set; } = new MemorySecretStore();
 
-        /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림·연속 기록, 로그아웃).</summary>
+        /// <summary>지금 계정이 바뀌었다(다른 계정, 닉네임·프로필 그림·연속 기록·정성 잔액, 로그아웃).</summary>
         public static event Action AccountChanged;
+
+        /// <summary>
+        /// 세션이 들고 있는 프로필이 묵었다(<see cref="MarkProfileStale"/>). 코루틴을 가진 쪽(셸)이 듣고 프로필을 다시 조회한다.
+        /// </summary>
+        public static event Action ProfileStale;
 
         private static ServerSessionRunner _runner;
         // 다른 응답(정화 정산)이 연속 기록을 알린 횟수. 프로필 조회가 나가 있는 사이 바뀌었으면 그 조회의 연속 기록은 묵은 것이다.
@@ -104,8 +109,11 @@ namespace Jamkkaebi.Scripts.UI.Common
             completed?.Invoke(result);
         }
 
-        /// <summary>프로필 응답(<c>friendCode</c>, <c>nickname</c>, <c>spiritId</c>, <c>successStreak</c>)을 지금 계정에 넣는다.</summary>
+        /// <summary>
+        /// 프로필 응답(<c>friendCode</c>, <c>nickname</c>, <c>spiritId</c>, <c>successStreak</c>, <c>jeongseong</c>)을 지금 계정에 넣는다.
+        /// </summary>
         /// <remarks>
+        /// <c>jeongseong</c>이 없거나 0 이상의 정수가 아니면(그 값을 주기 전의 서버) 잔액을 모르는 것으로 둔다.
         /// <c>spiritId</c>는 고르지 않았으면 null이거나 키가 없다. 둘 다 "기본 그림"으로 읽는다.
         /// <c>successStreak</c>가 없으면(그 값을 주기 전의 서버) 연속 기록을 모르는 것으로 둔다.
         /// 응답의 친구 코드가 토큰의 계정과 다르면 다른 계정의 프로필이므로 넣지 않고 경고를 남긴다.
@@ -136,7 +144,20 @@ namespace Jamkkaebi.Scripts.UI.Common
                 ? Account.SuccessStreak
                 : SuccessStreak.Read(data);
             SetAccount(new AccountIdentity(friendCode,
-                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data), streak));
+                string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname), SpiritIdOf(data), streak, JeongseongOf(data)));
+            return true;
+        }
+
+        /// <summary>
+        /// 정성이 바뀌는 응답(정화 정산, 상자 열기, 방문 보상)을 받았다고 알린다. 잔액은 프로필 응답에서만 오므로,
+        /// 받은 양을 더해 맞추지 않고 <see cref="ProfileStale"/>로 다시 조회하게 한다.
+        /// </summary>
+        /// <param name="source">그 응답을 받은 클라이언트. 세션의 클라이언트가 아니거나 로그인이 풀렸으면 알리지 않는다.</param>
+        /// <returns>알렸으면 true.</returns>
+        public static bool MarkProfileStale(JamkkaebiApiClient source)
+        {
+            if (source == null || !ReferenceEquals(source, Api) || !Api.Authenticated) return false;
+            ProfileStale?.Invoke();
             return true;
         }
 
@@ -155,7 +176,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (Account == null || !string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return false;
             _streakObserved++;
             if (!streak.Equals(Account.SuccessStreak))
-                SetAccount(new AccountIdentity(Account.FriendCode, Account.Nickname, Account.SpiritId, streak));
+                SetAccount(new AccountIdentity(Account.FriendCode, Account.Nickname, Account.SpiritId, streak, Account.Jeongseong));
             return true;
         }
 
@@ -177,7 +198,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (source == null || !ReferenceEquals(source, Api)) return nickname;
             if (Account == null || !string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return Account?.Nickname;
             if (!string.IsNullOrWhiteSpace(nickname) && !string.Equals(Account.Nickname, nickname, StringComparison.Ordinal))
-                SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId, Account.SuccessStreak));
+                SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId, Account.SuccessStreak, Account.Jeongseong));
             return Account.Nickname;
         }
 
@@ -353,6 +374,14 @@ namespace Jamkkaebi.Scripts.UI.Common
             return id > 0 && id <= int.MaxValue ? (int)id : (int?)null;
         }
 
+        private static int? JeongseongOf(JToken data)
+        {
+            JToken value = data is JObject ? data["jeongseong"] : null;
+            if (value == null || value.Type != JTokenType.Integer) return null;
+            long amount = (long)value;
+            return amount >= 0 && amount <= int.MaxValue ? (int)amount : (int?)null;
+        }
+
         private static void OnQuitting() => _quitting = true;
 
         /// <summary>Play에 들어갈 때 앞 실행의 세션과 구독을 버린다(도메인을 다시 올리지 않는 에디터 설정 대비).</summary>
@@ -367,6 +396,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             Api = null;
             Account = null;
             AccountChanged = null;
+            ProfileStale = null;
             Secrets = CreateSecrets();
             _runner = null;
             _streakObserved = 0;

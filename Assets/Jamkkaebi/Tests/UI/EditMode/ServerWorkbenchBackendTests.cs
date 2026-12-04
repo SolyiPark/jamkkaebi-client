@@ -160,6 +160,53 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
+        /// <summary>
+        /// 정성이 바뀌는 응답(상자 열기, 정산)을 받으면 프로필이 묵었다고 알리고, 실패한 요청과 정성과 무관한 요청은 알리지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void BoxAndSettlement_MarkTheProfileStale()
+        {
+            string token = Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"AAAA1111\",\"exp\":4102444800}") + ".signature";
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", token, Transport);
+            var backend = new ServerWorkbenchBackend(client, null, _logs.Add);
+            ServerSession.Open(client);
+            int stale = 0;
+            Action count = () => stale++;
+            ServerSession.ProfileStale += count;
+            try
+            {
+                Respond("{'capacity':3,'slots':[],'spirits':[],'lockedCount':9}");
+                Run<WorkbenchSnapshot>((done, fail) => backend.GetWorkbench(done, fail));
+                Assert.That(stale, Is.EqualTo(0), "조회는 정성을 바꾸지 않는다");
+
+                RespondError("B002", "작업대가 가득 찼습니다.", 409);
+                Run<BoxOpenOutcome>((done, fail) => backend.OpenBox(BoxSource.Free, "3f2504e0-4f89-11d3-9a0c-0305e82c3301", done, fail));
+                Assert.That(stale, Is.EqualTo(0), "실패한 상자는 정성을 바꾸지 않는다");
+
+                // 응답 본문을 화면 값으로 바꾸지 못해도, 서버가 받아들인 요청이면 잔액은 다시 물어야 한다.
+                Respond("{}");
+                Run<BoxOpenOutcome>((done, fail) => backend.OpenBox(BoxSource.Free, "3f2504e0-4f89-11d3-9a0c-0305e82c3301", done, fail));
+                Assert.That(stale, Is.EqualTo(1));
+
+                Respond(StartJson);
+                var (session, _, _) = Run<PurificationSession>((done, fail) => backend.StartPurification(3, null, done, fail));
+                Assert.That(stale, Is.EqualTo(1), "정화 시작은 정성을 바꾸지 않는다");
+
+                Respond(NextPhaseJson);
+                Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
+                Assert.That(stale, Is.EqualTo(2), "연속 기록이 없는 정산 응답이어도 알린다");
+
+                RespondError("P002", "만료된 정화 세션입니다.", 409);
+                Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
+                Assert.That(stale, Is.EqualTo(2));
+            }
+            finally
+            {
+                ServerSession.ProfileStale -= count;
+                ServerSession.Close();
+            }
+        }
+
         private static string Base64Url(string text) =>
             Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 

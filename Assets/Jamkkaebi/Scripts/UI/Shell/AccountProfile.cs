@@ -30,7 +30,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 // 연속 기록을 모르면(아직 받지 못했거나 서버가 주지 않음) 씬의 값을 그대로 둔다.
                 consecutiveDays = account.SuccessStreak?.Days ?? defaults.consecutiveDays,
                 succeededToday = account.SuccessStreak?.SucceededToday ?? defaults.succeededToday,
-                avatar = avatar ? avatar : defaults.avatar
+                avatar = avatar ? avatar : defaults.avatar,
+                // 잔액은 기본값으로 메우지 않는다. 모르면 그리지 않는다.
+                jeongseongKnown = account.Jeongseong.HasValue,
+                jeongseong = account.Jeongseong ?? 0
             };
         }
 

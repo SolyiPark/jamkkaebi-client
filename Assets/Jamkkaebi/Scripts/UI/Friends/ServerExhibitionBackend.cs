@@ -33,6 +33,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 if (!result.Success) { failed(result.Code + ": " + result.Message); return; }
                 if (result.Data?["jeongseongGained"]?.Type != JTokenType.Integer || result.Data?["visitRewardClaimed"]?.Type != JTokenType.Boolean)
                 { failed("방문 보상 응답 형식이 올바르지 않아요."); return; }
+                // 방문 보상은 정성을 준다. 잔액은 프로필에서만 오므로 받은 양을 더하지 않고 다시 조회하게 한다.
+                ServerSession.MarkProfileStale(_client);
                 completed((int)result.Data["jeongseongGained"]);
             });
         }

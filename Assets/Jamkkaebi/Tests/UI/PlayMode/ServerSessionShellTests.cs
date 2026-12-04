@@ -207,6 +207,61 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(ProfileRequests(), Is.EqualTo(2));
         }
 
+        /// <summary>
+        /// 프로필 응답의 잔액이 프로필 바의 값에 들어가고, 정성이 바뀌는 응답을 받았다는 알림마다 셸이 프로필을 한 번 다시 물어 새 잔액으로 바꾸는지,
+        /// 다시 묻기가 실패하면 앞의 값이 남는지, 로그아웃하면 잔액을 남기지 않는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Jeongseong_FillsTheBarAndIsAskedAgainAfterItChanges()
+        {
+            ServerSession.Open(ServerClient());
+            _profile = Profile("달토끼");
+            _profile["jeongseong"] = 40;
+
+            yield return OpenShell();
+            yield return null;
+
+            Assert.That(_profileSource.Current.jeongseongKnown, Is.True);
+            Assert.That(_profileSource.Current.jeongseong, Is.EqualTo(40));
+            Assert.That(ProfileRequests(), Is.EqualTo(1));
+
+            // 정산·상자·방문 보상 응답을 받았다. 서버의 잔액이 바뀌었다.
+            _profile["jeongseong"] = 52;
+            Assert.That(ServerSession.MarkProfileStale(SharedRecords.Current.Api), Is.True);
+            yield return null;
+
+            Assert.That(ProfileRequests(), Is.EqualTo(2), "알림마다 한 번 다시 묻는다");
+            Assert.That(_profileSource.Current.jeongseong, Is.EqualTo(52));
+
+            // 다시 묻기가 실패하면 앞의 값이 남고 다시 보내지 않는다.
+            JObject kept = _profile;
+            _profile = null;
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("프로필을 조회하지 못했습니다"));
+            ServerSession.MarkProfileStale(SharedRecords.Current.Api);
+            yield return null;
+            yield return null;
+            Assert.That(ProfileRequests(), Is.EqualTo(3));
+            Assert.That(_profileSource.Current.jeongseong, Is.EqualTo(52));
+            _profile = kept;
+
+            SharedRecords.Current.Api.SetTokens(null, null);
+            Assert.That(_profileSource.Current.jeongseongKnown, Is.False, "앞 계정의 잔액을 남기지 않는다");
+        }
+
+        /// <summary>잔액을 주지 않는 서버(옛 응답)면 프로필 바가 잔액을 모르는 것으로 두는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator Jeongseong_IsUnknownWhenTheServerDoesNotSendIt()
+        {
+            ServerSession.Open(ServerClient());
+            _profile = Profile("달토끼");
+
+            yield return OpenShell();
+            yield return null;
+
+            Assert.That(_profileSource.Current.nickname, Is.EqualTo("달토끼"));
+            Assert.That(_profileSource.Current.jeongseongKnown, Is.False);
+        }
+
         private int ProfileRequests() => _sent.FindAll(path => path == "/api/users/me").Count;
 
         /// <summary>프로필을 받지 못하면 모의 값으로 바꾸지 않고 씬의 글자를 그대로 두는지 확인한다.</summary>
