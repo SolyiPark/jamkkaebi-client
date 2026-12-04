@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -146,7 +147,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _subscribed = null;
         }
 
-        private DateTime NowUtc() => _clock?.Invoke() ?? SharedRecords.Current?.Clock?.Invoke() ?? DateTime.UtcNow;
+        // "오늘·내일"은 서버의 날짜로 가른다. 셸의 공유 시계는 서버 시각에 맞춰져 있어 기기 시계가 어긋나도 맞다.
+        private DateTime NowUtc()
+        {
+            if (_clock != null) return _clock();
+            GameClock clock = SharedRecords.Current ? SharedRecords.Current.GameClock : null;
+            return clock != null ? DateTime.SpecifyKind(clock.Now - GameClock.KoreaOffset, DateTimeKind.Utc) : DateTime.UtcNow;
+        }
 
         private bool CanShowIcon()
         {

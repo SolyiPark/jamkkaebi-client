@@ -40,6 +40,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private WorkbenchHomeView _home;
         private WorkbenchDetailView _detail;
         private int _lifetime;         // 숨길 때마다 올린다. 이전 수명에서 시작한 요청의 응답은 버린다.
+        private BoxDesk _boxes;        // 듣고 있는 셸의 상자 창구. 화면이 꺼지면 놓는다.
         private int _viewSequence;     // 화면을 바꿀 때마다 올린다. 이전 화면에서 시작한 요청의 응답은 화면을 바꾸지 않는다.
         private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
         private bool _initialized;
@@ -123,6 +124,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             _initialized = true;
             ShowHome();
+            if (isActiveAndEnabled) WatchBoxes();
         }
 
         private void OnEnable()
@@ -132,10 +134,34 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 정화 중·결과·재전송 화면은 그대로 둔다(화면 오브젝트는 숨김 동안에도 남아 있다).
             if (CurrentPage == Page.Home) ShowHome();
             else if (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail) OpenDetail(_relicId);
+            WatchBoxes();
+        }
+
+        // 전시관에서 보낸 상자 요청이 이 화면이 뜬 뒤에 끝나면, 먼저 끝난 작업대 조회에는 새 유물이 없다. 끝났다는 알림에 다시 조회한다.
+        private void WatchBoxes()
+        {
+            BoxDesk boxes = SharedRecords.Current ? SharedRecords.Current.Boxes : null;
+            if (ReferenceEquals(boxes, _boxes)) return;
+            if (_boxes != null) _boxes.Opened -= OnBoxOpened;
+            _boxes = boxes;
+            if (_boxes != null) _boxes.Opened += OnBoxOpened;
+        }
+
+        private void UnwatchBoxes()
+        {
+            if (_boxes != null) _boxes.Opened -= OnBoxOpened;
+            _boxes = null;
+        }
+
+        private void OnBoxOpened(BoxOpenOutcome outcome)
+        {
+            // ShowHome이 화면 번호를 올려, 아직 오지 않은 앞선 조회의 응답은 버려진다.
+            if (isActiveAndEnabled && CurrentPage == Page.Home) ShowHome();
         }
 
         private void OnDisable()
         {
+            UnwatchBoxes();
             // 비활성화되면 코루틴은 멈춘다. 끝나지 못한 요청의 늦은 콜백이 와도 무시하도록 수명을 올린다.
             _lifetime++;
             Busy = false;

@@ -340,6 +340,31 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>
+        /// 작업대가 떠 있는 동안 상자 요청이 끝나면(전시관에서 누르고 바로 넘어온 경우) 작업대 홈이 다시 조회해 새 유물을 보이는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator WorkbenchReloadsWhenABoxFinishesWhileItIsShown()
+        {
+            yield return LoadShell();
+            yield return FinishIntro();
+            int workbench = _host.IndexOf(ShellNavigator.WorkbenchTabId);
+            _host.SelectTab(workbench);
+            yield return WaitFor(() => _host.ActiveIndex == workbench && !_host.IsBusy, "작업대 탭");
+            var controller = _host.ActiveRoot.GetComponentInChildren<WorkbenchScreenController>();
+            Assert.That(controller, Is.Not.Null);
+            yield return WaitFor(() => !controller.Busy && controller.Home != null, "작업대 홈");
+            yield return new WaitForSecondsRealtime(.5f);
+            int rebuilt = 0;
+            controller.Home.Rebuilt += () => rebuilt++;
+
+            Assert.That(_desk.Open(BoxSource.Free), Is.True);
+            yield return WaitFor(() => !_desk.Opening, "상자 열기 응답");
+            Assert.That(_desk.Unseen, Is.Not.Null);
+
+            yield return WaitFor(() => rebuilt > 0, "작업대 홈 재조회");
+        }
+
+        /// <summary>
         /// 여는 도중에 창이 닫혀도 요청은 셸의 창구에서 끝까지 가고, 그 결과가 아이콘의 점으로 알려진 뒤 다음에 창을 열 때 보이는지 확인한다.
         /// </summary>
         [UnityTest]
