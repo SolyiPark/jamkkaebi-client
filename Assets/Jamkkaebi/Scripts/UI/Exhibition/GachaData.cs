@@ -74,7 +74,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public const string CheckLabel = "결과 확인";
         public const string Loading = "상자를 살펴보는 중…";
         public const string Opening = "상자를 여는 중…";
-        public const string Unknown = "상자 상태를 불러오지 못했어요. 눌러서 열어 볼 수 있어요.";
+        public const string Unknown = "상자 상태를 불러오지 못했어요. 무료·선물 상자는 눌러서 열어 볼 수 있어요.";
+        public const string PriceUnknown = "가격을 확인하지 못했어요";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 정화를 먼저 마쳐 주세요.";
         public const string Pending = "결과를 받지 못한 상자가 있어요. 같은 상자의 결과를 다시 확인해요.";
         public const string FreeUsed = "오늘은 이미 열었어요";
@@ -107,18 +108,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             if (status == null)
             {
-                // 모르는 동안에도 서버가 정하게 눌러 볼 수 있게 둔다. 묻는 중과 여는 중에만 잠근다.
+                // 모르는 동안에도 무료·선물은 서버가 정하게 눌러 볼 수 있게 둔다. 묻는 중과 여는 중에만 잠근다.
+                // 구매는 재화를 쓰므로 가격을 알기 전에는 열지 않는다.
                 bool enabled = !loading && !opening;
                 string notice = opening ? Opening : loading ? Loading : Join(error, Unknown);
                 return new GachaData(notice, new[]
                 {
                     new GachaOption(BoxSource.Free, FreeTitle, "", OpenLabel, enabled),
                     new GachaOption(BoxSource.Gift, GiftTitle, "", OpenLabel, enabled),
-                    new GachaOption(BoxSource.Purchase, PurchaseTitle, "", OpenLabel, enabled, true)
+                    new GachaOption(BoxSource.Purchase, PurchaseTitle, loading ? "" : PriceUnknown, OpenLabel, false, true)
                 });
             }
 
-            bool open = !opening && !status.WorkbenchFull;
+            // 다시 묻는 중에는 가진 값이 옛것일 수 있어 새 열기를 잠근다.
+            bool open = !loading && !opening && !status.WorkbenchFull;
             var options = new[]
             {
                 new GachaOption(BoxSource.Free, FreeTitle, status.FreeAvailable ? "" : FreeCaption(status, nowUtc), OpenLabel,
@@ -134,13 +137,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 : new GachaData(error, options);
         }
 
-        /// <summary>구매 확인. 가격을 알면 적고, 모르면 가격 없이 묻는다(값은 서버가 정한다).</summary>
-        public static GachaData Confirm(BoxStatus status)
+        /// <summary>구매 확인. 가격을 적어 묻는다. 가격을 모르거나 상태를 다시 묻는 중이면 열기를 잠근다.</summary>
+        /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
+        /// <param name="loading">상태를 묻는 중인지.</param>
+        public static GachaData Confirm(BoxStatus status, bool loading = false)
         {
-            string notice = status?.PurchasePrice != null
-                ? $"정성 {Amount(status.PurchasePrice.Value)}을 써서 상자를 열까요?"
-                : "정성을 써서 상자를 열까요?";
-            return new GachaData(notice, new[] { new GachaOption(BoxSource.Purchase, PurchaseTitle, "", OpenLabel, true) },
+            bool known = status?.PurchasePrice != null;
+            string notice = loading ? Loading
+                : known ? $"정성 {Amount(status.PurchasePrice.Value)}을 써서 상자를 열까요?"
+                : PriceUnknown;
+            bool enabled = known && !loading && !status.WorkbenchFull && !status.PurchaseLimitReached;
+            return new GachaData(notice, new[] { new GachaOption(BoxSource.Purchase, PurchaseTitle, "", OpenLabel, enabled) },
                 GachaFooter.Back, BackLabel);
         }
 

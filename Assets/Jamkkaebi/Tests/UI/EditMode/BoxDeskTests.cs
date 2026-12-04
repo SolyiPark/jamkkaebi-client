@@ -190,6 +190,37 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(_desk.LoadingStatus);
         }
 
+        /// <summary>
+        /// 열기 응답이 새 상태를 알리지 않으면 열기 전의 상태를 버리고 한 번 다시 묻는지,
+        /// 그 사이 나가 있던 옛 조회의 답은 쓰지 않고 다시 묻는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void OpenWithoutAStatus_DropsTheOldStatusAndAsksAgain()
+        {
+            _desk.Refresh();
+            _backend.StatusDone(Status(free: true));
+            Assert.AreEqual(1, _backend.StatusRequests);
+
+            _desk.Open(BoxSource.Free);
+            _backend.OpenDone(Outcome());
+            Assert.IsNull(_desk.Status, "열기 전의 상태는 더는 맞지 않는다");
+            Assert.AreEqual(2, _backend.StatusRequests, "한 번 다시 묻는다");
+            BoxStatus fresh = Status(free: false);
+            _backend.StatusDone(fresh);
+            Assert.AreSame(fresh, _desk.Status);
+
+            // 조회가 나가 있는 사이에 열린 경우: 옛 조회의 답은 버리고 다시 묻는다.
+            _desk.Refresh();
+            Action<BoxStatus> stale = _backend.StatusDone;
+            _desk.Open(BoxSource.Gift);
+            _backend.OpenDone(Outcome());
+            Assert.AreEqual(3, _backend.StatusRequests, "묻는 중이라 아직 새로 묻지 않는다");
+            stale(Status(free: true));
+            Assert.IsNull(_desk.Status);
+            Assert.AreEqual(4, _backend.StatusRequests);
+            Assert.IsTrue(_desk.LoadingStatus);
+        }
+
         /// <summary>계정이 바뀌어 비운 뒤에는 앞 계정의 상태·기억한 요청·결과가 남지 않고 늦은 응답도 버리는지 검사합니다.</summary>
         [Test]
         public void Reset_ClearsEverythingAndDropsLateAnswers()

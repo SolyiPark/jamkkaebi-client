@@ -26,6 +26,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private ExhibitionHousing _housing;
         private MirrorSceneRoot _root;
         private ExhibitionIntro _intro;
+        private ExhibitionView _exhibition;
         private GachaView _view;
         private BoxDesk _desk;
         private BoxDesk _subscribed;
@@ -57,7 +58,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.CloseClicked += Close;
             _view.OptionClicked += OnOptionClicked;
             _view.FooterClicked += OnFooterClicked;
+            _exhibition = housing.GetComponent<ExhibitionView>();
+            if (_exhibition) _exhibition.BecameVisible += OnHomeVisible;
             if (isActiveAndEnabled) Desk?.Refresh();
+        }
+
+        // 홈은 다른 탭에 가 있어도 꺼지지 않는다(ContinueRunning). 그래서 다시 보일 때의 갱신은 OnEnable이 아니라 탭 표시 통지에 건다.
+        private void OnHomeVisible()
+        {
+            if (_view != null && isActiveAndEnabled) Desk?.Refresh();
         }
 
         /// <summary>검증용. 셸의 상자 창구·시계(UTC)·작업대 이동 대신 쓸 것을 넣는다.</summary>
@@ -224,7 +233,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             BoxDesk desk = Desk;
             if (!IsOpen || desk == null || _view == null) return;
             _data = _mode == Mode.Result && _shown != null ? GachaDataBuilder.Result(_shown, _catalog)
-                : _mode == Mode.Confirm ? GachaDataBuilder.Confirm(desk.Status)
+                : _mode == Mode.Confirm ? GachaDataBuilder.Confirm(desk.Status, desk.LoadingStatus)
                 : GachaDataBuilder.List(desk.Status, desk.LoadingStatus, desk.Opening, desk.HasPending, desk.PendingSource,
                     NowUtc(), _error);
             _view.Render(_data);
@@ -242,7 +251,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void OnEnable()
         {
-            // 홈이 다시 보이면 그동안 바뀌었을 수 있으니(다른 탭의 정화로 작업대가 비는 등) 상태를 다시 묻는다.
+            // 홈 루트가 꺼졌다 켜지는 정책으로 바뀌어도 상태를 다시 묻게 둔다.
             if (_view != null) Desk?.Refresh();
         }
 
@@ -256,6 +265,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             Close();
             Unsubscribe();
+            if (_exhibition) _exhibition.BecameVisible -= OnHomeVisible;
             if (_view == null) return;
             _view.IconClicked -= OnIconClicked;
             _view.CloseClicked -= Close;

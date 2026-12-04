@@ -75,6 +75,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 기다리는 사이 열기 응답이 더 새 상태를 알렸으면 이 값은 그 전에 읽은 것이다.
                     if (stamp == _statusStamp) Status = status;
                     Changed?.Invoke();
+                    RefreshIfInvalidated(stamp);
                 },
                 _ =>
                 {
@@ -82,8 +83,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     LoadingStatus = false;
                     if (stamp == _statusStamp) Status = null;
                     Changed?.Invoke();
+                    RefreshIfInvalidated(stamp);
                 }));
             return true;
+        }
+
+        // 조회가 나가 있는 사이 상자가 열렸는데 그 응답이 새 상태를 알리지 않았으면, 버린 조회 대신 한 번 다시 묻는다.
+        private void RefreshIfInvalidated(int stamp)
+        {
+            if (stamp != _statusStamp && Status == null) Refresh();
         }
 
         /// <summary>
@@ -113,13 +121,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     Opening = false;
                     _pendingId = null;
                     Unseen = outcome;
-                    if (outcome.Status != null)
-                    {
-                        Status = outcome.Status;
-                        _statusStamp++;
-                    }
+                    // 응답이 새 상태를 알리지 않았어도 열기 전의 상태는 더는 맞지 않는다. 버리고 다시 묻는다.
+                    Status = outcome.Status;
+                    _statusStamp++;
                     Changed?.Invoke();
                     Opened?.Invoke(outcome);
+                    if (Status == null) Refresh();
                 },
                 error =>
                 {

@@ -76,18 +76,31 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(GachaFooter.GoToWorkbench, data.Footer);
         }
 
-        /// <summary>상태를 모르면 모의로 채우지 않고, 서버가 정하도록 세 경로를 눌러 볼 수 있게 두는지 검사합니다.</summary>
+        /// <summary>
+        /// 상태를 모르면 모의로 채우지 않고 무료·선물은 서버가 정하도록 눌러 볼 수 있게 두되,
+        /// 재화를 쓰는 구매는 가격을 알기 전에는 잠그는지 검사합니다.
+        /// </summary>
         [Test]
-        public void List_UnknownStatusLeavesTheRoutesOpen()
+        public void List_UnknownStatusLeavesFreeAndGiftOpenButLocksPurchase()
         {
             GachaData unknown = List(null);
             Assert.AreEqual(GachaDataBuilder.Unknown, unknown.Notice);
-            foreach (GachaOption option in unknown.Options) Assert.IsTrue(option.Enabled, option.Title);
-            Assert.IsTrue(unknown.Options[2].NeedsConfirm);
+            Assert.IsTrue(unknown.Options[0].Enabled);
+            Assert.IsTrue(unknown.Options[1].Enabled);
+            Assert.IsFalse(unknown.Options[2].Enabled, "가격을 모르면 구매는 열지 않는다");
+            Assert.AreEqual(GachaDataBuilder.PriceUnknown, unknown.Options[2].Caption);
 
             GachaData loading = List(null, loading: true);
             Assert.AreEqual(GachaDataBuilder.Loading, loading.Notice);
             foreach (GachaOption option in loading.Options) Assert.IsFalse(option.Enabled, option.Title);
+        }
+
+        /// <summary>가진 상태가 있어도 다시 묻는 중에는 옛 값으로 열지 못하게 세 경로를 잠그는지 검사합니다.</summary>
+        [Test]
+        public void List_RefreshingAKnownStatusLocksTheRoutes()
+        {
+            GachaData data = List(Status(), loading: true);
+            foreach (GachaOption option in data.Options) Assert.IsFalse(option.Enabled, option.Title);
         }
 
         [Test]
@@ -135,7 +148,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(known.Options[0].NeedsConfirm);
             Assert.AreEqual(GachaFooter.Back, known.Footer);
 
-            Assert.AreEqual("정성을 써서 상자를 열까요?", GachaDataBuilder.Confirm(null).Notice);
+            Assert.IsTrue(known.Options[0].Enabled);
+
+            GachaData unknown = GachaDataBuilder.Confirm(null);
+            Assert.AreEqual(GachaDataBuilder.PriceUnknown, unknown.Notice);
+            Assert.IsFalse(unknown.Options[0].Enabled, "가격을 모르면 확인을 받지 않는다");
+            Assert.AreEqual(GachaFooter.Back, unknown.Footer);
+
+            GachaData loading = GachaDataBuilder.Confirm(Status(price: 50), true);
+            Assert.IsFalse(loading.Options[0].Enabled, "다시 묻는 중에는 옛 가격으로 확인을 받지 않는다");
         }
 
         [Test]
