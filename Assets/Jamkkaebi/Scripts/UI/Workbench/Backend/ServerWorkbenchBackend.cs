@@ -21,7 +21,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 늦은 응답을 버릴지는 호출한 쪽(작업대 화면의 수명 검사)이 정한다.</item>
     /// </list>
     /// </remarks>
-    public sealed class ServerWorkbenchBackend : IWorkbenchBackend
+    public sealed class ServerWorkbenchBackend : IWorkbenchBackend, IBoxOpenRefusal
     {
         private readonly JamkkaebiApiClient _client;
         private readonly MonoBehaviour _host;
@@ -65,6 +65,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return Call("GET", RelicPath(relicId), null, WorkbenchServerMapper.Detail, completed, failed);
         }
 
+        /// <inheritdoc/>
+        public bool LastOpenBoxRefused { get; private set; }
+
+        public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed)
+        {
+            return Call("GET", "/api/box", null, WorkbenchServerMapper.BoxStatusOf, completed, failed);
+        }
+
         public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed,
             Action<string> failed)
         {
@@ -73,6 +81,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 WorkbenchServerMapper.BoxOutcome, completed, failed,
                 result =>
                 {
+                    // 4xx는 서버가 요청을 읽고 거절한 것이라 뽑히지 않았다. 다만 인증(401)·시간 초과(408)·요청 과다(429)는
+                    // 상자 규칙의 거절이 아니므로 같은 요청 번호로 다시 보낼 수 있게 거절로 치지 않는다.
+                    LastOpenBoxRefused = !result.Success && result.Status >= 400 && result.Status < 500
+                        && result.Status != 401 && result.Status != 408 && result.Status != 429;
                     if (result.Success) ServerSession.MarkProfileStale(_client);
                 });
         }

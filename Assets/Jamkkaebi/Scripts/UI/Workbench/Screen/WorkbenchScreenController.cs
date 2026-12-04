@@ -76,9 +76,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
         private bool _busy;
 
-        // 결과를 받지 못한 상자 열기 요청 번호. 성공하면 비운다(실패하면 다음 누름에 다시 쓴다).
-        private string _boxRequestId;
-
         public Page CurrentPage { get; private set; } = Page.Home;
         public WorkbenchHomeView Home => _home;
         public WorkbenchDetailView Detail => _detail;
@@ -187,7 +184,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 정산 응답을 잃고 홈으로 나왔으면 완료 등록이 빠져 있다. 정령 목록으로 도감을 맞춘다(화면이 바뀌어도 맞춘다).
                     _recorder?.SyncSpirits(snapshot.Spirits);
                     if (sequence != _viewSequence) return;
-                    _home.Render(_builder.Home(snapshot, _boxRequestId != null));
+                    _home.Render(_builder.Home(snapshot));
                     ShowPendingStatus();
                     ShowUnsent();
                 },
@@ -199,35 +196,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 });
         }
 
+        /// <summary>
+        /// 빈칸의 안내를 눌렀다. 상자는 작업대에서 열지 않고, 전시관(홈)의 가챠 창으로 넘어가 연다.
+        /// 셸이 없으면(작업대 씬만 열었을 때) 넘어갈 곳이 없어 안내만 보인다.
+        /// </summary>
         private void Register()
         {
             if (Busy) return;
-            Busy = true;
-            int sequence = _viewSequence;
-            _home.ShowStatus("상자를 여는 중…");
-            // 결과를 받지 못한 요청이 있으면 같은 번호로 다시 보낸다. 서버가 이미 뽑았으면 같은 결과를 돌려주고,
-            // 뽑기 전에 거절했으면(가득 참 등) 처음 요청처럼 처리하므로 두 번 뽑히지 않는다.
-            _boxRequestId ??= Guid.NewGuid().ToString();
-            string requestId = _boxRequestId;
-            Request<BoxOpenOutcome>((done, fail) => _backend.OpenBox(BoxSource.Free, requestId, done, fail),
-                outcome =>
-                {
-                    Busy = false;
-                    if (_boxRequestId == requestId) _boxRequestId = null;
-                    if (sequence != _viewSequence) return;
-                    _pendingStatus = _builder.BoxResult(outcome);
-                    ShowHome();
-                },
-                error =>
-                {
-                    // 실패해도 화면이 지금 상태와 어긋나 있을 수 있으니 다시 조회하고 이유를 보인다.
-                    // 스스로 다시 보내지 않는다. 사용자가 다시 누르면 위의 같은 requestId로 보낸다.
-                    Busy = false;
-                    if (sequence != _viewSequence) return;
-                    _pendingStatus = error;
-                    ShowHome();
-                });
+            bool opened = OpenGacha != null ? OpenGacha() : ShellNavigator.OpenHomeGacha();
+            if (!opened) _home.ShowStatus(WorkbenchText.GachaUnavailable);
         }
+
+        /// <summary>검증용. 전시관의 가챠 창으로 넘어가는 셸 중계 대신 부를 것. 넘어갔으면 true를 돌려준다.</summary>
+        internal Func<bool> OpenGacha { get; set; }
 
         // ---------- 유물 상세 ----------
 

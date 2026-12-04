@@ -158,6 +158,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             completed(detail);
         }
 
+        /// <summary>
+        /// 모의 상자는 하루 제한도 선물권도 잔액도 없다. 세 경로를 모두 눌러 볼 수 있게 열어 두고, 작업대가 가득 찼는지만 실제 값이다.
+        /// </summary>
+        public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed)
+        {
+            yield return Delay();
+            completed(CurrentBoxStatus());
+        }
+
+        private BoxStatus CurrentBoxStatus() =>
+            new BoxStatus(true, null, true, PurchasePrice, 0, null, _inventory.IsWorkbenchFull, null);
+
         public IEnumerator OpenBox(BoxSource source, string requestId,
             Action<BoxOpenOutcome> completed, Action<string> failed)
         {
@@ -194,7 +206,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int cGained = result == AcquireResult.Duplicate ? DuplicateCrystal : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
             
-            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent);
+            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);
             
             completed(outcome);

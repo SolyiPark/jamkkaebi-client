@@ -70,6 +70,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>도깨비 상세 화면. 홈의 도깨비를 탭하면 열린다.</summary>
         public DokkaebiDetailScreen DetailScreen { get; private set; }
+
+        /// <summary>보물상자 아이콘과 가챠 창. 내 홈에서만 아이콘이 보인다.</summary>
+        public GachaScreen Gacha { get; private set; }
         public ExhibitionBehaviorPolicy BehaviorPolicy => _policy;
         public ExhibitionSelectionController SelectionController => _selectionController;
         // A catalog/inventory bridge chooses an item and then calls BeginPlacement(definition).
@@ -778,6 +781,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Picker.Cancelled += ClosePicker;
             DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
             DetailScreen.Configure(this, (RectTransform)canvas.transform, _font);
+            // 도깨비 상세보다 나중에 만들어 가챠 창이 위에 그려진다. 둘이 함께 뜨는 일은 없다(서로 입력 잠금을 본다).
+            Gacha = gameObject.AddComponent<GachaScreen>();
+            Gacha.Configure(this, (RectTransform)canvas.transform, _font);
             MirrorSceneRoot.SetLayer(canvas.transform, _root.RenderLayer);
             // Configure may have run before Start. Register the new raycaster either way.
             _root.uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);

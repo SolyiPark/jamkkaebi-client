@@ -348,6 +348,25 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(_now, relic.AcquiredAt);
         }
 
+        /// <summary>모의 상자 상태는 세 경로를 모두 열어 두고 작업대가 가득 찼는지만 실제 값으로 주는지 검사합니다.</summary>
+        [Test]
+        public void GetBoxStatus_OpensEveryRouteAndTellsWhenFull()
+        {
+            CreateBackend(1, 10);
+            BoxStatus status = null;
+            Drain(_backend.GetBoxStatus(value => status = value, error => Assert.Fail(error)));
+            Assert.IsTrue(status.FreeAvailable);
+            Assert.IsTrue(status.GiftAvailable);
+            Assert.AreEqual(MockWorkbenchBackend.PurchasePrice, status.PurchasePrice);
+            Assert.IsFalse(status.WorkbenchFull);
+
+            _random.Enqueue(1);
+            BoxOpenOutcome opened = Open(BoxSource.Free, "a").Value;
+            Assert.IsTrue(opened.Status.WorkbenchFull, "연 뒤의 상태가 결과에 실린다");
+            Drain(_backend.GetBoxStatus(value => status = value, error => Assert.Fail(error)));
+            Assert.IsTrue(status.WorkbenchFull);
+        }
+
         /// <summary>구매면 정성을 쓰고, 선물이면 쓰지 않는지 검사합니다.</summary>
         [Test]
         public void OpenBox_PurchaseSpendsJeongseong()

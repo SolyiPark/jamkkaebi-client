@@ -17,9 +17,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>구매로 쓴 정성. 무료·선물이면 0.</summary>
         public int JeongseongSpent { get; }
+        /// <summary>연 뒤의 상자 상태. 응답에 없으면(모의 백엔드, 그 값을 주지 않는 응답) null.</summary>
+        public BoxStatus Status { get; }
 
         public BoxOpenOutcome(AcquireResult result, int relicId,
-            int jeongseongGained, int crystalGained, int jeongseongSpent)
+            int jeongseongGained, int crystalGained, int jeongseongSpent, BoxStatus status = null)
         {
             if (!Enum.IsDefined(typeof(AcquireResult), result))
                 throw new ArgumentException($"유물 획득 결과 {result}는 정의되지 않았습니다.", nameof(result));
@@ -41,6 +43,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             JeongseongGained = jeongseongGained;
             CrystalGained = crystalGained;
             JeongseongSpent = jeongseongSpent;
+            Status = status;
         }
     }
 }
