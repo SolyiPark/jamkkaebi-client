@@ -66,9 +66,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _transition.Initialize(this);
             input.ConfigureHost(this);
             // 프로필 바를 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
+            AccountPanel account = null;
             if (profileBar.TryGetComponent(out ProfileBar bar))
-                gameObject.AddComponent<AccountPanel>().Initialize(bar,
+            {
+                account = gameObject.AddComponent<AccountPanel>();
+                account.Initialize(bar,
                     () => IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending)), input.Cancel);
+            }
+            // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 계정 창의 로그아웃은 그 창이 부른다.
+            gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => account && account.Step == AccountPanelStep.SigningOut);
             BuildToolbar();
             IsBusy = true;
             int first = Mathf.Clamp(catalog.initialTab, 0, roots.Length - 1);

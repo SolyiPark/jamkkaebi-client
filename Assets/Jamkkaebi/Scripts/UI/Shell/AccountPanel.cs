@@ -198,7 +198,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             JamkkaebiApiClient api = ServerSession.Api;
             if (api == null || !api.Authenticated)
             {
-                // 묻는 사이 토큰이 사라졌다(서버가 토큰을 거절함). 지울 것이 없다.
+                // 묻는 사이 토큰이 사라졌다(서버가 토큰을 거절함). 지울 것이 없고, 로그인 화면으로는 SessionExpiryWatcher가 돌려보낸다.
                 Show(AccountPanelStep.Info);
                 return;
             }
