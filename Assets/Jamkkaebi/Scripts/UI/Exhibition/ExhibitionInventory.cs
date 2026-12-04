@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
 
@@ -8,7 +9,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
     /// 전시관에 놓을 수 있는 보유 객체 목록. 도깨비는 셸 공유 기록의 작업대 조회(최초 정화를 마친 정령)에서 읽는다.
-    /// 건물은 서버 연결 때 같은 목록에 더한다.
+    /// 건물은 서버 모드에서는 내 전시관 조회의 보유 건물이고, 모의 모드에서는 도감 기록에서 건물을 받은 시대다.
     /// </summary>
     /// <remarks>
     /// 조회에 실패해도 모의 데이터로 바꾸지 않고 이전 목록을 그대로 둔다. 숨겨지거나 다시 조회하면 앞선 조회의 늦은 응답은 버린다.
@@ -53,13 +54,56 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return null;
         }
 
+        /// <summary>도깨비는 그대로 두고 건물만 통째로 바꾼다. 건물이 아닌 것과 같은 건물의 두 번째 것은 버린다.</summary>
+        /// <exception cref="ArgumentNullException">buildings가 null인 경우.</exception>
+        public void SetBuildings(IEnumerable<ExhibitionPlaceable> buildings)
+        {
+            if (buildings == null) throw new ArgumentNullException(nameof(buildings));
+            var next = new List<ExhibitionPlaceable>();
+            foreach (var item in _items)
+                if (!item.IsBuilding) next.Add(item);
+            foreach (var item in buildings)
+                if (item != null && item.IsBuilding) next.Add(item);
+            Set(next);
+        }
+
+        /// <summary>건물은 그대로 두고 도깨비만 통째로 바꾼다.</summary>
+        private void SetSpirits(List<ExhibitionPlaceable> spirits)
+        {
+            foreach (var item in _items)
+                if (item.IsBuilding) spirits.Add(item);
+            Set(spirits);
+        }
+
+        /// <summary>
+        /// 도감 기록에서 건물을 받은 시대를 찾아 보유 건물로 만든다. 서버 없이 도는 모의 모드에서만 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// 서버는 한 시대의 유물을 모두 마치면 그 시대의 건물을 준다. 도감의 건물 해금(<see cref="CollectionProgress.IsBuildingUnlocked"/>)이
+        /// 같은 규칙이다. buildingId는 카탈로그의 시대 순서(1부터)이며 서버 시드의 건물 번호와 같다(<c>Docs/collection-integration.md</c>).
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">progress가 null인 경우.</exception>
+        public static List<ExhibitionPlaceable> UnlockedBuildings(CollectionProgress progress)
+        {
+            if (progress == null) throw new ArgumentNullException(nameof(progress));
+            var buildings = new List<ExhibitionPlaceable>();
+            var eras = progress.Catalog.Eras;
+            for (int i = 0; i < eras.Count; i++)
+                if (progress.IsBuildingUnlocked(eras[i].Id))
+                    buildings.Add(new ExhibitionPlaceable(ExhibitionPlaceable.BuildingType, i + 1, eras[i].BuildingName));
+            return buildings;
+        }
+
         /// <summary>
         /// 셸의 작업대 백엔드에서 정령 목록을 다시 읽는다. 셸 없이 이 씬만 열었으면 아무것도 하지 않는다.
+        /// 건물은 서버 모드에서는 전시관 응답을 받는 쪽(<see cref="ExhibitionServerSync"/>)이 넣고, 모의 모드에서는 여기서 도감 기록으로 채운다.
         /// </summary>
         public void Refresh()
         {
             var records = SharedRecords.Current;
-            if (records == null || records.Workbench == null || !isActiveAndEnabled) return;
+            if (records == null || !isActiveAndEnabled) return;
+            if (!records.UsesServer && records.Collection != null) SetBuildings(UnlockedBuildings(records.Collection));
+            if (records.Workbench == null) return;
             int generation = ++_generation;
             Loading = true; Error = null;
             Changed?.Invoke();
@@ -71,7 +115,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     var spirits = new List<ExhibitionPlaceable>();
                     foreach (var spirit in snapshot.Spirits)
                         spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, spirit.RelicId, spirit.SpiritName));
-                    Set(spirits);
+                    SetSpirits(spirits);
                 },
                 error =>
                 {

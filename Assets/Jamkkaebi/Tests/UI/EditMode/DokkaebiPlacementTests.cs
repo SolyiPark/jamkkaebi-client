@@ -311,6 +311,64 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(picker.VisibleOptionCount, Is.EqualTo(1));
         }
 
+        [Test]
+        public void PickerWithTabsShowsOnlyTheSelectedTabAndPagesWithinIt()
+        {
+            var canvas = Spawn<Canvas>("Canvas");
+            var picker = canvas.gameObject.AddComponent<HousingPlacementPicker>();
+            picker.Configure((RectTransform)canvas.transform, null, "도깨비", "건물");
+            Assert.That(picker.HasTabs, Is.True);
+            var options = new List<HousingPlacementOption>();
+            for (int i = 1; i <= 10; i++) options.Add(new HousingPlacementOption("SPIRIT:" + i, "도깨비 " + i, 0));
+            options.Add(new HousingPlacementOption("BUILDING:1", "석굴암", 1));
+            options.Add(new HousingPlacementOption("BUILDING:3", "경복궁", 1));
+            string chosen = null; int tabChanges = 0;
+            picker.Chosen += key => chosen = key; picker.TabChanged += () => tabChanges++;
+
+            picker.Show(options);
+            Assert.That(picker.SelectedTab, Is.Zero, "처음에는 첫 탭이다");
+            Assert.That(picker.VisibleOptionCount, Is.EqualTo(8));
+            Assert.That(Find(canvas, "석굴암"), Is.Null, "다른 탭의 선택지는 보이지 않는다");
+            Click(canvas, "다음");
+            Assert.That(picker.VisibleOptionCount, Is.EqualTo(2), "쪽은 탭 안에서 나눈다");
+
+            Click(canvas, "건물");
+            Assert.That(picker.SelectedTab, Is.EqualTo(1));
+            Assert.That(tabChanges, Is.EqualTo(1));
+            Assert.That(picker.VisibleOptionCount, Is.EqualTo(2), "탭을 바꾸면 그 탭의 첫 쪽이다");
+            Assert.That(Find(canvas, "도깨비 1"), Is.Null);
+            Assert.That(Find(canvas, "다음"), Is.Null, "한 쪽에 다 들어가면 쪽 버튼이 없다");
+            Click(canvas, "경복궁");
+            Assert.That(chosen, Is.EqualTo("BUILDING:3"));
+
+            Click(canvas, "건물");
+            Assert.That(tabChanges, Is.EqualTo(1), "지금 탭을 다시 눌러도 바뀐 것이 아니다");
+            picker.SelectTab(5);
+            Assert.That(picker.SelectedTab, Is.EqualTo(1), "없는 탭은 무시한다");
+
+            picker.Hide();
+            picker.Show(options);
+            Assert.That(picker.SelectedTab, Is.Zero, "닫았다 열면 첫 탭으로 돌아간다");
+            Assert.That(picker.VisibleOptionCount, Is.EqualTo(8));
+        }
+
+        [Test]
+        public void PickerWithoutTabsShowsEveryOptionInOneList()
+        {
+            var canvas = Spawn<Canvas>("Canvas");
+            var picker = canvas.gameObject.AddComponent<HousingPlacementPicker>();
+            picker.Configure((RectTransform)canvas.transform, null);
+
+            picker.Show(new List<HousingPlacementOption>
+                { new HousingPlacementOption("SPIRIT:2", "하나", 0), new HousingPlacementOption("BUILDING:1", "둘", 1) });
+
+            Assert.That(picker.HasTabs, Is.False);
+            Assert.That(picker.VisibleOptionCount, Is.EqualTo(2));
+            picker.SelectTab(1);
+            Assert.That(picker.SelectedTab, Is.Zero);
+            Assert.Throws<ArgumentException>(() => new HousingPlacementOption("SPIRIT:2", "하나", -1));
+        }
+
         private static Button Find(Canvas canvas, string label)
         {
             foreach (var button in canvas.GetComponentsInChildren<Button>(false))

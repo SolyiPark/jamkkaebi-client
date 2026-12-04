@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
@@ -10,6 +11,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     {
         public const string SpiritType = "SPIRIT";
         public const string BuildingType = "BUILDING";
+
+        /// <summary>서버가 정한 건물 한 변의 칸 수(2×2).</summary>
+        public const int BuildingSize = 2;
 
         /// <summary><see cref="SpiritType"/> 또는 <see cref="BuildingType"/>.</summary>
         public string Type { get; }
@@ -23,6 +27,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public string Key => Type + ":" + ServerId;
 
         public bool IsSpirit => Type == SpiritType;
+
+        public bool IsBuilding => Type == BuildingType;
+
+        /// <summary>
+        /// 격자에서 차지하는 칸 수. 도깨비는 1×1, 건물은 2×2이고 서버의 배치 검사와 같다.
+        /// 기준 칸에서 두 축의 양의 방향으로 펼친다(서버 좌표의 왼쪽 위 칸이 기준 칸이다).
+        /// </summary>
+        public Vector2Int Footprint => IsBuilding ? new Vector2Int(BuildingSize, BuildingSize) : Vector2Int.one;
 
         /// <exception cref="ArgumentException">종류가 정해진 값이 아니거나 서버 ID가 1보다 작은 경우.</exception>
         public ExhibitionPlaceable(string type, int serverId, string displayName)

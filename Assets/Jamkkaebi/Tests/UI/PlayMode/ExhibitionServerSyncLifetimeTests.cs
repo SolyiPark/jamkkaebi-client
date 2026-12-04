@@ -29,8 +29,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private const float Timeout = 5f;
         // 테스트가 도는 동안 정기 차례가 오지 않는 간격.
         private const float LongInterval = 3600f;
-        private static readonly Vector2Int OldBuildingCell = new Vector2Int(5, 0);
-        private static readonly Vector2Int NewBuildingCell = new Vector2Int(0, 0);
+        private static readonly Vector2Int BuildingCell = new Vector2Int(5, 0);
+        // 늦은 응답에만 들어 있는 보유 건물. 홈의 고르는 목록에 이것이 생겼는지로 응답이 반영됐는지 알아본다.
+        private const string NewBuildingKey = "BUILDING:2";
 
         private readonly List<(string method, string path, JObject body)> _sent = new List<(string, string, JObject)>();
         private readonly Queue<ServerApiResult> _responses = new Queue<ServerApiResult>();
@@ -55,11 +56,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 {'relicId':8,'displayed':true,'hidden':true,'position':{'x':4,'y':4}}],
             'buildings':[{'buildingId':1,'displayed':true,'position':{'x':5,'y':0}}]}");
 
-        /// <summary>다른 기기에서 건물을 옮긴 뒤의 전시관. 늦은 응답이 홈에 반영됐는지 건물 자리로 알아본다.</summary>
-        private static JObject ResponseWithMovedBuilding()
+        /// <summary>건물을 하나 더 받은 뒤의 전시관. 늦은 응답이 홈에 반영됐는지 보유 건물 목록으로 알아본다.</summary>
+        private static JObject ResponseWithNewBuilding()
         {
             var response = Response();
-            response["buildings"][0]["position"] = new JObject { ["x"] = NewBuildingCell.x, ["y"] = NewBuildingCell.y };
+            ((JArray)response["buildings"]).Add(new JObject { ["buildingId"] = 2, ["name"] = "새 건물", ["displayed"] = false });
             return response;
         }
 
@@ -134,7 +135,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _responses.Enqueue(Ok(Response()));
             yield return WaitFor(() => _sync.Loaded, "서버 배치 불러오기");
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)));
-            Assert.That(_housing.Layout.IsBlocked(OldBuildingCell), Is.True);
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(BuildingCell));
         }
 
         /// <summary>배치를 바꾸고, 저장용 조회가 나가 응답을 기다리는 상태까지 간다.</summary>
@@ -142,7 +143,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             _housing.FindWanderer(2).TryMoveAnchor(new Vector2Int(0, 3));
             _holding = true;
-            _responses.Enqueue(Ok(ResponseWithMovedBuilding()));
+            _responses.Enqueue(Ok(ResponseWithNewBuilding()));
             yield return WaitFor(() => _sent.Count == 2, "저장용 조회");
             Assert.That(_sent[1].method, Is.EqualTo("GET"));
         }
@@ -151,29 +152,29 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             Assert.That(Puts, Is.Zero, "꺼진 뒤에 서버 저장이 나가면 안 된다");
             Assert.That(_delivered, Is.EqualTo(1), "붙잡혀 있던 응답은 전달되지 않는다");
-            Assert.That(_housing.Layout.IsBlocked(OldBuildingCell), Is.True, "늦은 응답이 홈의 건물 자리를 바꾸면 안 된다");
-            Assert.That(_housing.Layout.IsBlocked(NewBuildingCell), Is.False);
+            Assert.That(_housing.Inventory.Find(NewBuildingKey), Is.Null, "늦은 응답이 홈의 보유 건물을 바꾸면 안 된다");
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(BuildingCell));
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));
-            Assert.That(_sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"), "저장하지 못했으므로 기준은 그대로다");
+            Assert.That(_sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"), "저장하지 못했으므로 기준은 그대로다");
         }
 
         /// <summary>다시 켠 뒤 다음 차례에 조회와 저장이 정상으로 나가는지 본다.</summary>
         private IEnumerator AssertNextTurnSaves()
         {
             int before = _sent.Count;
-            _responses.Enqueue(Ok(ResponseWithMovedBuilding()));
-            var saved = ResponseWithMovedBuilding();
+            _responses.Enqueue(Ok(ResponseWithNewBuilding()));
+            var saved = ResponseWithNewBuilding();
             saved["spirits"][0]["position"] = new JObject { ["x"] = 0, ["y"] = 3 };
             _responses.Enqueue(Ok(saved));
             yield return WaitFor(() => Puts == 1, "다시 켠 뒤의 저장");
-            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;|B:1@5,0;", "저장 결과 반영");
 
             Assert.That(_sent.Count, Is.EqualTo(before + 2), "조회 1번과 저장 1번");
             Assert.That(_sent[before].method, Is.EqualTo("GET"));
             Assert.That(_sent[before + 1].path, Is.EqualTo("/api/exhibition/layout"));
             Assert.That(_sync.LastError, Is.Null);
-            Assert.That(_housing.Layout.IsBlocked(NewBuildingCell), Is.True, "이번에는 최신 건물 자리를 반영한다");
-            Assert.That(_housing.Layout.IsBlocked(OldBuildingCell), Is.False);
+            Assert.That(_housing.Inventory.Find(NewBuildingKey), Is.Not.Null, "이번에는 최신 보유 건물을 반영한다");
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(BuildingCell));
         }
 
         [UnityTearDown]
@@ -235,7 +236,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Frames(10);
             Assert.That(_sync.Loaded, Is.False);
             Assert.That(_housing.Wanderers, Is.Empty, "늦은 응답으로 도깨비를 세우면 안 된다");
-            Assert.That(_housing.Layout.IsBlocked(OldBuildingCell), Is.False);
+            Assert.That(_housing.Buildings, Is.Empty, "늦은 응답으로 건물을 세우면 안 된다");
             Assert.That(Puts, Is.Zero);
 
             _responses.Enqueue(Ok(Response()));
@@ -273,7 +274,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _responses.Enqueue(Ok(saved));
             Pause(true);
             yield return WaitFor(() => Puts == 1, "뒤로 내려갈 때의 저장");
-            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;|B:1@5,0;", "저장 결과 반영");
 
             Assert.That(_sent.Count, Is.EqualTo(3), "조회 1번과 저장 1번이 더 나갔다");
             Assert.That(_sync.LastError, Is.Null);
@@ -343,7 +344,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             Assert.That(_sent.Count, Is.EqualTo(2), "실패해도 그 자리에서 다시 보내지 않는다");
             Assert.That(Puts, Is.Zero);
-            Assert.That(_sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"), "맞춘 것으로 치지 않는다");
+            Assert.That(_sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"), "맞춘 것으로 치지 않는다");
         }
 
         // ---------- 보내지 못한 배치를 기기에 남기기 ----------
@@ -373,7 +374,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(kept.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
 
             _holding = false;
-            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;|B:1@5,0;", "저장 결과 반영");
             Assert.That(_pending.Exists, Is.False, "보낸 것이 닿으면 지운다");
         }
 
@@ -405,7 +406,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _responses.Enqueue(Ok(Response()));
             Pause(true);
             yield return WaitFor(() => Puts == 2, "되돌린 배치의 저장");
-            yield return WaitFor(() => _sync.SyncedSignature == "2@1,1;8@4,4;", "저장 결과 반영");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@1,1;8@4,4;|B:1@5,0;", "저장 결과 반영");
             Assert.That(_pending.Exists, Is.False);
         }
 
@@ -440,7 +441,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _responses.Enqueue(Ok(saved));
 
             yield return WaitFor(() => Puts == 1, "남긴 배치의 저장");
-            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;", "저장 결과 반영");
+            yield return WaitFor(() => _sync.SyncedSignature == "2@0,3;8@4,4;|B:1@5,0;", "저장 결과 반영");
 
             Assert.That(_sent.Count, Is.EqualTo(3), "차례를 기다리지 않고 불러온 직후에 보낸다");
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(0, 3)));

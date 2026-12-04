@@ -53,6 +53,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Part(parent, "Mouth", new Vector2(0, .23f), new Vector2(.07f, .02f), Color.black, 3);
         }
 
+        /// <summary>
+        /// 건물의 임시 그림. 원점은 차지하는 2×2 칸의 한가운데이고, 밑단이 앞쪽 칸의 위 모서리쯤에 오게 조금 내려 그린다.
+        /// </summary>
+        public void Building(Transform parent)
+        {
+            Part(parent, "Base", new Vector2(0, -.11f), new Vector2(.66f, .12f), new Color(.45f, .27f, .15f), 0);
+            Part(parent, "Wall", new Vector2(0, .1f), new Vector2(.54f, .3f), new Color(.82f, .65f, .4f), 1);
+            Part(parent, "Door", new Vector2(0, .03f), new Vector2(.12f, .16f), new Color(.35f, .2f, .12f), 2);
+            Part(parent, "Roof", new Vector2(0, .31f), new Vector2(.74f, .12f), new Color(.2f, .42f, .45f), 3);
+            Part(parent, "Ridge", new Vector2(0, .4f), new Vector2(.4f, .07f), new Color(.16f, .33f, .36f), 4);
+        }
+
+        /// <summary><see cref="Building"/> 그림을 덮는 터치 영역(원점 기준).</summary>
+        public static Rect BuildingTouchRect => new Rect(-.37f, -.17f, .74f, .61f);
+
         public void Dispose() => UnityEngine.Object.Destroy(_sprite);
     }
 }

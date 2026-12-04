@@ -9,9 +9,13 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 놓을 대상을 고르는 화면 아래쪽 목록. 선택지의 키와 이름만 다루므로 도깨비와 건물이 함께 쓴다.
+    /// 놓을 대상을 고르는 화면 아래쪽 목록. 선택지의 키와 이름, 속한 탭만 다루므로 도깨비와 건물이 함께 쓴다.
     /// 고른 뒤의 동작(빈칸 터치 대기 등)은 하우징이 맡는다.
     /// </summary>
+    /// <remarks>
+    /// 탭 이름을 둘 이상 주면 목록 위에 탭 줄이 생기고 고른 탭의 선택지만 보인다. 탭 이름이 없으면 모든 선택지를 한 목록에 보인다.
+    /// 목록을 닫으면 첫 탭으로 돌아간다.
+    /// </remarks>
     public sealed class HousingPlacementPicker : MonoBehaviour
     {
         private const int Columns = 2;
@@ -20,19 +24,36 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private static readonly Color PanelColor = new Color(.13f, .16f, .14f, .94f);
         private static readonly Color ButtonColor = new Color(.25f, .35f, .26f);
         private static readonly Color SubButtonColor = new Color(.32f, .32f, .32f);
+        private static readonly Color SelectedTabColor = new Color(.5f, .62f, .46f);
+        private static readonly string[] NoTabs = new string[0];
 
         private RectTransform _canvas;
         private Font _font;
         private RectTransform _panel;
+        // 모든 탭의 선택지.
         private readonly List<HousingPlacementOption> _options = new List<HousingPlacementOption>();
+        // 지금 탭의 선택지. 쪽 나누기는 이 목록으로 한다.
+        private readonly List<HousingPlacementOption> _shown = new List<HousingPlacementOption>();
+        private string[] _tabs = NoTabs;
         private string _message;
         private Text _messageLabel;
         private int _page;
 
         public bool IsVisible => _panel && _panel.gameObject.activeSelf;
 
-        /// <summary>지금 화면에 그려진 선택지 수(현재 쪽).</summary>
+        /// <summary>지금 화면에 그려진 선택지 수(현재 탭의 현재 쪽).</summary>
         public int VisibleOptionCount { get; private set; }
+
+        /// <summary>탭 줄이 있는지(탭 이름이 둘 이상인지).</summary>
+        public bool HasTabs => _tabs.Length > 1;
+
+        /// <summary>지금 고른 탭의 번호. 탭 줄이 없으면 0.</summary>
+        public int SelectedTab { get; private set; }
+
+        /// <summary>
+        /// 탭을 눌러 바꿨을 때. 안내 글은 탭마다 다를 수 있으므로 듣는 쪽이 <see cref="Show"/>를 다시 불러 맞춘다.
+        /// </summary>
+        public event Action TabChanged;
 
         /// <summary>선택지를 눌렀을 때. 인자는 그 선택지의 Key.</summary>
         public event Action<string> Chosen;
@@ -40,8 +61,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>취소를 눌렀을 때.</summary>
         public event Action Cancelled;
 
-        public void Configure(RectTransform canvas, Font font)
-        { _canvas = canvas; _font = font; }
+        /// <param name="tabs">탭 이름. 둘 이상이면 탭 줄을 그린다. 없으면 탭 없이 한 목록이다.</param>
+        public void Configure(RectTransform canvas, Font font, params string[] tabs)
+        { _canvas = canvas; _font = font; _tabs = tabs ?? NoTabs; SelectedTab = 0; }
+
+        /// <summary>탭을 바꾼다. 쪽은 처음으로 돌아간다. 탭 줄이 없거나 없는 번호, 지금 탭이면 아무것도 하지 않는다.</summary>
+        public void SelectTab(int tab)
+        {
+            if (!HasTabs || tab < 0 || tab >= _tabs.Length || tab == SelectedTab) return;
+            SelectedTab = tab; _page = 0;
+            if (!IsVisible) return;
+            Rebuild();
+            TabChanged?.Invoke();
+        }
 
         /// <summary>목록을 띄운다. 이미 떠 있으면 내용을 바꾼다.</summary>
         /// <param name="message">선택지 위에 보일 안내. 불러오는 중·실패·없음 같은 상태를 알린다. 없으면 null.</param>
@@ -60,13 +92,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (_messageLabel) _messageLabel.text = _message ?? "";
                 return;
             }
-            _page = Mathf.Clamp(_page, 0, LastPage);
             Rebuild();
         }
 
         public void Hide()
         {
-            _page = 0; VisibleOptionCount = 0;
+            _page = 0; VisibleOptionCount = 0; SelectedTab = 0;
             if (_panel) _panel.gameObject.SetActive(false);
         }
 
@@ -74,14 +105,18 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (next.Count != _options.Count) return false;
             for (int i = 0; i < next.Count; i++)
-                if (next[i].Key != _options[i].Key || next[i].Label != _options[i].Label) return false;
+                if (next[i].Key != _options[i].Key || next[i].Label != _options[i].Label || next[i].Tab != _options[i].Tab) return false;
             return true;
         }
 
-        private int LastPage => Mathf.Max(0, (_options.Count - 1) / PageSize);
+        private int LastPage => Mathf.Max(0, (_shown.Count - 1) / PageSize);
 
         private void Rebuild()
         {
+            _shown.Clear();
+            foreach (var option in _options)
+                if (!HasTabs || option.Tab == SelectedTab) _shown.Add(option);
+            _page = Mathf.Clamp(_page, 0, LastPage);
             if (!_canvas) return;
             if (_panel)
             {
@@ -96,20 +131,34 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             background.gameObject.AddComponent<EventTrigger>();
             _panel = background.rectTransform;
 
-            UIFactory.Label("Title", _panel, _font, "무엇을 놓을까요?", 26, Color.white,
-                new Vector2(0, .86f), Vector2.one);
+            // 탭 줄이 있으면 제목과 안내를 줄여 탭이 들어갈 자리를 낸다.
+            float listTop = .74f, rowStep = .14f, rowHeight = .12f;
+            if (HasTabs)
+            {
+                UIFactory.Label("Title", _panel, _font, "무엇을 놓을까요?", 24, Color.white, new Vector2(0, .9f), Vector2.one);
+                float width = .9f / _tabs.Length;
+                for (int i = 0; i < _tabs.Length; i++)
+                {
+                    int tab = i;
+                    AddButton(_tabs[i], new Vector2(.05f + i * width, .79f), new Vector2(.05f + (i + 1) * width - .01f, .89f),
+                        i == SelectedTab ? SelectedTabColor : SubButtonColor, () => SelectTab(tab));
+                }
+                listTop = .71f; rowStep = .13f; rowHeight = .115f;
+            }
+            else
+                UIFactory.Label("Title", _panel, _font, "무엇을 놓을까요?", 26, Color.white, new Vector2(0, .86f), Vector2.one);
             // 안내가 없어도 만들어 둔다. 버튼을 다시 만들지 않고 글만 바꾸기 위해서다.
-            _messageLabel = UIFactory.Label("Message", _panel, _font, _message ?? "", 20, new Color(.85f, .85f, .8f),
-                    new Vector2(.05f, .74f), new Vector2(.95f, .86f));
+            _messageLabel = UIFactory.Label("Message", _panel, _font, _message ?? "", HasTabs ? 18 : 20, new Color(.85f, .85f, .8f),
+                    new Vector2(.05f, listTop), new Vector2(.95f, HasTabs ? .79f : .86f));
 
             VisibleOptionCount = 0;
             int first = _page * PageSize;
-            for (int i = 0; i < PageSize && first + i < _options.Count; i++)
+            for (int i = 0; i < PageSize && first + i < _shown.Count; i++)
             {
-                var option = _options[first + i];
+                var option = _shown[first + i];
                 int column = i % Columns, row = i / Columns;
-                float top = .74f - row * .14f;
-                var min = new Vector2(.05f + column * .46f, top - .12f);
+                float top = listTop - row * rowStep;
+                var min = new Vector2(.05f + column * .46f, top - rowHeight);
                 var max = new Vector2(.49f + column * .46f, top);
                 AddButton(option.Label, min, max, ButtonColor, () => Chosen?.Invoke(option.Key));
                 VisibleOptionCount++;

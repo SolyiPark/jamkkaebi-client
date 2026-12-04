@@ -21,7 +21,7 @@ namespace Jamkkaebi.Tests.UI
         {
             var package = ExhibitionLayoutPackage.Build(new ExhibitionLayoutDraft(new Vector2Int(7,7),
                 new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(1,1)),
-                    new ExhibitionBuildingData("local/91",1,true,new Vector2Int(3,3),Vector2Int.one) }), Baseline());
+                    new ExhibitionBuildingData("local/91",1,true,new Vector2Int(5,0),Vector2Int.one * 2) }), Baseline());
             Assert.AreEqual(1, package.Count); Assert.AreEqual(3, ((JArray)package["items"]).Count);
             foreach (JObject item in package["items"]) Assert.AreEqual(4, item.Count);
             Assert.AreEqual(1, (int)package["items"][1]["id"]);
@@ -38,18 +38,33 @@ namespace Jamkkaebi.Tests.UI
             Assert.AreEqual("SPIRIT", (string)result["items"][0]["type"]);
         }
 
-        /// <summary>미보유·미바인딩·회전·다칸·범위·충돌 배치가 저장 전에 거부되는지 검증합니다.</summary>
-        [TestCase(0, 0, 1, 2, 2)] // 미바인딩
-        [TestCase(99, 0, 1, 2, 2)] // 미보유
-        [TestCase(1, 1, 1, 2, 2)] // 서버 미지원 회전
-        [TestCase(1, 0, 2, 2, 2)] // 서버 미지원 다칸
-        [TestCase(1, 0, 1, 7, 0)] // 범위 초과
-        [TestCase(1, 0, 1, 4, 4)] // 보존 대상과 충돌
+        /// <summary>미보유·미바인딩·회전·서버와 다른 칸 수·범위·충돌 배치가 저장 전에 거부되는지 검증합니다.</summary>
+        [TestCase(0, 0, 2, 2, 2)] // 미바인딩
+        [TestCase(99, 0, 2, 2, 2)] // 미보유
+        [TestCase(1, 1, 2, 2, 2)] // 서버 미지원 회전
+        [TestCase(1, 0, 1, 2, 2)] // 건물은 2×2여야 한다
+        [TestCase(1, 0, 3, 2, 2)] // 건물은 2×2여야 한다
+        [TestCase(1, 0, 2, 6, 0)] // 2×2가 격자 밖으로 나감
+        [TestCase(1, 0, 2, 4, 4)] // 보존 대상과 기준 칸이 충돌
+        [TestCase(1, 0, 2, 3, 3)] // 보존 대상과 2×2의 다른 칸이 충돌
         public void UnsupportedOrDestructiveDraftIsRejected(int id, int turns, int size, int x, int y)
         {
             var draft = new ExhibitionLayoutDraft(new Vector2Int(7,7), new[] {
                 new ExhibitionBuildingData("building",id,true,new Vector2Int(x,y),new Vector2Int(size,size),turns) });
             Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(draft, Baseline()));
+        }
+
+        /// <summary>도깨비가 보존할 건물의 2×2 가운데 기준 칸이 아닌 칸에 서 있어도 거부되는지 검증합니다.</summary>
+        [Test]
+        public void SpiritInsideAPreservedBuildingFootprintIsRejected()
+        {
+            // 건물 1은 관리 대상이 아니라 서버 자리(2,2)가 보존된다. 3,3은 그 2×2 안이다.
+            var draft = new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(3,3)) });
+            Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(draft, Baseline()));
+            var beside = new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(4,3)) });
+            Assert.AreEqual(3, ((JArray)ExhibitionLayoutPackage.Build(beside, Baseline())["items"]).Count);
         }
 
         /// <summary>동일 서버 ID 중복과 서로 다른 격자 규격의 저장 거부를 검증합니다.</summary>
