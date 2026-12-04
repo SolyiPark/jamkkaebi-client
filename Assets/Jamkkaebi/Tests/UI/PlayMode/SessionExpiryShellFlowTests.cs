@@ -73,6 +73,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _hold = false;
             _ownedBuildings = new JArray();
             _awardedBuilding = null;
+            BuildingAwardNotices.Shared.Reset();
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
             // 로딩 화면이 대사 모델을 받을지 묻지 않게 한다.
@@ -411,6 +412,38 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
             for (int i = 0; i < 10; i++) yield return null;
             Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home));
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator AwardNotSeenBeforeTheShellReloads_IsStillAnnouncedInTheNewShell()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            _awardedBuilding = Building(3, "경복궁");
+            workbench.Home.ResendButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            Assert.That(UnsentReports.Find(Account), Is.Null, "정산을 받아 다시 보낼 것이 없다");
+
+            // 결과를 확인하기 전에 셸이 내려갔다가 다시 뜬다(로그인이 풀려 다시 로그인한 경우와 같다). 서버에는 건물이 이미 있다.
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸");
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            host.SelectTab(index);
+            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
+            workbench = host.GetRoot(index).GetComponent<WorkbenchScreenController>();
+
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "넘어온 건물 획득 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home, "알림 뒤의 홈");
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "한 번만 알린다");
             Assert.That(_exceptions, Is.Empty);
         }
 

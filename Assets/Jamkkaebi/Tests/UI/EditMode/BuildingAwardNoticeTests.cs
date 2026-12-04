@@ -157,6 +157,45 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void RebasingKeepsTheUnseenNoticeAndTakesTheNextListAsTheBaseline()
+        {
+            // 정산이 건물을 알렸는데 보기 전에 로그인이 풀려 셸이 다시 떴다.
+            var notices = new BuildingAwardNotices();
+            notices.SyncOwned(new[] { new AwardedBuilding(1) });
+            notices.Award(new AwardedBuilding(2, "수덕사"));
+
+            notices.Rebase();
+            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(2, "수덕사"), new AwardedBuilding(3) });
+
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(2), "보지 못한 알림은 남는다");
+            notices.Dismiss();
+            Assert.That(notices.HasPending, Is.False, "다시 잡은 기준의 건물은 알리지 않고, 알린 건물을 다시 세우지도 않는다");
+        }
+
+        [Test]
+        public void ClaimingForAnotherOwnerForgetsEverythingButTheSameOwnerKeepsIt()
+        {
+            var notices = new BuildingAwardNotices();
+            notices.SyncOwned(Array.Empty<AwardedBuilding>());
+            notices.Award(new AwardedBuilding(2));
+
+            notices.ClaimFor("AAAA1111");
+            notices.ClaimFor(null);
+            notices.ClaimFor("AAAA1111");
+            Assert.That(notices.HasPending, Is.True, "주인을 처음 알리거나 같은 주인이면 그대로다");
+
+            notices.ClaimFor("BBBB2222");
+            Assert.That(notices.HasPending, Is.False, "다른 계정의 알림은 보이지 않는다");
+            notices.SyncOwned(new[] { new AwardedBuilding(2) });
+            Assert.That(notices.HasPending, Is.False, "새 계정의 첫 목록은 기준이다");
+
+            notices.Reset();
+            notices.Award(new AwardedBuilding(3));
+            notices.ClaimFor("AAAA1111");
+            Assert.That(notices.HasPending, Is.True, "비운 뒤에는 주인이 없다");
+        }
+
+        [Test]
         public void AwardedBuildingRejectsABadIdAndTreatsABlankNameAsUnknown()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new AwardedBuilding(0));

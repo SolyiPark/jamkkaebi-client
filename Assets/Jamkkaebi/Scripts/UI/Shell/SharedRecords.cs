@@ -73,8 +73,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>상자를 여는 하나의 창구. 상자 상태와 결과를 받지 못한 열기 요청을 탭 화면보다 오래 기억한다.</summary>
         public BoxDesk Boxes { get; private set; }
 
-        /// <summary>새로 받은 건물을 알릴 차례. 작업대 화면보다 오래 기억하고 같은 건물을 두 번 알리지 않게 한다.</summary>
-        public BuildingAwardNotices BuildingNotices { get; } = new BuildingAwardNotices();
+        /// <summary>
+        /// 새로 받은 건물을 알릴 차례. 같은 건물을 두 번 알리지 않게 한다. 씬보다 오래 사는 하나라, 알림을 보기 전에
+        /// 로그인이 풀려 셸이 다시 떠도 남는다.
+        /// </summary>
+        public BuildingAwardNotices BuildingNotices => BuildingAwardNotices.Shared;
 
         // 상자 창구가 기억하는 값의 주인(친구 코드). 다른 계정으로 바뀌면 창구를 비운다.
         private string _boxAccount;
@@ -131,6 +134,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? CreateServerWorkbench() : WorkbenchDemo.CreateBackend(Clock);
             Boxes = new BoxDesk(Workbench, routine => StartCoroutine(routine));
+            // 건물 알림은 앞 셸에서 넘어온다. 모의 모드는 백엔드가 새로 만들어져 앞의 것이 뜻이 없으니 비우고,
+            // 서버 모드는 보지 못한 알림만 남기고 가진 건물의 기준은 다시 잡는다.
+            if (Api == null) BuildingNotices.Reset();
+            else BuildingNotices.Rebase();
             _boxAccount = ServerSession.Account?.FriendCode;
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
@@ -186,14 +193,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 상자 상태와 결과를 받지 못한 요청은 계정의 것이다. 다른 계정으로 바뀌었으면 비운다(로그아웃의 null은 그대로 둔다).
             if (account != null && Boxes != null && !string.Equals(_boxAccount, account.FriendCode, StringComparison.Ordinal))
             {
-                if (_boxAccount != null)
-                {
-                    Boxes.Reset();
-                    // 건물 기억도 계정의 것이다. 남겨 두면 새 계정의 건물이 모두 "새로 받은 건물"로 보인다.
-                    BuildingNotices.Reset();
-                }
+                if (_boxAccount != null) Boxes.Reset();
                 _boxAccount = account.FriendCode;
             }
+            // 건물 알림의 기억도 계정의 것이다. 앞 셸에서 다른 계정이 남긴 것이면 버린다(로그아웃의 null은 그대로 둔다).
+            if (account != null) BuildingNotices.ClaimFor(account.FriendCode);
             // 대사가 부르는 이름도 세션의 닉네임을 본다. 로그아웃되면 비운다.
             GameClock.SetNickname(account?.Nickname);
             if (_profile == null) return;
