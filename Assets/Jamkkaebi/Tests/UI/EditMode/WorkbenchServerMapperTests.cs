@@ -351,6 +351,50 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNull(result.NextPlan.Clarity);
         }
 
+        /// <summary>
+        /// 정산이 준 것(정성, 완벽 여부, 연속 완벽)을 읽는지 검사합니다. 응답 모양은 로컬 서버(2026-11-29, QA P-59)가
+        /// 준 정산에서 값만 바꾼 것입니다.
+        /// </summary>
+        [Test]
+        public void Settlement_ReadsTheRewardTheServerGave()
+        {
+            SettlementResult care = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':true,'perfectStreak':2,'rewards':{'jeongseong':54},
+                'relic':{'relicId':2,'era':'THREE_KINGDOMS','revealLevel':'NAMED','spiritName':'향산이'},
+                'status':'COMPLETED','next':{'action':'DONE'},'careCount':1,'clarity':'CLEAR',
+                'lastPurifiedAt':'2026-11-29T14:16:51.68616','clarityChangesAt':'2026-12-06T14:16:51.68616',
+                'buildingAwarded':{'buildingId':3,'era':'THREE_KINGDOMS','name':'정림사','level':1,'maxLevel':3}}"),
+                CareSession(Phase.Guard, MinigameDifficulty.Easy));
+
+            Assert.AreEqual(54, care.Reward.Jeongseong);
+            Assert.IsTrue(care.Reward.Perfect);
+            Assert.AreEqual(2, care.Reward.PerfectStreak);
+
+            // 실패한 판과 최초 정화: 정성 0, 완벽 아님, 연속 완벽은 세지 않는다.
+            SettlementResult failed = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'FAILURE','perfect':false,'rewards':{'jeongseong':0},'relic':{'relicId':3},
+                'status':'IN_PROGRESS','next':{'action':'RETRY'}}"), FirstSession());
+
+            Assert.AreEqual(0, failed.Reward.Jeongseong);
+            Assert.IsFalse(failed.Reward.Perfect);
+            Assert.IsNull(failed.Reward.PerfectStreak);
+        }
+
+        /// <summary>보상 묶음이 없는 응답은 모르는 값으로 두고, 있는데 형식이 틀리면 형식 오류로 보는지 검사합니다.</summary>
+        [Test]
+        public void Settlement_RewardIsUnknownWhenAbsent_AndRejectedWhenMalformed()
+        {
+            SettlementResult absent = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'FAILURE','perfect':false,'relic':{'relicId':3},'status':'IN_PROGRESS','next':{'action':'RETRY'}}"),
+                FirstSession());
+            Assert.IsNull(absent.Reward);
+
+            foreach (string rewards in new[] { "{'jeongseong':'많이'}", "{}", "{'jeongseong':-1}" })
+                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'FAILURE','perfect':false,'rewards':" + rewards + @",'relic':{'relicId':3},
+                    'status':'IN_PROGRESS','next':{'action':'RETRY'}}"), FirstSession()), rewards);
+        }
+
         [Test]
         public void Settlement_FirstLastPhase_CompletesNow()
         {

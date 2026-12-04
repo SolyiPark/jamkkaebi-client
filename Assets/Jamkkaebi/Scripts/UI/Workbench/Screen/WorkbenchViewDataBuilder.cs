@@ -108,6 +108,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 }
             }
 
+            // 얻은 것은 서버가 알려 준 판에만 적는다. 0이면 줄을 만들지 않는다(실패한 판).
+            SettlementReward reward = result.Reward;
+            if (reward != null)
+            {
+                if (reward.Jeongseong > 0) lines.Add(WorkbenchText.RewardJeongseong(reward.Jeongseong));
+                if (reward.Perfect) lines.Add(WorkbenchText.RewardPerfect);
+                if (reward.Perfect && reward.PerfectStreak >= 2) lines.Add(WorkbenchText.RewardPerfectStreak(reward.PerfectStreak.Value));
+            }
+
             return new SettlementData(relicId, succeeded, succeeded ? "정화 성공" : "정화 실패", lines.AsReadOnly(),
                 result.NextPlan == null);
         }

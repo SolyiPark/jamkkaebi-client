@@ -85,7 +85,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (_damageText != null)
                 _damageText.text = $"손상도 {Colorize($"{data.DamagePercent}%", _damageValueColor)}";
             if (_bonusText != null)
-                _bonusText.text = $"획득한 정성 {Colorize($"{data.BonusCount}개", _bonusValueColor)}";
+                _bonusText.text = $"정성 타일 {Colorize($"{data.BonusCount}개", _bonusValueColor)}";
 
             if (_nextButton != null) _nextButton.gameObject.SetActive(succeeded && data.HasNextPhase);
             if (_retryButton != null) _retryButton.gameObject.SetActive(data.CanRetry && !data.Succeeded);

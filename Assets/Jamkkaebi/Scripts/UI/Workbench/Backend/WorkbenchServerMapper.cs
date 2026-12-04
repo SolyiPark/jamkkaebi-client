@@ -205,7 +205,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 다음 계획을 세우는 데 꼭 필요한 경우(위)에는 없으면 형식 오류로 보고, 여기서는 없으면 모르는 값으로 둔다.
             // 최초 정화 중인 유물은 공개 전이라 서버가 보내도 버린다.
             Clarity? settled = status == RelicStatus.Completed ? OptionalEnum<Clarity>(root, "clarity") : null;
-            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled));
+            SettlementReward reward = Reward(root);
+            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled, reward));
+        }
+
+        /// <summary>
+        /// 정산이 준 것(정성, 완벽 여부, 연속 완벽). 보상 묶음이 없는 응답이면 모르는 값(null)으로 둔다.
+        /// 지급된 건물(buildingAwarded)은 여기서 읽지 않는다. 결과 화면이 아니라 별도 알림의 몫이다.
+        /// </summary>
+        private static SettlementReward Reward(JObject root)
+        {
+            JObject rewards = OptionalObject(root, "rewards");
+            if (rewards == null) return null;
+            int jeongseong = Int(rewards, "jeongseong");
+            JToken perfect = root["perfect"];
+            JToken streak = root["perfectStreak"];
+            int? perfectStreak = streak == null || streak.Type == JTokenType.Null ? (int?)null : Int(root, "perfectStreak");
+            return Build(() => new SettlementReward(jeongseong, perfect?.Type == JTokenType.Boolean && (bool)perfect, perfectStreak));
         }
 
         /// <summary>PATCH /api/relics/{relicId}/spirit-name. 서버가 풀어 준 이름(사용자 이름 또는 기본 이름).</summary>
