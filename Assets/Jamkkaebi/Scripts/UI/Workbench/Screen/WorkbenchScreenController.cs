@@ -141,7 +141,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 숨겼다가 다시 보이면(PauseWhileHidden) 그동안 바뀌었을 수 있으니 보던 화면을 새로 조회한다.
             // 정화 중·결과·재전송 화면은 그대로 둔다(화면 오브젝트는 숨김 동안에도 남아 있다).
             if (CurrentPage == Page.Home) ShowHome();
-            else if (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail) OpenDetail(_relicId);
+            else if (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail)
+            {
+                // 숨겨져 있는 동안에는 알림이 생겼다는 신호를 듣지 않는다. 그사이 생긴 알림은 돌아온 지금 보인 뒤 상세로 간다.
+                int relicId = _relicId;
+                if (_notices.HasPending) ShowBuildingNotice(() => OpenDetail(relicId));
+                else OpenDetail(relicId);
+            }
             WatchBoxes();
         }
 

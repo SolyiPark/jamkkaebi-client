@@ -535,6 +535,23 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
                 && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
+
+            // 작업대가 숨겨진 사이(다른 탭)에 계정이 확인되면, 돌아왔을 때 알린 뒤 보던 상세로 간다.
+            TabHost host = Object.FindFirstObjectByType<TabHost>();
+            int workbenchTab = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            int otherTab = workbenchTab == 0 ? 1 : 0;
+            notices.AwaitOwner();
+            host.SelectTab(otherTab);
+            yield return WaitFor(() => host.ActiveIndex == otherTab && !host.IsBusy, "다른 탭");
+            notices.Award(new AwardedBuilding(1, "황룡사"));
+            notices.ClaimFor(owner);
+            host.SelectTab(workbenchTab);
+            yield return WaitFor(() => host.ActiveIndex == workbenchTab && !host.IsBusy
+                && workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "돌아온 뒤의 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("황룡사"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "돌아온 뒤 알림을 본 다음의 유물 상세");
             Assert.That(_exceptions, Is.Empty);
         }
 

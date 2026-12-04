@@ -198,8 +198,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 if (_boxAccount != null) Boxes.Reset();
                 _boxAccount = account.FriendCode;
             }
-            // 건물 알림의 기억도 계정의 것이다. 앞 셸에서 다른 계정이 남긴 것이면 버린다(로그아웃의 null은 그대로 둔다).
+            // 건물 알림의 기억도 계정의 것이다. 앞 셸에서 다른 계정이 남긴 것이면 버린다.
+            // 로그아웃되면 기억은 그대로 두되 다음 계정이 확인될 때까지 보류한다. 그사이 온 응답을 앞 계정의 기준에 견주지 않는다.
             if (account != null) BuildingNotices.ClaimFor(account.FriendCode);
+            else BuildingNotices.AwaitOwner();
             // 대사가 부르는 이름도 세션의 닉네임을 본다. 로그아웃되면 비운다.
             GameClock.SetNickname(account?.Nickname);
             if (_profile == null) return;
