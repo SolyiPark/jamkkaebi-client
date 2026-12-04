@@ -56,6 +56,34 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.ChooseRelic, Find("Guide").GetComponent<Text>().text);
         }
 
+        /// <summary>못 보낸 결과의 안내와 두 버튼을 홈을 그린 뒤에만 만들고, 누르면 알리며, 다시 그리면 사라지는지 검사합니다.</summary>
+        [Test]
+        public void ShowUnsent_AddsResendAndDiscard_UntilTheHomeIsRedrawn()
+        {
+            _view.RenderMessage("불러오는 중");
+            _view.ShowUnsent("안내");
+            Assert.IsNull(_view.ResendButton, "홈을 그리지 않았으면 만들지 않는다");
+
+            int resent = 0, discarded = 0;
+            _view.ResendClicked += () => resent++;
+            _view.DiscardClicked += () => discarded++;
+            _view.Render(Data(true));
+            Assert.IsNull(Find("Unsent"));
+            _view.ShowUnsent(WorkbenchText.UnsentCaption("백제, 향이 스민 산맥"));
+            _view.ShowUnsent("두 번 불러도 하나만 둔다");
+
+            Assert.AreEqual(1, _canvas.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Unsent"));
+            StringAssert.Contains("백제, 향이 스민 산맥", Find("Unsent").Find("Caption").GetComponent<Text>().text);
+            _view.ResendButton.onClick.Invoke();
+            _view.DiscardButton.onClick.Invoke();
+            Assert.AreEqual(1, resent);
+            Assert.AreEqual(1, discarded);
+
+            _view.Render(Data(true));
+            Assert.IsNull(_view.ResendButton);
+            Assert.IsNull(_view.DiscardButton);
+        }
+
         /// <summary>가득 차면 등록 버튼을 만들지 않는지 검사합니다.</summary>
         [Test]
         public void Render_FullHidesRegister()

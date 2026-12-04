@@ -84,6 +84,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 }, failed);
         }
 
+        /// <summary>
+        /// 앞서 시작한 판을 이 백엔드가 다시 보고할 수 있게 넘겨받는다. 판을 시작한 백엔드가 내려간 뒤(셸을 다시 불러옴)
+        /// 못 보낸 결과를 다시 보낼 때 쓴다. 서버에 묻지 않는다(서버 API가 아니라 경계 인터페이스에는 없다).
+        /// 이 백엔드가 그 뒤에 다른 판을 시작했으면 서버가 앞의 판을 대체했으므로 받지 않고 false다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">session이 null인 경우.</exception>
+        public bool Resume(PurificationSession session)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            if (_current != null && _current.SessionToken != session.SessionToken) return false;
+            _current = session;
+            return true;
+        }
+
         public IEnumerator ReportPurification(string sessionToken, PlayReport report,
             Action<SettlementResult> completed, Action<string> failed)
         {

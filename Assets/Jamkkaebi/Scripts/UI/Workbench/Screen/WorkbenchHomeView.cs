@@ -31,6 +31,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private readonly Font _font;
         private WorkbenchHomeData _data;
         private Text _status;
+        private RectTransform _top;
 
         public ListTab Tab { get; private set; } = ListTab.Spirits;
         public CollectionScrollRect Scroll { get; private set; }
@@ -43,6 +44,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>"신규 미확인 유물 등록"을 눌렀다.</summary>
         public event Action RegisterClicked;
+
+        /// <summary>보내지 못한 결과의 "다시 보내기"를 눌렀다.</summary>
+        public event Action ResendClicked;
+
+        /// <summary>보내지 못한 결과의 "버리기"를 눌렀다.</summary>
+        public event Action DiscardClicked;
+
+        /// <summary>보내지 못한 결과의 버튼. 안내를 보이지 않으면 null이다.</summary>
+        public Button ResendButton { get; private set; }
+        public Button DiscardButton { get; private set; }
 
         /// <summary>화면을 새로 만들었다. 새 오브젝트에 콘텐츠 레이어를 입히는 데 쓴다.</summary>
         public event Action Rebuilt;
@@ -58,6 +69,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             WorkbenchUI.ClearChildren(_root);
             _data = null;
+            _top = null;
+            ResendButton = null;
+            DiscardButton = null;
             Scroll = null;
             UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
             _status = WorkbenchUI.Fill("Message", _root, _font, message, 34, WorkbenchUI.Ink);
@@ -71,6 +85,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             RectTransform top = UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop,
                 new Vector2(0, .42f), Vector2.one).rectTransform;
+            _top = top;
+            ResendButton = null;
+            DiscardButton = null;
             BuildSlots(top, data);
 
             RectTransform bottom = UIFactory.Image("Panel", _root, WorkbenchUI.Panel,
@@ -83,6 +100,31 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public void ShowStatus(string message)
         {
             if (_status) _status.text = message;
+        }
+
+        /// <summary>
+        /// 보내지 못한 정화 결과가 있음을 슬롯 아래에 알리고 다시 보내기·버리기 버튼을 둔다. 홈을 다시 그리면 사라지므로
+        /// 그릴 때마다 부른다. 홈을 그리지 않은 상태(불러오는 중·실패)에서는 아무것도 하지 않는다.
+        /// </summary>
+        public void ShowUnsent(string caption)
+        {
+            if (!_top || ResendButton) return;
+            Image banner = WorkbenchUI.Box("Unsent", _top, WorkbenchUI.Panel, new Vector2(.5f, 0), new Vector2(.5f, 0),
+                new Vector2(0, 40), new Vector2(980, 150));
+            WorkbenchUI.Label("Caption", banner.transform, _font, caption, 26, WorkbenchUI.Ink, new Vector2(0, .5f),
+                new Vector2(0, .5f), new Vector2(24, 0), new Vector2(500, 130), TextAnchor.MiddleLeft);
+            ResendButton = UnsentButton(banner.transform, "Resend", WorkbenchText.UnsentResend, -222, () => ResendClicked?.Invoke());
+            DiscardButton = UnsentButton(banner.transform, "Discard", WorkbenchText.UnsentDiscard, -24, () => DiscardClicked?.Invoke());
+            Rebuilt?.Invoke();
+        }
+
+        private Button UnsentButton(Transform banner, string id, string caption, float right, Action click)
+        {
+            Image background = WorkbenchUI.Box(id, banner, WorkbenchUI.Card, new Vector2(1, .5f), new Vector2(1, .5f),
+                new Vector2(right, 0), new Vector2(id == "Resend" ? 220 : 180, 96));
+            Button button = WorkbenchUI.Button(background, click);
+            WorkbenchUI.Fill("Caption", background.transform, _font, caption, 28, WorkbenchUI.Ink);
+            return button;
         }
 
         public void SelectTab(ListTab tab)
