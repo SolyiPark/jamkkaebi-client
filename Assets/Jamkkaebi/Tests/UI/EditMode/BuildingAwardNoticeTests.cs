@@ -157,19 +157,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void RebasingKeepsTheUnseenNoticeAndTakesTheNextListAsTheBaseline()
+        public void TheSameOwnerComingBackKeepsTheUnseenNoticeAndTheBaseline()
         {
-            // 정산이 건물을 알렸는데 보기 전에 로그인이 풀려 셸이 다시 떴다.
+            // 로그인이 풀려 셸이 다시 떴고 같은 계정으로 돌아왔다. 2번은 정산이 알렸지만 보지 못했고, 3번은 정산 응답을 받지 못했다.
             var notices = new BuildingAwardNotices();
+            notices.ClaimFor("AAAA1111");
             notices.SyncOwned(new[] { new AwardedBuilding(1) });
             notices.Award(new AwardedBuilding(2, "수덕사"));
 
-            notices.Rebase();
-            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(2, "수덕사"), new AwardedBuilding(3) });
+            notices.ClaimFor("AAAA1111");
+            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(2, "수덕사"), new AwardedBuilding(3, "경복궁") });
 
             Assert.That(notices.Next?.BuildingId, Is.EqualTo(2), "보지 못한 알림은 남는다");
             notices.Dismiss();
-            Assert.That(notices.HasPending, Is.False, "다시 잡은 기준의 건물은 알리지 않고, 알린 건물을 다시 세우지도 않는다");
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(3), "앞서 잡은 기준과 견줘 새 건물을 찾는다");
+            notices.Dismiss();
+            Assert.That(notices.HasPending, Is.False);
         }
 
         [Test]

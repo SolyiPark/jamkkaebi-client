@@ -335,19 +335,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
             yield return StartPurification(host);
 
-            // 판을 포기하고 나간다. 그 결과를 보내는 요청부터 서버가 토큰을 받아 주지 않는다.
-            _rejectTokens = true;
-            var hud = Object.FindFirstObjectByType<MinigameHudPresenter>();
-            var quit = (Button)typeof(MinigameHudPresenter)
-                .GetField("_quitButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
-            quit.onClick.Invoke();
-            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null
-                && SceneManager.GetActiveScene().path == LoadingScreen.LoginScenePath, "로그인 씬");
-            Assert.That(_reports, Has.Count.EqualTo(1), "결과는 한 번만 나갔다(스스로 다시 보내지 않는다)");
-            Assert.That(UnsentReports.Find(Account), Is.Not.Null, "정산을 받지 못한 결과가 씬 밖에 남아 있다");
+            yield return CutOffTheReport();
 
             // 다시 로그인하면 작업대 홈이 못 보낸 결과를 알린다.
-            _rejectTokens = false;
             var screen = Object.FindFirstObjectByType<LoginScreen>();
             screen.PressGoogle();
             yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
@@ -448,6 +438,41 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BuildingGrantedWhileLoggedOut_IsAnnouncedFromTheListAfterLoggingInAgain()
+        {
+            // 첫 셸의 작업대 조회가 기준(건물 없음)을 잡았다. 결과를 보낸 요청에서 로그인이 풀렸는데 서버는 그 판을 정산해 건물을 주었다고 하자.
+            _ownedBuildings = new JArray();
+            WorkbenchScreenController workbench = null;
+            bool granted = false;
+            // 다시 로그인한 셸의 첫 작업대 조회부터 건물이 보인다.
+            LoginScreen.BrowserOverride = _ =>
+            {
+                if (!granted) _ownedBuildings = new JArray { Building(3, "경복궁") };
+                granted = true;
+            };
+            int index = -1;
+            TabHost host = null;
+            yield return CutOffTheReportUntilTheLoginScene();
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            screen.PressGoogle();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+            screen.Links.OnActivated("jamkkaebi://auth?code=handoff-1");
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "다시 뜬 셸");
+            host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸의 준비");
+            index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            host.SelectTab(index);
+            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
+            workbench = host.GetRoot(index).GetComponent<WorkbenchScreenController>();
+
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice,
+                "같은 계정으로 돌아온 뒤의 건물 획득 알림");
+            Assert.That(granted, Is.True);
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator BuildingThatOnlyTheWorkbenchListShows_IsAnnouncedBeforeHome_AndOnlyOnce()
         {
             WorkbenchScreenController workbench = null;
@@ -511,6 +536,34 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             if (type == LogType.Exception) _exceptions.Add(condition);
             else if (type == LogType.Error || type == LogType.Assert) _errors.Add(condition);
+        }
+
+        /// <summary>셸을 띄워 정화를 시작하고 포기해, 그 결과를 보내는 요청에서 로그인이 풀려 로그인 씬에 설 때까지 간다.</summary>
+        private IEnumerator CutOffTheReportUntilTheLoginScene()
+        {
+            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
+            ServerSession.Open(client);
+            client.SetTokens(Token(Account), "refresh-0");
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
+            yield return StartPurification(host);
+            yield return CutOffTheReport();
+        }
+
+        /// <summary>판을 포기하고 나간다. 그 결과를 보내는 요청부터 서버가 토큰을 받아 주지 않아 로그인 씬으로 간다. 그 뒤로는 토큰을 다시 받아 준다.</summary>
+        private IEnumerator CutOffTheReport()
+        {
+            _rejectTokens = true;
+            var hud = Object.FindFirstObjectByType<MinigameHudPresenter>();
+            var quit = (Button)typeof(MinigameHudPresenter)
+                .GetField("_quitButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
+            quit.onClick.Invoke();
+            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null
+                && SceneManager.GetActiveScene().path == LoadingScreen.LoginScenePath, "로그인 씬");
+            Assert.That(_reports, Has.Count.EqualTo(1), "결과는 한 번만 나갔다(스스로 다시 보내지 않는다)");
+            Assert.That(UnsentReports.Find(Account), Is.Not.Null, "정산을 받지 못한 결과가 씬 밖에 남아 있다");
+            _rejectTokens = false;
         }
 
         private static IEnumerator WaitFor(Func<bool> condition, string what)
