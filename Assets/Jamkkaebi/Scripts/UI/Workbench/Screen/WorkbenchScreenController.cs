@@ -244,6 +244,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             SetPage(Page.Home);
             if (!isActiveAndEnabled) return;
+            // 이미 알릴 건물이 있으면 조회를 기다리지 않고 먼저 알린다. 조회가 실패해도 알림은 뜬다. 확인하면 다시 여기로 와 조회한다.
+            if (_notices.HasPending)
+            {
+                ShowBuildingNotice(ShowHome);
+                return;
+            }
             int sequence = _viewSequence;
             Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
                 snapshot =>

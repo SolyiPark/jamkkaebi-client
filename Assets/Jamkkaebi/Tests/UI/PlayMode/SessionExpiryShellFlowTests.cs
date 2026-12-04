@@ -515,8 +515,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             for (int i = 0; i < 10; i++) yield return null;
             Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "계정을 확인하기 전에는 알리지 않는다");
 
-            // 계정이 확인되면 다음 조회를 기다리지 않고 바로 알린다.
+            // 계정이 확인되면 다음 조회를 기다리지 않고 바로 알린다. 조회의 성공에 기대지 않는다.
             notices.ClaimFor(owner);
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice), "조회를 기다리지 않는다");
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "계정 확인 뒤의 알림");
             Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
             workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
