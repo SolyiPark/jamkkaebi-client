@@ -1,4 +1,8 @@
+using System;
+using System.Collections;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Friends;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace Jamkkaebi.Tests.UI.EditMode
@@ -8,6 +12,88 @@ namespace Jamkkaebi.Tests.UI.EditMode
     {
         private static FriendProfile Friend(string giftState) =>
             new FriendProfile("도토리", "H2RX9KTA", 1, 0, giftState: giftState);
+
+        private static ServerApiResult Ok(string dataJson) =>
+            new ServerApiResult(true, "S000", "성공", dataJson == null ? null : JToken.Parse(dataJson.Replace('\'', '"')), 200);
+
+        /// <summary>
+        /// 친구 화면의 변경 요청 가운데 정성을 주는 응답(방문 보상, 선물)만 프로필을 다시 묻게 하는지,
+        /// 실패한 응답과 정성과 무관한 응답(친구 요청, 차단)은 아닌지 검사합니다.
+        /// </summary>
+        [Test]
+        public void OnlyResponsesThatGrantJeongseongAskForTheProfileAgain()
+        {
+            Assert.IsTrue(FriendsPresenter.GrantsJeongseong(Ok("{'jeongseongGained':5,'visitRewardClaimed':true}")), "방문 보상");
+            Assert.IsTrue(FriendsPresenter.GrantsJeongseong(Ok("{'jeongseongGained':3,'giftState':'SENT'}")), "선물");
+            Assert.IsTrue(FriendsPresenter.GrantsJeongseong(Ok("{'jeongseongGained':0,'visitRewardClaimed':true}")), "0이어도 서버 값을 다시 읽는다");
+
+            Assert.IsFalse(FriendsPresenter.GrantsJeongseong(Ok("{'status':'ACCEPTED'}")), "친구 요청 수락");
+            Assert.IsFalse(FriendsPresenter.GrantsJeongseong(Ok(null)), "본문 없는 성공(차단 해제 등)");
+            Assert.IsFalse(FriendsPresenter.GrantsJeongseong(Ok("[]")));
+            Assert.IsFalse(FriendsPresenter.GrantsJeongseong(
+                new ServerApiResult(false, "F010", "이미 받았습니다.", JToken.Parse("{\"jeongseongGained\":5}"), 409)), "실패한 요청");
+            Assert.IsFalse(FriendsPresenter.GrantsJeongseong(null));
+        }
+
+        /// <summary>
+        /// 방문 보상 명령(전시 백엔드)이 성공하면 세션에 프로필이 묵었다고 한 번 알리고, 실패하거나 형식이 틀린 응답에는 알리지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void ServerVisitReward_MarksTheProfileStaleOnlyOnSuccess()
+        {
+            ServerApiResult next = null;
+            IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
+            {
+                completed(next);
+                yield break;
+            }
+            string token = Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"AAAA1111\",\"exp\":4102444800}") + ".signature";
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", token, Transport);
+            var backend = new ServerExhibitionBackend(client);
+            ServerSession.Close();
+            ServerSession.Open(client);
+            int stale = 0;
+            Action count = () => stale++;
+            ServerSession.ProfileStale += count;
+            try
+            {
+                int gained = -1;
+                string error = null;
+                void Claim()
+                {
+                    IEnumerator claim = backend.ClaimVisitReward("H2RX9KTA", amount => gained = amount, message => error = message);
+                    Drain(claim);
+                }
+
+                next = new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요.");
+                Claim();
+                Assert.IsNotNull(error);
+                Assert.AreEqual(0, stale, "실패한 요청");
+
+                next = Ok("{'jeongseongGained':'5','visitRewardClaimed':true}");
+                Claim();
+                Assert.AreEqual(0, stale, "형식이 틀린 응답");
+
+                next = Ok("{'jeongseongGained':5,'visitRewardClaimed':true}");
+                Claim();
+                Assert.AreEqual(5, gained);
+                Assert.AreEqual(1, stale);
+            }
+            finally
+            {
+                ServerSession.ProfileStale -= count;
+                ServerSession.Close();
+            }
+        }
+
+        private static void Drain(IEnumerator routine)
+        {
+            while (routine.MoveNext())
+                if (routine.Current is IEnumerator inner) Drain(inner);
+        }
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
         /// <summary>
         /// 서버 모드에서 이 친구에게 선물한 뒤에는 보낸 것으로 보는지 검사합니다.
