@@ -73,17 +73,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(DokkaebiDetailScreen.ReactionTrigger(new SpiritDialogueLine("대사", action, asksForCare)), Is.EqualTo(expected));
         }
 
-        [TestCase("answer_status", Clarity.Faded, true)]
-        [TestCase("answer_status", Clarity.Resealed, true)]
-        [TestCase("answer_status", Clarity.Clear, false)]
-        [TestCase("answer_status", null, false)]
-        [TestCase("greet", Clarity.Resealed, false)]
-        [TestCase("thank_calm", Clarity.Faded, false)]
-        public void OnlyStatusAnswerOfAFadedSpiritAsksForCare(string actionId, Clarity? clarity, bool expected)
-        {
-            Assert.That(NpcDialogueService.AsksForCare(actionId, clarity), Is.EqualTo(expected));
-        }
-
         [Test]
         public void CatalogHasFrontAndBackForAllNineDokkaebi()
         {

@@ -362,6 +362,15 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 의존 방향은 그대로다(`Jamkkaebi.UI` → `Jamkkaebi.Gameplay` → `Jamkkaebi.Npc`). UI 어셈블리는 LLMUnity를 참조하지 않는다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1085개 중 1082개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. **확인하지 않은 것: 빌드.** LLMUnity가 들어간 뒤의 Android 빌드 성공 여부, APK 크기, IL2CPP 빌드 시간, Windows 2D Animation 종료 우회와의 충돌은 보지 않았다. 모델을 올리지 않으므로 기기에서의 동작도 보지 않았다.
 
+## NPC 대사 패키지를 npc-v0.5.0으로 올림 (2026-12-04)
+
+- `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.4.0`에서 `npc-v0.5.0`으로 바꿨다(서버 저장소 `63beb10`, PR #51). lock 파일의 해시도 함께 바뀐다.
+- 패키지에 새로 들어온 것: 응답의 `ReactionResult.AsksCare`(도깨비가 정화를 부탁하는 대사인지). 안부 답하기(`answer_status`)이고 선명도가 흐려짐·재봉인일 때 true이며, 규칙 기반 대사·모델 대사·미리 만들어 둔 대사 어느 길로 와도 요청 관리자가 같은 판정으로 정한다. 선명도 값은 `NpcClarity`가 한글 값과 서버 값(CLEAR·FADED·RESEALED)을 같게 읽는다.
+- 클라이언트 변경: 그동안 같은 규칙을 따로 세워 두었던 `NpcDialogueService.AsksForCare(actionId, clarity)`를 없애고, `LineOf`가 응답의 `AsksCare`를 그대로 `SpiritDialogueLine.AsksForCare`에 옮긴다. 판정이 패키지 한 곳에만 남는다. 상세 화면이 그 대사에 시무룩(`Negative`)을 재생하는 것은 그대로다.
+- 패키지 안에서 바뀐 동작: 흐려진 안부는 그 도깨비의 부탁 대사가 없어도 평소 안부 대사로 내려가지 않고 공용 부탁 대사를 쓴다. 미리 만들어 둔 대사 가운데 부탁이어야 하는데 부탁이 없는 것은 버린다. 이름 짓기 반응에서 이름이 도깨비의 무엇과 닮았는지 잘못 짚던 오류("귀"·"다리"처럼 다른 뜻이 흔한 낱말)가 고쳐졌다. 자료 판(`contentVersion`)은 기본 대사만 `lines-18`에서 `lines-19`로 올랐고 페르소나 `test-33`, 행동 `test-16`, 금칙어 `forbidden-32`는 그대로다.
+- 테스트: 규칙을 직접 검사하던 `DokkaebiRigPresentationTests`의 6개 사례를 빼고, 대사 요청을 끝까지 돌려 패키지의 값이 화면 대사까지 오는지 보는 사례를 `NpcDialogueServiceTests`에 넣었다(안부 + 흐려짐·재봉인만 부탁, 선명·탭·상태 모름은 아님).
+- 검증(Unity 6000.3.23f1 배치 실행, 모의 모드, GitHub의 태그에서 받은 패키지): EditMode 1510개 중 1507개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 76개 통과. 뺀 사례와 넣은 사례가 6개씩이라 올리기 전과 수가 같다. 확인하지 않은 것: 화면에서 흐려진 도깨비에게 안부를 물어 시무룩한 동작을 직접 보는 것, 실제 모델(LM Studio·기기)로 만든 부탁 대사.
+
 ## 기기 안의 대사 모델 연결 (2026-12-01)
 
 - 기기 안에서 도는 대사 모델(SLM, LLMUnity + Kanana 1.5 2.1B Q4_K_M)을 대사 서비스에 붙이는 길을 넣었다. **기본은 꺼짐이고, 꺼져 있으면 동작이 바뀌지 않는다.** 셸(`SharedRecords`)의 Inspector 항목 `_deviceSlmEnabled`가 끄는 스위치다.
@@ -417,7 +426,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 표현(`DokkaebiVisualView`): 표현 자식(`Visual`)에 앞·뒤 인스턴스를 함께 만들고 하나만 켠다. 뒤집기는 이 자식의 배율 x 부호로 하고, 바닥 접점이 몸통 중심이라 뒤집어도 칸 가운데에 선다. 앞·뒤를 바꾸면 새로 켠 애니메이터에 `IsMoving`·`IsDragged`를 다시 넣는다. 부모의 위치·`ExhibitionDepth`(바닥 접점 Sorting Order)·터치 영역·카메라 격리 Layer는 그대로다. 꺼 둔 뒷모습에도 재질과 Layer가 들어간다.
 - 홈: `DokkaebiWanderer`가 칸을 예약하며 걸음을 시작할 때 방향을 정한다. 끌기 시작·끝(`SetPaused`)에 `IsDragged`를 켜고 꺼 버둥거린다. 상세 화면이 붙잡으면(`SetHeld`) 보던 좌우 쪽을 유지한 채 앞모습으로 돌려 세운다.
 - 친구 방문: `FriendExhibitionRebuilder`도 같은 표현을 쓰고 걸음마다 출발점→목적 칸으로 방향을 정한다. 모르는 종류의 색 표시는 꺼 둔 뒷모습에도 칠한다.
-- 반응 동작: 상세 화면은 대사의 몸짓 Positive를 `Thankful`로 재생한다. `Negative`는 **관리(정화)를 부탁하는 대사에서만** 재생한다(사용자 결정, 인사에서 시무룩하면 어색함). 대사 패키지에는 그 대사를 가르는 표시가 따로 없어, 패키지가 그 대사를 고르는 규칙을 그대로 따른다: 행동 `answer_status`이고 정령이 흐려짐·재봉인이면 "관리해 주실래요" 쪽 변형(`faded`)이다(`NpcDialogueService.AsksForCare`, `SpiritDialogueLine.AsksForCare`). 대사의 Struggle은 리그의 Struggle이 집어 들린 동안의 반복 동작(`IsDragged`)이라 재생하지 않는다.
+- 반응 동작: 상세 화면은 대사의 몸짓 Positive를 `Thankful`로 재생한다. `Negative`는 **관리(정화)를 부탁하는 대사에서만** 재생한다(사용자 결정, 인사에서 시무룩하면 어색함). 그 대사는 행동 `answer_status`이고 정령이 흐려짐·재봉인일 때의 "관리해 주실래요" 쪽 변형(`faded`)이다. 처음에는 패키지에 그 대사를 가르는 표시가 없어 클라이언트가 같은 규칙을 따로 세웠고(`NpcDialogueService.AsksForCare`), 2026-12-04에 npc-v0.5.0의 `ReactionResult.AsksCare`를 그대로 읽게 바꿨다(`SpiritDialogueLine.AsksForCare`). 대사의 Struggle은 리그의 Struggle이 집어 들린 동안의 반복 동작(`IsDragged`)이라 재생하지 않는다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드, 메인 체크아웃 복제본): EditMode 1386개 중 1383개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 61개 통과. `DokkaebiRigPresentationTests`가 방향 규칙, 앞·뒤 전환과 뒤집기, 뒷모습 없는 정의, 9종 카탈로그, 몸짓→트리거 대응, 관리 부탁 판정을 본다. `DokkaebiDetailShellTests`(실제 셸 씬)는 재봉인 도깨비(9번)의 부탁 대사에서 실제 리그 애니메이터가 `Negative`를 재생하고, 흐려진 도깨비(8번)의 인사에서는 아무 동작도 재생하지 않으며, 상세 화면의 도깨비가 앞모습인지 본다. `ExhibitionChecks.Run`·`ExhibitionBehaviorChecks.Run`·`ReviewRegressionChecks.Run`·`IntegratedSetup.ValidateScenes`는 관리 부탁 판정을 바꾸기 전 코드로 통과했다. 네 방향 그림은 배치 렌더로 몸통이 칸 가운데·발이 바닥선에 있는지 확인했다. 확인하지 않은 것: 에디터에서 손으로 하는 Play(걷다가 돌아서기, 끌기 버둥거림, 방문 화면), 실기기 성능(도깨비마다 앞·뒤 두 리그를 만든다), 서버 모드.
 
 ## 건물 객체와 건물 배치 (2026-12-04)
