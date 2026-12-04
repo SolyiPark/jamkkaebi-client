@@ -12,7 +12,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 {
     /// <summary>
     /// 하우징을 실제로 세워 건물의 놓기·옮기기·회수와 보유 목록, 송신용 캡처를 확인한다.
-    /// 건물은 2×2를 차지하고 돌리지 않으며, 기준 칸은 서버 좌표의 왼쪽 위 칸이다.
+    /// 건물은 2×2를 차지하고 방향은 좌우 두 가지이며, 기준 칸은 서버 좌표의 왼쪽 위 칸이다.
     /// </summary>
     public sealed class HousingBuildingTests
     {
@@ -291,19 +291,83 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void BuildingIsNotRotatedAndItsHoldMenuShowsOnlyMoveAndRecall()
+        public void RotatingABuildingFlipsItWithoutChangingItsCells()
         {
-            Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(2, 2)), Is.True);
+            var anchor = new Vector2Int(2, 2);
+            Assert.That(_housing.TryAddBuilding(Building(1), anchor), Is.True);
             var building = _housing.FindBuilding(1);
             var placement = _housing.Layout.GetPlacement(building.PlacementId);
-
-            _housing.ExecuteAction(building.PlacementId, HousingAction.Rotate);
-            Assert.That(placement.QuarterTurns, Is.Zero, "서버가 방향을 갖지 않는다");
-            Assert.That(_housing.IsEditingCell, Is.False);
+            var visual = building.transform.Find("Visual");
+            Assert.That(building.Flipped, Is.False, "새로 놓은 건물은 기본 방향이다");
+            Assert.That(visual.localScale.x, Is.EqualTo(1f));
 
             _housing.ShowHoldMenu(PointOf(building.transform.position), building.PlacementId);
-            Assert.That(_housing.Menu.AllowsRotate, Is.False);
-            Assert.That(_housing.Menu.VisibleActionCount, Is.EqualTo(2));
+            Assert.That(_housing.Menu.AllowsRotate, Is.True, "건물의 회전은 좌우 뒤집기다");
+            Assert.That(_housing.Menu.VisibleActionCount, Is.EqualTo(3));
+
+            _housing.ExecuteAction(building.PlacementId, HousingAction.Rotate);
+            Assert.That(building.Flipped, Is.True);
+            Assert.That(placement.Flipped, Is.True);
+            Assert.That(placement.QuarterTurns, Is.Zero, "칸을 돌리는 회전은 쓰지 않는다");
+            Assert.That(placement.Cell, Is.EqualTo(anchor));
+            Assert.That(placement.Size, Is.EqualTo(Two));
+            Assert.That(visual.localScale.x, Is.EqualTo(-1f), "그림을 좌우로 뒤집어 그린다");
+            Assert.That(_housing.IsEditingCell, Is.False);
+
+            _housing.ExecuteAction(building.PlacementId, HousingAction.Rotate);
+            Assert.That(building.Flipped, Is.False, "다시 돌리면 원래 방향이다");
+            Assert.That(visual.localScale.x, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void FlipByBuildingIdWorksWhileLockedButNotForAnUnplacedBuilding()
+        {
+            Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(2, 2)), Is.True);
+
+            _housing.SetInteractionLocked(true);
+            Assert.That(_housing.TryFlipBuilding(1), Is.True, "건물 상세 화면이 잠금을 건 채로 뒤집는다");
+            Assert.That(_housing.FindBuilding(1).Flipped, Is.True);
+            Assert.That(_housing.TryFlipBuilding(7), Is.False);
+            _housing.SetInteractionLocked(false);
+        }
+
+        [Test]
+        public void RestoredBuildingStandsInItsSavedFacingAndTheCaptureCarriesIt()
+        {
+            Assert.That(_housing.TryRestoreBuilding(Building(1), new Vector2Int(0, 0), true), Is.True);
+            Assert.That(_housing.TryRestoreBuilding(Building(2), new Vector2Int(3, 3)), Is.True);
+            Assert.That(_housing.FindBuilding(1).Flipped, Is.True);
+            Assert.That(_housing.FindBuilding(1).transform.Find("Visual").localScale.x, Is.EqualTo(-1f));
+            Assert.That(_housing.FindBuilding(2).Flipped, Is.False);
+
+            var draft = ExhibitionLayoutCapture.Capture(_housing,
+                new Dictionary<string, int> { ["BUILDING:1"] = 1, ["BUILDING:2"] = 2 }, new int[0]);
+            foreach (var obj in draft.Objects)
+                Assert.That(obj.Flipped, Is.EqualTo(obj.ServerId == 1), obj.Key);
+        }
+
+        [Test]
+        public void RecalledBuildingComesBackInTheDefaultFacing()
+        {
+            Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(2, 2)), Is.True);
+            Assert.That(_housing.TryFlipBuilding(1), Is.True);
+            _housing.ExecuteAction(_housing.FindBuilding(1).PlacementId, HousingAction.Recall);
+
+            Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(2, 2)), Is.True);
+            Assert.That(_housing.FindBuilding(1).Flipped, Is.False, "서버도 전시관에서 내린 건물을 기본 방향으로 되돌린다");
+        }
+
+        [Test]
+        public void BeginBuildingMoveWaitsForTheNewCell()
+        {
+            Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(2, 2)), Is.True);
+            Assert.That(_housing.BeginBuildingMove(7), Is.False);
+
+            Assert.That(_housing.BeginBuildingMove(1), Is.True);
+            Assert.That(_housing.IsEditingCell, Is.True);
+            _housing.SelectCell(new Vector2Int(5, 5));
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(4, 4)), "터치한 칸이 가장 앞 칸이 된다");
+            Assert.That(_housing.IsEditingCell, Is.False);
         }
 
         [Test]

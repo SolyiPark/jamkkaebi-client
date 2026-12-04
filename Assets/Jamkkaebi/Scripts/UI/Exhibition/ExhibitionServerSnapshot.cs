@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 내 전시관 조회(GET /api/exhibition) 응답에서 홈이 쓰는 부분: 보유 도깨비와 놓인 도깨비의 자리, 보유 건물과 놓인 건물의 기준 칸,
+    /// 내 전시관 조회(GET /api/exhibition) 응답에서 홈이 쓰는 부분: 보유 도깨비와 놓인 도깨비의 자리, 보유 건물과 놓인 건물의 기준 칸·좌우 방향,
     /// 그리고 서버의 날짜·시각과 내 닉네임.
     /// </summary>
     /// <remarks>
@@ -35,6 +35,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>놓인 건물의 buildingId와 기준 칸(차지하는 2×2의 왼쪽 위 칸).</summary>
         public IReadOnlyDictionary<int, Vector2Int> BuildingAnchors { get; }
 
+        /// <summary>놓인 건물 가운데 좌우로 뒤집어 놓은 것의 buildingId. 방향이 없는 응답(옛 서버)이면 비어 있다.</summary>
+        public IReadOnlyCollection<int> FlippedBuildings => _flippedBuildings;
+
+        private readonly HashSet<int> _flippedBuildings;
+
+        /// <summary>이 건물을 좌우로 뒤집어 놓았는지.</summary>
+        public bool IsBuildingFlipped(int buildingId) => _flippedBuildings.Contains(buildingId);
+
         /// <summary>서버의 오늘(한국 달력 날짜, 자정). 응답에 없거나 읽지 못했으면 null.</summary>
         public DateTime? Today { get; }
 
@@ -45,11 +53,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public string Nickname { get; }
 
         private ExhibitionServerSnapshot(List<ExhibitionPlaceable> spirits, Dictionary<int, Vector2Int> spiritCells,
-            List<ExhibitionPlaceable> buildings, Dictionary<int, Vector2Int> buildingAnchors,
+            List<ExhibitionPlaceable> buildings, Dictionary<int, Vector2Int> buildingAnchors, HashSet<int> flippedBuildings,
             DateTime? today, DateTime? now, string nickname)
         {
             Spirits = spirits.AsReadOnly(); SpiritCells = spiritCells;
-            Buildings = buildings.AsReadOnly(); BuildingAnchors = buildingAnchors;
+            Buildings = buildings.AsReadOnly(); BuildingAnchors = buildingAnchors; _flippedBuildings = flippedBuildings;
             Today = today; Now = now; Nickname = nickname;
         }
 
@@ -87,6 +95,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             var buildings = new List<ExhibitionPlaceable>();
             var buildingAnchors = new Dictionary<int, Vector2Int>();
+            var flippedBuildings = new HashSet<int>();
             var seenBuildings = new HashSet<int>();
             foreach (var row in buildingRows)
             {
@@ -105,12 +114,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     || corner.y > size.y - ExhibitionPlaceable.BuildingSize)
                     throw new FormatException("서버 건물 배치가 격자 밖에 있습니다.");
                 buildingAnchors.Add(buildingId, corner);
+                // 방향은 뒤에 더해진 값이다. 없거나 참·거짓이 아니면 기본 방향으로 읽고 배치까지 거부하지 않는다.
+                if (row["flipped"]?.Type == JTokenType.Boolean && (bool)row["flipped"]) flippedBuildings.Add(buildingId);
             }
             // 날짜·시각·닉네임은 대사와 화면 요약에만 쓴다. 없거나 읽지 못해도 배치까지 거부하지 않는다.
             DateTime? now = KoreanTime(data["now"]);
             DateTime? today = CalendarDate(data["today"]) ?? now?.Date;
             string nickname = Text(data["nickname"]);
-            return new ExhibitionServerSnapshot(spirits, spiritCells, buildings, buildingAnchors, today, now,
+            return new ExhibitionServerSnapshot(spirits, spiritCells, buildings, buildingAnchors, flippedBuildings, today, now,
                 string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname));
         }
 

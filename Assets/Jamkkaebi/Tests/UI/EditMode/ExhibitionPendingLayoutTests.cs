@@ -184,6 +184,29 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(none.BuildingCells, Is.Not.Null.And.Empty, "빈 목록은 모르는 것이 아니라 모두 회수한 것이다");
         }
 
+        [Test]
+        public void BuildingFacingSurvivesTheRoundTripAndOldFilesReadAsDefault()
+        {
+            var spirits = new Dictionary<int, Vector2Int>();
+            var buildings = new Dictionary<int, Vector2Int> { [3] = new Vector2Int(5, 5), [1] = new Vector2Int(0, 0) };
+            var layout = new ExhibitionPendingLayout(ServerNow, Grid, spirits, buildings, new[] { 3, 9 });
+
+            var read = ExhibitionPendingLayout.Parse(layout.ToJson());
+
+            Assert.That(read.IsBuildingFlipped(3), Is.True);
+            Assert.That(read.IsBuildingFlipped(1), Is.False);
+            Assert.That(read.FlippedBuildings, Is.EquivalentTo(new[] { 3 }), "놓이지 않은 건물의 방향은 담지 않는다");
+
+            // 방향이 생기기 전에 남긴 파일: 건물 항목에 flipped가 없다.
+            var old = new ExhibitionPendingLayout(ServerNow, Grid, spirits, buildings);
+            Assert.That(old.ToJson(), Does.Not.Contain("flipped"), "뒤집은 건물이 없으면 방향이 없던 때와 같은 글이다");
+            Assert.That(ExhibitionPendingLayout.Parse(old.ToJson()).FlippedBuildings, Is.Empty);
+
+            string broken = layout.ToJson().Replace("\"flipped\":true", "\"flipped\":\"yes\"");
+            Assert.That(broken, Does.Contain("yes"));
+            Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(broken));
+        }
+
         [TestCase("")]
         [TestCase("{")]
         [TestCase("{'version':2,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[]}")]
@@ -533,6 +556,37 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
             Assert.That(Items(_sent[_sent.Count - 1].body), Does.Contain("BUILDING:1@2,0"));
             Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@2,0;"));
+            Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void KeepingAFlipWritesItAndTheNextRunRestoresAndSendsTheFacing()
+        {
+            var sync = BuildLoadedSync();
+            // 건물을 뒤집기만 한다. 자리는 그대로다.
+            Assert.That(_housing.TryFlipBuilding(1), Is.True);
+
+            sync.KeepPending();
+
+            Assert.That(_file.TryRead(out var kept), Is.True, "방향만 달라져도 남긴다");
+            Assert.That(kept.IsBuildingFlipped(1), Is.True);
+
+            // 다음 실행. 서버는 아직 기본 방향을 갖고 있다.
+            UnityEngine.Object.DestroyImmediate(_root);
+            sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response(); saved["buildings"][0]["flipped"] = true;
+            _responses.Enqueue(Ok(saved));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindBuilding(1).Flipped, Is.True, "남긴 방향으로 세운다");
+            Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
+            JObject building = null;
+            foreach (JObject item in (JArray)_sent[_sent.Count - 1].body["items"]) if ((string)item["type"] == "BUILDING") building = item;
+            Assert.That((bool)building["flipped"], Is.True);
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0f;"));
             Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
         }
 

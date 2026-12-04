@@ -8,17 +8,12 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Workbench
 {
     /// <summary>
-    /// 작업대 홈 화면. 위쪽은 진행 중 유물 슬롯과 등록 버튼, 아래쪽은 정령·건물 탭과 카드 그리드.
+    /// 작업대 홈 화면. 위쪽은 진행 중 유물 슬롯과 등록 버튼, 아래쪽은 정령 카드 그리드.
+    /// 건물은 여기서 다루지 않는다. 건물 상세는 전시관에 놓인 건물을 눌러 연다.
     /// 그리기만 하고, 사용자의 선택은 이벤트로 알린다(백엔드 호출은 컨트롤러가 한다).
     /// </summary>
     public sealed class WorkbenchHomeView
     {
-        public enum ListTab
-        {
-            Spirits = 0,
-            Buildings = 1
-        }
-
         private const float SlotWidth = 290;
         private const float SlotHeight = 340;
         private const float SlotGap = 26;
@@ -44,9 +39,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private RectTransform _top;
         private RectTransform _body;  // 상단 패널에서 슬롯과 안내가 쓰는 영역. 못 보낸 결과의 안내가 뜨면 그만큼 아래를 비운다.
         private RectTransform _block; // 슬롯 줄과 안내 덩어리
-        private string _unsent; // 보이고 있는 못 보낸 결과의 안내. 목록 탭을 바꿔 다시 그릴 때 되살린다.
+        private string _unsent; // 보이고 있는 못 보낸 결과의 안내.
 
-        public ListTab Tab { get; private set; } = ListTab.Spirits;
         public CollectionScrollRect Scroll { get; private set; }
 
         /// <summary>진행 중 유물 슬롯을 눌렀다(relicId).</summary>
@@ -174,15 +168,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return button;
         }
 
-        public void SelectTab(ListTab tab)
-        {
-            Tab = tab;
-            if (_data == null) return;
-            // 목록만 바꾸는 것이라 못 보낸 결과의 안내는 그대로 둔다. 안내를 거두는 것은 홈을 새로 조회해 그릴 때뿐이다.
-            string unsent = _unsent;
-            Render(_data);
-            if (unsent != null) ShowUnsent(unsent);
-        }
 
         private void BuildSlots(RectTransform top, WorkbenchHomeData data)
         {
@@ -240,17 +225,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private void BuildList(RectTransform bottom, WorkbenchHomeData data)
         {
-            float tabWidth = (1080 - SidePadding * 2 - 20) / 2;
-            BuildTab(bottom, "Tab_Spirits", "정령", ListTab.Spirits, SidePadding, tabWidth);
-            BuildTab(bottom, "Tab_Buildings", "건물", ListTab.Buildings, SidePadding + tabWidth + 20, tabWidth);
-
-            if (Tab == ListTab.Buildings)
-            {
-                Scroll = null;
-                WorkbenchUI.Label("ComingSoon", bottom, _font, WorkbenchText.BuildingsComingSoon, 30, WorkbenchUI.Muted,
-                    new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -40), new Vector2(900, 80));
-                return;
-            }
+            // 목록은 정령 하나뿐이라 탭이 아니라 제목이다. 누를 수 없다.
+            Image heading = WorkbenchUI.Box("Heading_Spirits", bottom, WorkbenchUI.Ink,
+                new Vector2(0, 1), new Vector2(0, 1), new Vector2(SidePadding, -26), new Vector2(1080 - SidePadding * 2, 82));
+            WorkbenchUI.Fill("Caption", heading.transform, _font, "정령", 30, Color.white);
 
             RectTransform content = MakeScroll(bottom, top: 130);
             if (data.Spirits.Count == 0)
@@ -284,15 +262,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             int rows = (data.Spirits.Count + Columns - 1) / Columns;
             content.sizeDelta = new Vector2(0, rows * CardHeight + (rows - 1) * CardGap + 40);
-        }
-
-        private void BuildTab(RectTransform bottom, string name, string caption, ListTab tab, float x, float width)
-        {
-            bool selected = Tab == tab;
-            Image background = WorkbenchUI.Box(name, bottom, selected ? WorkbenchUI.Ink : WorkbenchUI.Card,
-                new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -26), new Vector2(width, 82));
-            WorkbenchUI.Button(background, () => SelectTab(tab));
-            WorkbenchUI.Fill("Caption", background.transform, _font, caption, 30, selected ? Color.white : WorkbenchUI.Ink);
         }
 
         /// <summary>세로 스크롤. 가로 드래그는 CollectionScrollRect가 공통 탭 전환에 넘긴다.</summary>

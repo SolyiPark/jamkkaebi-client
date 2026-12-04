@@ -19,7 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>실패해도 모의 데이터로 바꾸지 않고, 그 자리에서 다시 보내지도 않는다. 다음 차례에 그때의 배치로 다시 판단한다.</item>
     /// <item>서버 배치를 불러오기 전에는 보내지 않는다.</item>
     /// <item>건물도 도깨비처럼 홈이 다룬다. 불러올 때 서버의 자리에 세우고, 보낼 때는 홈의 자리를 보낸다.
-    /// 보유했지만 홈에 놓여 있지 않은 건물은 회수로 나간다.</item>
+    /// 보유했지만 홈에 놓여 있지 않은 건물은 회수로 나간다. 건물의 좌우 방향도 자리와 함께 불러오고 보낸다.</item>
     /// <item>꺼졌다 켜지면 앞선 요청의 늦은 응답을 버린다.</item>
     /// <item>뒤로 내려갈 때의 송신은 이 컴포넌트가 직접 한다. 홈 탭은 다른 탭을 보는 동안에도 계속 도는 설정
     /// (<c>ContinueRunning</c>)이라 그때도 켜져 있다. 홈이 꺼져 있으면(설정을 바꾼 경우) 보내지 않는다.</item>
@@ -126,9 +126,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static string SignatureOf(ExhibitionHousing housing)
         {
             if (!housing) throw new ArgumentNullException(nameof(housing));
-            var buildings = new List<(int id, Vector2Int cell)>();
+            var buildings = new List<(int id, Vector2Int cell, bool flipped)>();
             foreach (var building in housing.Buildings)
-                if (building) buildings.Add((building.BuildingId, building.Cell));
+                if (building) buildings.Add((building.BuildingId, building.Cell, building.Flipped));
             return SignatureOf(housing.Wanderers) + BuildingSignature(buildings);
         }
 
@@ -139,8 +139,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static string SignatureOf(ExhibitionServerSnapshot snapshot)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
-            var buildings = new List<(int id, Vector2Int cell)>();
-            foreach (var pair in snapshot.BuildingAnchors) buildings.Add((pair.Key, pair.Value));
+            var buildings = new List<(int id, Vector2Int cell, bool flipped)>();
+            foreach (var pair in snapshot.BuildingAnchors) buildings.Add((pair.Key, pair.Value, snapshot.IsBuildingFlipped(pair.Key)));
             return SignatureOf(snapshot.SpiritCells) + BuildingSignature(buildings);
         }
 
@@ -152,11 +152,18 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return text.ToString();
         }
 
-        /// <summary>건물 자리의 요약. 도깨비 요약 뒤에 붙인다. 건물이 없으면 빈 글이다.</summary>
-        private static string BuildingSignature(List<(int id, Vector2Int cell)> rows)
+        /// <summary>
+        /// 건물 자리와 좌우 방향의 요약. 도깨비 요약 뒤에 붙인다. 건물이 없으면 빈 글이다.
+        /// 뒤집은 건물에만 표시(f)를 붙여, 뒤집은 건물이 없으면 방향이 생기기 전의 요약과 같은 글이다.
+        /// </summary>
+        private static string BuildingSignature(List<(int id, Vector2Int cell, bool flipped)> rows)
         {
             if (rows.Count == 0) return "";
-            return "|B:" + Signature(rows);
+            rows.Sort((a, b) => a.id.CompareTo(b.id));
+            var text = new StringBuilder("|B:");
+            foreach (var row in rows)
+                text.Append(row.id).Append('@').Append(row.cell.x).Append(',').Append(row.cell.y).Append(row.flipped ? "f" : "").Append(';');
+            return text.ToString();
         }
 
         private void Update()
@@ -257,8 +264,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             _busy = false;
 
-            bool restored = TakePending(snapshot, out var spiritCells, out var buildingCells);
-            Place(snapshot, spiritCells, buildingCells);
+            bool restored = TakePending(snapshot, out var spiritCells, out var buildingCells, out var isFlipped);
+            Place(snapshot, spiritCells, buildingCells, isFlipped);
             LastError = null;
             // 기준은 서버의 좌표다. 홈에 세우며 보정한 자리는 서버와 다르므로 다음 차례에 보내진다.
             _schedule.MarkLoaded(SignatureOf(snapshot));
@@ -274,7 +281,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>
         /// 홈에 세울 자리를 정한다. 앞 실행이 남긴 배치가 있으면 그 가운데 지금 서버가 아는 도깨비와 건물의 자리를,
         /// 없으면 서버가 알려 준 자리를 돌려준다. 남긴 지 하루가 넘었거나 격자가 다르면 버린다.
-        /// 건물을 적지 않은 옛 파일이면 건물은 서버의 자리를 쓴다.
+        /// 건물을 적지 않은 옛 파일이면 건물은 서버의 자리와 방향을 쓴다. 건물의 방향은 자리와 같은 쪽의 것을 쓴다.
         /// </summary>
         /// <remarks>
         /// 하루는 이 응답에 적힌 서버 시각으로 잰다. 시계가 이 응답을 받지 않은 경우(기다리는 사이 앱이 뒤에 있었다)에는
@@ -282,9 +289,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </remarks>
         /// <returns>남긴 배치를 썼으면 true.</returns>
         private bool TakePending(ExhibitionServerSnapshot snapshot, out IReadOnlyDictionary<int, Vector2Int> spiritCells,
-            out IReadOnlyDictionary<int, Vector2Int> buildingCells)
+            out IReadOnlyDictionary<int, Vector2Int> buildingCells, out Func<int, bool> isFlipped)
         {
             spiritCells = snapshot.SpiritCells; buildingCells = snapshot.BuildingAnchors;
+            isFlipped = snapshot.IsBuildingFlipped;
             if (_pending == null || !_pending.TryRead(out var layout)) return false;
             if (layout.GridSize != _housing.Surface.Grid.Size || !layout.IsFresh(snapshot.Now ?? GameNow()))
             {
@@ -300,6 +308,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             foreach (var building in snapshot.Buildings)
                 if (layout.BuildingCells.TryGetValue(building.ServerId, out var cell)) anchors[building.ServerId] = cell;
             buildingCells = anchors;
+            isFlipped = layout.IsBuildingFlipped;
             return true;
         }
 
@@ -462,8 +471,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <param name="cells">도깨비를 세울 자리. 서버가 알려 준 자리이거나, 앞 실행이 남긴 배치다. 여기 없는 도깨비는 세우지 않는다.</param>
         /// <param name="buildingCells">건물을 세울 기준 칸. 여기 없는 건물은 세우지 않는다.</param>
+        /// <param name="isFlipped">그 건물을 좌우로 뒤집어 세울지. 기준 칸과 같은 쪽(서버 또는 남긴 배치)의 값이다.</param>
         private void Place(ExhibitionServerSnapshot snapshot, IReadOnlyDictionary<int, Vector2Int> cells,
-            IReadOnlyDictionary<int, Vector2Int> buildingCells)
+            IReadOnlyDictionary<int, Vector2Int> buildingCells, Func<int, bool> isFlipped)
         {
             // 건물을 먼저 세운다. 여러 칸을 차지해 자리를 옮겨 줄 수 없으므로, 도깨비가 건물을 피해 서게 한다.
             foreach (var building in snapshot.Buildings)
@@ -471,7 +481,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (!buildingCells.TryGetValue(building.ServerId, out var anchor) || _housing.IsBuildingPlaced(building.ServerId)) continue;
                 // 플레이어는 불러오기가 끝나야 건물을 놓을 수 있어 보통은 자리가 비어 있다. 그래도 다른 배치물과 겹쳐
                 // 세우지 못하면(남긴 파일의 자리가 서로 겹치는 경우 등) 다음 송신에서 회수로 나간다.
-                if (!_housing.TryRestoreBuilding(building, anchor))
+                if (!_housing.TryRestoreBuilding(building, anchor, isFlipped(building.ServerId)))
                     Debug.LogWarning($"건물 {building.ServerId}을(를) 저장된 자리에 세우지 못했습니다.", this);
             }
             foreach (var spirit in snapshot.Spirits)

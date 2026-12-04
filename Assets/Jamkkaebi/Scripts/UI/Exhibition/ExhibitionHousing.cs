@@ -60,16 +60,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool IsDraggingSpirit => _draggedId != 0;
         public bool IsPicking => Picker && Picker.IsVisible;
         /// <summary>
-        /// 편집할 수 있는지. 화면 정책이 막았거나 도깨비 상세 화면이 열려 있으면(<see cref="InteractionLocked"/>) false다.
+        /// 편집할 수 있는지. 화면 정책이 막았거나 도깨비 상세·건물 상세·가챠 창이 열려 있으면(<see cref="InteractionLocked"/>) false다.
         /// 저장된 배치의 복원은 이 값과 무관하게 한다.
         /// </summary>
         public bool CanEdit => !InteractionLocked && (!_policy || _policy.AllowLayoutEditing);
 
-        /// <summary>도깨비 상세 화면이 열려 있어 선택·길게 누르기·목록·끌기를 모두 받지 않는 상태인지.</summary>
+        /// <summary>도깨비 상세·건물 상세·가챠 창이 열려 있어 선택·길게 누르기·목록·끌기를 모두 받지 않는 상태인지.</summary>
         public bool InteractionLocked { get; private set; }
 
         /// <summary>도깨비 상세 화면. 홈의 도깨비를 탭하면 열린다.</summary>
         public DokkaebiDetailScreen DetailScreen { get; private set; }
+
+        /// <summary>건물 상세 화면. 홈의 건물을 탭하면 열린다.</summary>
+        public BuildingDetailScreen BuildingScreen { get; private set; }
 
         /// <summary>보물상자 아이콘과 가챠 창. 내 홈에서만 아이콘이 보인다.</summary>
         public GachaScreen Gacha { get; private set; }
@@ -112,8 +115,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_selectionController) _selectionController.Clear();
             bool floorMenu = itemId == 0;
             Menu.SetMessage(floorMenu ? "배치·취소 방향으로 밀어주세요." : "원하는 버튼 방향으로 밀어 선택하세요.");
-            // 도깨비와 건물은 회전이 없어 이동·회수만 보인다.
-            Menu.Show(texturePoint, floorMenu, floorMenu || _definitions.ContainsKey(itemId));
+            // 도깨비는 회전이 없어 이동·회수만 보인다. 건물의 회전은 좌우 뒤집기다.
+            Menu.Show(texturePoint, floorMenu, floorMenu || _definitions.ContainsKey(itemId) || _buildings.ContainsKey(itemId));
         }
 
         public void HideHoldMenu()
@@ -199,7 +202,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 건물 한 채를 기준 칸(차지하는 2×2의 왼쪽 위 칸)에 놓는다. 같은 건물은 한 채만 놓을 수 있다.
-        /// 차지할 칸에 다른 배치물이 있거나 도깨비가 서 있으면 놓지 못한다.
+        /// 차지할 칸에 다른 배치물이 있거나 도깨비가 서 있으면 놓지 못한다. 새로 놓은 건물은 기본 방향이다.
         /// </summary>
         /// <returns>편집할 수 없거나, 서버 배치를 불러오기 전이거나, 이미 놓였거나, 그 자리를 쓸 수 없으면 false이며 아무것도 만들지 않는다.</returns>
         /// <exception cref="ArgumentNullException">building이 null인 경우.</exception>
@@ -207,7 +210,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool TryAddBuilding(ExhibitionPlaceable building, Vector2Int cell)
         {
             RequireBuilding(building);
-            return CanEdit && !BuildingsWaitForServer && AddBuilding(building, cell);
+            return CanEdit && !BuildingsWaitForServer && AddBuilding(building, cell, false);
         }
 
         /// <summary>
@@ -220,10 +223,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 저장된 자리에 건물을 되살린다. 그 자리에 서 있는 도깨비는 가장 가까운 빈칸으로 비켜 세운다.
         /// 편집이 잠겨 있어도 세운다. 되살리지 못한 건물은 홈에 없는 것으로 남아 다음 송신에서 회수로 나간다.
         /// </summary>
+        /// <param name="flipped">저장된 좌우 방향.</param>
         /// <returns>이미 놓였거나, 자리가 격자 밖이거나, 다른 배치물과 겹치거나, 도깨비를 비켜 세울 빈칸이 없으면 false.</returns>
         /// <exception cref="ArgumentNullException">building이 null인 경우.</exception>
         /// <exception cref="ArgumentException">building이 건물이 아닌 경우.</exception>
-        public bool TryRestoreBuilding(ExhibitionPlaceable building, Vector2Int cell)
+        public bool TryRestoreBuilding(ExhibitionPlaceable building, Vector2Int cell, bool flipped = false)
         {
             RequireBuilding(building);
             var size = building.Footprint;
@@ -240,7 +244,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Layout.SetBlockedCells(cells);
             MoveSpiritsOffBlockedCells();
             Layout.SetBlockedCells(Array.Empty<Vector2Int>());
-            return AddBuilding(building, cell);
+            return AddBuilding(building, cell, flipped);
         }
 
         private static void RequireBuilding(ExhibitionPlaceable building)
@@ -250,10 +254,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>편집 가능 여부를 보지 않고 건물을 세운다.</summary>
-        private bool AddBuilding(ExhibitionPlaceable building, Vector2Int cell)
+        private bool AddBuilding(ExhibitionPlaceable building, Vector2Int cell, bool flipped)
         {
             if (IsBuildingPlaced(building.ServerId) ||
                 !Layout.TryPlace(building.Key, cell, building.Footprint, out var placement)) return false;
+            if (flipped) Layout.TryFlip(placement.Id);
 
             var obj = ContentObject("Building " + building.ServerId);
             var visual = new GameObject("Visual");
@@ -273,11 +278,40 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             obj.transform.position = _surface.FootprintWorldPosition(placement.Cell, placement.Size);
 
             var view = obj.AddComponent<ExhibitionBuilding>();
-            view.Configure(building, placement);
+            view.Configure(building, placement, visual.transform);
             _objects.Add(placement.Id, obj);
             _buildings.Add(placement.Id, view);
             PlacementAdded?.Invoke(placement);
             return true;
+        }
+
+        /// <summary>
+        /// 놓인 건물의 좌우를 뒤집는다. 차지하는 칸은 그대로다. 다음 송신에서 서버에 저장된다.
+        /// </summary>
+        /// <remarks>
+        /// 입력 잠금(<see cref="InteractionLocked"/>)은 보지 않는다. 건물 상세 화면이 잠금을 건 채로 부르기 때문이다.
+        /// 화면 정책이 배치 편집을 막은 곳(친구 방문 등)에서는 뒤집지 않는다.
+        /// </remarks>
+        /// <returns>편집할 수 없는 화면이거나 그 건물이 놓여 있지 않으면 false.</returns>
+        public bool TryFlipBuilding(int buildingId)
+        {
+            if (_policy && !_policy.AllowLayoutEditing) return false;
+            var building = FindBuilding(buildingId);
+            if (!building || !Layout.TryFlip(building.PlacementId)) return false;
+            building.RefreshFacing();
+            return true;
+        }
+
+        /// <summary>
+        /// 놓인 건물을 집어 옮길 자리의 터치를 기다린다. 길게 눌러 "이동"을 고른 것과 같다. 건물 상세 화면의 배치 버튼이 닫은 뒤에 부른다.
+        /// </summary>
+        /// <returns>편집할 수 없거나 그 건물이 놓여 있지 않으면 false.</returns>
+        public bool BeginBuildingMove(int buildingId)
+        {
+            var building = FindBuilding(buildingId);
+            if (!CanEdit || !building) return false;
+            ExecuteAction(building.PlacementId, HousingAction.Move);
+            return _selectedId == building.PlacementId;
         }
 
         /// <summary>
@@ -469,7 +503,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     RemoveSelected();
                     break;
                 case HousingAction.Rotate:
-                    // 건물은 돌리지 않는다. 서버가 방향을 갖지 않는다.
+                    // 건물의 회전은 좌우 뒤집기다. 서버가 건물의 방향을 좌우 두 가지로 가진다.
+                    if (_buildings.TryGetValue(id, out var flippable))
+                    {
+                        bool flipped = TryFlipBuilding(flippable.BuildingId);
+                        ResetSelection();
+                        Menu.SetMessage(flipped ? "건물을 좌우로 뒤집었습니다." : "이곳에서는 뒤집을 수 없습니다.");
+                        break;
+                    }
                     if (!_definitions.ContainsKey(id)) { ResetSelection(); break; }
                     if (!Layout.TryRotate(id)) { ResetSelection(); Menu.SetMessage("이곳에서는 회전할 수 없습니다."); break; }
                     var placement = Layout.GetPlacement(id);
@@ -751,7 +792,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_wanderers.TryGetValue(id, out var wanderer))
                 _selectionController.Select(new ExhibitionSelectionTarget("home-npc:" + wanderer.RelicId, wanderer.transform));
             else if (_buildings.TryGetValue(id, out var building))
-                _selectionController.Select(new ExhibitionSelectionTarget("home-building:" + building.BuildingId, building.transform));
+            {
+                // 건물은 탭하면 상세 화면이 열린다. 열지 못하면(화면이 꺼져 있음) 선택만 한다.
+                if (!BuildingScreen || !BuildingScreen.Open(building))
+                    _selectionController.Select(new ExhibitionSelectionTarget("home-building:" + building.BuildingId, building.transform));
+            }
             else if (id != 0)
                 _selectionController.Select(new ExhibitionSelectionTarget("housing:" + id, _objects[id].transform));
             else _selectionController.Clear();
@@ -781,6 +826,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Picker.Cancelled += ClosePicker;
             DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
             DetailScreen.Configure(this, (RectTransform)canvas.transform, _font);
+            BuildingScreen = gameObject.AddComponent<BuildingDetailScreen>();
+            BuildingScreen.Configure(this, (RectTransform)canvas.transform, _font);
             // 도깨비 상세보다 나중에 만들어 가챠 창이 위에 그려진다. 둘이 함께 뜨는 일은 없다(서로 입력 잠금을 본다).
             Gacha = gameObject.AddComponent<GachaScreen>();
             Gacha.Configure(this, (RectTransform)canvas.transform, _font);
