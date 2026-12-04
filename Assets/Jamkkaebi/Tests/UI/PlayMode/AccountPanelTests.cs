@@ -364,23 +364,23 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         public IEnumerator ProfileBar_ShowsTheBalanceOnlyWhenKnown()
         {
             yield return OpenShell("달토끼");
-            Assert.That(_bar.jeongseong == null, Is.True, "모르는 동안에는 글자를 만들지 않는다");
+            Assert.That(_bar.Jeongseong == null, Is.True, "모르는 동안에는 글자를 만들지 않는다");
 
-            _source.SetProfile(new ProfileData { nickname = "달토끼", jeongseongKnown = true, jeongseong = 12500 });
-            Assert.That(_bar.jeongseong.gameObject.activeSelf, Is.True);
-            Assert.That(_bar.jeongseong.text, Is.EqualTo("정성 12,500"));
-            Assert.That(_bar.jeongseong.transform.parent, Is.SameAs(_bar.streak.transform.parent));
-            Assert.That(_bar.jeongseong.raycastTarget, Is.False, "바의 누르기를 가로채지 않는다");
+            _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = 12500 });
+            Assert.That(_bar.Jeongseong.gameObject.activeSelf, Is.True);
+            Assert.That(_bar.Jeongseong.text, Is.EqualTo("정성 12,500"));
+            Assert.That(_bar.Jeongseong.transform.parent, Is.SameAs(_bar.streak.transform.parent));
+            Assert.That(_bar.Jeongseong.raycastTarget, Is.False, "바의 누르기를 가로채지 않는다");
             Assert.That(_bar.streak.text, Is.EqualTo("연속 12일"), "연속 일수 글자는 그대로다");
-            Text first = _bar.jeongseong;
+            Text first = _bar.Jeongseong;
 
-            _source.SetProfile(new ProfileData { nickname = "달토끼", jeongseongKnown = true, jeongseong = 0 });
-            Assert.That(_bar.jeongseong, Is.SameAs(first), "글자는 한 번만 만든다");
-            Assert.That(_bar.jeongseong.text, Is.EqualTo("정성 0"));
+            _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = 0 });
+            Assert.That(_bar.Jeongseong, Is.SameAs(first), "글자는 한 번만 만든다");
+            Assert.That(_bar.Jeongseong.text, Is.EqualTo("정성 0"));
 
             // 로그아웃 등으로 모르게 되면 앞 계정의 잔액을 남기지 않는다.
             _source.SetProfile(new ProfileData { nickname = "닉네임" });
-            Assert.That(_bar.jeongseong.gameObject.activeSelf, Is.False);
+            Assert.That(_bar.Jeongseong.gameObject.activeSelf, Is.False);
         }
 
         // ---------- 셸의 일부 띄우기 ----------

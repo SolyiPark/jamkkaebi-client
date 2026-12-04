@@ -221,8 +221,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return OpenShell();
             yield return null;
 
-            Assert.That(_profileSource.Current.jeongseongKnown, Is.True);
-            Assert.That(_profileSource.Current.jeongseong, Is.EqualTo(40));
+            Assert.That(_profileSource.Current.JeongseongKnown, Is.True);
+            Assert.That(_profileSource.Current.Jeongseong, Is.EqualTo(40));
             Assert.That(ProfileRequests(), Is.EqualTo(1));
 
             // 정산·상자·방문 보상 응답을 받았다. 서버의 잔액이 바뀌었다.
@@ -231,7 +231,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
 
             Assert.That(ProfileRequests(), Is.EqualTo(2), "알림마다 한 번 다시 묻는다");
-            Assert.That(_profileSource.Current.jeongseong, Is.EqualTo(52));
+            Assert.That(_profileSource.Current.Jeongseong, Is.EqualTo(52));
 
             // 다시 묻기가 실패하면 앞의 값이 남고 다시 보내지 않는다.
             JObject kept = _profile;
@@ -241,11 +241,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
             yield return null;
             Assert.That(ProfileRequests(), Is.EqualTo(3));
-            Assert.That(_profileSource.Current.jeongseong, Is.EqualTo(52));
+            Assert.That(_profileSource.Current.Jeongseong, Is.EqualTo(52));
             _profile = kept;
 
             SharedRecords.Current.Api.SetTokens(null, null);
-            Assert.That(_profileSource.Current.jeongseongKnown, Is.False, "앞 계정의 잔액을 남기지 않는다");
+            Assert.That(_profileSource.Current.JeongseongKnown, Is.False, "앞 계정의 잔액을 남기지 않는다");
         }
 
         /// <summary>잔액을 주지 않는 서버(옛 응답)면 프로필 바가 잔액을 모르는 것으로 두는지 확인한다.</summary>
@@ -259,7 +259,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
 
             Assert.That(_profileSource.Current.nickname, Is.EqualTo("달토끼"));
-            Assert.That(_profileSource.Current.jeongseongKnown, Is.False);
+            Assert.That(_profileSource.Current.JeongseongKnown, Is.False);
         }
 
         private int ProfileRequests() => _sent.FindAll(path => path == "/api/users/me").Count;

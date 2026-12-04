@@ -591,14 +591,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void AccountProfile_CarriesTheBalanceOnlyWhenKnown()
         {
-            var defaults = new ProfileData { nickname = "닉네임", jeongseongKnown = true, jeongseong = 999 };
+            var defaults = new ProfileData { nickname = "닉네임", JeongseongKnown = true, Jeongseong = 999 };
 
             ProfileData known = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", null, null, 0), defaults, null, null);
-            Assert.That(known.jeongseongKnown, Is.True);
-            Assert.That(known.jeongseong, Is.EqualTo(0));
+            Assert.That(known.JeongseongKnown, Is.True);
+            Assert.That(known.Jeongseong, Is.EqualTo(0));
 
             ProfileData unknown = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼"), defaults, null, null);
-            Assert.That(unknown.jeongseongKnown, Is.False, "모르는 잔액을 기본값으로 메우지 않는다");
+            Assert.That(unknown.JeongseongKnown, Is.False, "모르는 잔액을 기본값으로 메우지 않는다");
         }
 
         [Test]

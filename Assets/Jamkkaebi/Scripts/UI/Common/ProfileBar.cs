@@ -12,7 +12,7 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <remarks>
     /// 연속 일수는 오늘 정화에 성공했으면 씬에 넣어 둔 글자색 그대로, 아직이면 흐리게 그린다.
     /// 임시 표시다. 화면 기획이 정해지면 바꾼다.
-    /// 가진 정성은 연속 일수와 같은 줄의 오른쪽에 그린다. 씬에 글자가 없으면(<see cref="jeongseong"/>) 연속 일수 글자를 본떠 만들고,
+    /// 가진 정성은 연속 일수와 같은 줄의 오른쪽에 그린다. 씬에 글자가 없으면(<see cref="Jeongseong"/>) 연속 일수 글자를 본떠 만들고,
     /// 값을 모르면 그 글자를 끈다.
     /// </remarks>
     public class ProfileBar : MonoBehaviour, IPointerClickHandler
@@ -22,7 +22,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         public Text streak;
         public Image avatar;
         /// <summary>가진 정성 글자. 씬에서 비워 두면 처음 그릴 때 연속 일수 글자를 본떠 만든다.</summary>
-        public Text jeongseong;
+        public Text Jeongseong;
 
         /// <summary>오늘 아직 성공하지 않았을 때 연속 일수 글자의 불투명도에 곱하는 값.</summary>
         public const float PendingAlpha = 0.5f;
@@ -70,15 +70,15 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         private void DisplayJeongseong(ProfileData data)
         {
-            if (!data.jeongseongKnown)
+            if (!data.JeongseongKnown)
             {
-                if (jeongseong) jeongseong.gameObject.SetActive(false);
+                if (Jeongseong) Jeongseong.gameObject.SetActive(false);
                 return;
             }
 
-            if (!jeongseong) jeongseong = CreateJeongseong();
-            jeongseong.text = FormatJeongseong(data.jeongseong);
-            jeongseong.gameObject.SetActive(true);
+            if (!Jeongseong) Jeongseong = CreateJeongseong();
+            Jeongseong.text = FormatJeongseong(data.Jeongseong);
+            Jeongseong.gameObject.SetActive(true);
         }
 
         /// <summary>가진 정성을 프로필 바의 글자로 바꾼다(세 자리마다 쉼표).</summary>

@@ -32,8 +32,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 succeededToday = account.SuccessStreak?.SucceededToday ?? defaults.succeededToday,
                 avatar = avatar ? avatar : defaults.avatar,
                 // 잔액은 기본값으로 메우지 않는다. 모르면 그리지 않는다.
-                jeongseongKnown = account.Jeongseong.HasValue,
-                jeongseong = account.Jeongseong ?? 0
+                JeongseongKnown = account.Jeongseong.HasValue,
+                Jeongseong = account.Jeongseong ?? 0
             };
         }
 
