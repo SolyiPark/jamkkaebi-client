@@ -2,7 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -34,13 +36,16 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private const string Account = "AAAA1111";
         private const string LoadingScene = AccountPanel.LoadingScenePath;
         private const string HeldPath = "/api/relics/1";
+        private const int RelicId = 8;
         private const float Timeout = 60f;
 
         private readonly List<string> _loadedScenes = new List<string>();
         private readonly List<string> _exceptions = new List<string>();
+        private readonly List<string> _errors = new List<string>();
         private readonly List<string> _sent = new List<string>();
         private bool _rejectTokens;
         private bool _hold;
+        private int _purifications;
         private string _memoryPath;
 
         [UnitySetUp]
@@ -54,7 +59,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             DeepLinkListener.ResetStatics();
             _loadedScenes.Clear();
             _exceptions.Clear();
+            _errors.Clear();
             _sent.Clear();
+            _purifications = 0;
+            LoginScreen.BrowserOverride = _ => { };
             _rejectTokens = false;
             _hold = false;
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
@@ -79,6 +87,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Application.logMessageReceived -= OnLog;
             LogAssert.ignoreFailingMessages = false;
             LoadingScreen.SituationOverride = null;
+            LoginScreen.BrowserOverride = null;
             SharedRecords.DialogueMemoryPathOverride = null;
             if (!string.IsNullOrEmpty(_memoryPath))
             {
@@ -179,6 +188,111 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_exceptions, Is.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator RejectedTokenDuringAPurification_ClosesThePlay_AndLoggingInAgainWorks()
+        {
+            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
+            ServerSession.Open(client);
+            client.SetTokens(Token(Account), "refresh-0");
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
+
+            // 작업대에서 실제로 정화를 시작한다: 유물 상세 → 정화 버튼 → 미니게임 씬.
+            yield return StartPurification(host);
+            var launcher = Object.FindFirstObjectByType<MinigameLauncher>();
+            var adapter = Object.FindFirstObjectByType<MinigameSessionAdapter>();
+            Assert.That(adapter, Is.Not.Null, "판을 여는 어댑터가 미니게임 씬에 있다");
+            _loadedScenes.Clear();
+            _exceptions.Clear();
+            _errors.Clear();
+
+            // 판이 도는 중에 서버가 토큰을 더 받아 주지 않는다.
+            _rejectTokens = true;
+            ServerApiResult rejected = null;
+            yield return client.Send("GET", "/api/users/me", null, value => rejected = value);
+            Assert.That(rejected.Code, Is.EqualTo("A003"));
+
+            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null
+                && SceneManager.GetActiveScene().path == LoadingScreen.LoginScenePath, "로그인 씬");
+            for (int i = 0; i < 10; i++) yield return null;
+
+            // 미니게임 씬과 판, 그것을 띄운 쪽이 모두 내려갔고 그 과정에 오류가 없다.
+            Assert.That(_loadedScenes, Is.EqualTo(new[] { LoadingScene, LoadingScreen.LoginScenePath }));
+            Assert.That(SceneManager.sceneCount, Is.EqualTo(1), "로그인 씬만 남는다");
+            Assert.That(launcher == null, Is.True, "정화를 띄운 쪽이 내려갔다");
+            Assert.That(adapter == null, Is.True, "판이 내려갔다");
+            Assert.That(Object.FindObjectsByType<MinigameSessionAdapter>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+            Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null);
+            Assert.That(SharedRecords.Current, Is.Null);
+            Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.LessThanOrEqualTo(1));
+            Assert.That(Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None).Length, Is.LessThanOrEqualTo(1));
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+            Assert.That(_exceptions, Is.Empty, "전환 중 예외");
+            Assert.That(_errors, Is.Empty, "전환 중 오류 기록");
+
+            // 내려간 화면이 세션과 클라이언트의 알림에 남아 있지 않다.
+            AssertNoDestroyedSubscribers(typeof(ServerSession), null, "AccountChanged");
+            AssertNoDestroyedSubscribers(typeof(JamkkaebiApiClient), client, "TokensChanged");
+
+            // 다시 로그인한다: 버튼 → 브라우저(대체) → 돌아온 주소 → 교환 → 실제 셸.
+            _rejectTokens = false;
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.SignedOutByServer));
+            screen.PressGoogle();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+            screen.Links.OnActivated("jamkkaebi://auth?code=handoff-1");
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "다시 뜬 셸");
+            host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸의 준비");
+
+            Assert.That(client.Authenticated, Is.True);
+            Assert.That(ServerSession.Account?.FriendCode, Is.EqualTo(Account));
+            Assert.That(SharedRecords.Current.Api, Is.SameAs(client), "다시 뜬 셸이 같은 클라이언트를 쓴다");
+            var watcher = host.GetComponent<SessionExpiryWatcher>();
+            Assert.That(watcher, Is.Not.Null);
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(watcher.Returning, Is.False, "다시 로그인한 셸은 머문다");
+            Assert.That(Object.FindObjectsByType<LoginScreen>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
+            Assert.That(LoginScreen.EntryNotice, Is.Null);
+
+            // 다시 로그인한 셸에서 정화가 다시 열린다.
+            yield return StartPurification(host);
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        /// <summary>작업대 탭으로 가서 유물 상세의 정화 버튼을 눌러 미니게임 씬이 뜰 때까지 기다린다.</summary>
+        private IEnumerator StartPurification(TabHost host)
+        {
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            host.SelectTab(index);
+            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
+            MirrorSceneRoot root = host.GetRoot(index);
+            var workbench = root.GetComponent<WorkbenchScreenController>();
+            Assert.That(workbench, Is.Not.Null, "작업대 화면");
+            workbench.OpenDetail(RelicId);
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "유물 상세");
+            workbench.Detail.Buttons["Purify"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Playing, "정화 중 화면");
+            var launcher = workbench.GetComponent<MinigameLauncher>();
+            yield return WaitFor(() => launcher.IsRunning && SceneManager.GetSceneByPath(MinigameLauncher.ScenePath).isLoaded
+                && Object.FindFirstObjectByType<MinigameSessionAdapter>() != null, "미니게임 씬");
+            yield return null;
+            Assert.That(root.NavigationLocked, Is.True, "정화 중에는 탭 이동을 잠근다");
+        }
+
+        /// <summary>그 알림을 듣는 것 가운데 이미 내려간 Unity 오브젝트가 없는지 본다. 람다로 감싼 구독은 보지 못한다.</summary>
+        private static void AssertNoDestroyedSubscribers(Type type, object owner, string eventName)
+        {
+            FieldInfo field = type.GetField(eventName, BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.That(field, Is.Not.Null, eventName + " 알림의 자리");
+            if (!(field.GetValue(owner) is Delegate handlers)) return;
+            foreach (Delegate handler in handlers.GetInvocationList())
+                if (handler.Target is Object target)
+                    Assert.That(target != null, Is.True, $"{eventName}에 내려간 {handler.Target.GetType().Name}의 구독이 남았다");
+        }
+
         // ---------- 도구 ----------
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode) => _loadedScenes.Add(scene.path);
@@ -186,6 +300,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private void OnLog(string condition, string stackTrace, LogType type)
         {
             if (type == LogType.Exception) _exceptions.Add(condition);
+            else if (type == LogType.Error || type == LogType.Assert) _errors.Add(condition);
         }
 
         private static IEnumerator WaitFor(Func<bool> condition, string what)
@@ -219,16 +334,41 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             else if (method == "GET" && path == "/api/workbench")
                 completed(Ok(new JObject
                 {
-                    ["capacity"] = 3, ["slots"] = new JArray(), ["spirits"] = new JArray(), ["lockedCount"] = 9, ["buildings"] = new JArray()
+                    ["capacity"] = 3,
+                    ["slots"] = new JArray
+                    {
+                        new JObject { ["relicId"] = RelicId, ["era"] = "JOSEON", ["revealLevel"] = "SILHOUETTE", ["currentPhase"] = "UNSEAL" }
+                    },
+                    ["spirits"] = new JArray(), ["lockedCount"] = 8, ["buildings"] = new JArray()
                 }));
             else if (method == "GET" && path == "/api/exhibition")
                 completed(Ok(new JObject
                 {
                     ["grid"] = new JObject { ["width"] = 7, ["height"] = 7 }, ["spirits"] = new JArray(), ["buildings"] = new JArray()
                 }));
+            else if (method == "GET" && path == "/api/relics/" + RelicId)
+                completed(Ok(JObject.Parse(RelicDetailJson)));
+            else if (method == "POST" && path == "/api/purifications")
+            {
+                JObject session = JObject.Parse(PurificationJson);
+                session["sessionToken"] = "play-" + ++_purifications;
+                completed(Ok(session));
+            }
+            else if (path == "/api/auth/login/start")
+                completed(Ok(new JObject { ["authorizeUrl"] = "https://accounts.example.invalid/authorize" }));
+            else if (path == "/api/auth/exchange")
+                completed(Ok(new JObject
+                {
+                    ["accessToken"] = Token(Account), ["refreshToken"] = "refresh-1", ["friendCode"] = Account,
+                    ["nickname"] = "달토끼", ["newUser"] = false
+                }));
             else
                 completed(new ServerApiResult(false, "NETWORK_ERROR", "테스트에는 서버가 없습니다."));
         }
+
+        // 로컬 서버(2026-12-04, aabfc1a)가 준 응답의 모양이다. 판의 토큰만 지어낸 값으로 바꾼다.
+        private const string RelicDetailJson = "{\"relic\":{\"relicId\":8,\"era\":\"JOSEON\",\"revealLevel\":\"SILHOUETTE\",\"poeticAlias\":\"조선, 밤길을 여는 말굽\"},\"status\":\"IN_PROGRESS\",\"currentPhase\":\"UNSEAL\",\"displayed\":false,\"hidden\":false,\"nextPlay\":{\"entryRoute\":\"FIRST\",\"phase\":\"UNSEAL\",\"remainingPhases\":[\"UNSEAL\",\"RECALL\",\"GUARD\"],\"difficulties\":[\"NORMAL\"]}}";
+        private const string PurificationJson = "{\"sessionToken\":\"play\",\"expiresAt\":\"2026-12-04T15:35:27\",\"entryRoute\":\"FIRST\",\"phase\":\"UNSEAL\",\"difficulty\":\"NORMAL\",\"sealMedium\":\"RUST\",\"board\":{\"seed\":6875528464509096446,\"width\":7,\"height\":8,\"threatCount\":6,\"reinforcedOnShape\":2,\"reinforcedOnField\":1,\"helperCount\":1,\"bonusJeongseongCount\":2,\"shapeCount\":3,\"shapeCellTotal\":12,\"tapBudget\":19,\"scoutLimit\":3},\"rewardMultiplier\":1.2,\"perfectBonusEligible\":false}";
 
         private static ServerApiResult Ok(JObject data) => new ServerApiResult(true, "OK", "성공", data, 200);
 
