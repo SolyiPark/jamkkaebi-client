@@ -242,6 +242,42 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ListsHeldWhileAwaitingAreAppliedInOrderSoANewAccountStillHearsOfALaterBuilding()
+        {
+            var notices = new BuildingAwardNotices();
+            notices.ClaimFor("AAAA1111");
+            notices.SyncOwned(new[] { new AwardedBuilding(3) });
+            int raised = 0;
+            notices.BecameAvailable += () => raised++;
+
+            notices.AwaitOwner();
+            notices.SyncOwned(new[] { new AwardedBuilding(1) });
+            notices.SyncOwned(new[] { new AwardedBuilding(1), new AwardedBuilding(2) });
+            Assert.That(raised, Is.EqualTo(0));
+            notices.ClaimFor("BBBB2222");
+
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(2), "첫 목록이 기준이고, 둘째 목록에 생긴 건물은 알린다");
+            Assert.That(raised, Is.EqualTo(1), "주인이 정해져 알림이 생기면 떠 있는 화면에 알린다");
+            notices.Dismiss();
+            Assert.That(notices.HasPending, Is.False);
+        }
+
+        [Test]
+        public void ConfirmingTheOwnerWithNothingToShowRaisesNothing()
+        {
+            var notices = new BuildingAwardNotices();
+            int raised = 0;
+            notices.BecameAvailable += () => raised++;
+
+            notices.AwaitOwner();
+            notices.SyncOwned(new[] { new AwardedBuilding(1) });
+            notices.ClaimFor("AAAA1111");
+            notices.ClaimFor("AAAA1111");
+
+            Assert.That(raised, Is.EqualTo(0));
+        }
+
+        [Test]
         public void ResetAlsoEndsTheWaitForAnOwner()
         {
             var notices = new BuildingAwardNotices();

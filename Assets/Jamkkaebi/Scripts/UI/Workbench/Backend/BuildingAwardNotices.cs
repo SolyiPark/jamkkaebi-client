@@ -27,8 +27,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private string _owner;
         // 주인을 기다리는 동안 들어온 것. 주인이 정해지면 그때 반영한다.
         private bool _awaitingOwner;
-        private List<AwardedBuilding> _heldOwned;
-        private readonly List<AwardedBuilding> _heldAwards = new List<AwardedBuilding>();
+        // 들어온 차례대로 둔다. 새 계정이면 첫 목록이 기준이 되고 그 뒤 목록에 생긴 건물은 알려야 해서, 마지막 목록만 남기면 안 된다.
+        private readonly List<Action> _held = new List<Action>();
+
+        /// <summary>주인을 기다리다 주인이 정해졌고, 보여 줄 알림이 있다. 떠 있는 화면이 바로 보여 줄 수 있게 알린다.</summary>
+        public event Action BecameAvailable;
 
         /// <summary>셸이 쓰는 하나. 씬을 다시 불러와도 남는다.</summary>
         public static BuildingAwardNotices Shared { get; } = new BuildingAwardNotices();
@@ -62,7 +65,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (building == null) throw new ArgumentNullException(nameof(building));
             if (_awaitingOwner)
             {
-                _heldAwards.Add(building);
+                _held.Add(() => Award(building));
                 return;
             }
             _known.Add(building.BuildingId);
@@ -78,8 +81,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (owned == null) return;
             if (_awaitingOwner)
             {
-                // 가장 나중 목록 하나면 된다. 주인이 같으면 앞서 잡은 기준과 견주고, 다르면 이것이 새 기준이 된다.
-                _heldOwned = new List<AwardedBuilding>(owned);
+                List<AwardedBuilding> copy = new List<AwardedBuilding>(owned);
+                _held.Add(() => SyncOwned(copy));
                 return;
             }
             foreach (AwardedBuilding building in owned)
@@ -112,13 +115,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!_awaitingOwner) return;
 
             _awaitingOwner = false;
-            List<AwardedBuilding> awards = new List<AwardedBuilding>(_heldAwards);
-            List<AwardedBuilding> owned = _heldOwned;
-            _heldAwards.Clear();
-            _heldOwned = null;
-            // 정산이 알린 건물을 먼저 세운다. 이름은 정산이 준 것이 있다.
-            foreach (AwardedBuilding building in awards) Award(building);
-            SyncOwned(owned);
+            List<Action> held = new List<Action>(_held);
+            _held.Clear();
+            foreach (Action apply in held) apply();
+            if (HasPending) BecameAvailable?.Invoke();
         }
 
         /// <summary>다른 계정으로 바뀌었다. 앞 계정의 건물 기억을 모두 버린다.</summary>
@@ -127,8 +127,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Forget();
             _owner = null;
             _awaitingOwner = false;
-            _heldAwards.Clear();
-            _heldOwned = null;
+            _held.Clear();
         }
 
         // 가진 건물과 알림의 기억만 버린다. 주인과, 주인을 기다리며 쥐고 있는 것은 그대로다.

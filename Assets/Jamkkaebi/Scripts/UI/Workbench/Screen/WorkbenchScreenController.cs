@@ -148,6 +148,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 전시관에서 보낸 상자 요청이 이 화면이 뜬 뒤에 끝나면, 먼저 끝난 작업대 조회에는 새 유물이 없다. 끝났다는 알림에 다시 조회한다.
         private void WatchBoxes()
         {
+            WatchNotices();
             BoxDesk boxes = SharedRecords.Current ? SharedRecords.Current.Boxes : null;
             if (ReferenceEquals(boxes, _boxes)) return;
             if (_boxes != null) _boxes.Opened -= OnBoxOpened;
@@ -155,8 +156,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_boxes != null) _boxes.Opened += OnBoxOpened;
         }
 
+        // 계정을 확인하기 전에 온 조회는 알림을 띄우지 못하고 홈을 그렸다. 계정이 확인돼 알림이 생기면 다시 조회해 홈보다 먼저 보여 준다.
+        private void WatchNotices()
+        {
+            if (_notices == null) return;
+            _notices.BecameAvailable -= OnBoxesOrNoticesChanged;
+            _notices.BecameAvailable += OnBoxesOrNoticesChanged;
+        }
+
+        private void OnBoxesOrNoticesChanged()
+        {
+            if (isActiveAndEnabled && CurrentPage == Page.Home) ShowHome();
+        }
+
         private void UnwatchBoxes()
         {
+            if (_notices != null) _notices.BecameAvailable -= OnBoxesOrNoticesChanged;
             if (_boxes != null) _boxes.Opened -= OnBoxOpened;
             _boxes = null;
         }
