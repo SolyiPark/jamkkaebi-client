@@ -45,8 +45,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             return wanderer;
         }
 
-        private static void Step(DokkaebiWanderer wanderer) =>
+        // 편집 모드는 시간이 흐르지 않는다. 쉼(처음에는 도깨비마다 다르다)을 끝난 것으로 만들고 한 번 돌린다.
+        private static void Step(DokkaebiWanderer wanderer)
+        {
+            typeof(DokkaebiWanderer).GetField("_idle", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wanderer, -1f);
             typeof(DokkaebiWanderer).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(wanderer, null);
+        }
 
         [Test]
         public void WalkersGetDistinctIdsInTheSameSpaceAsPlacements()
