@@ -13,6 +13,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const string Exchanging = "로그인하는 중이에요…";
         public const string Entering = "불러오는 중…";
         public const string NoServer = "서버 주소가 없어 로그인할 수 없어요.";
+        /// <summary>게임을 하던 중에 서버가 로그인을 더 받아 주지 않아 이 화면으로 돌아왔을 때의 안내.</summary>
+        public const string SignedOutByServer = "로그인이 풀렸어요.\n다시 로그인해 주세요.";
         public const string Google = "Google로 로그인";
         public const string Kakao = "카카오로 로그인";
 

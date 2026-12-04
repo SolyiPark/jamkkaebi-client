@@ -60,6 +60,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private bool _nicknameFilled;
         private DeepLinkListener _links;
         private bool _entering;
+        // 이 화면에 들어올 때 받은 안내. 로그인을 시작하면 치운다.
+        private string _notice;
+
+        /// <summary>
+        /// 다음에 뜨는 로그인 화면이 "로그인하고 시작해요" 대신 한 번 보일 안내. 셸이 로그인이 풀려 돌려보낼 때 넣는다
+        /// (<see cref="SessionExpiryWatcher"/>). 화면이 뜨면서 가져가고 비운다.
+        /// </summary>
+        public static string EntryNotice { get; set; }
 
         /// <summary>검증용. 시스템 브라우저 대신 이것으로 주소를 연다.</summary>
         internal static Action<string> BrowserOverride { get; set; }
@@ -102,6 +110,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Start()
         {
+            _notice = EntryNotice;
+            EntryNotice = null;
             JamkkaebiApiClient api = ServerSession.Api;
             if (api == null)
             {
@@ -125,6 +135,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Render();
         }
 
+        /// <summary>Play에 들어갈 때 앞 실행이 남긴 안내를 버린다(도메인을 다시 올리지 않는 에디터 설정 대비).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => EntryNotice = null;
+
         private void OnDestroy()
         {
             if (Flow != null) Flow.StateChanged -= Render;
@@ -140,6 +154,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void Begin(string provider)
         {
             if (Flow == null || _entering || !ProvidersEnabled) return;
+            _notice = null;
             StartCoroutine(Flow.Begin(provider));
         }
 
@@ -162,7 +177,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             switch (Flow.State)
             {
                 case LoginState.Idle:
-                    Show(LoginMessages.Prompt, true);
+                    Show(string.IsNullOrEmpty(_notice) ? LoginMessages.Prompt : _notice, true);
                     break;
                 case LoginState.Starting:
                     Show(LoginMessages.Starting, false);

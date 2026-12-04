@@ -60,6 +60,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _reissueRejected = false;
             LoginScreen.BrowserOverride = _opened.Add;
             LoginScreen.EnterShellOverride = () => _entered++;
+            LoginScreen.EntryNotice = null;
         }
 
         [UnityTearDown]
@@ -105,6 +106,29 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (_object) Object.Destroy(_object);
             _object = new GameObject("Login Screen (test)");
             return _object.AddComponent<LoginScreen>();
+        }
+
+        [UnityTest]
+        public IEnumerator EntryNotice_IsShownOnceInsteadOfThePrompt_UntilALoginStarts()
+        {
+            SignedOutClient();
+            LoginScreen.EntryNotice = LoginMessages.SignedOutByServer;
+            LoginScreen screen = Screen();
+            yield return null;
+
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.SignedOutByServer), "셸에서 돌려보낸 까닭을 보인다");
+            Assert.That(screen.ProvidersEnabled, Is.True, "바로 다시 로그인할 수 있다");
+            Assert.That(LoginScreen.EntryNotice, Is.Null, "화면이 가져가면 비운다");
+
+            // 로그인을 시작하면 안내를 치운다.
+            screen.PressGoogle();
+            yield return WaitFor(() => _opened.Count == 1, "브라우저 열기");
+            Assert.That(screen.Message, Is.EqualTo(LoginMessages.AwaitingReturn));
+
+            // 다음에 뜨는 화면은 평소의 안내다.
+            LoginScreen next = Screen();
+            yield return null;
+            Assert.That(next.Message, Is.EqualTo(LoginMessages.Prompt));
         }
 
         [UnityTest]
