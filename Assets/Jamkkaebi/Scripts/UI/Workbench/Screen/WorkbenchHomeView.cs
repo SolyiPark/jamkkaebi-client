@@ -26,12 +26,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const int Columns = 3;
         private const float CardHeight = 330;
         private const float CardGap = 26;
+        // 슬롯 줄과 그 아래 안내를 한 덩어리로 둔다. 슬롯 중심에서 안내 아래 끝까지와 덩어리 전체의 높이.
+        private const float GuideGap = 50;
+        private const float GuideHeight = 90;
+        private const float BlockBelow = SlotHeight / 2 + GuideGap + GuideHeight;
+        private const float BlockHeight = BlockBelow + SlotHeight / 2;
+        private const float BlockAnchor = .58f;
+        // 못 보낸 결과의 안내가 상단 패널 아래쪽에서 차지하는 높이(아래 여백·상자·위 여백).
+        private const float UnsentMargin = 40;
+        private const float UnsentHeight = 150;
+        private const float UnsentReserve = UnsentMargin + UnsentHeight + 10;
 
         private readonly RectTransform _root;
         private readonly Font _font;
         private WorkbenchHomeData _data;
         private Text _status;
         private RectTransform _top;
+        private RectTransform _body;  // 상단 패널에서 슬롯과 안내가 쓰는 영역. 못 보낸 결과의 안내가 뜨면 그만큼 아래를 비운다.
+        private RectTransform _block; // 슬롯 줄과 안내 덩어리
         private string _unsent; // 보이고 있는 못 보낸 결과의 안내. 목록 탭을 바꿔 다시 그릴 때 되살린다.
 
         public ListTab Tab { get; private set; } = ListTab.Spirits;
@@ -71,6 +83,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             WorkbenchUI.ClearChildren(_root);
             _data = null;
             _top = null;
+            _body = null;
+            _block = null;
             _unsent = null;
             ResendButton = null;
             DiscardButton = null;
@@ -113,13 +127,27 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!_top || ResendButton) return;
             _unsent = caption;
+            // 슬롯과 기존 안내가 쓰는 영역을 줄여 안내 상자의 자리를 비운다. 둘이 같은 자리를 다투지 않는다.
+            _body.offsetMin = new Vector2(0, UnsentReserve);
+            FitBlock();
             Image banner = WorkbenchUI.Box("Unsent", _top, WorkbenchUI.Panel, new Vector2(.5f, 0), new Vector2(.5f, 0),
-                new Vector2(0, 40), new Vector2(980, 150));
+                new Vector2(0, UnsentMargin), new Vector2(980, UnsentHeight));
             WorkbenchUI.Label("Caption", banner.transform, _font, caption, 26, WorkbenchUI.Ink, new Vector2(0, .5f),
                 new Vector2(0, .5f), new Vector2(24, 0), new Vector2(500, 130), TextAnchor.MiddleLeft);
             ResendButton = UnsentButton(banner.transform, "Resend", WorkbenchText.UnsentResend, -222, () => ResendClicked?.Invoke());
             DiscardButton = UnsentButton(banner.transform, "Discard", WorkbenchText.UnsentDiscard, -24, () => DiscardClicked?.Invoke());
             Rebuilt?.Invoke();
+        }
+
+        /// <summary>
+        /// 슬롯·안내 덩어리를 영역의 비율 위치에 두되, 영역이 낮아(세로가 짧은 화면) 안내가 영역 아래로 내려가게 되면
+        /// 그만큼 올린다. 영역의 높이를 아직 모르면(배치 전) 비율 위치에 둔다.
+        /// </summary>
+        private void FitBlock()
+        {
+            float height = _body.rect.height;
+            float lift = height > 0 ? Mathf.Max(0, BlockBelow - BlockAnchor * height) : 0;
+            _block.anchoredPosition = new Vector2(0, lift);
         }
 
         private Button UnsentButton(Transform banner, string id, string caption, float right, Action click)
@@ -146,7 +174,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int count = data.Slots.Count + (data.CanRegister ? 1 : 0);
             float total = count * SlotWidth + Math.Max(0, count - 1) * SlotGap;
             float x = -total / 2 + SlotWidth / 2;
-            Vector2 anchor = new Vector2(.5f, .58f);
+            _body = Area("Body", top);
+            _body.anchorMin = Vector2.zero;
+            _body.anchorMax = Vector2.one;
+            _body.offsetMin = Vector2.zero;
+            _body.offsetMax = Vector2.zero;
+            _block = Area("Slots", _body);
+            WorkbenchUI.Place(_block, new Vector2(.5f, BlockAnchor), new Vector2(.5f, BlockBelow / BlockHeight), Vector2.zero,
+                new Vector2(1080, BlockHeight));
+            // 덩어리 안에서 슬롯 중심이 놓이는 높이. 덩어리의 pivot과 같아 영역의 BlockAnchor 지점에 슬롯 중심이 온다.
+            Vector2 anchor = new Vector2(.5f, BlockBelow / BlockHeight);
+            top = _block;
 
             foreach (SlotCardData slot in data.Slots)
             {
@@ -172,7 +210,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
 
             _status = WorkbenchUI.Label("Guide", top, _font, data.Guide, 32, WorkbenchUI.Ink,
-                new Vector2(.5f, .58f), new Vector2(.5f, 1), new Vector2(0, -SlotHeight / 2 - 50), new Vector2(980, 90));
+                anchor, new Vector2(.5f, 1), new Vector2(0, -SlotHeight / 2 - GuideGap), new Vector2(980, GuideHeight));
+        }
+
+        private static RectTransform Area(string name, Transform parent)
+        {
+            RectTransform rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            return rect;
         }
 
         private void BuildList(RectTransform bottom, WorkbenchHomeData data)
