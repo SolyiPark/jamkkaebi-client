@@ -49,7 +49,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 var cell = new Vector2Int((int)item["x"], (int)item["y"]);
                 var footprint = FootprintOf((string)item["type"]);
-                if (cell.x < 0 || cell.y < 0 || cell.x + footprint.x > size.x || cell.y + footprint.y > size.y)
+                // 좌표에 칸 수를 더하면 아주 큰 좌표에서 넘쳐 음수가 되어 검사를 지나간다. 격자 쪽에서 뺀 값과 비교한다.
+                if (cell.x < 0 || cell.y < 0 || cell.x > size.x - footprint.x || cell.y > size.y - footprint.y)
                     throw new InvalidOperationException("배치가 격자 밖에 있습니다.");
                 for (int x = 0; x < footprint.x; x++)
                     for (int y = 0; y < footprint.y; y++)

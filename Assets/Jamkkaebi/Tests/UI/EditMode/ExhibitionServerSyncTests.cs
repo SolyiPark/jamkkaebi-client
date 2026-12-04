@@ -68,6 +68,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TestCase("{'grid':{'width':7,'height':7},'spirits':[{'relicId':2,'displayed':true,'position':{'x':7,'y':0}}],'buildings':[]}")]
         [TestCase("{'grid':{'width':7,'height':7},'spirits':[{'relicId':2,'displayed':false},{'relicId':2,'displayed':false}],'buildings':[]}")]
         [TestCase("{'grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'displayed':true,'position':{'x':6,'y':0}}]}")]
+        [TestCase("{'grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'displayed':true,'position':{'x':2147483647,'y':0}}]}")]
+        [TestCase("{'grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'displayed':true,'position':{'x':0,'y':2147483646}}]}")]
         [TestCase("{'grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'displayed':false},{'buildingId':1,'displayed':false}]}")]
         public void SnapshotRejectsMalformedResponses(string json)
         {
