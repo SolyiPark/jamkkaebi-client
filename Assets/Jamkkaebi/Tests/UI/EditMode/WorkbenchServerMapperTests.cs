@@ -282,6 +282,74 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(100, outcome.JeongseongSpent);
         }
 
+        private const string BoxJson = @"{
+            'free':{'available':false,'nextOpenAt':'2026-12-05T05:00:00'},
+            'gift':{'available':true},
+            'purchase':{'price':50,'todayCount':1,'dailyLimit':3},
+            'workbench':{'inProgress':2,'capacity':3,'full':false},
+            'nextResetAt':'2026-12-05T05:00:00'}";
+
+        /// <summary>상자 상태의 세 경로와 작업대 가득 참, 서버 시각(한국 시간)을 UTC로 읽는지 검사합니다.</summary>
+        [Test]
+        public void BoxStatus_MapsTheThreeRoutes()
+        {
+            BoxStatus status = WorkbenchServerMapper.BoxStatusOf(Data(BoxJson));
+
+            Assert.IsFalse(status.FreeAvailable);
+            Assert.AreEqual(new DateTime(2026, 12, 4, 20, 0, 0, DateTimeKind.Utc), status.FreeNextOpenAt);
+            Assert.IsTrue(status.GiftAvailable);
+            Assert.AreEqual(50, status.PurchasePrice);
+            Assert.AreEqual(1, status.PurchasedToday);
+            Assert.AreEqual(3, status.PurchaseDailyLimit);
+            Assert.IsFalse(status.PurchaseLimitReached);
+            Assert.IsFalse(status.WorkbenchFull);
+            Assert.AreEqual(new DateTime(2026, 12, 4, 20, 0, 0, DateTimeKind.Utc), status.NextResetAt);
+        }
+
+        /// <summary>서버가 null인 값의 키를 빼고 보내도(지금 열 수 있는 무료, 닫힌 구매, 상한 없음) 읽는지 검사합니다.</summary>
+        [Test]
+        public void BoxStatus_ReadsOmittedKeysAsUnknownOrClosed()
+        {
+            BoxStatus status = WorkbenchServerMapper.BoxStatusOf(Data(@"{
+                'free':{'available':true},'gift':{'available':false},'purchase':{'todayCount':0},
+                'workbench':{'inProgress':3,'capacity':3,'full':true}}"));
+
+            Assert.IsTrue(status.FreeAvailable);
+            Assert.IsNull(status.FreeNextOpenAt);
+            Assert.IsNull(status.PurchasePrice, "구매 경로가 닫혀 있다");
+            Assert.IsNull(status.PurchaseDailyLimit);
+            Assert.IsFalse(status.PurchaseLimitReached, "상한이 없으면 다 쓴 것이 아니다");
+            Assert.IsTrue(status.WorkbenchFull);
+            Assert.IsNull(status.NextResetAt);
+        }
+
+        [TestCase("{'gift':{'available':true},'purchase':{'todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':'yes'},'gift':{'available':true},'purchase':{'todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{},'purchase':{'todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{'available':true},'purchase':{'price':'50','todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{'available':true},'purchase':{'todayCount':-1},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{'available':true},'purchase':{'todayCount':0},'workbench':{}}")]
+        public void BoxStatus_BrokenShapeIsAFormatError(string json)
+        {
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.BoxStatusOf(Data(json)));
+        }
+
+        /// <summary>상자 열기 응답의 상태가 결과에 실리고, 그 상태를 읽지 못해도 연 결과는 그대로 받는지 검사합니다.</summary>
+        [Test]
+        public void BoxOutcome_CarriesTheStatusWhenReadable()
+        {
+            BoxOpenOutcome outcome = WorkbenchServerMapper.BoxOutcome(Data(
+                "{'result':'NEW','relic':{'relicId':5},'box':" + BoxJson + "}"));
+            Assert.IsNotNull(outcome.Status);
+            Assert.IsTrue(outcome.Status.GiftAvailable);
+
+            BoxOpenOutcome broken = WorkbenchServerMapper.BoxOutcome(Data("{'result':'NEW','relic':{'relicId':5},'box':{'free':1}}"));
+            Assert.AreEqual(5, broken.RelicId);
+            Assert.IsNull(broken.Status);
+
+            Assert.IsNull(WorkbenchServerMapper.BoxOutcome(Data("{'result':'NEW','relic':{'relicId':5}}")).Status);
+        }
+
         // ---------- 정화 시작 ----------
 
         private const string StartJson = @"{

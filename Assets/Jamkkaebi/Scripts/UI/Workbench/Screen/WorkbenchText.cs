@@ -9,10 +9,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string UnknownRelic = "알 수 없는 유물";
         public const string UnknownEra = "시대 미상";
         public const string ChooseRelic = "복원을 진행할 유물을 선택하세요.";
-        public const string RegisterNewRelic = "신규 미확인 유물을 등록하세요.";
+        public const string RegisterNewRelic = "전시관의 상자를 열어 미확인 유물을 얻으세요.";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
-        public const string PendingBox = "결과를 받지 못한 상자가 있어요. 등록 버튼을 눌러 결과를 확인하세요.";
-        public const string RegisterButton = "신규 미확인\n유물 등록";
+        public const string RegisterButton = "전시관의 상자에서\n유물 얻기";
+        public const string GachaUnavailable = "상자는 전시관에서 열 수 있어요.";
         public const string RewardPerfect = "완벽한 정화! 손상 없이 마쳤어요.";
 
         /// <summary>결과 화면에 보일, 이번 판으로 얻은 정성.</summary>

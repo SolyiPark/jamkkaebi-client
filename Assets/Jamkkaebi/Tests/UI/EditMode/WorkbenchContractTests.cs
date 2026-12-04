@@ -399,7 +399,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Backend_AllMethodsAreCoroutinesWithCallbacks()
         {
             MethodInfo[] methods = typeof(IWorkbenchBackend).GetMethods();
-            Assert.AreEqual(6, methods.Length);
+            Assert.AreEqual(7, methods.Length);
 
             foreach (MethodInfo method in methods)
             {
@@ -418,6 +418,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         /// <summary>메서드마다 서버 API에 맞는 입력과 성공 결과 타입을 쓰는지 검사합니다.</summary>
         [TestCase("GetWorkbench", typeof(WorkbenchSnapshot))]
         [TestCase("GetRelicDetail", typeof(RelicDetail), typeof(int))]
+        [TestCase("GetBoxStatus", typeof(BoxStatus))]
         [TestCase("OpenBox", typeof(BoxOpenOutcome), typeof(BoxSource), typeof(string))]
         [TestCase("StartPurification", typeof(PurificationSession), typeof(int), typeof(MinigameDifficulty?))]
         [TestCase("ReportPurification", typeof(SettlementResult), typeof(string), typeof(PlayReport))]

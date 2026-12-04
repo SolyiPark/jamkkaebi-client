@@ -113,10 +113,31 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             JObject relic = Object(root["relic"], "유물 카드");
             JObject reward = OptionalObject(root, "duplicateReward");
             JObject spent = OptionalObject(root, "spent");
+            // 연 뒤의 상자 상태. 덧붙은 값이라 없거나 읽지 못해도 연 결과는 그대로 받는다(상태만 모르는 것으로 둔다).
+            BoxStatus status = null;
+            try { status = root["box"] is JObject box ? BoxStatusOf(box) : null; }
+            catch (FormatException) { }
             return Build(() => new BoxOpenOutcome(Enum<AcquireResult>(root, "result"), Int(relic, "relicId"),
                 reward == null ? 0 : Int(reward, "jeongseong"),
                 reward == null ? 0 : Int(reward, "eraCrystal"),
-                spent == null ? 0 : Int(spent, "jeongseong")));
+                spent == null ? 0 : Int(spent, "jeongseong"),
+                status));
+        }
+
+        /// <summary>
+        /// GET /api/box, 그리고 상자 열기 응답의 <c>box</c>. 서버는 null인 값의 키를 빼고 보낸다
+        /// (무료를 지금 열 수 있으면 <c>nextOpenAt</c>, 구매가 닫혀 있으면 <c>price</c>, 상한이 없으면 <c>dailyLimit</c>).
+        /// </summary>
+        public static BoxStatus BoxStatusOf(JToken data)
+        {
+            JObject root = Object(data, "상자 상태");
+            JObject free = Object(root["free"], "무료 상자");
+            JObject gift = Object(root["gift"], "선물 상자");
+            JObject purchase = Object(root["purchase"], "구매 상자");
+            JObject workbench = Object(root["workbench"], "작업대 상태");
+            return Build(() => new BoxStatus(Bool(free, "available"), Time(free, "nextOpenAt"), Bool(gift, "available"),
+                OptionalInt(purchase, "price"), Int(purchase, "todayCount"), OptionalInt(purchase, "dailyLimit"),
+                Bool(workbench, "full"), Time(root, "nextResetAt")));
         }
 
         /// <summary>POST /api/purifications. 응답에 relicId가 없어 요청한 relicId를 받는다.</summary>
@@ -376,6 +397,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (token == null || token.Type == JTokenType.Null) return null;
             return ParseServerTime(token);
         }
+
+        private static int? OptionalInt(JObject root, string key)
+        {
+            JToken token = root[key];
+            if (token == null || token.Type == JTokenType.Null) return null;
+            return Int(root, key);
+        }
+
+        private static bool Bool(JObject root, string key) =>
+            OptionalBool(root, key) ?? throw new FormatException($"{key} 값이 없습니다.");
 
         /// <summary>없거나 null이면 null. 참·거짓이 아닌 값은 형식 오류다.</summary>
         private static bool? OptionalBool(JObject root, string key)

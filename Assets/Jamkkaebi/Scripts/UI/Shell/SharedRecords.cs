@@ -70,6 +70,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         public IWorkbenchBackend Workbench { get; private set; }
 
+        /// <summary>상자를 여는 하나의 창구. 상자 상태와 결과를 받지 못한 열기 요청을 탭 화면보다 오래 기억한다.</summary>
+        public BoxDesk Boxes { get; private set; }
+
+        // 상자 창구가 기억하는 값의 주인(친구 코드). 다른 계정으로 바뀌면 창구를 비운다.
+        private string _boxAccount;
+
         /// <summary>
         /// 공용 서버 API 클라이언트. 모의 모드면 null. 서버 세션(<see cref="ServerSession"/>)의 것과 같은 객체라
         /// 셸 씬을 다시 불러와도 바뀌지 않는다.
@@ -121,6 +127,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? CreateServerWorkbench() : WorkbenchDemo.CreateBackend(Clock);
+            Boxes = new BoxDesk(Workbench, routine => StartCoroutine(routine));
+            _boxAccount = ServerSession.Account?.FriendCode;
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
             if (Api != null) _viewedReporter = new CollectionViewedReporter(Collection, WorkbenchRelicSeed.Instance, Api, this);
@@ -172,6 +180,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!UsesServer) return;
             AccountIdentity account = ServerSession.Account;
+            // 상자 상태와 결과를 받지 못한 요청은 계정의 것이다. 다른 계정으로 바뀌었으면 비운다(로그아웃의 null은 그대로 둔다).
+            if (account != null && Boxes != null && !string.Equals(_boxAccount, account.FriendCode, StringComparison.Ordinal))
+            {
+                if (_boxAccount != null) Boxes.Reset();
+                _boxAccount = account.FriendCode;
+            }
             // 대사가 부르는 이름도 세션의 닉네임을 본다. 로그아웃되면 비운다.
             GameClock.SetNickname(account?.Nickname);
             if (_profile == null) return;

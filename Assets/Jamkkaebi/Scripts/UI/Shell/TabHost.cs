@@ -52,6 +52,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>
         /// 탭 씬을 배경 실행 정책에 따라 로드하고 동기 렌더링으로 초기 미리보기를 캡처한 뒤 시작 탭을 표시합니다.
         /// </summary>
+        /// <summary>
+        /// 지금 계정 창(로그아웃 포함)을 열 수 없는지. 탭 전환 중, 활성 탭이 잠겼거나 명령 응답을 기다리는 중,
+        /// 그리고 셸의 상자 창구가 열기 응답을 기다리는 중이면 true다. 상자 요청은 가챠 창을 닫아도 나가 있고,
+        /// 그때 로그아웃하면 요청 번호가 셸과 함께 사라져 결과를 같은 번호로 확인할 수 없다.
+        /// </summary>
+        public bool AccountBlocked =>
+            IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending))
+            || (SharedRecords.Current && SharedRecords.Current.Boxes != null && SharedRecords.Current.Boxes.Opening);
+
         private IEnumerator Start()
         {
             Application.targetFrameRate = 60;
@@ -70,8 +79,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (profileBar.TryGetComponent(out ProfileBar bar))
             {
                 account = gameObject.AddComponent<AccountPanel>();
-                account.Initialize(bar,
-                    () => IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending)), input.Cancel);
+                account.Initialize(bar, () => AccountBlocked, input.Cancel);
             }
             // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 계정 창의 로그아웃은 그 창이 부른다.
             gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => account && account.Step == AccountPanelStep.SigningOut);

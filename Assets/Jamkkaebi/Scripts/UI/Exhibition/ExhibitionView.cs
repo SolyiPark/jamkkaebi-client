@@ -34,7 +34,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (_policy && !_policy.PlayIntroduction) _intro.Complete();
             else _intro.Begin();
+            BecameVisible?.Invoke();
         }
+        /// <summary>홈이 활성 탭이 될 때마다 알립니다. 홈은 숨어 있어도 꺼지지 않으므로 다시 보일 때 할 일은 여기에 겁니다.</summary>
+        public event System.Action BecameVisible;
         /// <summary>
         /// 시차에 사용할 전환 오프셋을 저장하고, 이동이 시작되면 진행 중인 등장 연출을 완료 상태로 정리합니다.
         /// </summary>

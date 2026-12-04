@@ -66,6 +66,9 @@ namespace Jamkkaebi.Tests.UI.Support
         public IEnumerator GetWorkbench(Action<WorkbenchSnapshot> completed, Action<string> failed) =>
             _inner.GetWorkbench(completed, failed);
 
+        public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed) =>
+            _inner.GetBoxStatus(completed, failed);
+
         public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed, Action<string> failed) =>
             _inner.OpenBox(source, requestId, completed, failed);
 

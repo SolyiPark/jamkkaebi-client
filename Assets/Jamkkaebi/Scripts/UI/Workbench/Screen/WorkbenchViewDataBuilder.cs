@@ -27,9 +27,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _restore = restore ?? throw new ArgumentNullException(nameof(restore));
         }
 
-        /// <param name="hasPendingBox">결과를 받지 못한 상자 열기 요청이 있는지. 있으면 작업대가 가득 차도 등록 버튼을 남겨
-        /// 같은 요청 번호로 결과를 확인하게 한다(서버는 같은 번호면 가득 참 검사 전에 처음 결과를 돌려준다).</param>
-        public WorkbenchHomeData Home(WorkbenchSnapshot snapshot, bool hasPendingBox = false)
+        /// <summary>
+        /// 작업대 홈. 빈칸이 있으면 전시관의 상자로 가는 안내 칸(<see cref="WorkbenchHomeData.CanRegister"/>)을 보인다.
+        /// 상자는 작업대에서 열지 않는다.
+        /// </summary>
+        public WorkbenchHomeData Home(WorkbenchSnapshot snapshot)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
 
@@ -43,30 +45,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             List<SpiritCardData> spirits = snapshot.Spirits.Select(spirit =>
                 new SpiritCardData(spirit.RelicId, spirit.SpiritName, RealNameOf(spirit.RelicId), spirit.Clarity)).ToList();
 
-            string guide = hasPendingBox ? WorkbenchText.PendingBox
-                : snapshot.IsFull ? WorkbenchText.WorkbenchFull
+            string guide = snapshot.IsFull ? WorkbenchText.WorkbenchFull
                 : slots.Count > 0 ? WorkbenchText.ChooseRelic
                 : WorkbenchText.RegisterNewRelic;
 
-            return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull || hasPendingBox, guide,
+            return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull, guide,
                 snapshot.LockedCount);
-        }
-
-        /// <summary>
-        /// 상자 결과 한 줄. 새 유물은 정체가 드러나기 전이라 별칭을, 중복은 받은 재화를 보인다.
-        /// </summary>
-        public string BoxResult(BoxOpenOutcome outcome)
-        {
-            if (outcome == null) throw new ArgumentNullException(nameof(outcome));
-
-            string spent = outcome.JeongseongSpent > 0 ? $" · 정성 -{outcome.JeongseongSpent}" : "";
-            if (outcome.Result == AcquireResult.New)
-            {
-                string alias = _catalog.TryFind(outcome.RelicId, out WorkbenchRelicInfo info)
-                    ? info.PoeticAlias : WorkbenchText.UnknownRelic;
-                return $"새 유물을 등록했어요 · {alias}{spent}";
-            }
-            return $"이미 가진 유물이 나왔어요 · 정성 +{outcome.JeongseongGained} · 결정 +{outcome.CrystalGained}{spent}";
         }
 
         /// <summary>정산 결과를 결과 화면 문장으로 바꾼다. 다음 페이즈는 정산이 새로 만든 계획을 따른다.</summary>
