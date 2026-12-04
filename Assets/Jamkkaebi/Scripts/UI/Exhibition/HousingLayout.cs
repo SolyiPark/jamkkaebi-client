@@ -87,6 +87,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return true;
         }
 
+        /// <summary>배치물의 좌우를 뒤집는다. 차지하는 칸이 그대로라 자리 검사는 하지 않는다.</summary>
+        /// <returns>그 배치물이 없으면 false.</returns>
+        public bool TryFlip(int id)
+        {
+            var placement = _placements.Find(item => item.Id == id);
+            if (placement == null) return false;
+            placement.Flipped = !placement.Flipped;
+            return true;
+        }
+
         /// <summary>
         /// 걷는 객체를 세울 수 있는 칸인지 검사한다. 배치물이 없고 다른 걷는 객체가 지금 쓰는 칸이 아니어야 한다.
         /// </summary>

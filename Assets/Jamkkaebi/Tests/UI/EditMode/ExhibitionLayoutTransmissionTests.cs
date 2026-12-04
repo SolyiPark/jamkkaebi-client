@@ -23,9 +23,41 @@ namespace Jamkkaebi.Tests.UI
                 new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(1,1)),
                     new ExhibitionBuildingData("local/91",1,true,new Vector2Int(5,0),Vector2Int.one * 2) }), Baseline());
             Assert.AreEqual(1, package.Count); Assert.AreEqual(3, ((JArray)package["items"]).Count);
-            foreach (JObject item in package["items"]) Assert.AreEqual(4, item.Count);
+            // 도깨비는 type·id·x·y, 건물은 여기에 좌우 방향(flipped)이 더해진다.
+            Assert.AreEqual(4, ((JObject)package["items"][0]).Count);
+            Assert.AreEqual(5, ((JObject)package["items"][1]).Count);
+            Assert.AreEqual(4, ((JObject)package["items"][2]).Count);
             Assert.AreEqual(1, (int)package["items"][1]["id"]);
+            Assert.AreEqual(JTokenType.Boolean, package["items"][1]["flipped"].Type);
+            Assert.IsFalse((bool)package["items"][1]["flipped"]);
             Assert.AreEqual(8, (int)package["items"][2]["id"]);
+        }
+
+        /// <summary>좌우로 뒤집은 건물은 flipped=true로 나가고 도깨비 항목에는 방향이 실리지 않는지 검증합니다.</summary>
+        [Test]
+        public void FlippedBuildingIsSentAsFlipped()
+        {
+            var package = ExhibitionLayoutPackage.Build(new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(1,1)),
+                    new ExhibitionBuildingData("local/91",1,true,new Vector2Int(5,0),Vector2Int.one * 2,0,true) }), Baseline());
+            Assert.IsNull(package["items"][0]["flipped"]);
+            Assert.IsTrue((bool)package["items"][1]["flipped"]);
+        }
+
+        /// <summary>홈이 다루지 않는 건물은 서버가 가진 방향 그대로 다시 나가고, 방향이 없는 응답이면 기본 방향으로 나가는지 검증합니다.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        [TestCase(null)]
+        public void UnmanagedBuildingKeepsTheServerFacing(bool? serverFlipped)
+        {
+            JObject server = Baseline();
+            if (serverFlipped.HasValue) server["buildings"][0]["flipped"] = serverFlipped.Value;
+            var package = ExhibitionLayoutPackage.Build(new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,new Vector2Int(1,1)) }), server);
+            JObject building = null;
+            foreach (JObject item in package["items"]) if ((string)item["type"] == "BUILDING") building = item;
+            Assert.IsNotNull(building);
+            Assert.AreEqual(serverFlipped == true, (bool)building["flipped"]);
         }
 
         /// <summary>회수한 관리 대상만 PUT 목록에서 제외되고 다른 서버 객체는 남는지 검증합니다.</summary>

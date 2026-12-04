@@ -79,21 +79,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, resent);
             Assert.AreEqual(1, discarded);
 
-            // 목록 탭을 바꿔도 안내와 버튼은 남고 여전히 알린다.
-            _view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
-            _view.SelectTab(WorkbenchHomeView.ListTab.Spirits);
-            Assert.AreEqual(1, _canvas.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Unsent"));
-            StringAssert.Contains("백제, 향이 스민 산맥", Find("Unsent").Find("Caption").GetComponent<Text>().text);
-            _view.ResendButton.onClick.Invoke();
-            _view.DiscardButton.onClick.Invoke();
-            Assert.AreEqual(2, resent);
-            Assert.AreEqual(2, discarded);
-
             _view.Render(Data(true));
             Assert.IsNull(_view.ResendButton);
             Assert.IsNull(_view.DiscardButton);
-            _view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
-            Assert.IsNull(_view.ResendButton, "새로 그려 거둔 안내는 탭을 바꿔도 돌아오지 않는다");
         }
 
         /// <summary>
@@ -126,10 +114,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.GreaterOrEqual(slot.yMin, guide.yMax, "슬롯이 기존 안내와 겹치지 않는다");
             Assert.LessOrEqual(slot.yMax, top + .01f, "슬롯이 상단 패널 위로 넘치지 않는다");
 
-            // 목록 탭을 바꿔 다시 그려도 같은 자리다.
-            view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
-            Assert.AreEqual(guide.yMin, Bounds(screen, "Guide").yMin, .01f);
-            Assert.AreEqual(banner.yMax, Bounds(screen, "Unsent").yMax, .01f);
         }
 
         /// <summary>
@@ -217,17 +201,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.Greater(_view.Scroll.content.sizeDelta.y, 2 * 300);
         }
 
-        /// <summary>건물 탭을 고르면 정령 카드 대신 준비 중 안내를 보이는지 검사합니다.</summary>
+        /// <summary>목록에 건물 탭이 없고, 정령 제목은 누를 수 없는 글인지 검사합니다. 건물 상세는 전시관에서 엽니다.</summary>
         [Test]
-        public void SelectTab_Buildings_ShowsComingSoon()
+        public void List_HasNoBuildingTabAndTheSpiritHeadingIsNotAButton()
         {
             _view.Render(Data(true, 1));
 
-            _view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
-
-            Assert.IsNull(Find("Spirit_1"));
-            Assert.IsNotNull(Find("ComingSoon"));
-            Assert.IsNull(_view.Scroll);
+            Assert.IsNull(Find("Tab_Buildings"));
+            Assert.IsNull(Find("ComingSoon"));
+            Assert.IsNotNull(Find("Spirit_1"));
+            Transform heading = Find("Heading_Spirits");
+            Assert.IsNotNull(heading);
+            Assert.IsNull(heading.GetComponent<Button>());
+            Assert.AreEqual("정령", heading.Find("Caption").GetComponent<Text>().text);
         }
 
         /// <summary>슬롯·정령 카드·등록 버튼을 누르면 해당 이벤트가 relicId와 함께 오는지 검사합니다.</summary>

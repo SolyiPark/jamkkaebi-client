@@ -55,6 +55,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void SnapshotReadsBuildingFacingAndTreatsAMissingOneAsDefault()
+        {
+            Assert.That(ExhibitionServerSnapshot.Parse(Response(), Grid).FlippedBuildings, Is.Empty, "방향이 없는 응답(옛 서버)");
+
+            var response = Response();
+            response["buildings"][0]["flipped"] = true;
+            response["buildings"][1]["flipped"] = true;
+            var snapshot = ExhibitionServerSnapshot.Parse(response, Grid);
+            Assert.That(snapshot.IsBuildingFlipped(1), Is.True);
+            Assert.That(snapshot.IsBuildingFlipped(2), Is.False, "놓이지 않은 건물의 방향은 읽지 않는다");
+            Assert.That(ExhibitionServerSync.SignatureOf(snapshot), Is.EqualTo("2@1,1;8@4,4;|B:1@5,0f;"));
+
+            response["buildings"][0]["flipped"] = "yes";
+            Assert.That(ExhibitionServerSnapshot.Parse(response, Grid).IsBuildingFlipped(1), Is.False, "참·거짓이 아니면 기본 방향으로 읽는다");
+        }
+
+        [Test]
         public void SnapshotRejectsAnotherGridInsteadOfShrinkingIt()
         {
             var response = Response(); response["grid"]["width"] = 20; response["grid"]["height"] = 20;
@@ -579,6 +596,34 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.Layout.IsBlocked(new Vector2Int(6, 1)), Is.False, "보이지 않는 막힌 칸은 더 쓰지 않는다");
             Assert.That(_housing.Inventory.Find("BUILDING:2"), Is.Not.Null, "보유 건물이 고르는 목록에 들어간다");
             Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"));
+        }
+
+        [Test]
+        public void LoadStandsABuildingInItsSavedFacingAndFlippingItIsSent()
+        {
+            var sync = BuildSync();
+            var flipped = Response(); flipped["buildings"][0]["flipped"] = true;
+            _responses.Enqueue(Ok(flipped));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindBuilding(1).Flipped, Is.True, "서버에 저장된 방향으로 세운다");
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0f;"));
+            Assert.That(sync.HasUnsentChanges, Is.False);
+
+            Assert.That(_housing.TryFlipBuilding(1), Is.True);
+            Assert.That(sync.HasUnsentChanges, Is.True, "방향만 달라져도 보낼 것이 있다");
+            _responses.Enqueue(Ok(flipped));
+            _responses.Enqueue(Ok(null));
+
+            Drain(sync.Send());
+
+            Assert.That(_sent[2].method, Is.EqualTo("PUT"));
+            JObject building = null;
+            foreach (JObject item in (JArray)_sent[2].body["items"]) if ((string)item["type"] == "BUILDING") building = item;
+            Assert.That((bool)building["flipped"], Is.False, "홈의 방향을 보낸다");
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"));
+            Assert.That(sync.HasUnsentChanges, Is.False);
         }
 
         [Test]

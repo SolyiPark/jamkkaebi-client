@@ -31,7 +31,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public static string UnsentCaption(string relicTitle) => "보내지 못한 정화 결과가 있어요\n" + relicTitle;
         public const string CompleteAllToDisplay = "모든 단계를 완료하면 전시관에 배치할 수 있습니다.";
         public const string PurifyButton = "유물 정화하기";
-        public const string BuildingsComingSoon = "건물은 준비 중이에요.";
 
         /// <summary>페이즈 화면 이름. 3페이즈는 "오염 관리"(enum은 서버와 같은 Guard).</summary>
         public static string PhaseName(Phase phase) => phase switch
