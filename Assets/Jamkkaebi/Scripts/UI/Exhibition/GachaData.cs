@@ -137,6 +137,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 : new GachaData(error, options);
         }
 
+        /// <summary>
+        /// 서버가 알린 다음 초기화 시각이 지나 상태를 다시 물어야 하는지. 같은 초기화 시각으로는 한 번만 묻는다
+        /// (조회가 실패했거나 서버가 같은 시각을 다시 보내도 프레임마다 묻지 않는다).
+        /// </summary>
+        /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
+        /// <param name="nowUtc">지금(UTC).</param>
+        /// <param name="askedFor">이미 다시 물은 초기화 시각. 없으면 null.</param>
+        public static bool ResetPassed(BoxStatus status, DateTime nowUtc, DateTime? askedFor)
+        {
+            DateTime? reset = status?.NextResetAt;
+            return reset.HasValue && nowUtc >= reset.Value && reset != askedFor;
+        }
+
         /// <summary>구매 확인. 가격을 적어 묻는다. 가격을 모르거나 상태를 다시 묻는 중이면 열기를 잠근다.</summary>
         /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
         /// <param name="loading">상태를 묻는 중인지.</param>

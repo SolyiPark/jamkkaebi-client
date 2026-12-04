@@ -103,6 +103,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
             foreach (GachaOption option in data.Options) Assert.IsFalse(option.Enabled, option.Title);
         }
 
+        /// <summary>
+        /// 다음 초기화 시각이 지나면 상태를 다시 묻게 하되, 같은 시각으로는 한 번만 묻고
+        /// 시각을 모르거나 아직 지나지 않았으면 묻지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void ResetPassed_AsksOncePerResetTime()
+        {
+            DateTime reset = Now.AddHours(1);
+            var status = new BoxStatus(false, reset, false, 50, 3, 3, false, reset);
+
+            Assert.IsFalse(GachaDataBuilder.ResetPassed(status, Now, null), "아직 지나지 않았다");
+            Assert.IsTrue(GachaDataBuilder.ResetPassed(status, reset, null));
+            Assert.IsTrue(GachaDataBuilder.ResetPassed(status, reset.AddMinutes(5), reset.AddDays(-1)), "어제의 초기화로 물은 것은 별개다");
+            Assert.IsFalse(GachaDataBuilder.ResetPassed(status, reset.AddMinutes(5), reset), "같은 시각으로 또 묻지 않는다");
+            Assert.IsFalse(GachaDataBuilder.ResetPassed(Status(), reset.AddDays(1), null), "초기화 시각을 모른다");
+            Assert.IsFalse(GachaDataBuilder.ResetPassed(null, reset.AddDays(1), null));
+        }
+
         [Test]
         public void List_OpeningLocksTheRoutes()
         {

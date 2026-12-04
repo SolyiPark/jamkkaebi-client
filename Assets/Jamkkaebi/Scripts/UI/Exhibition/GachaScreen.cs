@@ -28,6 +28,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private MirrorSceneRoot _root;
         private ExhibitionIntro _intro;
         private ExhibitionView _exhibition;
+        private DateTime? _resetAsked;   // 이미 다시 물은 초기화 시각. 같은 시각으로 또 묻지 않는다.
         private GachaView _view;
         private BoxDesk _desk;
         private BoxDesk _subscribed;
@@ -252,6 +253,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             bool can = CanShowIcon();
             if (_openRequested && can && !IsOpen) Open();
             BoxDesk desk = Desk;
+            // 창을 열어 두거나 홈에 머문 채 일일 초기화 시각을 넘기면 무료 상자·구매 상한이 풀렸는지 한 번 다시 묻는다.
+            if (desk != null && !desk.LoadingStatus && GachaDataBuilder.ResetPassed(desk.Status, NowUtc(), _resetAsked))
+            {
+                _resetAsked = desk.Status.NextResetAt;
+                desk.Refresh();
+            }
             _view.SetIcon(can && !IsOpen,
                 desk != null && GachaDataBuilder.HasSomethingToOpen(desk.Status, desk.HasPending, desk.Unseen != null));
         }

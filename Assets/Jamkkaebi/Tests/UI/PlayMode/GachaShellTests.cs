@@ -357,8 +357,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             int rebuilt = 0;
             controller.Home.Rebuilt += () => rebuilt++;
 
+            Assert.That(_host.AccountBlocked, Is.False);
             Assert.That(_desk.Open(BoxSource.Free), Is.True);
+            Assert.That(_host.AccountBlocked, Is.True, "열기 응답을 기다리는 동안에는 계정 창(로그아웃)을 열 수 없다");
             yield return WaitFor(() => !_desk.Opening, "상자 열기 응답");
+            yield return WaitFor(() => !_host.AccountBlocked, "응답 뒤에는 계정 창이 풀린다");
             Assert.That(_desk.Unseen, Is.Not.Null);
 
             yield return WaitFor(() => rebuilt > 0, "작업대 홈 재조회");
