@@ -35,7 +35,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!screen) screen = gameObject.AddComponent<WorkbenchScreenController>();
             SharedRecords shared = SharedRecords.Current;
             screen.Initialize(GetComponent<MirrorSceneRoot>(), summary.font, shared?.Workbench, shared?.Clock, shared?.Recorder,
-                shared?.Dialogue);
+                shared?.Dialogue, shared?.BuildingNotices);
         }
 
         private void OnEnable()

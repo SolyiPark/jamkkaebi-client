@@ -2,9 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
+using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Minigame;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -70,6 +72,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             LoginScreen.BrowserOverride = _ => { };
             _rejectTokens = false;
             _hold = false;
+            _ownedBuildings = new JArray();
+            _awardedBuilding = null;
+            BuildingAwardNotices.Shared.Reset();
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
             // 로딩 화면이 대사 모델을 받을지 묻지 않게 한다.
@@ -331,19 +336,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
             yield return StartPurification(host);
 
-            // 판을 포기하고 나간다. 그 결과를 보내는 요청부터 서버가 토큰을 받아 주지 않는다.
-            _rejectTokens = true;
-            var hud = Object.FindFirstObjectByType<MinigameHudPresenter>();
-            var quit = (Button)typeof(MinigameHudPresenter)
-                .GetField("_quitButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
-            quit.onClick.Invoke();
-            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null
-                && SceneManager.GetActiveScene().path == LoadingScreen.LoginScenePath, "로그인 씬");
-            Assert.That(_reports, Has.Count.EqualTo(1), "결과는 한 번만 나갔다(스스로 다시 보내지 않는다)");
-            Assert.That(UnsentReports.Find(Account), Is.Not.Null, "정산을 받지 못한 결과가 씬 밖에 남아 있다");
+            yield return CutOffTheReport();
 
             // 다시 로그인하면 작업대 홈이 못 보낸 결과를 알린다.
-            _rejectTokens = false;
             var screen = Object.FindFirstObjectByType<LoginScreen>();
             screen.PressGoogle();
             yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
@@ -361,6 +356,206 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>작업대 탭으로 가서 유물 상세의 정화 버튼을 눌러 미니게임 씬이 뜰 때까지 기다린다.</summary>
+        // ---------- 건물 획득 알림 ----------
+
+        // 작업대 조회가 주는 보유 건물과, 정산이 지급했다고 알리는 건물. 테스트가 바꾼다.
+        private JArray _ownedBuildings = new JArray();
+        private JObject _awardedBuilding;
+
+        private static JObject Building(int buildingId, string name) => new JObject
+        {
+            ["buildingId"] = buildingId, ["era"] = "JOSEON", ["name"] = name, ["level"] = 1, ["maxLevel"] = 3
+        };
+
+        private static string NoticeName(WorkbenchScreenController workbench) =>
+            workbench.GetComponentsInChildren<Text>(true).First(text => text.name == "Building Name").text;
+
+        [UnityTest]
+        public IEnumerator SettlementThatAwardsABuilding_ShowsTheNoticeAfterTheResultIsConfirmed_AndOnlyOnce()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+
+            // 다시 보낸 판의 정산이 건물을 지급했다고 알린다(같은 판을 다시 보고해도 서버는 그대로 싣는다).
+            _awardedBuilding = Building(3, "경복궁");
+            workbench.Home.ResendButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            Assert.That(workbench.Detail.Buttons.ContainsKey("NoticeConfirm"), Is.False, "결과를 확인하기 전에는 알리지 않는다");
+
+            workbench.Detail.Buttons["Confirm"].onClick.Invoke();
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice));
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            // 확인할 때까지 탭을 넘기지 못한다.
+            host.SelectTab(host.IndexOf(ShellNavigator.HomeTabId));
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(host.ActiveIndex, Is.EqualTo(index));
+
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
+
+            // 그 뒤의 작업대 조회에 그 건물이 보여도 다시 알리지 않는다.
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home));
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator AwardNotSeenBeforeTheShellReloads_IsStillAnnouncedInTheNewShell()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            _awardedBuilding = Building(3, "경복궁");
+            workbench.Home.ResendButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            Assert.That(UnsentReports.Find(Account), Is.Null, "정산을 받아 다시 보낼 것이 없다");
+
+            // 결과를 확인하기 전에 셸이 내려갔다가 다시 뜬다(로그인이 풀려 다시 로그인한 경우와 같다). 서버에는 건물이 이미 있다.
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸");
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            host.SelectTab(index);
+            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
+            workbench = host.GetRoot(index).GetComponent<WorkbenchScreenController>();
+
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "넘어온 건물 획득 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home, "알림 뒤의 홈");
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "한 번만 알린다");
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator BuildingGrantedWhileLoggedOut_IsAnnouncedFromTheListAfterLoggingInAgain()
+        {
+            // 첫 셸의 작업대 조회가 기준(건물 없음)을 잡았다. 결과를 보낸 요청에서 로그인이 풀렸는데 서버는 그 판을 정산해 건물을 주었다고 하자.
+            _ownedBuildings = new JArray();
+            WorkbenchScreenController workbench = null;
+            bool granted = false;
+            // 다시 로그인한 셸의 첫 작업대 조회부터 건물이 보인다.
+            LoginScreen.BrowserOverride = _ =>
+            {
+                if (!granted) _ownedBuildings = new JArray { Building(3, "경복궁") };
+                granted = true;
+            };
+            int index = -1;
+            TabHost host = null;
+            yield return CutOffTheReportUntilTheLoginScene();
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            screen.PressGoogle();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+            screen.Links.OnActivated("jamkkaebi://auth?code=handoff-1");
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "다시 뜬 셸");
+            host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸의 준비");
+            index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            host.SelectTab(index);
+            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
+            workbench = host.GetRoot(index).GetComponent<WorkbenchScreenController>();
+
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice,
+                "같은 계정으로 돌아온 뒤의 건물 획득 알림");
+            Assert.That(granted, Is.True);
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator BuildingThatOnlyTheWorkbenchListShows_IsAnnouncedBeforeHome_AndOnlyOnce()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+
+            // 정산 응답을 받지 못했는데 서버에는 건물이 생겨 있다. 다음 작업대 조회의 건물 목록으로 알린다.
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            workbench.ShowHome();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "건물 획득 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+
+            // 확인하면 홈을 다시 조회해 그린다. 못 보낸 결과의 안내도 그대로 나온다.
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home
+                && workbench.Home.ResendButton != null, "알림 뒤의 홈");
+
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "같은 건물을 두 번 알리지 않는다");
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator NoticeHeldUntilTheAccountIsConfirmed_ShowsRightAwayOnHomeAndOnDetail()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            string owner = ServerSession.Account.FriendCode;
+            BuildingAwardNotices notices = BuildingAwardNotices.Shared;
+
+            // 계정을 아직 모르는 동안 온 조회는 새 건물이 있어도 알리지 못하고 홈을 그린다.
+            notices.AwaitOwner();
+            _ownedBuildings = new JArray { Building(3, "경복궁") };
+            int asked = _sent.Count(path => path == "/api/workbench");
+            workbench.ShowHome();
+            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "계정을 확인하기 전에는 알리지 않는다");
+
+            // 계정이 확인되면 다음 조회를 기다리지 않고 바로 알린다. 조회의 성공에 기대지 않는다.
+            notices.ClaimFor(owner);
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice), "조회를 기다리지 않는다");
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "계정 확인 뒤의 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home, "알림 뒤의 홈");
+
+            // 상세를 보는 중에 계정이 확인되면 그 자리에서 알리고 보던 상세로 돌아온다.
+            workbench.OpenDetail(RelicId);
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "유물 상세");
+            notices.AwaitOwner();
+            notices.Award(new AwardedBuilding(2, "수덕사"));
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.RelicDetail));
+            notices.ClaimFor(owner);
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice));
+            Assert.That(NoticeName(workbench), Is.EqualTo("수덕사"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
+
+            // 작업대가 숨겨진 사이(다른 탭)에 계정이 확인되면, 돌아왔을 때 알린 뒤 보던 상세로 간다.
+            TabHost host = Object.FindFirstObjectByType<TabHost>();
+            int workbenchTab = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            int otherTab = workbenchTab == 0 ? 1 : 0;
+            notices.AwaitOwner();
+            host.SelectTab(otherTab);
+            yield return WaitFor(() => host.ActiveIndex == otherTab && !host.IsBusy, "다른 탭");
+            notices.Award(new AwardedBuilding(1, "황룡사"));
+            notices.ClaimFor(owner);
+            host.SelectTab(workbenchTab);
+            yield return WaitFor(() => host.ActiveIndex == workbenchTab && !host.IsBusy
+                && workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "돌아온 뒤의 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("황룡사"));
+            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "돌아온 뒤 알림을 본 다음의 유물 상세");
+            Assert.That(_exceptions, Is.Empty);
+        }
+
         private IEnumerator StartPurification(TabHost host)
         {
             int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
@@ -402,6 +597,34 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             else if (type == LogType.Error || type == LogType.Assert) _errors.Add(condition);
         }
 
+        /// <summary>셸을 띄워 정화를 시작하고 포기해, 그 결과를 보내는 요청에서 로그인이 풀려 로그인 씬에 설 때까지 간다.</summary>
+        private IEnumerator CutOffTheReportUntilTheLoginScene()
+        {
+            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
+            ServerSession.Open(client);
+            client.SetTokens(Token(Account), "refresh-0");
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
+            yield return StartPurification(host);
+            yield return CutOffTheReport();
+        }
+
+        /// <summary>판을 포기하고 나간다. 그 결과를 보내는 요청부터 서버가 토큰을 받아 주지 않아 로그인 씬으로 간다. 그 뒤로는 토큰을 다시 받아 준다.</summary>
+        private IEnumerator CutOffTheReport()
+        {
+            _rejectTokens = true;
+            var hud = Object.FindFirstObjectByType<MinigameHudPresenter>();
+            var quit = (Button)typeof(MinigameHudPresenter)
+                .GetField("_quitButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
+            quit.onClick.Invoke();
+            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null
+                && SceneManager.GetActiveScene().path == LoadingScreen.LoginScenePath, "로그인 씬");
+            Assert.That(_reports, Has.Count.EqualTo(1), "결과는 한 번만 나갔다(스스로 다시 보내지 않는다)");
+            Assert.That(UnsentReports.Find(Account), Is.Not.Null, "정산을 받지 못한 결과가 씬 밖에 남아 있다");
+            _rejectTokens = false;
+        }
+
         private static IEnumerator WaitFor(Func<bool> condition, string what)
         {
             float deadline = Time.realtimeSinceStartup + Timeout;
@@ -440,7 +663,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                     {
                         new JObject { ["relicId"] = RelicId, ["era"] = "JOSEON", ["revealLevel"] = "SILHOUETTE", ["currentPhase"] = "UNSEAL" }
                     },
-                    ["spirits"] = new JArray(), ["lockedCount"] = 8, ["buildings"] = new JArray()
+                    ["spirits"] = new JArray(), ["lockedCount"] = 8, ["buildings"] = _ownedBuildings.DeepClone()
                 }));
             else if (method == "GET" && path == "/api/exhibition")
                 completed(Ok(new JObject
@@ -456,7 +679,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 completed(Ok(session));
             }
             else if (report)
-                completed(Ok(JObject.Parse(SettlementJson)));
+            {
+                JObject settlement = JObject.Parse(SettlementJson);
+                if (_awardedBuilding != null) settlement["buildingAwarded"] = _awardedBuilding.DeepClone();
+                completed(Ok(settlement));
+            }
             else if (path == "/api/auth/login/start")
                 completed(Ok(new JObject { ["authorizeUrl"] = "https://accounts.example.invalid/authorize" }));
             else if (path == "/api/auth/exchange")

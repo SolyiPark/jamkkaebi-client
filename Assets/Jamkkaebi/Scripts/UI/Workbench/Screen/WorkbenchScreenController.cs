@@ -30,7 +30,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             SpiritDetail = 2,
             Playing = 3,
             Result = 4,
-            ReportRetry = 5
+            ReportRetry = 5,
+
+            /// <summary>건물 획득 알림. 결과를 확인한 뒤나 홈을 그리기 전에 뜬다.</summary>
+            BuildingNotice = 6
         }
 
         private MirrorSceneRoot _root;
@@ -61,6 +64,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private MinigameLauncher _launcher;
         private PlayReport _reported;          // 보낸 보고. 보고가 실패하면 이것을 그대로 다시 보낸다(서버는 같은 내용이어야 정산을 돌려줌)
         private SettlementData _settlement;
+        private BuildingAwardNotices _notices; // 새로 받은 건물을 알릴 차례. 셸이 있으면 셸의 것이라 이 화면보다 오래 산다.
+        private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
         private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
         private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
 
@@ -86,8 +91,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <param name="clock">지금 시각. 백엔드와 같은 시계를 써야 경과일이 맞는다. 생략하면 UTC 현재 시각.</param>
         /// <param name="recorder">최초 정화를 마친 유물을 도감에 등록한다. 생략하면(셸 없이 단독 실행) 등록하지 않는다.</param>
         /// <param name="dialogue">관리 플레이가 성공하면 그 정령이 전할 감사를 남겨 둘 곳. 생략하면(셸 없이 단독 실행) 남기지 않는다.</param>
+        /// <param name="notices">새로 받은 건물을 알릴 차례. 생략하면(셸 없이 단독 실행) 이 화면만의 것을 만든다.</param>
         public void Initialize(MirrorSceneRoot root, Font font, IWorkbenchBackend backend = null, Func<DateTime> clock = null,
-            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null)
+            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null, BuildingAwardNotices notices = null)
         {
             if (_initialized) return;
             _root = root ? root : throw new ArgumentNullException(nameof(root));
@@ -96,6 +102,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _clock = clock ?? (() => DateTime.UtcNow);
             _recorder = recorder;
             _dialogue = dialogue;
+            _notices = notices ?? new BuildingAwardNotices();
             _backend = backend ?? WorkbenchDemo.CreateBackend(_clock);
             _builder = new WorkbenchViewDataBuilder(WorkbenchRelicSeed.Instance, IntimacyPolicy.Default, RestorePolicy.Default);
             _canvas = CreateCanvas();
@@ -116,6 +123,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _detail.BackClicked += OnBack;
             _detail.PurifyClicked += StartPurification;
             _detail.ConfirmClicked += ConfirmResult;
+            _detail.NoticeConfirmed += ConfirmBuildingNotice;
             _detail.RetryClicked += RetryReport;
             _detail.DifficultySelected += SelectDifficulty;
             _detail.RenameClicked += OpenRename;
@@ -133,13 +141,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 숨겼다가 다시 보이면(PauseWhileHidden) 그동안 바뀌었을 수 있으니 보던 화면을 새로 조회한다.
             // 정화 중·결과·재전송 화면은 그대로 둔다(화면 오브젝트는 숨김 동안에도 남아 있다).
             if (CurrentPage == Page.Home) ShowHome();
-            else if (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail) OpenDetail(_relicId);
+            else if (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail)
+            {
+                // 숨겨져 있는 동안에는 알림이 생겼다는 신호를 듣지 않는다. 그사이 생긴 알림은 돌아온 지금 보인 뒤 상세로 간다.
+                int relicId = _relicId;
+                if (_notices.HasPending) ShowBuildingNotice(() => OpenDetail(relicId));
+                else OpenDetail(relicId);
+            }
             WatchBoxes();
         }
 
         // 전시관에서 보낸 상자 요청이 이 화면이 뜬 뒤에 끝나면, 먼저 끝난 작업대 조회에는 새 유물이 없다. 끝났다는 알림에 다시 조회한다.
         private void WatchBoxes()
         {
+            WatchNotices();
             BoxDesk boxes = SharedRecords.Current ? SharedRecords.Current.Boxes : null;
             if (ReferenceEquals(boxes, _boxes)) return;
             if (_boxes != null) _boxes.Opened -= OnBoxOpened;
@@ -147,8 +162,33 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_boxes != null) _boxes.Opened += OnBoxOpened;
         }
 
+        // 계정을 확인하기 전에 온 조회는 알림을 띄우지 못하고 홈을 그렸다. 계정이 확인돼 알림이 생기면 다시 조회해 홈보다 먼저 보여 준다.
+        private void WatchNotices()
+        {
+            if (_notices == null) return;
+            _notices.BecameAvailable -= OnBoxesOrNoticesChanged;
+            _notices.BecameAvailable += OnBoxesOrNoticesChanged;
+        }
+
+        private void OnBoxesOrNoticesChanged()
+        {
+            if (!isActiveAndEnabled) return;
+            if (CurrentPage == Page.Home)
+            {
+                ShowHome();
+                return;
+            }
+            // 결과를 확인하고 상세로 넘어온 뒤에 계정이 확인된 경우다. 홈으로 돌아갈 때까지 미루지 않고 여기서 알린 뒤 보던 상세로 돌아온다.
+            // 요청이 가는 중이면 건드리지 않는다. 그때는 홈으로 돌아갈 때 뜬다. 정화 중·결과·재전송 화면은 결과 확인이 알림으로 이어 준다.
+            bool onDetail = CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail;
+            if (!onDetail || Busy || !_notices.HasPending) return;
+            int relicId = _relicId;
+            ShowBuildingNotice(() => OpenDetail(relicId));
+        }
+
         private void UnwatchBoxes()
         {
+            if (_notices != null) _notices.BecameAvailable -= OnBoxesOrNoticesChanged;
             if (_boxes != null) _boxes.Opened -= OnBoxOpened;
             _boxes = null;
         }
@@ -187,6 +227,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _detail.BackClicked -= OnBack;
                 _detail.PurifyClicked -= StartPurification;
                 _detail.ConfirmClicked -= ConfirmResult;
+                _detail.NoticeConfirmed -= ConfirmBuildingNotice;
                 _detail.RetryClicked -= RetryReport;
                 _detail.DifficultySelected -= SelectDifficulty;
                 _detail.RenameClicked -= OpenRename;
@@ -203,13 +244,27 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             SetPage(Page.Home);
             if (!isActiveAndEnabled) return;
+            // 이미 알릴 건물이 있으면 조회를 기다리지 않고 먼저 알린다. 조회가 실패해도 알림은 뜬다. 확인하면 다시 여기로 와 조회한다.
+            if (_notices.HasPending)
+            {
+                ShowBuildingNotice(ShowHome);
+                return;
+            }
             int sequence = _viewSequence;
             Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
                 snapshot =>
                 {
                     // 정산 응답을 잃고 홈으로 나왔으면 완료 등록이 빠져 있다. 정령 목록으로 도감을 맞춘다(화면이 바뀌어도 맞춘다).
                     _recorder?.SyncSpirits(snapshot.Spirits);
+                    // 건물도 같다. 정산 응답이 알려 주지 못한 새 건물을 건물 목록에서 찾아 알림 줄에 세운다.
+                    _notices.SyncOwned(snapshot.Buildings);
                     if (sequence != _viewSequence) return;
+                    // 알릴 건물이 있으면 홈보다 먼저 보인다. 확인하면 홈을 다시 조회해 그린다(안내 문장은 그때 쓴다).
+                    if (_notices.HasPending)
+                    {
+                        ShowBuildingNotice(ShowHome);
+                        return;
+                    }
                     _home.Render(_builder.Home(snapshot));
                     ShowPendingStatus();
                     ShowUnsent();
@@ -350,8 +405,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 {
                     Busy = false;
                     UnsentReports.Clear(token);
-                    // 아래 셋은 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 다른 화면으로 옮겼어도 남아야 한다.
+                    // 아래 넷은 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 다른 화면으로 옮겼어도 남아야 한다.
                     if (settlement.CompletedNow) _recorder?.RegisterCompleted(relicId, false);
+                    if (settlement.AwardedBuilding != null) _notices.Award(settlement.AwardedBuilding);
                     if (EarnsAwakening(settlement)) _dialogue?.RememberAwakening(relicId);
                     if (EarnsThanks(route, settlement)) _dialogue?.RememberCare(relicId, careBefore, settlement.Clarity);
                     if (sequence != _viewSequence) return;
@@ -483,8 +539,42 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 결과를 확인하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
             SettlementData settlement = _settlement;
             _settlement = null;
-            if (settlement == null) ShowHome();
-            else OpenDetail(settlement.RelicId);
+            Action next = settlement == null ? (Action)ShowHome : () => OpenDetail(settlement.RelicId);
+            // 이 판으로 건물을 받았으면 결과를 확인한 뒤에 따로 알린다.
+            if (_notices.HasPending) ShowBuildingNotice(next);
+            else next();
+        }
+
+        // ---------- 건물 획득 알림 ----------
+
+        /// <summary>알림 줄의 맨 앞 건물을 알린다. 줄을 다 보면 <paramref name="after"/>로 넘어간다.</summary>
+        private void ShowBuildingNotice(Action after)
+        {
+            _afterNotice = after;
+            SetPage(Page.BuildingNotice);
+            _detail.RenderBuildingNotice(_builder.BuildingNotice(_notices.Next, BuildingNameOf(_notices.Next.BuildingId)));
+        }
+
+        private void ConfirmBuildingNotice()
+        {
+            if (CurrentPage != Page.BuildingNotice) return;
+            _notices.Dismiss();
+            if (_notices.HasPending)
+            {
+                ShowBuildingNotice(_afterNotice);
+                return;
+            }
+            Action after = _afterNotice;
+            _afterNotice = null;
+            if (after != null) after();
+            else ShowHome();
+        }
+
+        /// <summary>도감 카탈로그의 건물 이름. 건물 번호는 시대 순서(1부터)다. 셸이 없거나 모르는 번호면 null.</summary>
+        private static string BuildingNameOf(int buildingId)
+        {
+            var eras = SharedRecords.Current ? SharedRecords.Current.Collection?.Catalog?.Eras : null;
+            return eras != null && buildingId >= 1 && buildingId <= eras.Count ? eras[buildingId - 1]?.BuildingName : null;
         }
         
         /// <summary>개발용. Play 중 이 컴포넌트를 우클릭해 다음 보고의 응답 유실을 흉내 낸다(모의 백엔드일 때만).</summary>
@@ -586,8 +676,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!keepSequence) _viewSequence++;
             CurrentPage = page;
-            // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다).
-            if (_root) _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry);
+            // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다). 건물 획득 알림도 확인할 때까지 잡아 둔다.
+            if (_root)
+                _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry
+                    || page == Page.BuildingNotice);
         }
 
         private static string DefaultSpiritNameOf(int relicId) =>

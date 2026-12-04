@@ -53,6 +53,31 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 snapshot.LockedCount);
         }
 
+        /// <summary>새로 받은 건물을 알림 창의 문장으로 바꾼다.</summary>
+        /// <param name="fallbackName">백엔드가 이름을 주지 않았을 때 쓸 이름(도감의 건물 이름). 이것도 없으면 "건물"이라고 한다.</param>
+        public BuildingNoticeData BuildingNotice(AwardedBuilding building, string fallbackName = null)
+        {
+            if (building == null) throw new ArgumentNullException(nameof(building));
+
+            string name = building.Name ?? (string.IsNullOrWhiteSpace(fallbackName) ? WorkbenchText.UnknownBuilding : fallbackName);
+            string era = EraOfBuilding(building.BuildingId);
+            List<string> lines = new List<string>
+            {
+                era == null ? "한 시대의 유물을 모두 깨워 건물을 얻었어요." : $"{era}의 유물을 모두 깨워 건물을 얻었어요.",
+                "홈의 빈 곳을 길게 눌러 배치할 수 있어요."
+            };
+            return new BuildingNoticeData(building.BuildingId, WorkbenchText.BuildingAwardedTitle, name, lines.AsReadOnly());
+        }
+
+        /// <summary>건물 번호는 카탈로그에 시대가 처음 나오는 순서(1부터)다. 모르는 번호면 null.</summary>
+        private string EraOfBuilding(int buildingId)
+        {
+            List<string> eras = new List<string>();
+            for (int relicId = 1; relicId <= _catalog.Count; relicId++)
+                if (_catalog.TryFind(relicId, out WorkbenchRelicInfo info) && !eras.Contains(info.EraName)) eras.Add(info.EraName);
+            return buildingId >= 1 && buildingId <= eras.Count ? eras[buildingId - 1] : null;
+        }
+
         /// <summary>정산 결과를 결과 화면 문장으로 바꾼다. 다음 페이즈는 정산이 새로 만든 계획을 따른다.</summary>
         public SettlementData Settlement(int relicId, SettlementResult result)
         {
