@@ -389,6 +389,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 FirstSession());
             Assert.IsNull(absent.Reward);
 
+            // 완벽 여부: 없거나 null이면 아닌 것으로 두고, 참·거짓이 아닌 값은 받지 않는다.
+            foreach (string perfect in new[] { "", "'perfect':null," })
+                Assert.IsFalse(WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'SUCCESS'," + perfect + @"'rewards':{'jeongseong':10},'relic':{'relicId':3},
+                    'status':'IN_PROGRESS','revealed':'FORM',
+                    'next':{'action':'NEXT_PHASE','phase':'RECALL','remainingPhases':['RECALL','GUARD']}}"), FirstSession()).Reward.Perfect, perfect);
+            foreach (string perfect in new[] { "'true'", "1", "{}" })
+                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'SUCCESS','perfect':" + perfect + @",'rewards':{'jeongseong':10},'relic':{'relicId':3},
+                    'status':'IN_PROGRESS','revealed':'FORM',
+                    'next':{'action':'NEXT_PHASE','phase':'RECALL','remainingPhases':['RECALL','GUARD']}}"), FirstSession()), perfect);
+            foreach (string streak in new[] { "'둘'", "2.5", "-1" })
+                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'SUCCESS','perfect':true,'perfectStreak':" + streak + @",'rewards':{'jeongseong':10},'relic':{'relicId':2},
+                    'status':'COMPLETED','careCount':3,'clarity':'CLEAR','next':{'action':'DONE'}}"),
+                    CareSession(Phase.Guard, MinigameDifficulty.Easy)), streak);
+
             foreach (string rewards in new[] { "{'jeongseong':'많이'}", "{}", "{'jeongseong':-1}" })
                 Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
                     'result':'FAILURE','perfect':false,'rewards':" + rewards + @",'relic':{'relicId':3},

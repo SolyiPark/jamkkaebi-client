@@ -218,10 +218,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             JObject rewards = OptionalObject(root, "rewards");
             if (rewards == null) return null;
             int jeongseong = Int(rewards, "jeongseong");
-            JToken perfect = root["perfect"];
+            // 없거나 null이면 완벽이 아닌 것으로 둔다. 참·거짓이 아닌 값은 형식 오류다.
+            bool perfect = OptionalBool(root, "perfect") ?? false;
             JToken streak = root["perfectStreak"];
             int? perfectStreak = streak == null || streak.Type == JTokenType.Null ? (int?)null : Int(root, "perfectStreak");
-            return Build(() => new SettlementReward(jeongseong, perfect?.Type == JTokenType.Boolean && (bool)perfect, perfectStreak));
+            return Build(() => new SettlementReward(jeongseong, perfect, perfectStreak));
         }
 
         /// <summary>PATCH /api/relics/{relicId}/spirit-name. 서버가 풀어 준 이름(사용자 이름 또는 기본 이름).</summary>
