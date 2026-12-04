@@ -52,8 +52,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         /// <remarks>
         /// 앞 셸에서 넘어온 기억이 다른 계정의 것일 수 있다. 그대로 쓰면 앞 계정의 알림이 뜨거나 새 계정의 건물이 새로 받은 것으로 보인다.
+        /// 보류가 새로 시작되는 때(로그아웃, 셸이 다시 뜸)는 접속이 바뀌는 경계다. 그 전에 쥐고 있던 응답은 누구의 것인지 끝내 확인하지 못한
+        /// 앞 접속의 것이라 버린다. 남겨 두면 그 뒤에 로그인한 다른 계정의 것으로 반영된다. 이미 주인을 알고 세운 알림과 기준은 그대로다.
         /// </remarks>
-        public void AwaitOwner() => _awaitingOwner = true;
+        public void AwaitOwner()
+        {
+            _awaitingOwner = true;
+            _held.Clear();
+        }
 
         /// <summary>정산 응답이 건물을 지급했다고 알렸다. 이미 알림 줄에 세운 건물이면 다시 세우지 않는다.</summary>
         /// <remarks>

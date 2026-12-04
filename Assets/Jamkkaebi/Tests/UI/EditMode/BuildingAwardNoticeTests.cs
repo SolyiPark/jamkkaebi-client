@@ -278,6 +278,38 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ResponsesHeldForAnUnconfirmedAccountDoNotSurviveALogout()
+        {
+            var notices = new BuildingAwardNotices();
+            // 토큰만 있고 계정을 확인하지 못한 접속에서 응답이 왔다.
+            notices.AwaitOwner();
+            notices.SyncOwned(new[] { new AwardedBuilding(1) });
+            notices.Award(new AwardedBuilding(2, "앞 접속의 건물"));
+
+            // 계정을 확인하지 못한 채 로그아웃됐고, 다른 계정이 로그인했다.
+            notices.AwaitOwner();
+            notices.ClaimFor("BBBB2222");
+
+            Assert.That(notices.HasPending, Is.False, "앞 접속에서 쥐고 있던 건물을 새 계정에게 알리지 않는다");
+            notices.SyncOwned(new[] { new AwardedBuilding(3) });
+            Assert.That(notices.HasPending, Is.False, "앞 접속의 목록이 기준이 되지 않아, 새 계정의 첫 목록은 기준일 뿐이다");
+        }
+
+        [Test]
+        public void ALogoutKeepsWhatAConfirmedAccountAlreadyHas()
+        {
+            var notices = new BuildingAwardNotices();
+            notices.ClaimFor("AAAA1111");
+            notices.SyncOwned(new[] { new AwardedBuilding(1) });
+            notices.Award(new AwardedBuilding(2, "수덕사"));
+
+            notices.AwaitOwner();
+            notices.ClaimFor("AAAA1111");
+
+            Assert.That(notices.Next?.BuildingId, Is.EqualTo(2), "계정을 알고 세운 알림은 같은 계정이 돌아오면 그대로다");
+        }
+
+        [Test]
         public void ResetAlsoEndsTheWaitForAnOwner()
         {
             var notices = new BuildingAwardNotices();
