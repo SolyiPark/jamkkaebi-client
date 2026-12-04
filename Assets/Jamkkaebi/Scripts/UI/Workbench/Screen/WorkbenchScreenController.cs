@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
 using UnityEngine.UI;
@@ -109,6 +110,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _home.RegisterClicked += Register;
             _home.SlotSelected += OpenDetail;
             _home.SpiritSelected += OpenDetail;
+            _home.ResendClicked += ResendUnsent;
+            _home.DiscardClicked += DiscardUnsent;
 
             _detail = new WorkbenchDetailView(_canvas, font);
             _detail.Rebuilt += ApplyLayer;
@@ -152,6 +155,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _home.RegisterClicked -= Register;
                 _home.SlotSelected -= OpenDetail;
                 _home.SpiritSelected -= OpenDetail;
+                _home.ResendClicked -= ResendUnsent;
+                _home.DiscardClicked -= DiscardUnsent;
             }
             if (_detail != null)
             {
@@ -184,6 +189,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     if (sequence != _viewSequence) return;
                     _home.Render(_builder.Home(snapshot, _boxRequestId != null));
                     ShowPendingStatus();
+                    ShowUnsent();
                 },
                 error =>
                 {
@@ -267,6 +273,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private void StartPurification()
         {
             if (Busy) return;
+            // 새 판을 시작하면 서버가 보고하지 않은 앞의 판을 대체한다. 못 보낸 결과가 있으면 먼저 그것을 정하게 한다.
+            if (Unsent() != null)
+            {
+                _detail.ShowStatus(WorkbenchText.UnsentBlocksStart);
+                return;
+            }
             Busy = true;
             int relicId = _relicId;
             int sequence = _viewSequence;
@@ -321,11 +333,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             EntryRoute route = _session.Route;
             SpiritDialogueState careBefore = _careBefore;
             int sequence = _viewSequence;
+            // 정산을 받을 때까지 씬 밖에 맡겨 둔다. 화면이 응답을 받지 못하고 내려가도(홈으로, 탭 숨김, 로그인이 풀림) 다시 보낼 수 있다.
+            object owner = UnsentOwner();
+            if (owner != null)
+                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, _playingTitle, _playingDetail));
             _detail.ShowStatus("결과를 보내는 중…");
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
                 {
                     Busy = false;
+                    UnsentReports.Clear(token);
                     // 아래 셋은 화면 번호 검사보다 앞에서 한다. 응답을 기다리는 사이 다른 화면으로 옮겼어도 남아야 한다.
                     if (settlement.CompletedNow) _recorder?.RegisterCompleted(relicId, false);
                     if (EarnsAwakening(settlement)) _dialogue?.RememberAwakening(relicId);
@@ -385,6 +402,63 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 재전송 화면의 버튼을 지우고, 보내는 중 문장을 보일 자리(Status)가 있는 정화 중 화면으로 되돌린다.
             _detail.RenderPlaying(_playingTitle, _playingDetail);
             Report(_reported);
+        }
+
+        // ---------- 못 보낸 결과 ----------
+
+        /// <summary>
+        /// 못 보낸 결과를 누구 것으로 맡길지. 서버 모드는 계정(셸을 다시 불러와도 같은 계정이면 다시 보낸다)이고,
+        /// 계정을 아직 모르면 null이라 맡기지 않는다. 그 밖에는 이 백엔드 자신이다(모의 판은 시작한 백엔드만 안다).
+        /// </summary>
+        private object UnsentOwner() =>
+            _backend is ServerWorkbenchBackend ? ServerSession.Account?.FriendCode : (object)_backend;
+
+        private UnsentReport Unsent() => UnsentReports.Find(UnsentOwner());
+
+        private void ShowUnsent()
+        {
+            UnsentReport held = Unsent();
+            if (held != null) _home.ShowUnsent(WorkbenchText.UnsentCaption(TitleOf(held.Session.RelicId)));
+        }
+
+        /// <summary>맡겨 둔 결과를 같은 판·같은 결과로 다시 보낸다. 사용자가 홈의 버튼으로 고른다.</summary>
+        private void ResendUnsent()
+        {
+            if (Busy) return;
+            UnsentReport held = Unsent();
+            if (held == null)
+            {
+                ShowHome();
+                return;
+            }
+            // 모의 판은 주인이 이 백엔드 자신이라 이미 안다. 서버 백엔드는 셸과 함께 새로 만들어져 그 판을 넘겨받아야 한다.
+            if (_backend is ServerWorkbenchBackend server && !server.Resume(held.Session))
+            {
+                UnsentReports.Clear(held.Session.SessionToken);
+                _pendingStatus = WorkbenchText.UnsentGone;
+                ShowHome();
+                return;
+            }
+
+            _session = held.Session;
+            _relicId = held.Session.RelicId;
+            _careBefore = held.CareBefore;
+            _playingTitle = held.Title;
+            _playingDetail = held.Detail;
+            SetPage(Page.Playing);
+            _detail.RenderPlaying(_playingTitle, _playingDetail);
+            Report(held.Report);
+        }
+
+        /// <summary>맡겨 둔 결과를 버린다. 서버가 더 받지 않는 판(만료 등)을 치울 길이다.</summary>
+        private void DiscardUnsent()
+        {
+            if (Busy) return;
+            UnsentReport held = Unsent();
+            if (held == null) return;
+            UnsentReports.Clear(held.Session.SessionToken);
+            _pendingStatus = WorkbenchText.UnsentDiscarded;
+            ShowHome();
         }
 
         /// <summary>

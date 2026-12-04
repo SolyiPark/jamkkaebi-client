@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Minigame;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using Newtonsoft.Json.Linq;
@@ -14,6 +15,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Jamkkaebi.Tests.UI.PlayMode
@@ -46,6 +48,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private bool _rejectTokens;
         private bool _hold;
         private int _purifications;
+        private readonly List<(string Path, JObject Body)> _reports = new List<(string Path, JObject Body)>();
         private string _memoryPath;
 
         [UnitySetUp]
@@ -62,6 +65,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _errors.Clear();
             _sent.Clear();
             _purifications = 0;
+            _reports.Clear();
+            UnsentReports.Clear();
             LoginScreen.BrowserOverride = _ => { };
             _rejectTokens = false;
             _hold = false;
@@ -106,6 +111,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 if (SceneManager.GetSceneAt(i) != empty) loaded.Add(SceneManager.GetSceneAt(i));
             foreach (Scene scene in loaded)
                 if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            UnsentReports.Clear();
             ServerSession.Close();
             ServerSession.Secrets = new MemorySecretStore();
             yield return null;
@@ -261,6 +267,99 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_exceptions, Is.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator ReportCutOffByARejectedToken_CanBeResentAfterLoggingInAgain()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+
+            // 그 결과를 두고 새 판을 시작하지 못한다(시작하면 서버가 앞의 판을 대체한다).
+            workbench.OpenDetail(RelicId);
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "유물 상세");
+            int started = _purifications;
+            workbench.Detail.Buttons["Purify"].onClick.Invoke();
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(_purifications, Is.EqualTo(started), "새 판을 시작하지 않는다");
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.RelicDetail));
+
+            // 홈에서 다시 보내면 같은 판·같은 결과가 나가고 결과 화면이 열린다.
+            workbench.ShowHome();
+            yield return WaitFor(() => workbench.Home.ResendButton != null, "홈의 다시 보내기");
+            workbench.Home.ResendButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            Assert.That(_reports, Has.Count.EqualTo(2));
+            Assert.That(_reports[1].Path, Is.EqualTo(_reports[0].Path), "같은 판으로 보낸다");
+            Assert.That(JToken.DeepEquals(_reports[1].Body, _reports[0].Body), Is.True, "같은 결과로 보낸다");
+            Assert.That((string)_reports[0].Body["result"], Is.EqualTo("FAILURE"));
+            Assert.That(UnsentReports.Find(Account), Is.Null, "정산을 받으면 치운다");
+
+            // 결과를 확인하고 나오면 안내는 더 없다.
+            workbench.Detail.Buttons["Confirm"].onClick.Invoke();
+            workbench.ShowHome();
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.Home.ResendButton == null, Is.True);
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator ReportCutOffByARejectedToken_CanBeDiscarded_AndThenANewPlayStarts()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+
+            workbench.Home.DiscardButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.Home.ResendButton == null && workbench.Home.Scroll != null, "안내가 사라진 홈");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.Home.ResendButton == null, Is.True);
+            Assert.That(UnsentReports.Find(Account), Is.Null);
+            Assert.That(_reports, Has.Count.EqualTo(1), "버릴 때는 보내지 않는다");
+
+            // 버린 뒤에는 새 판을 시작할 수 있다.
+            yield return StartPurification(Object.FindFirstObjectByType<TabHost>());
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        /// <summary>정화를 시작해 포기하고, 그 결과를 보내는 요청에서 로그인이 풀린 뒤 다시 로그인해 작업대 홈의 안내가 뜰 때까지 간다.</summary>
+        private IEnumerator CutOffTheReportAndLogInAgain(Action<WorkbenchScreenController> ready)
+        {
+            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
+            ServerSession.Open(client);
+            client.SetTokens(Token(Account), "refresh-0");
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
+            yield return StartPurification(host);
+
+            // 판을 포기하고 나간다. 그 결과를 보내는 요청부터 서버가 토큰을 받아 주지 않는다.
+            _rejectTokens = true;
+            var hud = Object.FindFirstObjectByType<MinigameHudPresenter>();
+            var quit = (Button)typeof(MinigameHudPresenter)
+                .GetField("_quitButton", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
+            quit.onClick.Invoke();
+            yield return WaitFor(() => Object.FindFirstObjectByType<LoginScreen>() != null
+                && SceneManager.GetActiveScene().path == LoadingScreen.LoginScenePath, "로그인 씬");
+            Assert.That(_reports, Has.Count.EqualTo(1), "결과는 한 번만 나갔다(스스로 다시 보내지 않는다)");
+            Assert.That(UnsentReports.Find(Account), Is.Not.Null, "정산을 받지 못한 결과가 씬 밖에 남아 있다");
+
+            // 다시 로그인하면 작업대 홈이 못 보낸 결과를 알린다.
+            _rejectTokens = false;
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            screen.PressGoogle();
+            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
+            screen.Links.OnActivated("jamkkaebi://auth?code=handoff-1");
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "다시 뜬 셸");
+            host = Object.FindFirstObjectByType<TabHost>();
+            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸의 준비");
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            host.SelectTab(index);
+            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
+            WorkbenchScreenController workbench = host.GetRoot(index).GetComponent<WorkbenchScreenController>();
+            yield return WaitFor(() => workbench.Home.ResendButton != null, "못 보낸 결과의 안내");
+            Assert.That(_reports, Has.Count.EqualTo(1), "누르기 전에는 보내지 않는다");
+            ready(workbench);
+        }
+
         /// <summary>작업대 탭으로 가서 유물 상세의 정화 버튼을 눌러 미니게임 씬이 뜰 때까지 기다린다.</summary>
         private IEnumerator StartPurification(TabHost host)
         {
@@ -320,6 +419,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {
             _sent.Add(path);
+            bool report = method == "POST" && path.StartsWith("/api/purifications/", StringComparison.Ordinal);
+            if (report) _reports.Add((path, (JObject)body?.DeepClone()));
             yield return null;
             if (path == HeldPath)
                 while (_hold) yield return null;
@@ -354,6 +455,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 session["sessionToken"] = "play-" + ++_purifications;
                 completed(Ok(session));
             }
+            else if (report)
+                completed(Ok(JObject.Parse(SettlementJson)));
             else if (path == "/api/auth/login/start")
                 completed(Ok(new JObject { ["authorizeUrl"] = "https://accounts.example.invalid/authorize" }));
             else if (path == "/api/auth/exchange")
@@ -368,6 +471,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         // 로컬 서버(2026-12-04, aabfc1a)가 준 응답의 모양이다. 판의 토큰만 지어낸 값으로 바꾼다.
         private const string RelicDetailJson = "{\"relic\":{\"relicId\":8,\"era\":\"JOSEON\",\"revealLevel\":\"SILHOUETTE\",\"poeticAlias\":\"조선, 밤길을 여는 말굽\"},\"status\":\"IN_PROGRESS\",\"currentPhase\":\"UNSEAL\",\"displayed\":false,\"hidden\":false,\"nextPlay\":{\"entryRoute\":\"FIRST\",\"phase\":\"UNSEAL\",\"remainingPhases\":[\"UNSEAL\",\"RECALL\",\"GUARD\"],\"difficulties\":[\"NORMAL\"]}}";
+        // 실패한 판의 정산. 로컬 서버(2026-11-29)가 관리 플레이의 실패에 준 모양에서 유물과 상태만 최초 정화 중인 것으로 바꿨다.
+        private const string SettlementJson = "{\"result\":\"FAILURE\",\"perfect\":false,\"perfectStreak\":0,\"rewards\":{\"jeongseong\":0},\"relic\":{\"relicId\":8,\"era\":\"JOSEON\",\"revealLevel\":\"SILHOUETTE\",\"poeticAlias\":\"조선, 밤길을 여는 말굽\"},\"status\":\"IN_PROGRESS\",\"next\":{\"action\":\"RETRY\"}}";
         private const string PurificationJson = "{\"sessionToken\":\"play\",\"expiresAt\":\"2026-12-04T15:35:27\",\"entryRoute\":\"FIRST\",\"phase\":\"UNSEAL\",\"difficulty\":\"NORMAL\",\"sealMedium\":\"RUST\",\"board\":{\"seed\":6875528464509096446,\"width\":7,\"height\":8,\"threatCount\":6,\"reinforcedOnShape\":2,\"reinforcedOnField\":1,\"helperCount\":1,\"bonusJeongseongCount\":2,\"shapeCount\":3,\"shapeCellTotal\":12,\"tapBudget\":19,\"scoutLimit\":3},\"rewardMultiplier\":1.2,\"perfectBonusEligible\":false}";
 
         private static ServerApiResult Ok(JObject data) => new ServerApiResult(true, "OK", "성공", data, 200);

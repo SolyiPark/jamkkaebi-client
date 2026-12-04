@@ -13,6 +13,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
         public const string PendingBox = "결과를 받지 못한 상자가 있어요. 등록 버튼을 눌러 결과를 확인하세요.";
         public const string RegisterButton = "신규 미확인\n유물 등록";
+        public const string UnsentResend = "다시 보내기";
+        public const string UnsentDiscard = "버리기";
+        public const string UnsentBlocksStart = "보내지 못한 정화 결과가 있어요. 홈에서 다시 보내거나 버려 주세요.";
+        public const string UnsentDiscarded = "보내지 못한 정화 결과를 버렸어요.";
+        public const string UnsentGone = "다시 보낼 수 없는 판이라 지웠어요.";
+
+        /// <summary>작업대 홈에 보일, 보내지 못한 결과의 안내.</summary>
+        public static string UnsentCaption(string relicTitle) => "보내지 못한 정화 결과가 있어요\n" + relicTitle;
         public const string CompleteAllToDisplay = "모든 단계를 완료하면 전시관에 배치할 수 있습니다.";
         public const string PurifyButton = "유물 정화하기";
         public const string BuildingsComingSoon = "건물은 준비 중이에요.";

@@ -184,6 +184,43 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void Resume_LetsAnotherBackendReportTheSamePlay()
+        {
+            Respond(StartJson);
+            var (session, _, _) = Run<PurificationSession>((done, fail) => _backend.StartPurification(3, null, done, fail));
+            // 셸을 다시 불러와 새로 만든 백엔드. 그 판을 시작한 적이 없다.
+            var later = new ServerWorkbenchBackend(new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), null, _logs.Add);
+
+            var (_, refused, _) = Run<SettlementResult>((done, fail) =>
+                later.ReportPurification(session.SessionToken, Success, done, fail));
+            Assert.IsNotNull(refused, "넘겨받지 않은 판은 보내지 않는다");
+            Assert.AreEqual(1, _sent.Count);
+
+            Assert.IsTrue(later.Resume(session));
+            Respond(NextPhaseJson);
+            var (settlement, error, _) = Run<SettlementResult>((done, fail) =>
+                later.ReportPurification(session.SessionToken, Success, done, fail));
+
+            Assert.IsNull(error);
+            Assert.AreEqual(NextAction.NextPhase, settlement.Next);
+            Assert.AreEqual("/api/purifications/tok%2Fen/result", _sent[1].Path);
+            Assert.AreEqual(2, _sent.Count, "넘겨받을 때는 서버에 묻지 않는다");
+        }
+
+        [Test]
+        public void Resume_RefusesAPlayReplacedByALaterStart()
+        {
+            var earlier = new PurificationSession("earlier", 3, EntryRoute.First, Phase.Unseal, MinigameDifficulty.Normal,
+                SealMedium.Root, 1);
+            Respond(StartJson);
+            var (current, _, _) = Run<PurificationSession>((done, fail) => _backend.StartPurification(3, null, done, fail));
+
+            Assert.IsFalse(_backend.Resume(earlier), "새 판을 시작했으면 서버가 앞의 판을 대체했다");
+            Assert.IsTrue(_backend.Resume(current), "지금 판은 그대로 받는다");
+            Assert.Throws<ArgumentNullException>(() => _backend.Resume(null));
+        }
+
+        [Test]
         public void Report_NetworkFailure_CanBeResentBySameToken()
         {
             Respond(StartJson);
