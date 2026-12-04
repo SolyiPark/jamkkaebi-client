@@ -79,9 +79,21 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, resent);
             Assert.AreEqual(1, discarded);
 
+            // 목록 탭을 바꿔도 안내와 버튼은 남고 여전히 알린다.
+            _view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
+            _view.SelectTab(WorkbenchHomeView.ListTab.Spirits);
+            Assert.AreEqual(1, _canvas.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Unsent"));
+            StringAssert.Contains("백제, 향이 스민 산맥", Find("Unsent").Find("Caption").GetComponent<Text>().text);
+            _view.ResendButton.onClick.Invoke();
+            _view.DiscardButton.onClick.Invoke();
+            Assert.AreEqual(2, resent);
+            Assert.AreEqual(2, discarded);
+
             _view.Render(Data(true));
             Assert.IsNull(_view.ResendButton);
             Assert.IsNull(_view.DiscardButton);
+            _view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
+            Assert.IsNull(_view.ResendButton, "새로 그려 거둔 안내는 탭을 바꿔도 돌아오지 않는다");
         }
 
         /// <summary>가득 차면 등록 버튼을 만들지 않는지 검사합니다.</summary>

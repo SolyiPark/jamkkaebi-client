@@ -32,6 +32,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private WorkbenchHomeData _data;
         private Text _status;
         private RectTransform _top;
+        private string _unsent; // 보이고 있는 못 보낸 결과의 안내. 목록 탭을 바꿔 다시 그릴 때 되살린다.
 
         public ListTab Tab { get; private set; } = ListTab.Spirits;
         public CollectionScrollRect Scroll { get; private set; }
@@ -70,6 +71,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             WorkbenchUI.ClearChildren(_root);
             _data = null;
             _top = null;
+            _unsent = null;
             ResendButton = null;
             DiscardButton = null;
             Scroll = null;
@@ -86,6 +88,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             RectTransform top = UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop,
                 new Vector2(0, .42f), Vector2.one).rectTransform;
             _top = top;
+            _unsent = null;
             ResendButton = null;
             DiscardButton = null;
             BuildSlots(top, data);
@@ -109,6 +112,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public void ShowUnsent(string caption)
         {
             if (!_top || ResendButton) return;
+            _unsent = caption;
             Image banner = WorkbenchUI.Box("Unsent", _top, WorkbenchUI.Panel, new Vector2(.5f, 0), new Vector2(.5f, 0),
                 new Vector2(0, 40), new Vector2(980, 150));
             WorkbenchUI.Label("Caption", banner.transform, _font, caption, 26, WorkbenchUI.Ink, new Vector2(0, .5f),
@@ -130,7 +134,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public void SelectTab(ListTab tab)
         {
             Tab = tab;
-            if (_data != null) Render(_data);
+            if (_data == null) return;
+            // 목록만 바꾸는 것이라 못 보낸 결과의 안내는 그대로 둔다. 안내를 거두는 것은 홈을 새로 조회해 그릴 때뿐이다.
+            string unsent = _unsent;
+            Render(_data);
+            if (unsent != null) ShowUnsent(unsent);
         }
 
         private void BuildSlots(RectTransform top, WorkbenchHomeData data)
