@@ -68,8 +68,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed,
             Action<string> failed)
         {
+            // 상자는 정성을 쓰거나(구매) 준다(중복 환전). 잔액은 프로필에서만 오므로 다시 조회하게 한다.
             return Call("POST", "/api/box/open", WorkbenchServerMapper.BoxOpenBody(source, requestId),
-                WorkbenchServerMapper.BoxOutcome, completed, failed);
+                WorkbenchServerMapper.BoxOutcome, completed, failed,
+                result =>
+                {
+                    if (result.Success) ServerSession.MarkProfileStale(_client);
+                });
         }
 
         public IEnumerator StartPurification(int relicId, MinigameDifficulty? difficulty,
@@ -138,13 +143,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 {
                     if (!result.Success) return;
                     SuccessStreak streak = SuccessStreak.Read(result.Data);
-                    if (streak == null) return;
-                    if (SettledOnAnotherDay == null || !SettledOnAnotherDay(result))
+                    if (streak == null || SettledOnAnotherDay == null || !SettledOnAnotherDay(result))
                     {
-                        ServerSession.ObserveSuccessStreak(_client, account, streak);
+                        if (streak != null) ServerSession.ObserveSuccessStreak(_client, account, streak);
+                        // 정산은 정성을 준다. 잔액은 프로필에서만 오므로 받은 양을 더하지 않고 다시 조회하게 한다.
+                        ServerSession.MarkProfileStale(_client);
                         return;
                     }
                     // 날짜를 넘긴 응답이다. 어제 기준일 수 있는 값을 넣지 않고 지금 날짜의 프로필을 묻는다. 실패하면 앞의 값이 남는다.
+                    // 이 조회가 정산 뒤의 잔액도 함께 가져온다.
                     if (_host != null && _host.isActiveAndEnabled && ReferenceEquals(_client, ServerSession.Api))
                         _host.StartCoroutine(ServerSession.LoadProfile());
                 });

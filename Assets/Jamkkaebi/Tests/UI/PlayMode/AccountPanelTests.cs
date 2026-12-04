@@ -359,6 +359,30 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_bar.streak.color, Is.EqualTo(original));
         }
 
+        /// <summary>가진 정성을 알면 프로필 바가 연속 일수와 같은 줄에 그리고, 모르면 그 글자를 끄는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator ProfileBar_ShowsTheBalanceOnlyWhenKnown()
+        {
+            yield return OpenShell("달토끼");
+            Assert.That(_bar.Jeongseong == null, Is.True, "모르는 동안에는 글자를 만들지 않는다");
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = 12500 });
+            Assert.That(_bar.Jeongseong.gameObject.activeSelf, Is.True);
+            Assert.That(_bar.Jeongseong.text, Is.EqualTo("정성 12,500"));
+            Assert.That(_bar.Jeongseong.transform.parent, Is.SameAs(_bar.streak.transform.parent));
+            Assert.That(_bar.Jeongseong.raycastTarget, Is.False, "바의 누르기를 가로채지 않는다");
+            Assert.That(_bar.streak.text, Is.EqualTo("연속 12일"), "연속 일수 글자는 그대로다");
+            Text first = _bar.Jeongseong;
+
+            _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = 0 });
+            Assert.That(_bar.Jeongseong, Is.SameAs(first), "글자는 한 번만 만든다");
+            Assert.That(_bar.Jeongseong.text, Is.EqualTo("정성 0"));
+
+            // 로그아웃 등으로 모르게 되면 앞 계정의 잔액을 남기지 않는다.
+            _source.SetProfile(new ProfileData { nickname = "닉네임" });
+            Assert.That(_bar.Jeongseong.gameObject.activeSelf, Is.False);
+        }
+
         // ---------- 셸의 일부 띄우기 ----------
 
         /// <summary>임시 씬에 캔버스와 프로필 바를 만들고 계정 창을 잇는다. 창은 셸이 하듯 다른 객체에 붙인다.</summary>

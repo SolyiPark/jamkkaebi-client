@@ -503,6 +503,104 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_accountChanges, Is.EqualTo(before));
         }
 
+        // ---------- 정성 잔액 ----------
+
+        /// <summary>프로필 응답의 정성 잔액이 지금 계정에 들어가고, 그 값이 없거나 0 이상의 정수가 아니면 모르는 것으로 두는지 검사합니다.</summary>
+        [Test]
+        public void ApplyProfile_TakesTheJeongseongBalance()
+        {
+            ServerSession.Open(Client(Token(AccountA)));
+            JObject profile = Profile(AccountA, "달토끼", null);
+            profile["jeongseong"] = 1250;
+
+            Assert.That(ServerSession.ApplyProfile(profile), Is.True);
+            Assert.That(ServerSession.Account.Jeongseong, Is.EqualTo(1250));
+
+            profile["jeongseong"] = 0;
+            ServerSession.ApplyProfile(profile);
+            Assert.That(ServerSession.Account.Jeongseong, Is.EqualTo(0), "0은 아는 값이다");
+
+            foreach (JToken broken in new JToken[] { "1250", 12.5, -1, 3000000000L, JValue.CreateNull() })
+            {
+                profile["jeongseong"] = broken;
+                Assert.That(ServerSession.ApplyProfile(profile), Is.True, "잔액을 못 읽어도 나머지는 넣는다");
+                Assert.That(ServerSession.Account.Jeongseong, Is.Null, broken.ToString());
+            }
+
+            // 그 값을 주지 않는 응답(옛 서버)이면 모르는 것으로 둔다.
+            ServerSession.ApplyProfile(Profile(AccountA, "달토끼", null));
+            Assert.That(ServerSession.Account.Jeongseong, Is.Null);
+        }
+
+        /// <summary>다른 응답이 연속 기록이나 닉네임을 알려도 잔액이 남고, 다른 계정으로 바뀌면 앞 계정의 잔액을 넘기지 않는지 검사합니다.</summary>
+        [Test]
+        public void Jeongseong_StaysThroughOtherUpdatesButNotAcrossAccounts()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            JObject profile = Profile(AccountA, "달토끼", null);
+            profile["jeongseong"] = 40;
+            ServerSession.ApplyProfile(profile);
+
+            ServerSession.ObserveSuccessStreak(client, AccountA, new SuccessStreak(1, 1, true));
+            ServerSession.ObserveNickname(client, AccountA, "별토끼");
+            Assert.That(ServerSession.Account.Jeongseong, Is.EqualTo(40));
+
+            client.SetTokens(Token(AccountB), "refresh-b");
+            Assert.That(ServerSession.Account.FriendCode, Is.EqualTo(AccountB));
+            Assert.That(ServerSession.Account.Jeongseong, Is.Null);
+        }
+
+        /// <summary>프로필이 묵었다는 알림이 세션의 클라이언트가 로그인돼 있을 때만 나가고, 세션의 값은 건드리지 않는지 검사합니다.</summary>
+        [Test]
+        public void MarkProfileStale_IsRaisedOnlyForTheSignedInSessionClient()
+        {
+            JamkkaebiApiClient client = Client(Token(AccountA));
+            ServerSession.Open(client);
+            JObject profile = Profile(AccountA, "달토끼", null);
+            profile["jeongseong"] = 40;
+            ServerSession.ApplyProfile(profile);
+            int stale = 0;
+            Action count = () => stale++;
+            ServerSession.ProfileStale += count;
+            try
+            {
+                Assert.That(ServerSession.MarkProfileStale(client), Is.True);
+                Assert.That(stale, Is.EqualTo(1));
+                Assert.That(ServerSession.Account.Jeongseong, Is.EqualTo(40), "받은 양을 더해 맞추지 않는다");
+
+                Assert.That(ServerSession.MarkProfileStale(Client(Token(AccountA))), Is.False, "세션의 클라이언트가 받은 응답이 아니다");
+                Assert.That(ServerSession.MarkProfileStale(null), Is.False);
+                client.SetTokens(null, null);
+                Assert.That(ServerSession.MarkProfileStale(client), Is.False, "로그인이 풀렸으면 물을 프로필이 없다");
+                Assert.That(stale, Is.EqualTo(1));
+            }
+            finally
+            {
+                ServerSession.ProfileStale -= count;
+            }
+        }
+
+        [Test]
+        public void AccountIdentity_RefusesANegativeBalance()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AccountIdentity(AccountA, "달토끼", null, null, -1));
+        }
+
+        /// <summary>프로필 바의 값에 잔액이 들어가고, 모르면 씬의 값으로 메우지 않고 모르는 것으로 두는지 검사합니다.</summary>
+        [Test]
+        public void AccountProfile_CarriesTheBalanceOnlyWhenKnown()
+        {
+            var defaults = new ProfileData { nickname = "닉네임", JeongseongKnown = true, Jeongseong = 999 };
+
+            ProfileData known = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", null, null, 0), defaults, null, null);
+            Assert.That(known.JeongseongKnown, Is.True);
+            Assert.That(known.Jeongseong, Is.EqualTo(0));
+
+            ProfileData unknown = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼"), defaults, null, null);
+            Assert.That(unknown.JeongseongKnown, Is.False, "모르는 잔액을 기본값으로 메우지 않는다");
+        }
+
         [Test]
         public void AccountProfile_UsesTheSuccessStreakWhenKnown()
         {

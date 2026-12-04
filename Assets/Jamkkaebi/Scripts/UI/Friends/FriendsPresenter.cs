@@ -148,12 +148,24 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (_serverBusy) { Notify("이전 요청을 처리 중이에요."); return; }
             StartSocialRequest(ChangeServerRoutine(method, path, body, succeeded));
         }
+        /// <summary>
+        /// 변경 요청의 응답이 정성을 주는 것(방문 보상, 선물의 <c>jeongseongGained</c>)인지 봅니다. 실패한 응답과 그 값이 없는 응답(친구 요청, 차단 등)은 아닙니다.
+        /// </summary>
+        internal static bool GrantsJeongseong(ServerApiResult result) =>
+            result != null && result.Success && result.Data is JObject data && data["jeongseongGained"] != null;
+
         /// <summary>상태 변경 성공 후 목록을 다시 읽고 결과를 알립니다. 실패한 변경은 자동 재시도하지 않습니다.</summary>
         private IEnumerator ChangeServerRoutine(string method, string path, JObject body, Action succeeded)
         {
             int revision = _serverRevision;
             ServerApiResult result = null;
-            yield return _server.Send(method, path, body, value => result = value);
+            yield return _server.Send(method, path, body, value =>
+            {
+                result = value;
+                // 방문 보상과 선물은 정성을 준다. 잔액은 프로필에서만 오므로 받은 양을 더하지 않고 다시 조회하게 한다.
+                // 화면이 그사이 다른 요청으로 넘어갔어도(아래의 세대 검사) 받은 응답이면 알린다.
+                if (GrantsJeongseong(value)) ServerSession.MarkProfileStale(_server);
+            });
             if (revision != _serverRevision) yield break;
             // 재화 요청은 네트워크 실패 시 자동 재시도하지 않습니다. 성공 후 서버 상태를 다시 읽습니다.
             if (result.Success)

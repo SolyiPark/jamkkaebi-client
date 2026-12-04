@@ -144,11 +144,26 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // Awake에서 쓰지 않기로 한 컴포넌트(중복, 카탈로그 없음)는 듣지 않는다.
             if (Current != this) return;
             ServerSession.AccountChanged += ShowAccount;
+            ServerSession.ProfileStale += ReloadProfile;
             // 씬을 다시 불러온 셸은 세션이 이미 아는 계정을 바로 그린다.
             ShowAccount();
         }
 
-        private void OnDisable() => ServerSession.AccountChanged -= ShowAccount;
+        private void OnDisable()
+        {
+            ServerSession.AccountChanged -= ShowAccount;
+            ServerSession.ProfileStale -= ReloadProfile;
+        }
+
+        /// <summary>
+        /// 정성이 바뀌는 응답(정화 정산, 상자 열기, 방문 보상)을 받은 뒤 프로필을 다시 묻는다. 잔액은 프로필 응답에서만 온다.
+        /// 실패하면 앞의 값이 남고 다시 보내지 않는다. 응답을 받은 화면이 꺼져도 셸이 코루틴을 들고 있어 끝까지 간다.
+        /// </summary>
+        private void ReloadProfile()
+        {
+            if (Current != this || !UsesServer || !isActiveAndEnabled) return;
+            StartCoroutine(ServerSession.LoadProfile(ReportProfile));
+        }
 
         /// <summary>
         /// 서버 세션의 지금 계정을 게임 시계의 닉네임과 프로필 바에 넣는다. 모의 모드는 프로필 바의 더미 값을 그대로 둔다.

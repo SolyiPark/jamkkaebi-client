@@ -23,15 +23,24 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 연속 정화 성공 기록. 아직 받지 못했거나 서버가 주지 않으면 null이고, 그때 화면은 씬의 값을 그대로 둔다.
         /// </summary>
         public SuccessStreak SuccessStreak { get; }
+        /// <summary>
+        /// 가진 정성(서버가 프로필에 실어 주는 잔액). 아직 받지 못했거나 서버가 주지 않으면 null이고, 그때 화면은 잔액을 그리지 않는다.
+        /// 클라이언트가 더하거나 빼서 맞추지 않는다.
+        /// </summary>
+        public int? Jeongseong { get; }
 
         /// <exception cref="ArgumentException">friendCode가 비어 있는 경우.</exception>
-        public AccountIdentity(string friendCode, string nickname = null, int? spiritId = null, SuccessStreak successStreak = null)
+        /// <exception cref="ArgumentOutOfRangeException">jeongseong이 음수인 경우.</exception>
+        public AccountIdentity(string friendCode, string nickname = null, int? spiritId = null, SuccessStreak successStreak = null,
+            int? jeongseong = null)
         {
             if (string.IsNullOrWhiteSpace(friendCode)) throw new ArgumentException("친구 코드가 필요합니다.", nameof(friendCode));
+            if (jeongseong < 0) throw new ArgumentOutOfRangeException(nameof(jeongseong), "정성은 0 이상이어야 합니다.");
             FriendCode = friendCode;
             Nickname = string.IsNullOrWhiteSpace(nickname) ? null : nickname;
             SpiritId = spiritId;
             SuccessStreak = successStreak;
+            Jeongseong = jeongseong;
         }
     }
 }
