@@ -128,6 +128,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!_top || ResendButton) return;
             _unsent = caption;
             // 슬롯과 기존 안내가 쓰는 영역을 줄여 안내 상자의 자리를 비운다. 둘이 같은 자리를 다투지 않는다.
+            // 영역이 줄면 아래의 크기 알림이 덩어리의 자리를 다시 잡는다. 알림이 오지 않는 경우에 대비해 여기서도 잡는다.
             _body.offsetMin = new Vector2(0, UnsentReserve);
             FitBlock();
             Image banner = WorkbenchUI.Box("Unsent", _top, WorkbenchUI.Panel, new Vector2(.5f, 0), new Vector2(.5f, 0),
@@ -140,14 +141,28 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 슬롯·안내 덩어리를 영역의 비율 위치에 두되, 영역이 낮아(세로가 짧은 화면) 안내가 영역 아래로 내려가게 되면
-        /// 그만큼 올린다. 영역의 높이를 아직 모르면(배치 전) 비율 위치에 둔다.
+        /// 슬롯·안내 덩어리를 지금 영역의 실제 높이에 맞춘다. 넉넉하면 영역의 비율 위치(BlockAnchor)에 제 크기로 두고,
+        /// 그 자리에서 위나 아래로 넘치면 넘치지 않는 데까지만 옮기며, 영역이 덩어리보다 낮으면 덩어리를 줄여 다 들어가게 한다.
+        /// 영역의 크기가 바뀔 때마다(화면 크기·방향, 못 보낸 결과의 안내가 뜸) 다시 부른다. 높이를 아직 모르면(배치 전) 비율 위치에 둔다.
         /// </summary>
         private void FitBlock()
         {
+            if (!_body || !_block) return;
             float height = _body.rect.height;
-            float lift = height > 0 ? Mathf.Max(0, BlockBelow - BlockAnchor * height) : 0;
-            _block.anchoredPosition = new Vector2(0, lift);
+            if (height <= 0)
+            {
+                _block.localScale = Vector3.one;
+                _block.anchoredPosition = Vector2.zero;
+                return;
+            }
+
+            float scale = Mathf.Min(1, height / BlockHeight);
+            float below = BlockBelow * scale;
+            float above = (BlockHeight - BlockBelow) * scale;
+            // 덩어리의 기준점(슬롯 중심)이 영역 아래에서 떨어진 높이. below 이상 height - above 이하여야 넘치지 않는다.
+            float center = Mathf.Clamp(BlockAnchor * height, below, height - above);
+            _block.localScale = new Vector3(scale, scale, 1);
+            _block.anchoredPosition = new Vector2(0, center - BlockAnchor * height);
         }
 
         private Button UnsentButton(Transform banner, string id, string caption, float right, Action click)
@@ -175,6 +190,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float total = count * SlotWidth + Math.Max(0, count - 1) * SlotGap;
             float x = -total / 2 + SlotWidth / 2;
             _body = Area("Body", top);
+            // 화면 크기가 바뀌거나 처음 배치되어 영역의 높이가 정해지면 덩어리의 자리를 다시 잡는다.
+            _body.gameObject.AddComponent<RectChangeNotifier>().Changed += FitBlock;
             _body.anchorMin = Vector2.zero;
             _body.anchorMax = Vector2.one;
             _body.offsetMin = Vector2.zero;
@@ -209,6 +226,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 WorkbenchUI.Fill("Caption", register.transform, _font, WorkbenchText.RegisterButton, 30, WorkbenchUI.Ink);
             }
 
+            FitBlock();
             _status = WorkbenchUI.Label("Guide", top, _font, data.Guide, 32, WorkbenchUI.Ink,
                 anchor, new Vector2(.5f, 1), new Vector2(0, -SlotHeight / 2 - GuideGap), new Vector2(980, GuideHeight));
         }

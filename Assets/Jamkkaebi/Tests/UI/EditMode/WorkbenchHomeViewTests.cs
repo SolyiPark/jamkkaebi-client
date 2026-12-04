@@ -103,13 +103,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TestCase(1600f)]
         [TestCase(1440f)]
         [TestCase(1200f)]
+        [TestCase(1000f)]
         public void ShowUnsent_KeepsSlotsGuideAndBannerApart(float canvasHeight)
         {
-            var screen = (RectTransform)new GameObject("Screen", typeof(RectTransform)).transform;
-            screen.SetParent(_canvas.transform, false);
-            screen.anchorMin = screen.anchorMax = Vector2.zero;
-            screen.pivot = Vector2.zero;
-            screen.sizeDelta = new Vector2(1080, canvasHeight);
+            RectTransform screen = Screen(canvasHeight);
             var view = new WorkbenchHomeView(screen, _font);
             view.Render(Data(true));
             float top = Bounds(screen, "Backdrop").yMax;
@@ -125,14 +122,65 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Rect slot = Bounds(screen, "Slot_2");
 
             Assert.GreaterOrEqual(banner.yMin, panel.yMin, "안내 상자는 상단 패널 안에 있다");
-            Assert.GreaterOrEqual(guide.yMin, banner.yMax, "기존 안내가 안내 상자에 가려지지 않는다");
-            Assert.GreaterOrEqual(slot.yMin, guide.yMax, "슬롯과 기존 안내의 간격은 그대로다");
-            Assert.LessOrEqual(slot.yMax, top, "슬롯이 상단 패널 위로 넘치지 않는다");
+            Assert.GreaterOrEqual(guide.yMin, banner.yMax - .01f, "기존 안내가 안내 상자에 가려지지 않는다");
+            Assert.GreaterOrEqual(slot.yMin, guide.yMax, "슬롯이 기존 안내와 겹치지 않는다");
+            Assert.LessOrEqual(slot.yMax, top + .01f, "슬롯이 상단 패널 위로 넘치지 않는다");
 
             // 목록 탭을 바꿔 다시 그려도 같은 자리다.
             view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
             Assert.AreEqual(guide.yMin, Bounds(screen, "Guide").yMin, .01f);
             Assert.AreEqual(banner.yMax, Bounds(screen, "Unsent").yMax, .01f);
+        }
+
+        /// <summary>
+        /// 안내가 떠 있는 동안 화면 세로가 바뀌면(방향 전환, 창 크기) 그 크기에 맞춰 자리를 다시 잡는지 검사합니다.
+        /// 줄어들면 겹치거나 넘치지 않고, 다시 늘어나면 처음 자리로 돌아옵니다.
+        /// </summary>
+        [Test]
+        public void ShowUnsent_RefitsWhenTheScreenHeightChanges()
+        {
+            RectTransform screen = Screen(1600);
+            var view = new WorkbenchHomeView(screen, _font);
+            view.Render(Data(true));
+            view.ShowUnsent("안내");
+            Rect wideGuide = Bounds(screen, "Guide");
+            Rect wideSlot = Bounds(screen, "Slot_2");
+
+            foreach (float height in new[] { 1200f, 1000f, 1440f })
+            {
+                screen.sizeDelta = new Vector2(1080, height);
+                Assert.GreaterOrEqual(Bounds(screen, "Guide").yMin, Bounds(screen, "Unsent").yMax - .01f, $"세로 {height}: 기존 안내");
+                Assert.LessOrEqual(Bounds(screen, "Slot_2").yMax, Bounds(screen, "Backdrop").yMax + .01f, $"세로 {height}: 슬롯");
+            }
+
+            screen.sizeDelta = new Vector2(1080, 1600);
+            Assert.AreEqual(wideGuide.yMin, Bounds(screen, "Guide").yMin, .01f);
+            Assert.AreEqual(wideSlot.height, Bounds(screen, "Slot_2").height, .01f, "넉넉해지면 제 크기로 돌아온다");
+        }
+
+        /// <summary>안내가 없어도 영역이 슬롯과 기존 안내보다 낮으면 줄여서 상단 패널 안에 다 넣는지 검사합니다.</summary>
+        [Test]
+        public void Render_ShrinksSlotsAndGuideToFitAShortPanel()
+        {
+            RectTransform screen = Screen(700);
+            var view = new WorkbenchHomeView(screen, _font);
+            view.Render(Data(true));
+
+            Rect panel = Bounds(screen, "Backdrop");
+            Assert.LessOrEqual(Bounds(screen, "Slot_2").yMax, panel.yMax + .01f);
+            Assert.GreaterOrEqual(Bounds(screen, "Guide").yMin, panel.yMin - .01f);
+            Assert.Less(Bounds(screen, "Slot_2").height, 340f);
+        }
+
+        /// <summary>폭 1080에 세로가 주어진 화면. 작업대 캔버스는 폭 기준이라 세로만 바뀐다.</summary>
+        private RectTransform Screen(float height)
+        {
+            var screen = (RectTransform)new GameObject("Screen", typeof(RectTransform)).transform;
+            screen.SetParent(_canvas.transform, false);
+            screen.anchorMin = screen.anchorMax = Vector2.zero;
+            screen.pivot = Vector2.zero;
+            screen.sizeDelta = new Vector2(1080, height);
+            return screen;
         }
 
         /// <summary>그 이름의 사각형이 화면(screen) 좌표에서 차지하는 자리.</summary>
