@@ -114,10 +114,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>유물·정령 상세의 정화 버튼 아래 버튼.</summary>
         public const string BackButton = "돌아가기";
 
-        /// <summary>이름 바꾸기 팝업의 제목과 버튼.</summary>
-        public const string RenamePopupTitle = "이름 바꾸기";
+        /// <summary>이름 바꾸기 팝업의 제목과 버튼. 닫기는 X가 맡아 취소 버튼은 없다.</summary>
+        public const string RenamePopupTitle = "새 별명 짓기";
         public const string RenameSave = "저장";
-        public const string RenameCancel = "취소";
 
         /// <summary>
         /// 고를 수 없는 난이도를 눌렀을 때의 이유. 선명도만 회복하는 난이도(쉬움)는 복구 중(흐려짐·재봉인)에 고를 수 없다.

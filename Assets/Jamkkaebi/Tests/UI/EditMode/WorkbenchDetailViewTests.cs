@@ -277,7 +277,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, back, "돌아가기를 누르면 돌아간다");
         }
 
-        /// <summary>이름 바꾸기 창은 현재 이름으로 열리고, 저장·취소를 알리는지 검사합니다.</summary>
+        /// <summary>이름 바꾸기 창은 현재 이름으로 열리고, 저장과 X(취소)를 알리는지 검사합니다.</summary>
         [Test]
         public void RenameSheet_SubmitAndCancel()
         {
@@ -296,8 +296,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _view.Buttons["RenameSave"].onClick.Invoke();
             Assert.AreEqual("천둥", submitted);
 
-            _view.Buttons["RenameCancel"].onClick.Invoke();
-            Assert.AreEqual(1, cancelled);
+            _view.Buttons["RenameClose"].onClick.Invoke();
+            Assert.AreEqual(1, cancelled, "X가 취소다");
         }
 
         /// <summary>규칙에 어긋난 이름을 입력하면 저장 버튼을 끄고 이유를 보이는지 검사합니다.</summary>
@@ -315,7 +315,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(_view.Buttons["RenameSave"].interactable);
         }
 
-        /// <summary>이름 바꾸기는 범용 팝업에 흰 이름 띠 입력칸과 공용 버튼 둘을 놓고, X·바깥도 취소로 알리는지 검사합니다.</summary>
+        /// <summary>이름 바꾸기는 범용 팝업에 흰 이름 띠 입력칸과 공용 저장 버튼 하나를 놓고, X로만 닫히는지 검사합니다.</summary>
         [Test]
         public void RenamePopup_UsesSharedPopupParts()
         {
@@ -326,7 +326,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.IsTrue(_view.RenamePopupShowing);
             Transform frame = Find("RenamePopup").Find("Frame");
-            Assert.AreEqual(WorkbenchText.RenamePopupTitle, frame.Find("Title").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("새 별명 짓기", frame.Find("Title").GetComponent<TMP_Text>().text);
             Assert.AreEqual(new Vector2(WorkbenchPopup.Width, 700), ((RectTransform)frame).sizeDelta);
 
             var field = (RectTransform)frame.Find("Name Input");
@@ -334,18 +334,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual((WorkbenchPopup.Width - 760) / 2, field.anchoredPosition.x, .01f, "가운데");
             Assert.AreSame(_view.RenameInput.gameObject, field.gameObject);
 
-            var cancel = (RectTransform)frame.Find("RenameCancel");
+            Assert.IsNull(frame.Find("RenameCancel"), "취소는 X와 같아 따로 두지 않는다");
+            Assert.IsFalse(_view.Buttons.ContainsKey("RenameCancel"));
             var save = (RectTransform)frame.Find("RenameSave");
-            Assert.AreEqual(new Vector2(325, 114), cancel.sizeDelta, "공용 버튼 크기");
-            Assert.AreEqual(new Vector2(325, 114), save.sizeDelta);
-            Assert.AreEqual(WorkbenchPopup.Width / 2, (cancel.anchoredPosition.x + save.anchoredPosition.x + 325) / 2, .01f,
-                "두 버튼은 가운데를 두고 나란하다");
-            Assert.Less(cancel.anchoredPosition.x, save.anchoredPosition.x, "취소가 왼쪽");
+            Assert.AreEqual(new Vector2(325, 114), save.sizeDelta, "공용 버튼 크기");
+            Assert.AreEqual(WorkbenchPopup.Width / 2, save.anchoredPosition.x + 325f / 2, .01f, "저장 버튼은 가운데");
             Assert.AreEqual(WorkbenchText.RenameSave, save.GetComponentInChildren<TMP_Text>().text);
 
-            _view.Buttons["RenameClose"].onClick.Invoke();
             _view.Buttons["RenameDim"].onClick.Invoke();
-            Assert.AreEqual(2, cancelled, "X·바깥 누르기도 취소다");
+            Assert.AreEqual(0, cancelled, "바깥을 눌러도 닫히지 않는다");
+            Assert.IsTrue(_view.RenamePopupShowing);
+            Assert.IsTrue(Find("RenamePopup").Find("Dim").GetComponent<Image>().raycastTarget, "바깥은 누르기를 막는다");
+
+            _view.Buttons["RenameClose"].onClick.Invoke();
+            Assert.AreEqual(1, cancelled, "X로만 닫는다");
         }
 
         /// <summary>이름 바꾸기 팝업이 떠 있으면 진행·실패 안내를 팝업 안의 이유 줄에 쓰는지 검사합니다.</summary>

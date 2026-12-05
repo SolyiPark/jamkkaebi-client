@@ -129,7 +129,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float CardsTop = 430;
 
         // ---------- 이름 바꾸기 팝업(틀 984×700, 틀 왼쪽 위 원점) ----------
-        // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 취소·저장 버튼이 차례로 있다.
+        // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 저장 버튼이 차례로 있다. 닫기는 X뿐이다.
         private const string RenamePopupName = "RenamePopup";
         private const float RenamePopupHeight = 700;
         private const float RenameSideMargin = 72;
@@ -144,11 +144,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float RenameFieldTextSize = 56;
         private const float RenameErrorBaseline = 470;
         private const float RenameErrorSize = 32;
-        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114). 두 버튼 사이 40, 글자는 SemiBold 56pt.
+        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114)을 가운데에 하나 둔다. 글자는 SemiBold 56pt.
         private const float RenameButtonTop = 520;
         private const float RenameButtonWidth = 325;
         private const float RenameButtonHeight = 114;
-        private const float RenameButtonGap = 40;
         private const float RenameButtonTextSize = 56;
         private const float RenameButtonBaseline = 77;
         private const float RenameDisabledAlpha = .35f;
@@ -156,7 +155,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static readonly Color RenamePlaceholderInk = new Color32(188, 188, 188, 255); // #bcbcbc(연필과 같은 색)
         private static readonly Color RenameErrorInk = new Color32(184, 46, 53, 255);        // #b82e35
         private static readonly Color RenameSaveInk = new Color32(43, 128, 110, 255);        // #2b806e(결과 팝업 '다음 단계')
-        private static readonly Color RenameCancelInk = new Color32(184, 46, 53, 255);       // #b82e35(결과 팝업 '나가기')
         private const float CardWidth = 272;
         private const float CardHeight = 452;
         // 카드 안: 난이도 이름(윗부분 무늬 위), 흰 판 위의 효과·나눔선·선명도 변화. 기준선은 카드 위에서 잰다.
@@ -931,8 +929,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>이름 바꾸기 팝업을 지금 화면 위에 띄운다. 비워 두면 기본 이름으로 되돌린다.</summary>
         /// <remarks>
-        /// 범용 팝업 틀 안에 안내 한 줄, 정령 상세의 흰 이름 띠를 키운 입력칸, 규칙에 어긋날 때의 이유, 취소·저장(공용 버튼)이 있다.
-        /// X·바깥·취소는 모두 <see cref="RenameCancelled"/>를 알린다. 떠 있는 동안 <see cref="ShowStatus"/>는 팝업의 이유 줄에 쓴다.
+        /// 범용 팝업 틀 안에 안내 한 줄, 정령 상세의 흰 이름 띠를 키운 입력칸, 규칙에 어긋날 때의 이유, 저장(공용 버튼)이 있다.
+        /// X로만 닫히며 X는 <see cref="RenameCancelled"/>를 알린다. 어두운 바깥은 누르기만 막는다(잘못 눌러 입력이 사라지지 않게). 떠 있는 동안 <see cref="ShowStatus"/>는 팝업의 이유 줄에 쓴다.
         /// </remarks>
         /// <param name="current">지금 이름. 입력칸의 처음 값.</param>
         /// <param name="defaultName">기본 이름. 입력칸을 비우면 흐리게 보여 "비우고 저장하면 이 이름"임을 알린다.</param>
@@ -942,7 +940,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             // 정령 상세는 캔버스 전체(fullRoot)에 그려져 root보다 위에 보이므로, 팝업도 fullRoot의 맨 위에 띄운다.
             _renamePopup = WorkbenchPopup.Open(_fullRoot, _art, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
-                () => RenameCancelled?.Invoke());
+                () => RenameCancelled?.Invoke(), closeOnDim: false);
             RectTransform panel = _renamePopup.Panel;
             Register("RenameClose", _renamePopup.CloseButton);
             Register("RenameDim", _renamePopup.DimButton);
@@ -985,11 +983,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 WorkbenchPopup.Width / 2, RenameErrorBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
             _renameMessage.fontWeight = FontWeight.SemiBold;
 
-            float left = WorkbenchPopup.Width / 2 - RenameButtonGap / 2 - RenameButtonWidth;
-            Button cancel = RenameButton(panel, "RenameCancel", WorkbenchText.RenameCancel, RenameCancelInk, left,
-                () => RenameCancelled?.Invoke());
+            // 취소는 X와 같은 일이라 따로 두지 않고 저장만 가운데에 둔다.
             Button save = RenameButton(panel, "RenameSave", WorkbenchText.RenameSave, RenameSaveInk,
-                left + RenameButtonWidth + RenameButtonGap, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
+                (WorkbenchPopup.Width - RenameButtonWidth) / 2, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
 
             input.onValueChanged.AddListener(value =>
             {
