@@ -77,13 +77,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             string name = detail.Name ?? (string.IsNullOrWhiteSpace(fallbackName) ? WorkbenchText.UnknownBuilding : fallbackName);
             string era = EraOfBuilding(detail.BuildingId);
             BuildingNextLevel next = detail.Next;
-            string nextLine = next == null ? WorkbenchText.BuildingMaxLevel
-                : next.Cost.HasValue ? WorkbenchText.NextLevelCost(next.Level, next.Cost.Value, detail.Balance)
-                : WorkbenchText.NextCostUndecided;
-            return new BuildingLevelUpData(detail.BuildingId, name, era ?? WorkbenchText.UnknownEra,
-                WorkbenchText.BuildingLevel(era, detail.Level, detail.MaxLevel), WorkbenchText.JeongseongBalance(detail.Balance),
-                nextLine, next != null && next.Affordable, next?.Level,
-                WorkbenchText.BuildingEffects(era, detail.Level), next == null ? null : WorkbenchText.NextBuildingEffect(next.Level));
+            string hint = next == null ? WorkbenchText.BuildingMaxLevel
+                : !next.Cost.HasValue ? WorkbenchText.NextCostUndecided
+                : !next.Affordable ? WorkbenchText.NotEnoughJeongseong
+                : null;
+
+            // 다음 레벨 줄은 서버가 준 비용을, 나머지 줄은 기획 표를 쓴다(서버는 다음 레벨 비용만 준다).
+            var rows = new List<BuildingLevelRow>();
+            for (int level = 1; level <= detail.MaxLevel; level++)
+            {
+                (string Text, string Emphasis)? effect = WorkbenchText.BuildingEffectRow(level);
+                int? cost = next != null && level == next.Level ? next.Cost : BuildingLevelCosts.CostOf(level);
+                rows.Add(new BuildingLevelRow(level, effect?.Text, effect?.Emphasis, cost, level <= detail.Level));
+            }
+
+            return new BuildingLevelUpData(detail.BuildingId, name, era ?? WorkbenchText.UnknownEra, detail.Level,
+                detail.MaxLevel, rows.AsReadOnly(), next?.Cost, next != null && next.Affordable, next?.Level, hint);
         }
 
         /// <summary>새로 받은 건물을 알림 창의 문장으로 바꾼다.</summary>

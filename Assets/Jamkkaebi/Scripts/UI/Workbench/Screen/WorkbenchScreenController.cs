@@ -715,15 +715,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int buildingId = _building.BuildingId;
             int target = next.Level;
             int sequence = _viewSequence;
-            _detail.ShowStatus(WorkbenchText.LevelingUp);
             Request<BuildingLevelUpResult>((done, fail) => _backend.LevelUpBuilding(buildingId, target, done, fail),
                 result =>
                 {
                     Busy = false;
                     if (sequence != _viewSequence || _building == null || _building.BuildingId != buildingId) return;
                     _building = _building.With(result);
+                    // 다시 그린 팝업의 별·줄이 오른 레벨을 보여 주고, 새 별을 찍는 연출로 성공을 알린다. 따로 성공 문구는 쓰지 않는다.
                     RenderBuilding();
-                    _detail.ShowStatus(WorkbenchText.LeveledUp(result.Level));
+                    _detail.PlayLevelUp(_building.Level);
                 },
                 error =>
                 {

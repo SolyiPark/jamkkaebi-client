@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
@@ -56,56 +57,38 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string BuildingsUnknown = "건물 목록을 불러오지 못했어요.";
 
         public const string LevelUpTitle = "건물 강화";
-        public const string LevelUpButton = "강화하기";
-        public const string LevelingUp = "강화하는 중…";
+        public const string LevelUpButton = "건물 강화하기";
         public const string BuildingMaxLevel = "최대 레벨이에요.";
         public const string NextCostUndecided = "다음 레벨 비용이 아직 정해지지 않았어요.";
 
         /// <summary>건물 카드 왼쪽 위 칩.</summary>
         public static string LevelChip(int level) => $"Lv.{level}";
 
-        /// <summary>건물 상세의 레벨 줄. 예: "고려 · Lv.2 / 3".</summary>
-        public static string BuildingLevel(string eraName, int level, int maxLevel) =>
-            $"{eraName ?? UnknownEra} · Lv.{level} / {maxLevel}";
+        /// <summary>강화 비용만큼 정성이 없을 때. 꺼진 강화 버튼을 누르면 띄운다.</summary>
+        public const string NotEnoughJeongseong = "정성이 부족해요";
 
-        /// <summary>가진 정성. 예: "가진 정성 45".</summary>
-        public static string JeongseongBalance(int amount) => $"가진 정성 {amount:N0}";
-
-        /// <summary>다음 레벨 비용. 모자라면 얼마나 모자란지 덧붙인다. 예: "Lv.2 강화에 정성 50 필요 (5 부족)".</summary>
-        public static string NextLevelCost(int level, int cost, int balance) => balance >= cost
-            ? $"Lv.{level} 강화에 정성 {cost:N0} 필요"
-            : $"Lv.{level} 강화에 정성 {cost:N0} 필요 ({cost - balance:N0} 부족)";
-
-        /// <summary>그 레벨이 되면 새로 생기는 효과(<see cref="BuildingLevelEffects"/>). 효과가 없는 레벨이면 null.</summary>
-        public static string BuildingEffectName(int level)
-        {
-            if (level == BuildingLevelEffects.DamageReliefLevel) return $"위협 타일 손상도 {BuildingLevelEffects.DamageReliefPercent}% 완화";
-            if (level == BuildingLevelEffects.ScoutBonusLevel) return $"관리 플레이 돋보기 +{BuildingLevelEffects.ScoutBonus}";
-            if (level == BuildingLevelEffects.ClarityBonusLevel) return $"선명 유지 +{BuildingLevelEffects.ClarityBonus.TotalDays:0}일";
-            return null;
-        }
+        /// <summary>강화 팝업의 비용 칸에서 비용을 모를 때.</summary>
+        public const string UnknownCost = "-";
 
         /// <summary>
-        /// 지금 레벨까지 쌓인 효과 줄들. 첫 줄은 효과를 받는 도깨비(그 시대 도깨비에게만 적용된다), 다음 줄부터 효과 하나씩이다.
-        /// 효과가 셋까지 쌓이면 한 줄에 다 들어가지 않아 나눈다.
-        /// 예: { "조선 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1" }. 아직 효과가 없으면 빈 배열.
+        /// 강화 팝업의 레벨 줄 문구(<see cref="BuildingLevelEffects"/>). 앞은 보통 글자, 뒤(Emphasis)는 강조 색으로 쓴다.
+        /// 예: 1레벨 ("위협 타일 손상도 33% → ", "25%"). 효과가 없는 레벨이면 null.
         /// </summary>
-        public static string[] BuildingEffects(string eraName, int level)
+        public static (string Text, string Emphasis)? BuildingEffectRow(int level)
         {
-            var lines = new System.Collections.Generic.List<string>();
-            for (int at = 1; at <= level; at++)
-                if (BuildingEffectName(at) is string effect) lines.Add("· " + effect);
-            if (lines.Count == 0) return Array.Empty<string>();
-            lines.Insert(0, $"{(eraName == null ? "이 시대" : eraName)} 도깨비 효과");
-            return lines.ToArray();
+            if (level == BuildingLevelEffects.DamageReliefLevel)
+            {
+                // 손상도는 위협 하나에 100 ÷ 허용 위협 수(%)다. 완화하면 허용 위협 수가 늘어난다.
+                int before = (int)Math.Round(100.0 / MinigameRules.AllowedThreatHits);
+                int after = (int)Math.Round(100.0 / (MinigameRules.AllowedThreatHits + BuildingLevelEffects.ThreatHitBonus));
+                return ($"위협 타일 손상도 {before}% → ", $"{after}%");
+            }
+            if (level == BuildingLevelEffects.ScoutBonusLevel)
+                return ("돋보기 사용 횟수 ", $"+{BuildingLevelEffects.ScoutBonus}회");
+            if (level == BuildingLevelEffects.ClarityBonusLevel)
+                return ("선명 상태 유지 기간 ", $"+{BuildingLevelEffects.ClarityBonus.TotalDays:0}일");
+            return null;
         }
-
-        /// <summary>다음 레벨이 되면 생기는 효과 줄. 예: "Lv.2 효과: 관리 플레이 돋보기 +1". 그 레벨에 효과가 없으면 null.</summary>
-        public static string NextBuildingEffect(int nextLevel) =>
-            BuildingEffectName(nextLevel) is string effect ? $"Lv.{nextLevel} 효과: {effect}" : null;
-
-        /// <summary>강화가 끝났을 때 상태 줄.</summary>
-        public static string LeveledUp(int level) => $"Lv.{level}이 되었어요!";
 
         /// <summary>페이즈 화면 이름. 3페이즈는 "오염 관리"(enum은 서버와 같은 Guard).</summary>
         public static string PhaseName(Phase phase) => phase switch

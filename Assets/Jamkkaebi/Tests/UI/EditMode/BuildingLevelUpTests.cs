@@ -438,7 +438,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNull(Builder().Home(unknown).Buildings);
         }
 
-        /// <summary>강화 팝업 문장과 버튼 상태가 다음 레벨(비용·넉넉함·최대 레벨)을 따르는지 검사합니다.</summary>
+        /// <summary>강화 팝업의 레벨 줄(효과·비용·잠김)과 버튼 상태·안내가 다음 레벨(비용·넉넉함·최대 레벨)을 따르는지 검사합니다.</summary>
         [Test]
         public void Builder_LevelUpData()
         {
@@ -447,42 +447,45 @@ namespace Jamkkaebi.Tests.UI.EditMode
             BuildingLevelUpData ready = builder.BuildingLevelUp(
                 new BuildingLevelInfo(2, null, 1, 3, 45, new BuildingNextLevel(2, 30, true)), "수덕사");
             Assert.AreEqual("수덕사", ready.Name);
-            Assert.AreEqual("고려 · Lv.1 / 3", ready.LevelLine);
-            Assert.AreEqual("가진 정성 45", ready.BalanceLine);
-            Assert.AreEqual("Lv.2 강화에 정성 30 필요", ready.NextLine);
-            CollectionAssert.AreEqual(new[] { "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화" }, ready.EffectLines);
-            Assert.AreEqual("Lv.2 효과: 관리 플레이 돋보기 +1", ready.NextEffectLine);
+            Assert.AreEqual(1, ready.Level);
+            Assert.AreEqual(3, ready.MaxLevel);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, ready.Rows.Select(r => r.Level));
+            CollectionAssert.AreEqual(new[] { "위협 타일 손상도 33% → ", "돋보기 사용 횟수 ", "선명 상태 유지 기간 " },
+                ready.Rows.Select(r => r.Text));
+            CollectionAssert.AreEqual(new[] { "25%", "+1회", "+1일" }, ready.Rows.Select(r => r.Emphasis));
+            CollectionAssert.AreEqual(new[] { true, false, false }, ready.Rows.Select(r => r.Unlocked), "올린 레벨까지만 열린다");
+            CollectionAssert.AreEqual(new int?[] { 0, 30, 100 }, ready.Rows.Select(r => r.Cost),
+                "다음 레벨은 서버 비용, 나머지는 기획 표");
+            Assert.AreEqual(30, ready.NextCost);
+            Assert.IsNull(ready.Hint, "올릴 수 있으면 안내가 없다");
             Assert.IsTrue(ready.CanLevelUp);
             Assert.AreEqual(2, ready.TargetLevel);
 
             BuildingLevelUpData poor = builder.BuildingLevelUp(
                 new BuildingLevelInfo(2, "절", 2, 3, 15, new BuildingNextLevel(3, 60, false)));
             Assert.AreEqual("절", poor.Name);
-            Assert.AreEqual("Lv.3 강화에 정성 60 필요 (45 부족)", poor.NextLine);
-            CollectionAssert.AreEqual(new[] { "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1" },
-                poor.EffectLines);
-            Assert.AreEqual("Lv.3 효과: 선명 유지 +1일", poor.NextEffectLine);
+            Assert.AreEqual(WorkbenchText.NotEnoughJeongseong, poor.Hint);
+            CollectionAssert.AreEqual(new[] { true, true, false }, poor.Rows.Select(r => r.Unlocked));
+            CollectionAssert.AreEqual(new int?[] { 0, 50, 60 }, poor.Rows.Select(r => r.Cost));
+            Assert.AreEqual(60, poor.NextCost);
             Assert.IsFalse(poor.CanLevelUp);
 
             BuildingLevelUpData max = builder.BuildingLevelUp(new BuildingLevelInfo(2, null, 3, 3, 0, null));
             Assert.AreEqual(WorkbenchText.UnknownBuilding, max.Name);
-            Assert.AreEqual(WorkbenchText.BuildingMaxLevel, max.NextLine);
+            Assert.AreEqual(WorkbenchText.BuildingMaxLevel, max.Hint);
+            Assert.IsTrue(max.Rows.All(r => r.Unlocked));
+            Assert.IsNull(max.NextCost);
             Assert.IsFalse(max.CanLevelUp);
             Assert.IsNull(max.TargetLevel);
-            CollectionAssert.AreEqual(new[]
-                {
-                    "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1", "· 선명 유지 +1일"
-                }, max.EffectLines, "효과는 레벨이 오르면 쌓인다");
-            Assert.IsNull(max.NextEffectLine);
 
             BuildingLevelUpData undecided = builder.BuildingLevelUp(
                 new BuildingLevelInfo(9, null, 1, 3, 100, new BuildingNextLevel(2, null, false)));
-            Assert.AreEqual(WorkbenchText.NextCostUndecided, undecided.NextLine);
-            Assert.AreEqual("시대 미상 · Lv.1 / 3", undecided.LevelLine);
-            Assert.AreEqual("가진 정성 100", undecided.BalanceLine);
-            CollectionAssert.AreEqual(new[] { "이 시대 도깨비 효과", "· 위협 타일 손상도 25% 완화" }, undecided.EffectLines);
-            Assert.IsEmpty(new BuildingLevelUpData(1, "a", null, "b", "c", "d", false, null).EffectLines, "효과를 주지 않으면 빈 목록");
+            Assert.AreEqual(WorkbenchText.NextCostUndecided, undecided.Hint);
+            Assert.AreEqual(WorkbenchText.UnknownEra, undecided.EraName);
+            Assert.IsNull(undecided.Rows[1].Cost, "서버가 비용을 정하지 않은 다음 레벨은 비용을 모른다");
+            Assert.IsNull(undecided.NextCost);
             Assert.IsFalse(undecided.CanLevelUp);
+            Assert.IsEmpty(new BuildingLevelUpData(1, "a", null, 1, 3, null, null, false, null).Rows, "줄을 주지 않으면 빈 목록");
         }
 
         /// <summary>강화 응답을 반영하면 레벨·정성·다음 레벨만 바뀌는지 검사합니다.</summary>
@@ -583,40 +586,81 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         // ---------- 강화 팝업 ----------
 
-        private static BuildingLevelUpData PopupData(bool canLevelUp) =>
-            new BuildingLevelUpData(2, "<b>수덕사</b>", "고려", "고려 · Lv.1 / 3", "가진 정성 45",
-                "Lv.2 강화에 정성 30 필요", canLevelUp, 2);
+        private static BuildingLevelUpData PopupData(bool canLevelUp, int level = 1, int? nextCost = 50) =>
+            new BuildingLevelUpData(2, "<b>수덕사</b>", "고려", level, 3, new[]
+                {
+                    new BuildingLevelRow(1, "위협 타일 손상도 33% → ", "25%", 0, true),
+                    new BuildingLevelRow(2, "돋보기 사용 횟수 ", "+1회", 50, level >= 2),
+                    new BuildingLevelRow(3, "선명 상태 유지 기간 ", "+1일", null, level >= 3)
+                }, nextCost, canLevelUp, level < 3 ? level + 1 : (int?)null, canLevelUp ? null : WorkbenchText.NotEnoughJeongseong);
 
-        /// <summary>효과 줄이 있으면 레벨 다음과 다음 비용 다음에 끼워 그리는지 검사합니다.</summary>
+        /// <summary>레벨만큼 큰 별을 밝히고, 레벨 줄마다 별·효과·비용을 그리며, 올리지 않은 줄만 어둡게 잠그는지 검사합니다.</summary>
         [Test]
-        public void DetailView_LevelUpPopup_DrawsEffectLines()
+        public void DetailView_LevelUpPopup_DrawsLevelRows()
         {
             var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
             Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
             try
             {
                 var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
-                view.RenderBuilding(new BuildingLevelUpData(2, "수덕사", "고려", "고려 · Lv.2 / 3", "가진 정성 45",
-                    "Lv.3 강화에 정성 100 필요 (55 부족)", false, 3,
-                    new[] { "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1" }, "Lv.3 효과: 선명 유지 +1일"));
+                view.RenderBuilding(PopupData(false, level: 2, nextCost: 100));
 
                 Transform popup = FindIn(canvas.transform, "BuildingPopup");
-                CollectionAssert.AreEqual(new[]
-                    {
-                        "고려 · Lv.2 / 3", "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1",
-                        "가진 정성 45", "Lv.3 강화에 정성 100 필요 (55 부족)", "Lv.3 효과: 선명 유지 +1일"
-                    },
-                    Enumerable.Range(0, 7).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
-                Assert.IsNull(FindIn(popup, "Line_7"));
+                Color bright = FindIn(popup, "Star_1").GetComponent<Image>().color;
+                Assert.AreEqual(bright, FindIn(popup, "Star_2").GetComponent<Image>().color, "올린 레벨의 별은 밝다");
+                Assert.AreNotEqual(bright, FindIn(popup, "Star_3").GetComponent<Image>().color, "아직 올리지 않은 레벨의 별은 어둡다");
+
+                for (int level = 1; level <= 3; level++)
+                {
+                    Transform row = FindIn(popup, "Level_" + level);
+                    Assert.IsNotNull(row);
+                    Assert.AreEqual(level, row.Cast<Transform>().Count(child => child.name.StartsWith("Star_")), "레벨 수만큼 별을 그린다");
+                    Assert.AreEqual(level == 3, FindIn(row, "Shade") != null, "올리지 않은 줄만 어둡게 덮는다");
+                    Assert.AreEqual(level == 3, FindIn(row, "Lock") != null, "올리지 않은 줄만 자물쇠를 놓는다");
+                }
+                TMP_Text effect = FindIn(FindIn(popup, "Level_2"), "Effect").GetComponent<TMP_Text>();
+                StringAssert.StartsWith("돋보기 사용 횟수 ", effect.text);
+                StringAssert.Contains("+1회", effect.text);
+                CollectionAssert.AreEqual(new[] { "0", "50", WorkbenchText.UnknownCost },
+                    Enumerable.Range(1, 3).Select(level =>
+                        FindIn(FindIn(FindIn(popup, "Level_" + level), "Cost"), "Amount").GetComponent<TMP_Text>().text));
+
+                Transform button = FindIn(popup, "LevelUp");
+                Assert.AreEqual(WorkbenchText.LevelUpButton, FindIn(button, "Caption").GetComponent<TMP_Text>().text);
+                Assert.AreEqual("100", FindIn(FindIn(button, "Cost"), "Amount").GetComponent<TMP_Text>().text, "버튼에 다음 레벨 비용");
+                Assert.AreEqual("", FindIn(popup, "Status").GetComponent<TMP_Text>().text, "올릴 수 없는 이유를 글자로 남겨 두지 않는다");
             }
             finally
             {
                 Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
+            }
+        }
+
+        /// <summary>최대 레벨이면 모든 줄이 열리고 버튼에 비용 칸이 없는지 검사합니다.</summary>
+        [Test]
+        public void DetailView_LevelUpPopup_MaxLevel()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                view.RenderBuilding(PopupData(false, level: 3, nextCost: null));
+
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                Assert.IsNull(FindIn(popup, "Shade"), "최대 레벨이면 잠긴 줄이 없다");
+                Assert.IsNull(FindIn(FindIn(popup, "LevelUp"), "Cost"), "다음 비용이 없으면 버튼에 비용 칸을 그리지 않는다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
             }
         }
 
         /// <summary>
-        /// 강화 팝업이 이름(서식 없이)·세 줄·버튼을 그리고, 강화하기는 강화를, X는 뒤로를 알리며, 바깥은 아무것도 하지 않는지 검사합니다.
+        /// 강화 팝업이 이름(서식 없이)·버튼을 그리고, 강화하기는 강화를, X는 뒤로를 알리며, 바깥은 아무것도 하지 않는지 검사합니다.
         /// 상태 줄은 ShowStatus가 쓴다.
         /// </summary>
         [Test]
@@ -638,9 +682,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 TMP_Text name = FindIn(popup, "Building Name").GetComponent<TMP_Text>();
                 Assert.AreEqual("<b>수덕사</b>", name.text);
                 Assert.IsFalse(name.richText);
-                CollectionAssert.AreEqual(new[] { "고려 · Lv.1 / 3", "가진 정성 45", "Lv.2 강화에 정성 30 필요" },
-                    Enumerable.Range(0, 3).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
-                Assert.IsNull(FindIn(popup, "Line_3"), "효과가 없으면 효과 줄을 그리지 않는다");
+                Assert.AreEqual("", FindIn(popup, "Status").GetComponent<TMP_Text>().text, "올릴 수 있으면 안내가 없다");
                 Assert.IsNull(FindIn(popup, "Building Picture"), "그림이 없으면 그림 자리를 만들지 않는다");
 
                 FindIn(popup, "Dim").GetComponent<Button>().onClick.Invoke();
@@ -650,8 +692,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 view.Buttons["LevelUp"].onClick.Invoke();
                 Assert.AreEqual(1, levelUps);
 
-                view.ShowStatus(WorkbenchText.LevelingUp);
-                Assert.AreEqual(WorkbenchText.LevelingUp, FindIn(popup, "Status").GetComponent<TMP_Text>().text);
+                view.ShowStatus(WorkbenchText.NotEnoughJeongseong);
+                Assert.AreEqual(WorkbenchText.NotEnoughJeongseong, FindIn(popup, "Status").GetComponent<TMP_Text>().text);
 
                 view.Buttons["BuildingClose"].onClick.Invoke();
                 Assert.AreEqual(1, backs);
@@ -663,22 +705,87 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
-        /// <summary>올릴 수 없으면 강화 버튼을 끄는지 검사합니다.</summary>
+        /// <summary>올릴 수 없으면 꺼진 버튼을 눌러도 강화하지 않고, 이유를 버튼 위에 띄웠다가 시간이 지나면 지우는지 검사합니다.</summary>
         [Test]
-        public void DetailView_LevelUpDisabledWhenNotPossible()
+        public void DetailView_LevelUpDisabledShowsFloatingNotice()
         {
             var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
             Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
             try
             {
                 var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                int levelUps = 0;
+                view.LevelUpClicked += () => levelUps++;
                 view.RenderBuilding(PopupData(false));
-                Assert.IsFalse(view.Buttons["LevelUp"].interactable);
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                Assert.IsNull(FindIn(popup, "BuildingNotice"), "누르기 전에는 안내가 없다");
+
+                view.Buttons["LevelUp"].onClick.Invoke();
+
+                Assert.AreEqual(0, levelUps, "올릴 수 없으면 강화를 알리지 않는다");
+                Transform notice = FindIn(popup, "BuildingNotice");
+                Assert.IsNotNull(notice, "꺼진 버튼을 누르면 안내가 뜬다");
+                Assert.AreEqual(WorkbenchText.NotEnoughJeongseong, notice.GetComponentInChildren<TMP_Text>().text);
+                Assert.AreEqual(WorkbenchText.NotEnoughJeongseong, view.Notice);
+
+                view.Tick(DateTime.UtcNow, 0.6f);
+                Assert.IsNotNull(FindIn(popup, "BuildingNotice"), "잠깐은 남아 있다");
+                view.Tick(DateTime.UtcNow, 1f);
+                Assert.IsNull(FindIn(popup, "BuildingNotice"), "시간이 지나면 사라진다");
             }
             finally
             {
                 Object.DestroyImmediate(canvas);
                 Object.DestroyImmediate(font);
+            }
+        }
+
+        /// <summary>강화 성공 연출: 새 별이 크고 투명하게 시작해 내려찍히고, 건물 그림이 부풀었다가 둘 다 원래 모습으로 끝나는지 검사합니다.</summary>
+        [Test]
+        public void DetailView_PlayLevelUpStampsStarAndPopsPicture()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            var texture = new Texture2D(4, 4);
+            Sprite illustration = Sprite.Create(texture, new Rect(0, 0, 4, 4), new Vector2(.5f, .5f));
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                view.RenderBuilding(PopupData(true, level: 2), illustration);
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                Image star = FindIn(popup, "Star_2").GetComponent<Image>();
+                Transform picture = FindIn(popup, "Building Picture");
+                Vector3 starCenter = star.rectTransform.TransformPoint(star.rectTransform.rect.center);
+
+                view.PlayLevelUp(2);
+
+                Assert.IsTrue(view.LevelUpPlaying);
+                Assert.Greater(star.rectTransform.localScale.x, 2f, "처음에는 크게 떠 있다");
+                Assert.AreEqual(0f, star.color.a, 1e-4f, "처음에는 보이지 않는다");
+                Assert.Less(Vector3.Distance(starCenter, star.rectTransform.position), 1e-3f, "가운데를 축으로 커지고 줄며 별 자리는 그대로다");
+                Assert.IsNotNull(FindIn(popup, "Stamp Slot"), "찍히기 전에는 어두운 별 자리가 보인다");
+                Assert.AreEqual(Vector3.one, picture.localScale, "찍히기 전에는 그림이 그대로다");
+
+                view.Tick(DateTime.UtcNow, .1f + .25f + .1f); // 찍힌 뒤 0.1초
+                Assert.AreEqual(1f, star.color.a, 1e-4f, "찍히면 다 보인다");
+                Assert.Greater(picture.localScale.x, 1f, "찍히는 순간 그림이 부푼다");
+
+                view.Tick(DateTime.UtcNow, 1f);
+                Assert.IsFalse(view.LevelUpPlaying);
+                Assert.AreEqual(Vector3.one, star.rectTransform.localScale);
+                Assert.AreEqual(Vector3.one, picture.localScale);
+                Assert.AreEqual(1f, star.color.a, 1e-4f);
+                Assert.IsNull(FindIn(popup, "Stamp Slot"), "끝나면 어두운 별 자리를 지운다");
+
+                Assert.DoesNotThrow(() => view.PlayLevelUp(9), "없는 레벨의 별은 무시한다");
+                Assert.IsFalse(view.LevelUpPlaying);
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
+                Object.DestroyImmediate(illustration);
+                Object.DestroyImmediate(texture);
             }
         }
     }

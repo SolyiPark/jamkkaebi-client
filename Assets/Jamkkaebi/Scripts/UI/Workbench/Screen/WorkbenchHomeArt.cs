@@ -189,6 +189,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         [Tooltip("성공 화면 「정화 성공」의 외곽선(successTitleFont에 상단 바 닉네임과 같은 색 #303030).")]
         public Material successTitleOutline;
 
+        [Header("건물 강화 팝업(시안 WorkbenchTowerDetail_integrated.psd)")]
+        [Tooltip("건물 이름 위의 큰 별(80×77). 아직 올리지 않은 레벨의 별은 화면이 어둡게 칠한다.")]
+        public Sprite levelUpStarLarge;
+        [Tooltip("레벨 줄 왼쪽의 작은 별(56×54). 레벨 수만큼 겹쳐 놓는다.")]
+        public Sprite levelUpStar;
+        [Tooltip("레벨 줄 바탕(894×81, #ded7d2 둥근 사각형). 잠긴 줄은 같은 모양의 검은 반투명을 덮는다.")]
+        public Sprite levelUpRow;
+        [Tooltip("레벨 줄 오른쪽 비용 칸(반투명 흰 알약과 정성 하트, 133×52). 숫자는 화면이 쓴다.")]
+        public Sprite levelUpCostPill;
+        [Tooltip("강화 버튼 안의 비용 칸(진한 녹색 알약과 정성 하트, 133×52). 숫자는 화면이 쓴다.")]
+        public Sprite levelUpButtonCost;
+        [Tooltip("잠긴 레벨 줄의 별 위에 놓는 흰 자물쇠(34×45).")]
+        public Sprite levelUpLock;
+
         [Header("팝업(난이도 선택·이름 바꾸기)")]
         [Tooltip("범용 팝업 틀. 흰 테·#706969 테·#f4f3f3 바탕의 9-slice(테두리 72).")]
         public Sprite popupFrame;

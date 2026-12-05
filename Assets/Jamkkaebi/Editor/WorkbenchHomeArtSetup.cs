@@ -200,6 +200,13 @@ public static class WorkbenchHomeArtSetup
         art.successTitleOutline = TmpOutlineMaterials.GetOrCreate(art.successTitleFont ? art.successTitleFont : art.titleFont,
             "Outline Ink", NicknameOutlineColor);
 
+        art.levelUpStarLarge = Load("WorkbenchLevelUpStarLarge");
+        art.levelUpStar = Load("WorkbenchLevelUpStar");
+        art.levelUpRow = Load("WorkbenchLevelUpRow");
+        art.levelUpCostPill = Load("WorkbenchLevelUpCostPill");
+        art.levelUpButtonCost = Load("WorkbenchLevelUpButtonCost");
+        art.levelUpLock = Load("WorkbenchLevelUpLock");
+
         art.popupFrame = Load("WorkbenchPopupFrame");
         art.popupHeader = Load("WorkbenchPopupHeader");
         art.popupClose = Load("WorkbenchPopupClose");

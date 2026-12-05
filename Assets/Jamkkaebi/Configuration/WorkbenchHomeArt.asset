@@ -149,6 +149,12 @@ MonoBehaviour:
   noticeOutline: {fileID: 2100000, guid: 6aa63a145b8d94bf58746a4df8da361a, type: 2}
   successTitleFont: {fileID: 11400000, guid: 0fab57c6763e8436b88cb4f215e4ccb7, type: 2}
   successTitleOutline: {fileID: 2100000, guid: ba914f5cd1d534729925eb1a1d2d9c0c, type: 2}
+  levelUpStarLarge: {fileID: 21300000, guid: d46900a6b1180400c95ed1020c345082, type: 3}
+  levelUpStar: {fileID: 21300000, guid: dc32d4c3857544b7e844fca038b0689f, type: 3}
+  levelUpRow: {fileID: 21300000, guid: 72a45cfd4f484407b8955dde15194c02, type: 3}
+  levelUpCostPill: {fileID: 21300000, guid: d20c785200e034cfa952d86d210bef6b, type: 3}
+  levelUpButtonCost: {fileID: 21300000, guid: ae4d9b071319c4875b423ca704e81a27, type: 3}
+  levelUpLock: {fileID: 21300000, guid: 52e0febe68d424331b3dc404e7a2d34b, type: 3}
   popupFrame: {fileID: 21300000, guid: 5a4b1afed571e4b66b20972d9bbd896e, type: 3}
   popupHeader: {fileID: 21300000, guid: e6d6bbe636caf42ab9c4b6e9053ac901, type: 3}
   popupClose: {fileID: 21300000, guid: 7c0c094be99984613834c4d35134b585, type: 3}

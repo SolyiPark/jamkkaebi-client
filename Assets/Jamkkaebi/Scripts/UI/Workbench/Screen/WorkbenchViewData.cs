@@ -155,27 +155,54 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
     }
 
-    /// <summary>건물 강화 팝업.</summary>
+    /// <summary>강화 팝업의 레벨 한 줄: 그 레벨의 효과와 비용. 올린 레벨이면 밝게, 아직이면 어둡게 잠가 그린다.</summary>
+    public sealed class BuildingLevelRow
+    {
+        public int Level { get; }
+
+        /// <summary>효과 문구의 보통 글자. 예: "돋보기 사용 횟수 ".</summary>
+        public string Text { get; }
+
+        /// <summary>효과 문구 끝의 강조 글자. 예: "+1회". 없으면 빈 문자열.</summary>
+        public string Emphasis { get; }
+
+        /// <summary>그 레벨까지 올리는 정성. 모르면 null.</summary>
+        public int? Cost { get; }
+
+        /// <summary>이미 올린 레벨인지.</summary>
+        public bool Unlocked { get; }
+
+        public BuildingLevelRow(int level, string text, string emphasis, int? cost, bool unlocked)
+        {
+            Level = level;
+            Text = text ?? "";
+            Emphasis = emphasis ?? "";
+            Cost = cost;
+            Unlocked = unlocked;
+        }
+    }
+
+    /// <summary>건물 강화 팝업(시안 WorkbenchTowerDetail_integrated.psd)에 그릴 것.</summary>
     public sealed class BuildingLevelUpData
     {
         public int BuildingId { get; }
         public string Name { get; }
         public string EraName { get; }
 
-        /// <summary>레벨 줄. 예: "고려 · Lv.2 / 3".</summary>
-        public string LevelLine { get; }
+        /// <summary>지금 레벨. 이름 위의 별 중 이만큼 밝다.</summary>
+        public int Level { get; }
 
-        /// <summary>지금 레벨까지 쌓인 효과 줄들(<see cref="WorkbenchText.BuildingEffects"/>). 아직 효과가 없으면 비어 있고 줄을 그리지 않는다.</summary>
-        public IReadOnlyList<string> EffectLines { get; }
+        /// <summary>최대 레벨. 별과 레벨 줄의 수다.</summary>
+        public int MaxLevel { get; }
 
-        /// <summary>가진 정성 줄.</summary>
-        public string BalanceLine { get; }
+        /// <summary>1레벨부터 최대 레벨까지의 줄.</summary>
+        public IReadOnlyList<BuildingLevelRow> Rows { get; }
 
-        /// <summary>다음 레벨 비용 줄. 최대 레벨이거나 비용이 정해지지 않았으면 그 안내.</summary>
-        public string NextLine { get; }
+        /// <summary>다음 레벨 비용(강화 버튼의 정성 칸). 최대 레벨이거나 비용이 정해지지 않았으면 null이고 칸을 그리지 않는다.</summary>
+        public int? NextCost { get; }
 
-        /// <summary>다음 레벨이 되면 생기는 효과 줄. 최대 레벨이거나 그 레벨에 효과가 없으면 null.</summary>
-        public string NextEffectLine { get; }
+        /// <summary>올릴 수 없는 이유(최대 레벨·비용 미정·정성 부족). 꺼진 강화 버튼을 누르면 잠깐 띄운다. 올릴 수 있으면 null.</summary>
+        public string Hint { get; }
 
         /// <summary>강화 버튼을 누를 수 있는지. 다음 레벨이 있고, 비용이 정해졌고, 정성이 넉넉할 때만.</summary>
         public bool CanLevelUp { get; }
@@ -183,19 +210,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>강화 요청에 실을 목표 레벨(지금 + 1). 최대 레벨이면 null.</summary>
         public int? TargetLevel { get; }
 
-        public BuildingLevelUpData(int buildingId, string name, string eraName, string levelLine, string balanceLine,
-            string nextLine, bool canLevelUp, int? targetLevel, IReadOnlyList<string> effectLines = null, string nextEffectLine = null)
+        public BuildingLevelUpData(int buildingId, string name, string eraName, int level, int maxLevel,
+            IReadOnlyList<BuildingLevelRow> rows, int? nextCost, bool canLevelUp, int? targetLevel, string hint = null)
         {
             BuildingId = buildingId;
             Name = name;
             EraName = eraName;
-            LevelLine = levelLine;
-            BalanceLine = balanceLine;
-            NextLine = nextLine;
+            Level = level;
+            MaxLevel = maxLevel;
+            Rows = rows ?? Array.Empty<BuildingLevelRow>();
+            NextCost = nextCost;
             CanLevelUp = canLevelUp;
             TargetLevel = targetLevel;
-            EffectLines = effectLines ?? Array.Empty<string>();
-            NextEffectLine = nextEffectLine;
+            Hint = hint;
         }
     }
 

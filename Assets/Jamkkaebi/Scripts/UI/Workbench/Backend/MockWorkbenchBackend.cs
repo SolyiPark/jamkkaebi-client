@@ -18,9 +18,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 서버 application.yml 기본값과 같은 임시 수치
         public const int DuplicateJeongseong = 10;
         public const int PurchasePrice = 50;
-        // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 정성)과 같다.
-        public const int MaxBuildingLevel = 3;
-        private static readonly IReadOnlyDictionary<int, int> LevelUpCosts = new Dictionary<int, int> { [2] = 50, [3] = 100 };
+        // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 정성)과 같다(BuildingLevelCosts).
+        public const int MaxBuildingLevel = BuildingLevelCosts.MaxLevel;
 
         private readonly RelicInventory _inventory;
         private readonly PlayPlanner _planner;
@@ -443,7 +442,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (level >= MaxBuildingLevel) return null;
             int next = level + 1;
-            int? cost = LevelUpCosts.TryGetValue(next, out int value) ? value : (int?)null;
+            int? cost = BuildingLevelCosts.CostOf(next);
             return new BuildingNextLevel(next, cost, cost.HasValue && balance >= cost.Value);
         }
 
@@ -485,7 +484,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 yield break;
             }
             int balance = _jeongseong;
-            if (targetLevel > MaxBuildingLevel || !LevelUpCosts.TryGetValue(targetLevel, out int cost) || balance < cost)
+            if (targetLevel > MaxBuildingLevel || !(BuildingLevelCosts.CostOf(targetLevel) is int cost) || balance < cost)
             {
                 failed("정성이 부족합니다.");
                 yield break;
