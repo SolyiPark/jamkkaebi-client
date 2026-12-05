@@ -104,9 +104,24 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (data.JeongseongKnown) jeongseong.text = FormatJeongseong(data.Jeongseong);
         }
 
-        /// <summary>가진 정성을 프로필 바의 숫자로 바꾼다(세 자리마다 쉼표, 음수는 0). 칸 옆에 정성 아이콘이 있어 "정성"은 붙이지 않는다.</summary>
-        public static string FormatJeongseong(int amount) =>
-            Mathf.Max(0, amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        /// <summary>
+        /// 가진 정성을 프로필 바의 숫자로 바꾼다. 칸 옆에 정성 아이콘이 있어 "정성"은 붙이지 않는다. 음수는 0으로 그린다.
+        /// <list type="bullet">
+        /// <item>네 자리까지는 그대로 쓴다(세 자리마다 쉼표). 예: 50, 9,999.</item>
+        /// <item>다섯 자리부터는 천 단위 k로 줄인다. 10만 미만은 소수 한 자리, 그 위는 정수. 예: 10k, 12.3k, 100k, 1,234k.</item>
+        /// </list>
+        /// 줄일 때는 내림한다. 반올림하면 실제보다 많아 보여, 가진 줄 알았던 정성이 모자랄 수 있다.
+        /// </summary>
+        public static string FormatJeongseong(int amount)
+        {
+            var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            amount = Mathf.Max(0, amount);
+            if (amount < 10000) return amount.ToString("N0", invariant);
+            int thousands = amount / 1000;
+            if (amount >= 100000) return thousands.ToString("N0", invariant) + "k";
+            int tenth = amount / 100 % 10;
+            return tenth == 0 ? $"{thousands}k" : $"{thousands}.{tenth}k";
+        }
 
         /// <summary>설정 버튼을 누른 것으로 알린다. 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
         public void Click() => Clicked?.Invoke();
