@@ -200,7 +200,7 @@ $collectionSyncLog = Join-Path $collectionLogFolder 'catalog-sync.log'
 
 ## 검증 대상
 
-규칙 회귀 검사는 `Assets/Jamkkaebi/Tests/EditMode/CollectionProgressTests.cs`가 담당한다. `Assets/Jamkkaebi/Tests/UI/EditMode/CollectionArtworkSyncTests.cs`는 임시 자산의 서로 다른 시대·유물 그림 10개를 저장·동기화·재로드하여 ID별 그림 GUID·localFileID와 카탈로그 GUID 보존을 검사한다. UI 입력 회귀 검사는 `CollectionScrollRectTests.cs`와 통합 검증기가 담당한다. 화면·입력·씬 변경은 프로젝트의 `Tools/VerifyIntegration.ps1`로 전체 통합 검증한다. 실행 결과와 로그 경로는 실제 실행 후 별도 검증 기록에 기재한다.
+규칙 회귀 검사는 `Assets/Jamkkaebi/Tests/EditMode/CollectionProgressTests.cs`가 담당한다. `Assets/Jamkkaebi/Tests/UI/EditMode/CollectionArtworkSyncTests.cs`는 임시 자산의 서로 다른 시대·유물 그림 10개를 저장·동기화·재로드하여 ID별 그림 GUID·localFileID와 카탈로그 GUID 보존을 검사한다. UI 입력 회귀 검사는 `Assets/Jamkkaebi/Tests/UI/EditMode/CollectionScrollRectTests.cs`가 담당한다. 화면·입력·씬 변경은 관련 EditMode·PlayMode 테스트와 에디터 Play로 확인한다(Windows Player 통합 검증기와 `Tools/VerifyIntegration.ps1`은 2026-11-22에 제거했다). 실행 결과와 로그 경로는 실제 실행 후 별도 검증 기록에 기재한다.
 
 확정 시트 목록을 반영한 2026-10-09 실행 결과는 [collection-validation.md](collection-validation.md)에 기록했다. 초기 구현 결과와 후속 데이터 반영 결과를 구분한다. `CollectionScrollRect`는 뷰포트 높이 변경 전의 논리적 스크롤 위치를 유지하므로 프로필 표시가 다른 탭에 다녀와도 읽던 위치를 보존한다. 콘텐츠 교체와 명시적 페이지 위치 설정은 새 위치를 사용한다.
 

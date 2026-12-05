@@ -13,7 +13,7 @@
 | `Scripts/UI/Workbench/Backend/ServerWorkbenchBackend.cs` | `IWorkbenchBackend`의 HTTP 구현. |
 | `Scripts/Gameplay/Minigame/Core/PurificationBoardParameters.cs` | 정화 시작 응답의 `board` → `MinigameBoardConfig`. `PlaySetup.Board`로 미니게임에 넘긴다. |
 
-서버 주소는 `SharedRecords._serverBaseUrl`(Inspector, 비움이 기본) → 환경 변수 `JAMKKAEBI_SERVER_URL` 순으로 찾는다. 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로만 받는다(로그인 화면은 범위 밖). 에디터에서는 둘 다 없을 때 `UserSettings/ServerContract/workbench-session.json`(아래 검증 서버가 만드는 파일)을 읽는다. 환경 변수 `JAMKKAEBI_WORKBENCH_CONTRACT`에 경로를 넣으면 그 파일을 읽는다(계약 테스트와 Play 공통). 이 경로는 `#if UNITY_EDITOR`라 빌드에는 들어가지 않는다.
+서버 주소는 `SharedRecords._serverBaseUrl`(Inspector, 비움이 기본) → 환경 변수 `JAMKKAEBI_SERVER_URL` 순으로 찾는다. 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로 받는다(이 문서를 쓸 때는 이 길뿐이었다. 2026-12-03부터는 로그인 화면과 기기에 남긴 refresh 토큰으로도 받으며, 주소는 빌드할 때 넣은 것도 찾는다. `mobile-ui-scene-contract.md`의 "2026-12-03 로그인 씬" 단락). 에디터에서는 둘 다 없을 때 `UserSettings/ServerContract/workbench-session.json`(아래 검증 서버가 만드는 파일)을 읽는다. 환경 변수 `JAMKKAEBI_WORKBENCH_CONTRACT`에 경로를 넣으면 그 파일을 읽는다(계약 테스트와 Play 공통). 이 경로는 `#if UNITY_EDITOR`라 빌드에는 들어가지 않는다.
 
 ## 지킨 계약
 
@@ -107,6 +107,6 @@ Tools/serve-workbench-contract.sh ~/path/to/jamkkaebi-server
 
 ## 남은 일
 
-- 로그인 화면이 없어 토큰은 환경 변수와 에디터 세션 파일로만 받는다. 빌드에서는 서버 주소·토큰이 없어 모의 모드로 동작한다.
+- 로그인 화면은 2026-12-03에 생겼다(`mobile-ui-scene-contract.md`의 "2026-12-03 로그인 씬" 단락). 빌드할 때 서버 주소를 넣지 않은 빌드는 지금도 모의 모드로 동작한다.
 - 배포 서버 주소(`SharedRecords._serverBaseUrl`)는 비어 있다. 모바일·OAuth·배포 서버에서는 확인하지 않았다.
 - 작업대 응답의 `buildings`는 건물 획득 알림에만 쓰고(번호와 이름), 카드의 시대·별칭 필드는 화면에 쓰지 않는다.
