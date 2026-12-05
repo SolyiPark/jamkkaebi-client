@@ -112,16 +112,82 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>작업대 슬롯 수. 진행 중 유물이 없는 칸은 빈 슬롯으로 그린다. 진행 중 유물 수보다 작지 않다.</summary>
         public int Capacity { get; }
 
+        /// <summary>건물 탭의 카드. 작업대 응답에 건물 목록이 없어 모르면 null이다(빈 목록과 다르다).</summary>
+        public IReadOnlyList<BuildingCardData> Buildings { get; }
+
         /// <param name="capacity">작업대 슬롯 수. 0 이하면 진행 중 유물 수로 본다.</param>
+        /// <param name="buildings">건물 카드. 모르면 null.</param>
         public WorkbenchHomeData(IReadOnlyList<SlotCardData> slots, IReadOnlyList<SpiritCardData> spirits,
-            bool canRegister, string guide, int lockedCount, int capacity = 0)
+            bool canRegister, string guide, int lockedCount, int capacity = 0,
+            IReadOnlyList<BuildingCardData> buildings = null)
         {
+            Buildings = buildings;
             Slots = slots;
             Spirits = spirits;
             CanRegister = canRegister;
             Guide = guide;
             LockedCount = lockedCount;
             Capacity = System.Math.Max(capacity, slots?.Count ?? 0);
+        }
+    }
+
+    /// <summary>홈 건물 탭의 카드 한 장.</summary>
+    public sealed class BuildingCardData
+    {
+        public int BuildingId { get; }
+        public string Name { get; }
+
+        /// <summary>건물의 시대. 모르면 <see cref="WorkbenchText.UnknownEra"/>.</summary>
+        public string EraName { get; }
+
+        public int Level { get; }
+
+        /// <summary>왼쪽 위 칩 글자. 예: "Lv.2".</summary>
+        public string LevelText { get; }
+
+        public BuildingCardData(int buildingId, string name, string eraName, int level)
+        {
+            BuildingId = buildingId;
+            Name = string.IsNullOrWhiteSpace(name) ? WorkbenchText.UnknownBuilding : name;
+            EraName = eraName ?? WorkbenchText.UnknownEra;
+            Level = level;
+            LevelText = WorkbenchText.LevelChip(level);
+        }
+    }
+
+    /// <summary>건물 강화 팝업.</summary>
+    public sealed class BuildingLevelUpData
+    {
+        public int BuildingId { get; }
+        public string Name { get; }
+        public string EraName { get; }
+
+        /// <summary>레벨 줄. 예: "고려 · Lv.2 / 3".</summary>
+        public string LevelLine { get; }
+
+        /// <summary>가진 그 시대의 결정 줄.</summary>
+        public string BalanceLine { get; }
+
+        /// <summary>다음 레벨 비용 줄. 최대 레벨이거나 비용이 정해지지 않았으면 그 안내.</summary>
+        public string NextLine { get; }
+
+        /// <summary>강화 버튼을 누를 수 있는지. 다음 레벨이 있고, 비용이 정해졌고, 결정이 넉넉할 때만.</summary>
+        public bool CanLevelUp { get; }
+
+        /// <summary>강화 요청에 실을 목표 레벨(지금 + 1). 최대 레벨이면 null.</summary>
+        public int? TargetLevel { get; }
+
+        public BuildingLevelUpData(int buildingId, string name, string eraName, string levelLine, string balanceLine,
+            string nextLine, bool canLevelUp, int? targetLevel)
+        {
+            BuildingId = buildingId;
+            Name = name;
+            EraName = eraName;
+            LevelLine = levelLine;
+            BalanceLine = balanceLine;
+            NextLine = nextLine;
+            CanLevelUp = canLevelUp;
+            TargetLevel = targetLevel;
         }
     }
 

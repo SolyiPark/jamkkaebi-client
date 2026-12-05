@@ -46,7 +46,39 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>정화에 실패해 상세로 돌아왔을 때 화면 가운데에 잠깐 띄우는 문장.</summary>
         public const string PurifyFailed = "정화에 실패했어요. 다시 도전해 보세요";
-        public const string BuildingsComingSoon = "건물은 준비 중이에요.";
+
+        // ---------- 건물 탭과 건물 강화 ----------
+
+        /// <summary>건물 탭에 건물이 하나도 없을 때.</summary>
+        public const string BuildingsEmpty = "한 시대의 유물을 모두 깨우면 건물을 얻어요.";
+
+        /// <summary>작업대 응답에 건물 목록이 없어 가진 건물을 모를 때.</summary>
+        public const string BuildingsUnknown = "건물 목록을 불러오지 못했어요.";
+
+        public const string LevelUpTitle = "건물 강화";
+        public const string LevelUpButton = "강화하기";
+        public const string LevelingUp = "강화하는 중…";
+        public const string BuildingMaxLevel = "최대 레벨이에요.";
+        public const string NextCostUndecided = "다음 레벨 비용이 아직 정해지지 않았어요.";
+
+        /// <summary>건물 카드 왼쪽 위 칩.</summary>
+        public static string LevelChip(int level) => $"Lv.{level}";
+
+        /// <summary>건물 상세의 레벨 줄. 예: "고려 · Lv.2 / 3".</summary>
+        public static string BuildingLevel(string eraName, int level, int maxLevel) =>
+            $"{eraName ?? UnknownEra} · Lv.{level} / {maxLevel}";
+
+        /// <summary>가진 그 시대의 결정. 예: "고려의 결정 45개". 시대를 모르면 "시대의 결정 45개".</summary>
+        public static string EraCrystal(string eraName, int amount) =>
+            eraName == null ? $"시대의 결정 {amount:N0}개" : $"{eraName}의 결정 {amount:N0}개";
+
+        /// <summary>다음 레벨 비용. 모자라면 얼마나 모자란지 덧붙인다.</summary>
+        public static string NextLevelCost(int level, int cost, int balance) => balance >= cost
+            ? $"Lv.{level}까지 결정 {cost:N0}개가 들어요."
+            : $"Lv.{level}까지 결정 {cost:N0}개가 들어요. ({cost - balance:N0}개 부족)";
+
+        /// <summary>강화가 끝났을 때 상태 줄.</summary>
+        public static string LeveledUp(int level) => $"Lv.{level}이 되었어요!";
 
         /// <summary>페이즈 화면 이름. 3페이즈는 "오염 관리"(enum은 서버와 같은 Guard).</summary>
         public static string PhaseName(Phase phase) => phase switch

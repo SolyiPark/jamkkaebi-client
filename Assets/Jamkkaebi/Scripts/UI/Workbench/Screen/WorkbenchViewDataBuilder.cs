@@ -33,7 +33,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 작업대 홈. 빈칸이 있으면 전시관의 상자로 가는 안내 칸(<see cref="WorkbenchHomeData.CanRegister"/>)을 보인다.
         /// 상자는 작업대에서 열지 않는다.
         /// </summary>
-        public WorkbenchHomeData Home(WorkbenchSnapshot snapshot)
+        /// <param name="buildingName">백엔드가 건물 이름을 주지 않았을 때 쓸 이름(도감의 건물 이름). 없으면 "건물".</param>
+        public WorkbenchHomeData Home(WorkbenchSnapshot snapshot, Func<int, string> buildingName = null)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
 
@@ -55,8 +56,33 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 : slots.Count > 0 ? WorkbenchText.ChooseRelic
                 : WorkbenchText.RegisterNewRelic;
 
+            // 건물은 번호(= 시대 순서)대로 둔다.
+            List<BuildingCardData> buildings = snapshot.Buildings?
+                .OrderBy(building => building.BuildingId)
+                .Select(building => new BuildingCardData(building.BuildingId,
+                    building.Name ?? buildingName?.Invoke(building.BuildingId), EraOfBuilding(building.BuildingId),
+                    building.Level))
+                .ToList();
+
             return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull, guide,
-                snapshot.LockedCount, snapshot.Capacity);
+                snapshot.LockedCount, snapshot.Capacity, buildings?.AsReadOnly());
+        }
+
+        /// <summary>건물 강화 팝업. 버튼은 서버가 올릴 수 있다고 한 경우(다음 레벨 비용이 정해졌고 넉넉함)에만 켠다.</summary>
+        /// <param name="fallbackName">백엔드가 이름을 주지 않았을 때 쓸 이름(도감의 건물 이름). 없으면 "건물".</param>
+        public BuildingLevelUpData BuildingLevelUp(BuildingLevelInfo detail, string fallbackName = null)
+        {
+            if (detail == null) throw new ArgumentNullException(nameof(detail));
+
+            string name = detail.Name ?? (string.IsNullOrWhiteSpace(fallbackName) ? WorkbenchText.UnknownBuilding : fallbackName);
+            string era = EraOfBuilding(detail.BuildingId);
+            BuildingNextLevel next = detail.Next;
+            string nextLine = next == null ? WorkbenchText.BuildingMaxLevel
+                : next.Cost.HasValue ? WorkbenchText.NextLevelCost(next.Level, next.Cost.Value, detail.Balance)
+                : WorkbenchText.NextCostUndecided;
+            return new BuildingLevelUpData(detail.BuildingId, name, era ?? WorkbenchText.UnknownEra,
+                WorkbenchText.BuildingLevel(era, detail.Level, detail.MaxLevel), WorkbenchText.EraCrystal(era, detail.Balance),
+                nextLine, next != null && next.Affordable, next?.Level);
         }
 
         /// <summary>새로 받은 건물을 알림 창의 문장으로 바꾼다.</summary>

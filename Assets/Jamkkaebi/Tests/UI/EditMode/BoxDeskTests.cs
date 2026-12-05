@@ -49,6 +49,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Action<string> failed) => throw new NotSupportedException();
             public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed) =>
                 throw new NotSupportedException();
+
+            public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed) =>
+                throw new NotSupportedException();
+
+            public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+                Action<string> failed) =>
+                throw new NotSupportedException();
         }
 
         private FakeBackend _backend;

@@ -66,7 +66,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // ---------- 응답 ----------
 
         /// <summary>
-        /// GET /api/workbench. 건물 목록(buildings)은 번호와 이름만 읽는다(건물 획득 알림용). 레벨은 읽지 않는다.
+        /// GET /api/workbench. 건물 목록(buildings)은 번호·이름·레벨을 읽는다(건물 획득 알림과 건물 탭).
         /// 목록이 없는 응답이면 모르는 값(null)으로 둔다.
         /// </summary>
         public static WorkbenchSnapshot Snapshot(JToken data)
@@ -240,12 +240,58 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled, reward, building));
         }
 
-        /// <summary>서버 BuildingView에서 번호와 이름만 읽는다. 이름이 없으면 모르는 값으로 둔다.</summary>
+        /// <summary>
+        /// 서버 BuildingView에서 번호·이름·레벨을 읽는다. 이름이 없으면 모르는 값으로 둔다.
+        /// 레벨이 없으면 1, 최대 레벨이 없으면 지금 레벨로 둔다(더 올릴 수 있는지 모름).
+        /// </summary>
         private static AwardedBuilding Building(JObject building)
         {
             int buildingId = Int(building, "buildingId");
             string name = OptionalName(building, "name");
-            return Build(() => new AwardedBuilding(buildingId, name));
+            int level = OptionalInt(building, "level") ?? 1;
+            int? maxLevel = OptionalInt(building, "maxLevel");
+            return Build(() => new AwardedBuilding(buildingId, name, level, maxLevel));
+        }
+
+        /// <summary>POST /api/buildings/{buildingId}/level-up 본문. targetLevel은 올리려는 레벨이다.</summary>
+        public static JObject LevelUpBody(int targetLevel)
+        {
+            return new JObject { ["targetLevel"] = targetLevel };
+        }
+
+        /// <summary>GET /api/buildings/{buildingId}. 레벨·그 시대의 결정(balance)·다음 레벨(nextLevel)을 읽는다.</summary>
+        public static BuildingLevelInfo BuildingLevelInfoOf(JToken data)
+        {
+            JObject root = Object(data, "건물 상세");
+            int buildingId = Int(root, "buildingId");
+            string name = OptionalName(root, "name");
+            int level = Int(root, "level");
+            int maxLevel = Int(root, "maxLevel");
+            int balance = Int(root, "balance");
+            BuildingNextLevel next = NextLevel(root);
+            return Build(() => new BuildingLevelInfo(buildingId, name, level, maxLevel, balance, next));
+        }
+
+        /// <summary>POST /api/buildings/{buildingId}/level-up. 강화 뒤의 레벨·쓴 결정·남은 결정·다음 레벨.</summary>
+        public static BuildingLevelUpResult LevelUpResult(JToken data)
+        {
+            JObject root = Object(data, "건물 강화 결과");
+            int level = Int(root, "level");
+            int spent = Int(root, "spent");
+            int balance = Int(root, "balance");
+            BuildingNextLevel next = NextLevel(root);
+            return Build(() => new BuildingLevelUpResult(level, spent, balance, next));
+        }
+
+        /// <summary>서버 NextLevelView. 최대 레벨이면 null이다. 비용(cost)이 null이면 아직 정해지지 않은 것이다.</summary>
+        private static BuildingNextLevel NextLevel(JObject root)
+        {
+            JObject next = OptionalObject(root, "nextLevel");
+            if (next == null) return null;
+            int level = Int(next, "level");
+            int? cost = OptionalInt(next, "cost");
+            bool affordable = Bool(next, "affordable");
+            return Build(() => new BuildingNextLevel(level, cost, affordable));
         }
 
         /// <summary>

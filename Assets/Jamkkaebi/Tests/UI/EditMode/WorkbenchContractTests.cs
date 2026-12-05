@@ -399,7 +399,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Backend_AllMethodsAreCoroutinesWithCallbacks()
         {
             MethodInfo[] methods = typeof(IWorkbenchBackend).GetMethods();
-            Assert.AreEqual(7, methods.Length);
+            Assert.AreEqual(9, methods.Length);
 
             foreach (MethodInfo method in methods)
             {
@@ -423,6 +423,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TestCase("StartPurification", typeof(PurificationSession), typeof(int), typeof(MinigameDifficulty?))]
         [TestCase("ReportPurification", typeof(SettlementResult), typeof(string), typeof(PlayReport))]
         [TestCase("RenameSpirit", typeof(string), typeof(int), typeof(string))]
+        [TestCase("GetBuilding", typeof(BuildingLevelInfo), typeof(int))]
+        [TestCase("LevelUpBuilding", typeof(BuildingLevelUpResult), typeof(int), typeof(int))]
         public void Backend_MethodSignature(string name, Type result, params Type[] inputs)
         {
             MethodInfo method = typeof(IWorkbenchBackend).GetMethod(name);

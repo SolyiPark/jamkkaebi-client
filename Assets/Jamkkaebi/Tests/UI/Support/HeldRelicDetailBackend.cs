@@ -82,6 +82,13 @@ namespace Jamkkaebi.Tests.UI.Support
         public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed) =>
             _inner.RenameSpirit(relicId, name, completed, failed);
 
+        public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed) =>
+            _inner.GetBuilding(buildingId, completed, failed);
+
+        public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+            Action<string> failed) =>
+            _inner.LevelUpBuilding(buildingId, targetLevel, completed, failed);
+
         /// <summary>코루틴을 기다림 없이 끝까지 돌린다. 모의 백엔드의 지연은 0초로 만들어 두었다.</summary>
         private static void Drain(IEnumerator routine)
         {

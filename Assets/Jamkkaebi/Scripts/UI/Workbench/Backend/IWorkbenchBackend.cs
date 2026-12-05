@@ -37,5 +37,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 성공하면 실제로 저장된 이름(사용자 이름 또는 기본 이름)을 돌려준다.
         /// </summary>
         IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed);
+
+        /// <summary>GET /api/buildings/{buildingId}. 레벨, 가진 그 시대의 결정, 다음 레벨 비용.</summary>
+        IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed);
+
+        /// <summary>
+        /// POST /api/buildings/{buildingId}/level-up. targetLevel은 올리려는 레벨(지금 레벨 + 1)이다.
+        /// 같은 targetLevel로 다시 보내면 서버는 결정을 다시 빼지 않고 같은 결과를 돌려준다(Spent 0).
+        /// </summary>
+        IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+            Action<string> failed);
     }
 }

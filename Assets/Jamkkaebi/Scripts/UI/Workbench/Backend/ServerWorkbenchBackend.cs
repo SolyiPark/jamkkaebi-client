@@ -13,7 +13,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>변경 요청(상자 열기·정화 시작·결과 보고·이름 변경)은 한 번만 보낸다. 네트워크 실패를 이유로 스스로 다시 보내지 않고
+    /// <item>변경 요청(상자 열기·정화 시작·결과 보고·이름 변경·건물 강화)은 한 번만 보낸다. 네트워크 실패를 이유로 스스로 다시 보내지 않고
     /// 실패 콜백으로 알린다. 다시 보내기는 사용자가 고른다(상자는 같은 requestId, 보고는 같은 토큰·같은 결과라 서버가 한 번만 처리한다).</item>
     /// <item>서버 실패를 모의 백엔드로 바꿔 처리하지 않는다.</item>
     /// <item>HTTP 코루틴은 <c>host</c>(셸의 SharedRecords)에서 돈다. 작업대는 숨기면 꺼지는 탭이라 거기서 돌리면
@@ -132,6 +132,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 WorkbenchServerMapper.SpiritName, completed, failed);
         }
 
+        public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed)
+        {
+            return Call("GET", BuildingPath(buildingId), null, WorkbenchServerMapper.BuildingLevelInfoOf, completed, failed);
+        }
+
+        public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+            Action<string> failed)
+        {
+            // 같은 목표 레벨로 다시 보내도 서버는 한 번만 결정을 쓴다. 그래도 실패를 이유로 스스로 다시 보내지 않는다.
+            return Call("POST", BuildingPath(buildingId) + "/level-up", WorkbenchServerMapper.LevelUpBody(targetLevel),
+                WorkbenchServerMapper.LevelUpResult, completed, failed);
+        }
+
         private IEnumerator Report(string sessionToken, PlayReport report, Action<SettlementResult> completed,
             Action<string> failed)
         {
@@ -173,6 +186,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             return "/api/relics/" + relicId;
+        }
+
+        private static string BuildingPath(int buildingId)
+        {
+            if (buildingId <= 0) throw new ArgumentOutOfRangeException(nameof(buildingId), "buildingId는 1부터 시작합니다.");
+            return "/api/buildings/" + buildingId;
         }
 
         private static IEnumerator Fail(string error, Action<string> failed)

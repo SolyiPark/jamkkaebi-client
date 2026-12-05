@@ -145,6 +145,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float NoticeLineGap = 50;
         private const float NoticeLineSize = 34;
         private const float NoticeButtonTop = 466;
+        // 건물 강화 팝업: 제목 띠 아래에 건물 그림, 이름, 레벨·결정·다음 비용 세 줄, 상태 줄, 강화 버튼.
+        private const string BuildingPopupName = "BuildingPopup";
+        private const float BuildingPictureTop = 180;
+        private const float BuildingPictureHeight = 300;
+        private const float BuildingNameGap = 80;   // 그림(없으면 띠) 아래 끝에서 이름 기준선까지
+        private const float BuildingLineGap = 70;   // 이름 기준선에서 첫 줄 기준선까지
+        private const float BuildingStatusGap = 60; // 마지막 줄에서 상태 줄 기준선까지
+        private const float BuildingStatusSize = 30;
+        private const float BuildingButtonGap = 40; // 상태 줄 기준선에서 버튼 위까지
+        private const float BuildingBottom = 60;    // 버튼 아래 여백
         private const float RenamePopupHeight = 700;
         private const float RenameSideMargin = 72;
         private const float RenameHintBaseline = 240;
@@ -239,6 +249,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private WorkbenchPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
         private WorkbenchPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
         private TMP_Text _renameMessage; // 이름 바꾸기 팝업의 이유·진행 줄.
+        private TMP_Text _buildingStatus; // 건물 강화 팝업의 진행·결과 줄.
         private CanvasGroup _noticeGroup;
         private Vector2 _noticeStart;
         private float _noticeElapsed;
@@ -291,6 +302,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>건물 획득 알림의 확인(또는 X)을 눌렀다.</summary>
         public event Action NoticeConfirmed;
+
+        /// <summary>건물 강화 팝업의 "강화하기"를 눌렀다.</summary>
+        public event Action LevelUpClicked;
         public event Action RetryClicked;
         public event Action<MinigameDifficulty> DifficultySelected;
         public event Action RenameClicked;
@@ -338,6 +352,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             _topInset = Mathf.Clamp01(top);
             PlaceCard();
+        }
+
+        /// <summary>그린 것을 모두 지운다. 홈 위에 뜰 팝업(건물 강화)을 조회하는 동안 앞의 상세가 비치지 않게 한다.</summary>
+        public void Clear()
+        {
+            Begin();
+            End();
         }
 
         public void RenderLoading()
@@ -1464,6 +1485,59 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             End();
         }
 
+        /// <summary>
+        /// 건물 강화 팝업. 뒤의 홈 위에 뜬다(바탕을 깔지 않는다). X는 <see cref="BackClicked"/>, 강화하기는 <see cref="LevelUpClicked"/>를 알린다.
+        /// 올릴 수 없으면(최대 레벨·비용 미정·결정 부족) 버튼을 흐리게 끈다. 진행·결과는 <see cref="ShowStatus"/>가 상태 줄에 쓴다.
+        /// </summary>
+        /// <param name="illustration">건물 그림. 없으면 그림 자리를 빼고 그린다.</param>
+        public void RenderBuilding(BuildingLevelUpData data, Sprite illustration = null)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            Begin();
+
+            float pictureBottom = illustration ? BuildingPictureTop + BuildingPictureHeight : WorkbenchPopup.HeaderHeight;
+            float nameBaseline = pictureBottom + BuildingNameGap;
+            float firstLine = nameBaseline + BuildingLineGap;
+            string[] lines = { data.LevelLine, data.BalanceLine, data.NextLine };
+            float statusBaseline = firstLine + (lines.Length - 1) * NoticeLineGap + BuildingStatusGap;
+            float buttonTop = statusBaseline + BuildingButtonGap;
+            float height = buttonTop + RenameButtonHeight + BuildingBottom;
+
+            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, BuildingPopupName, WorkbenchText.LevelUpTitle, height,
+                () => BackClicked?.Invoke(), closeOnDim: false);
+            RectTransform panel = popup.Panel;
+            Register("BuildingClose", popup.CloseButton);
+
+            if (illustration)
+            {
+                Image picture = Fill("Building Picture", panel, illustration, Color.white, RenameSideMargin, BuildingPictureTop,
+                    WorkbenchPopup.Width - 2 * RenameSideMargin, BuildingPictureHeight);
+                picture.preserveAspect = true;
+                // 비율을 지킨 그림은 pivot 쪽에 붙는다. 팝업 가운데에 오도록 pivot을 가운데로 둔다.
+                WorkbenchUI.MovePivot(picture.rectTransform, new Vector2(.5f, .5f));
+                picture.raycastTarget = false;
+            }
+
+            TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
+                WorkbenchPopup.Width / 2, nameBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
+            name.richText = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, lines[i], NoticeLineSize,
+                    RenameHintInk, WorkbenchPopup.Width / 2, firstLine + i * NoticeLineGap,
+                    WorkbenchPopup.Width - 2 * RenameSideMargin);
+                line.fontWeight = FontWeight.SemiBold;
+            }
+            _buildingStatus = DesignText("Status", panel, _art ? _art.bodyFont : null, "", BuildingStatusSize, RenameErrorInk,
+                WorkbenchPopup.Width / 2, statusBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+
+            Button levelUp = CommonButton(panel, "LevelUp", WorkbenchText.LevelUpButton, RenameSaveInk,
+                (WorkbenchPopup.Width - RenameButtonWidth) / 2, buttonTop, () => LevelUpClicked?.Invoke());
+            SetRenameSaveEnabled(levelUp, data.CanLevelUp);
+            End();
+        }
+
         /// <summary>보고처럼 다시 보내도 되는 요청이 실패했을 때. 같은 내용으로 다시 보내거나 홈으로 간다.</summary>
         public void RenderRetry(string message)
         {
@@ -1485,6 +1559,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 return;
             }
             if (_status) _status.text = message;
+            if (_buildingStatus) _buildingStatus.text = message;
             if (_relicStatus)
             {
                 _relicStatus.text = message;
@@ -1509,6 +1584,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _difficultyPopup = null; // 위에서 캔버스를 비울 때 함께 지워졌다
             _renamePopup = null;
             _renameMessage = null;
+            _buildingStatus = null;
             _successDim = null;
             _successGroup = null;
             _successGlow = null;

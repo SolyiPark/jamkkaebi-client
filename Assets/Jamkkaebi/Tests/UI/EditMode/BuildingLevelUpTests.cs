@@ -1,0 +1,498 @@
+using System;
+using System.Collections;
+using System.Linq;
+using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Purification;
+using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Workbench;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.UI.EditMode
+{
+    /// <summary>
+    /// 작업대 건물 강화: 서버 응답 읽기, 모의 백엔드의 서버 규칙(멱등·레벨 불일치·결정 부족), 화면 값, 홈 건물 탭, 강화 팝업을 검사합니다.
+    /// </summary>
+    public sealed class BuildingLevelUpTests
+    {
+        private static readonly DateTime BaseTime = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc);
+
+        // ---------- 그릇 ----------
+
+        /// <summary>건물 그릇이 레벨을 기본 1, 최대 레벨을 지금 레벨로 두고, 잘못된 레벨을 거부하는지 검사합니다.</summary>
+        [Test]
+        public void AwardedBuilding_DefaultsAndValidation()
+        {
+            AwardedBuilding plain = new AwardedBuilding(2);
+            Assert.AreEqual(1, plain.Level);
+            Assert.AreEqual(1, plain.MaxLevel);
+
+            AwardedBuilding leveled = new AwardedBuilding(2, "수덕사", 2, 3);
+            Assert.AreEqual(2, leveled.Level);
+            Assert.AreEqual(3, leveled.MaxLevel);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AwardedBuilding(2, null, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AwardedBuilding(2, null, 3, 2));
+        }
+
+        /// <summary>상세는 최대 레벨일 때만 다음 레벨이 없고, 다음 레벨은 지금 + 1이어야 하는지 검사합니다.</summary>
+        [Test]
+        public void LevelInfo_NextMustMatchLevel()
+        {
+            Assert.DoesNotThrow(() => new BuildingLevelInfo(1, null, 3, 3, 0, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new BuildingLevelInfo(1, null, 2, 3, 0, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new BuildingLevelInfo(1, null, 1, 3, 0, new BuildingNextLevel(3, 60, true)));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new BuildingLevelInfo(1, null, 3, 3, 0, new BuildingNextLevel(4, 60, true)));
+        }
+
+        /// <summary>비용이 정해지지 않은 다음 레벨은 서버가 넉넉하다고 해도 올릴 수 없는 것으로 보는지 검사합니다.</summary>
+        [Test]
+        public void NextLevel_UndecidedCostIsNeverAffordable()
+        {
+            Assert.IsFalse(new BuildingNextLevel(2, null, true).Affordable);
+            Assert.IsTrue(new BuildingNextLevel(2, 30, true).Affordable);
+        }
+
+        // ---------- 서버 응답 ----------
+
+        private static JToken Data(string json) => JToken.Parse(json.Replace('\'', '"'));
+
+        /// <summary>작업대 건물 목록에서 레벨·최대 레벨을 읽고, 없으면 1·지금 레벨로 두는지 검사합니다.</summary>
+        [Test]
+        public void Mapper_SnapshotReadsBuildingLevels()
+        {
+            WorkbenchSnapshot snapshot = WorkbenchServerMapper.Snapshot(Data(@"{
+                'capacity':3,'slots':[],'spirits':[],'lockedCount':0,
+                'buildings':[{'buildingId':1,'era':'THREE_KINGDOMS','name':'석굴암','level':2,'maxLevel':3},
+                             {'buildingId':2}]}"));
+
+            Assert.AreEqual(2, snapshot.Buildings[0].Level);
+            Assert.AreEqual(3, snapshot.Buildings[0].MaxLevel);
+            Assert.AreEqual("석굴암", snapshot.Buildings[0].Name);
+            Assert.AreEqual(1, snapshot.Buildings[1].Level);
+            Assert.AreEqual(1, snapshot.Buildings[1].MaxLevel);
+        }
+
+        /// <summary>건물 상세 응답의 레벨·결정·다음 레벨을 읽는지 검사합니다.</summary>
+        [Test]
+        public void Mapper_ReadsDetail()
+        {
+            BuildingLevelInfo detail = WorkbenchServerMapper.BuildingLevelInfoOf(Data(@"{
+                'buildingId':2,'era':'GORYEO','name':'수덕사','level':1,'maxLevel':3,'story':'이야기',
+                'acquiredAt':'2026-11-01T09:00:00','displayed':false,'balance':45,
+                'nextLevel':{'level':2,'cost':30,'affordable':true}}"));
+
+            Assert.AreEqual(2, detail.BuildingId);
+            Assert.AreEqual("수덕사", detail.Name);
+            Assert.AreEqual(1, detail.Level);
+            Assert.AreEqual(3, detail.MaxLevel);
+            Assert.AreEqual(45, detail.Balance);
+            Assert.AreEqual(2, detail.Next.Level);
+            Assert.AreEqual(30, detail.Next.Cost);
+            Assert.IsTrue(detail.Next.Affordable);
+        }
+
+        /// <summary>최대 레벨이면 다음 레벨이 없고, 비용이 null이면 정해지지 않은 것으로 읽는지 검사합니다.</summary>
+        [Test]
+        public void Mapper_ReadsMaxLevelAndUndecidedCost()
+        {
+            BuildingLevelInfo max = WorkbenchServerMapper.BuildingLevelInfoOf(Data(@"{
+                'buildingId':2,'level':3,'maxLevel':3,'balance':0,'nextLevel':null}"));
+            Assert.IsNull(max.Next);
+
+            BuildingLevelInfo undecided = WorkbenchServerMapper.BuildingLevelInfoOf(Data(@"{
+                'buildingId':2,'level':1,'maxLevel':3,'balance':100,
+                'nextLevel':{'level':2,'cost':null,'affordable':false}}"));
+            Assert.IsNull(undecided.Next.Cost);
+            Assert.IsFalse(undecided.Next.Affordable);
+        }
+
+        /// <summary>강화 응답을 읽고, 본문에 목표 레벨을 싣는지 검사합니다.</summary>
+        [Test]
+        public void Mapper_LevelUpBodyAndResult()
+        {
+            Assert.AreEqual(2, (int)WorkbenchServerMapper.LevelUpBody(2)["targetLevel"]);
+
+            BuildingLevelUpResult result = WorkbenchServerMapper.LevelUpResult(Data(@"{
+                'level':2,'spent':30,'balance':15,'nextLevel':{'level':3,'cost':60,'affordable':false}}"));
+            Assert.AreEqual(2, result.Level);
+            Assert.AreEqual(30, result.Spent);
+            Assert.AreEqual(15, result.Balance);
+            Assert.AreEqual(3, result.Next.Level);
+            Assert.IsFalse(result.Next.Affordable);
+        }
+
+        /// <summary>빠진 값이나 맞지 않는 다음 레벨은 형식 오류로 보는지 검사합니다.</summary>
+        [Test]
+        public void Mapper_MalformedIsFormatError()
+        {
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.BuildingLevelInfoOf(Data(@"{
+                'buildingId':2,'level':1,'maxLevel':3}")));
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.BuildingLevelInfoOf(Data(@"{
+                'buildingId':2,'level':1,'maxLevel':3,'balance':0,'nextLevel':null}")));
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.LevelUpResult(Data(@"{
+                'level':2,'spent':-1,'balance':0,'nextLevel':null}")));
+        }
+
+        // ---------- 모의 백엔드 ----------
+
+        /// <summary>시대가 둘인 카탈로그. 1~3은 "가" 시대(건물 1), 4~6은 "나" 시대(건물 2).</summary>
+        private sealed class TwoEraCatalog : IWorkbenchRelicCatalog
+        {
+            public int Count => 6;
+
+            public bool TryFind(int relicId, out WorkbenchRelicInfo info)
+            {
+                info = relicId < 1 || relicId > Count ? null
+                    : new WorkbenchRelicInfo(relicId, "relic-" + relicId, relicId <= 3 ? "가" : "나", "별칭" + relicId,
+                        "유물" + relicId, "정령" + relicId, SealMedium.Root);
+                return info != null;
+            }
+        }
+
+        /// <summary>"가" 시대(1~3)를 모두 깨운 모의 백엔드. 건물 1을 가진다.</summary>
+        private static MockWorkbenchBackend BackendOwningBuilding1()
+        {
+            OwnedRelic[] relics = Enumerable.Range(1, 3)
+                .Select(id => new OwnedRelic(id, BaseTime, RelicStatus.Completed, Phase.Guard, BaseTime, BaseTime, 0))
+                .ToArray();
+            var inventory = new RelicInventory(ClarityPolicy.Default, 3, relics);
+            var planner = new PlayPlanner(ClarityPolicy.Default, RestorePolicy.Default, MinigameDifficulty.Normal);
+            return new MockWorkbenchBackend(inventory, planner, 6, new TwoEraCatalog(), new System.Random(1),
+                () => BaseTime + TimeSpan.FromDays(1), 0f);
+        }
+
+        private sealed class CallResult<T>
+        {
+            public T Value;
+            public string Error;
+            public bool Succeeded;
+        }
+
+        private static CallResult<T> Run<T>(Func<Action<T>, Action<string>, IEnumerator> call)
+        {
+            var result = new CallResult<T>();
+            int calls = 0;
+            Drain(call(value => { result.Value = value; result.Succeeded = true; calls++; },
+                error => { result.Error = error; calls++; }));
+            Assert.AreEqual(1, calls, "completed와 failed 중 정확히 하나만 한 번 불려야 합니다.");
+            return result;
+        }
+
+        private static void Drain(IEnumerator routine)
+        {
+            while (routine.MoveNext())
+                if (routine.Current is IEnumerator inner) Drain(inner);
+        }
+
+        /// <summary>깨운 시대의 건물만 가지며, 처음 레벨은 1이고 결정은 시작값인지 검사합니다.</summary>
+        [Test]
+        public void Mock_OwnsOnlyCompletedEra()
+        {
+            MockWorkbenchBackend backend = BackendOwningBuilding1();
+
+            WorkbenchSnapshot snapshot = Run<WorkbenchSnapshot>(backend.GetWorkbench).Value;
+            Assert.AreEqual(1, snapshot.Buildings.Count);
+            Assert.AreEqual(1, snapshot.Buildings[0].Level);
+            Assert.AreEqual(MockWorkbenchBackend.MaxBuildingLevel, snapshot.Buildings[0].MaxLevel);
+
+            BuildingLevelInfo detail = Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(1, c, f)).Value;
+            Assert.AreEqual(1, detail.Level);
+            Assert.AreEqual(90, detail.Balance);
+            Assert.AreEqual(2, detail.Next.Level);
+            Assert.AreEqual(30, detail.Next.Cost);
+            Assert.IsTrue(detail.Next.Affordable);
+
+            Assert.IsFalse(Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(2, c, f)).Succeeded);
+            Assert.IsFalse(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(2, 2, c, f)).Succeeded);
+        }
+
+        /// <summary>
+        /// 서버처럼 목표 레벨로 한 단계씩 올리고 결정을 쓰며, 같은 목표를 다시 보내면 결정을 쓰지 않고,
+        /// 건너뛰는 목표는 거절하며, 최대 레벨이면 다음 레벨이 없는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Mock_LevelUpFollowsServerRules()
+        {
+            MockWorkbenchBackend backend = BackendOwningBuilding1();
+
+            BuildingLevelUpResult first = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f)).Value;
+            Assert.AreEqual(2, first.Level);
+            Assert.AreEqual(30, first.Spent);
+            Assert.AreEqual(60, first.Balance);
+            Assert.AreEqual(3, first.Next.Level);
+            Assert.IsTrue(first.Next.Affordable);
+
+            BuildingLevelUpResult again = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f)).Value;
+            Assert.AreEqual(2, again.Level);
+            Assert.AreEqual(0, again.Spent, "응답을 못 받고 다시 보낸 요청은 결정을 다시 쓰지 않는다");
+            Assert.AreEqual(60, again.Balance);
+
+            Assert.IsFalse(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 4, c, f)).Succeeded);
+
+            BuildingLevelUpResult last = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 3, c, f)).Value;
+            Assert.AreEqual(3, last.Level);
+            Assert.AreEqual(60, last.Spent);
+            Assert.AreEqual(0, last.Balance);
+            Assert.IsNull(last.Next);
+
+            Assert.IsFalse(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 4, c, f)).Succeeded);
+            Assert.AreEqual(3, Run<WorkbenchSnapshot>(backend.GetWorkbench).Value.Buildings[0].Level);
+        }
+
+        /// <summary>결정이 모자라면 거절하고 레벨·결정을 그대로 두는지 검사합니다.</summary>
+        [Test]
+        public void Mock_NotEnoughCrystal_KeepsState()
+        {
+            MockWorkbenchBackend backend = BackendOwningBuilding1();
+            backend.StartingEraCrystal = 10;
+
+            BuildingLevelInfo before = Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(1, c, f)).Value;
+            Assert.IsFalse(before.Next.Affordable);
+
+            CallResult<BuildingLevelUpResult> refused =
+                Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f));
+            Assert.IsFalse(refused.Succeeded);
+            Assert.AreEqual("시대의 결정이 부족합니다.", refused.Error);
+
+            BuildingLevelInfo after = Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(1, c, f)).Value;
+            Assert.AreEqual(1, after.Level);
+            Assert.AreEqual(10, after.Balance);
+        }
+
+        // ---------- 화면 값 ----------
+
+        private static WorkbenchViewDataBuilder Builder() =>
+            new WorkbenchViewDataBuilder(WorkbenchRelicSeed.Instance, IntimacyPolicy.Default, RestorePolicy.Default);
+
+        /// <summary>
+        /// 홈의 건물 카드가 번호 순서이고, 이름이 없으면 도감 이름·"건물"로 채우며, 시대와 레벨 칩을 가지는지 검사합니다.
+        /// 건물 목록을 모르면 null로 두는지도 검사합니다.
+        /// </summary>
+        [Test]
+        public void Builder_HomeBuildingCards()
+        {
+            WorkbenchSnapshot snapshot = new WorkbenchSnapshot(3, Array.Empty<WorkbenchSlot>(), Array.Empty<WorkbenchSpirit>(), 0,
+                new[] { new AwardedBuilding(3, null, 1, 3), new AwardedBuilding(2, "수덕사", 2, 3), new AwardedBuilding(9) });
+
+            WorkbenchHomeData home = Builder().Home(snapshot, id => id == 3 ? "경복궁" : null);
+
+            CollectionAssert.AreEqual(new[] { 2, 3, 9 }, home.Buildings.Select(b => b.BuildingId));
+            CollectionAssert.AreEqual(new[] { "수덕사", "경복궁", WorkbenchText.UnknownBuilding }, home.Buildings.Select(b => b.Name));
+            CollectionAssert.AreEqual(new[] { "고려", "조선", WorkbenchText.UnknownEra }, home.Buildings.Select(b => b.EraName));
+            CollectionAssert.AreEqual(new[] { "Lv.2", "Lv.1", "Lv.1" }, home.Buildings.Select(b => b.LevelText));
+
+            WorkbenchSnapshot unknown = new WorkbenchSnapshot(3, Array.Empty<WorkbenchSlot>(), Array.Empty<WorkbenchSpirit>(), 0);
+            Assert.IsNull(Builder().Home(unknown).Buildings);
+        }
+
+        /// <summary>강화 팝업 문장과 버튼 상태가 다음 레벨(비용·넉넉함·최대 레벨)을 따르는지 검사합니다.</summary>
+        [Test]
+        public void Builder_LevelUpData()
+        {
+            WorkbenchViewDataBuilder builder = Builder();
+
+            BuildingLevelUpData ready = builder.BuildingLevelUp(
+                new BuildingLevelInfo(2, null, 1, 3, 45, new BuildingNextLevel(2, 30, true)), "수덕사");
+            Assert.AreEqual("수덕사", ready.Name);
+            Assert.AreEqual("고려 · Lv.1 / 3", ready.LevelLine);
+            Assert.AreEqual("고려의 결정 45개", ready.BalanceLine);
+            Assert.AreEqual("Lv.2까지 결정 30개가 들어요.", ready.NextLine);
+            Assert.IsTrue(ready.CanLevelUp);
+            Assert.AreEqual(2, ready.TargetLevel);
+
+            BuildingLevelUpData poor = builder.BuildingLevelUp(
+                new BuildingLevelInfo(2, "절", 2, 3, 15, new BuildingNextLevel(3, 60, false)));
+            Assert.AreEqual("절", poor.Name);
+            Assert.AreEqual("Lv.3까지 결정 60개가 들어요. (45개 부족)", poor.NextLine);
+            Assert.IsFalse(poor.CanLevelUp);
+
+            BuildingLevelUpData max = builder.BuildingLevelUp(new BuildingLevelInfo(2, null, 3, 3, 0, null));
+            Assert.AreEqual(WorkbenchText.UnknownBuilding, max.Name);
+            Assert.AreEqual(WorkbenchText.BuildingMaxLevel, max.NextLine);
+            Assert.IsFalse(max.CanLevelUp);
+            Assert.IsNull(max.TargetLevel);
+
+            BuildingLevelUpData undecided = builder.BuildingLevelUp(
+                new BuildingLevelInfo(9, null, 1, 3, 100, new BuildingNextLevel(2, null, false)));
+            Assert.AreEqual(WorkbenchText.NextCostUndecided, undecided.NextLine);
+            Assert.AreEqual("시대 미상 · Lv.1 / 3", undecided.LevelLine);
+            Assert.AreEqual("시대의 결정 100개", undecided.BalanceLine);
+            Assert.IsFalse(undecided.CanLevelUp);
+        }
+
+        /// <summary>강화 응답을 반영하면 레벨·결정·다음 레벨만 바뀌는지 검사합니다.</summary>
+        [Test]
+        public void LevelInfo_WithResult()
+        {
+            BuildingLevelInfo before = new BuildingLevelInfo(2, "수덕사", 1, 3, 45, new BuildingNextLevel(2, 30, true));
+            BuildingLevelInfo after = before.With(new BuildingLevelUpResult(2, 30, 15, new BuildingNextLevel(3, 60, false)));
+
+            Assert.AreEqual(2, after.BuildingId);
+            Assert.AreEqual("수덕사", after.Name);
+            Assert.AreEqual(2, after.Level);
+            Assert.AreEqual(3, after.MaxLevel);
+            Assert.AreEqual(15, after.Balance);
+            Assert.AreEqual(3, after.Next.Level);
+        }
+
+        // ---------- 홈 건물 탭 ----------
+
+        private static WorkbenchHomeData HomeWith(params BuildingCardData[] buildings) =>
+            new WorkbenchHomeData(Array.Empty<SlotCardData>(), Array.Empty<SpiritCardData>(), true, WorkbenchText.ChooseRelic, 0, 3,
+                buildings);
+
+        private static Transform FindIn(Transform root, string name) =>
+            root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+
+        /// <summary>건물 탭이 정령 카드 세 칸 너비의 건물 카드(이름·시대·레벨 칩·그림)를 한 줄에 하나씩 그리고, 누르면 번호를 알리는지 검사합니다.</summary>
+        [Test]
+        public void HomeView_BuildingsTabShowsCardsAndRaisesSelection()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Texture2D texture = new Texture2D(8, 8);
+            Sprite picture = Sprite.Create(texture, new Rect(0, 0, 8, 8), Vector2.one / 2);
+            try
+            {
+                ((RectTransform)canvas.transform).sizeDelta = new Vector2(1080, 2400);
+                var view = new WorkbenchHomeView((RectTransform)canvas.transform);
+                view.BuildingIllustration = id => id == 2 ? picture : null;
+                int selected = 0;
+                view.BuildingSelected += id => selected = id;
+
+                view.Render(HomeWith(new BuildingCardData(2, "<b>수덕사</b>", "고려", 2), new BuildingCardData(3, "경복궁", "조선", 1)));
+                view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
+
+                Transform card = FindIn(canvas.transform, "Building_2");
+                Assert.IsNotNull(card);
+                Assert.IsNotNull(FindIn(canvas.transform, "Building_3"));
+                TMP_Text name = FindIn(card, "BuildingName").GetComponent<TMP_Text>();
+                Assert.AreEqual("<b>수덕사</b>", name.text);
+                Assert.IsFalse(name.richText, "서버가 준 이름의 꺾쇠를 서식으로 읽지 않는다");
+                Assert.AreEqual("고려", FindIn(card, "EraName").GetComponent<TMP_Text>().text);
+                Assert.AreEqual("Lv.2", FindIn(FindIn(card, "Level"), "Label").GetComponent<TMP_Text>().text);
+                Assert.AreEqual(picture, FindIn(card, "Illustration").GetComponent<Image>().sprite);
+                Assert.IsNull(FindIn(FindIn(canvas.transform, "Building_3"), "Illustration"), "그림이 없으면 그림 자리를 만들지 않는다");
+
+                // 건물 카드는 정령 카드 세 칸 너비(278 + 297.5 × 2)이고 한 줄에 한 장이라 다음 카드는 아래 줄에 온다.
+                var first = (RectTransform)card;
+                var second = (RectTransform)FindIn(canvas.transform, "Building_3");
+                Assert.AreEqual(873, first.sizeDelta.x, .01f);
+                Assert.AreEqual(first.anchoredPosition.x, second.anchoredPosition.x, .01f);
+                Assert.AreEqual(370 + 25, first.anchoredPosition.y - second.anchoredPosition.y, .01f);
+
+                card.GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual(2, selected);
+                Assert.IsNotNull(view.Scroll, "건물도 정령처럼 세로 스크롤 목록에 놓는다");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(picture);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        /// <summary>건물이 없으면 얻는 법을, 목록을 모르면 불러오지 못했다고 알리는지 검사합니다.</summary>
+        [Test]
+        public void HomeView_BuildingsTabEmptyAndUnknown()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                ((RectTransform)canvas.transform).sizeDelta = new Vector2(1080, 2400);
+                var view = new WorkbenchHomeView((RectTransform)canvas.transform);
+                view.SelectTab(WorkbenchHomeView.ListTab.Buildings);
+
+                view.Render(HomeWith());
+                Assert.AreEqual(WorkbenchText.BuildingsEmpty, FindIn(canvas.transform, "Empty").GetComponent<TMP_Text>().text);
+
+                view.Render(new WorkbenchHomeData(Array.Empty<SlotCardData>(), Array.Empty<SpiritCardData>(), true,
+                    WorkbenchText.ChooseRelic, 0, 3));
+                Assert.AreEqual(WorkbenchText.BuildingsUnknown, FindIn(canvas.transform, "Empty").GetComponent<TMP_Text>().text);
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+            }
+        }
+
+        // ---------- 강화 팝업 ----------
+
+        private static BuildingLevelUpData PopupData(bool canLevelUp) =>
+            new BuildingLevelUpData(2, "<b>수덕사</b>", "고려", "고려 · Lv.1 / 3", "고려의 결정 45개",
+                "Lv.2까지 결정 30개가 들어요.", canLevelUp, 2);
+
+        /// <summary>
+        /// 강화 팝업이 이름(서식 없이)·세 줄·버튼을 그리고, 강화하기는 강화를, X는 뒤로를 알리며, 바깥은 아무것도 하지 않는지 검사합니다.
+        /// 상태 줄은 ShowStatus가 쓴다.
+        /// </summary>
+        [Test]
+        public void DetailView_LevelUpPopup()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                int levelUps = 0, backs = 0;
+                view.LevelUpClicked += () => levelUps++;
+                view.BackClicked += () => backs++;
+
+                view.RenderBuilding(PopupData(true));
+
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                Assert.IsNotNull(popup);
+                TMP_Text name = FindIn(popup, "Building Name").GetComponent<TMP_Text>();
+                Assert.AreEqual("<b>수덕사</b>", name.text);
+                Assert.IsFalse(name.richText);
+                CollectionAssert.AreEqual(new[] { "고려 · Lv.1 / 3", "고려의 결정 45개", "Lv.2까지 결정 30개가 들어요." },
+                    Enumerable.Range(0, 3).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
+                Assert.IsNull(FindIn(popup, "Building Picture"), "그림이 없으면 그림 자리를 만들지 않는다");
+
+                FindIn(popup, "Dim").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual(0, backs, "바깥을 눌러도 닫지 않는다");
+
+                Assert.IsTrue(view.Buttons["LevelUp"].interactable);
+                view.Buttons["LevelUp"].onClick.Invoke();
+                Assert.AreEqual(1, levelUps);
+
+                view.ShowStatus(WorkbenchText.LevelingUp);
+                Assert.AreEqual(WorkbenchText.LevelingUp, FindIn(popup, "Status").GetComponent<TMP_Text>().text);
+
+                view.Buttons["BuildingClose"].onClick.Invoke();
+                Assert.AreEqual(1, backs);
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
+            }
+        }
+
+        /// <summary>올릴 수 없으면 강화 버튼을 끄는지 검사합니다.</summary>
+        [Test]
+        public void DetailView_LevelUpDisabledWhenNotPossible()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                view.RenderBuilding(PopupData(false));
+                Assert.IsFalse(view.Buttons["LevelUp"].interactable);
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
+            }
+        }
+    }
+}

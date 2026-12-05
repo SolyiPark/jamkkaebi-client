@@ -439,9 +439,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(_view.Scroll.enabled);
         }
 
-        /// <summary>건물 탭을 고르면 정령 카드 대신 준비 중 안내를 보이고, 펼친 상태는 그대로인지 검사합니다.</summary>
+        /// <summary>건물 탭을 고르면 정령 카드 대신 건물 목록(여기서는 모르는 목록의 안내)을 보이고, 펼친 상태는 그대로인지 검사합니다.</summary>
         [Test]
-        public void SelectTab_Buildings_ShowsComingSoon()
+        public void SelectTab_Buildings_ShowsBuildingList()
         {
             _view.Render(Data(3, 1));
             _view.Sheet.SetExpanded(true, true);
@@ -450,8 +450,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.AreEqual(WorkbenchHomeView.ListTab.Buildings, _view.Tab);
             Assert.IsNull(Find("Spirit_1"));
-            Assert.IsNotNull(Find("ComingSoon"));
-            Assert.IsNull(_view.Scroll);
+            Assert.AreEqual(WorkbenchText.BuildingsUnknown, Find("Empty").GetComponent<TMPro.TMP_Text>().text);
+            Assert.IsNotNull(_view.Scroll);
             Assert.IsTrue(_view.Sheet.IsExpanded, "탭을 바꿔도 패널은 펼친 채로 둔다");
             Assert.AreEqual(-746, ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
         }

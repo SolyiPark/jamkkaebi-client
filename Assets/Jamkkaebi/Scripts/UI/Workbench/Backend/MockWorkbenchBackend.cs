@@ -19,6 +19,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const int DuplicateJeongseong = 10;
         public const int DuplicateCrystal = 3;
         public const int PurchasePrice = 50;
+        // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 그 시대의 결정)과 같다.
+        public const int MaxBuildingLevel = 3;
+        private static readonly IReadOnlyDictionary<int, int> LevelUpCosts = new Dictionary<int, int> { [2] = 30, [3] = 60 };
 
         private readonly RelicInventory _inventory;
         private readonly PlayPlanner _planner;
@@ -37,7 +40,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private readonly Dictionary<string, SettledPlay> _settled = new();
         // relicId → 사용자가 지은 정령 이름. 없으면 기본 이름을 쓴다.
         private readonly Dictionary<int, string> _customNames = new();
+        // buildingId → 지금 레벨. 없으면 1(처음 받은 그대로).
+        private readonly Dictionary<int, int> _buildingLevels = new();
+        // buildingId(= 시대) → 가진 그 시대의 결정. 없으면 StartingEraCrystal.
+        private readonly Dictionary<int, int> _eraCrystals = new();
         private int _dropReportResponses;
+        private int _startingEraCrystal = 90;
+
+        /// <summary>
+        /// 개발용. 아직 결정을 얻거나 쓰지 않은 시대가 가진 결정. 기본 90은 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(30 + 60).
+        /// </summary>
+        public int StartingEraCrystal
+        {
+            get => _startingEraCrystal;
+            set
+            {
+                if (value < 0) throw new ArgumentOutOfRangeException(nameof(value));
+                _startingEraCrystal = value;
+            }
+        }
         
         /// <summary>
         /// 개발용. 0보다 크면 보고를 정산한 뒤 응답만 실패로 돌려준다(응답 유실 흉내). 한 번 흉내 낼 때마다 1 줄어든다.
@@ -206,6 +227,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int cGained = result == AcquireResult.Duplicate ? DuplicateCrystal : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
             
+            // 서버처럼 중복 유물의 결정은 그 유물의 시대에 쌓인다.
+            if (cGained > 0 && EraIdOf(acquiredRelicId) is int era) _eraCrystals[era] = CrystalOf(era) + cGained;
+
             BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);
             
@@ -356,6 +380,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return complete;
         }
 
+        /// <summary>유물이 속한 시대의 번호(= 건물 번호, 카탈로그에 시대가 처음 나오는 순서). 카탈로그에 없으면 null.</summary>
+        private int? EraIdOf(int relicId)
+        {
+            if (!_catalog.TryFind(relicId, out WorkbenchRelicInfo target)) return null;
+            List<string> eras = new List<string>();
+            for (int id = 1; id <= _catalog.Count; id++)
+            {
+                if (_catalog.TryFind(id, out WorkbenchRelicInfo info) && !eras.Contains(info.EraName)) eras.Add(info.EraName);
+            }
+            return eras.IndexOf(target.EraName) + 1;
+        }
+
         /// <summary>유물을 모두 깨운 시대의 건물들.</summary>
         private List<AwardedBuilding> OwnedBuildings()
         {
@@ -363,9 +399,74 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             for (int id = 1; id <= _catalog.Count; id++)
             {
                 if (!EraIsComplete(id, out int buildingId) || buildings.Any(b => b.BuildingId == buildingId)) continue;
-                buildings.Add(new AwardedBuilding(buildingId));
+                buildings.Add(new AwardedBuilding(buildingId, null, LevelOf(buildingId), MaxBuildingLevel));
             }
             return buildings;
+        }
+
+        private bool OwnsBuilding(int buildingId) => OwnedBuildings().Any(b => b.BuildingId == buildingId);
+
+        private int LevelOf(int buildingId) => _buildingLevels.TryGetValue(buildingId, out int level) ? level : 1;
+
+        private int CrystalOf(int eraId) => _eraCrystals.TryGetValue(eraId, out int crystal) ? crystal : StartingEraCrystal;
+
+        /// <summary>서버 nextLevelOf와 같다. 최대 레벨이면 null.</summary>
+        private BuildingNextLevel NextLevelOf(int level, int balance)
+        {
+            if (level >= MaxBuildingLevel) return null;
+            int next = level + 1;
+            int? cost = LevelUpCosts.TryGetValue(next, out int value) ? value : (int?)null;
+            return new BuildingNextLevel(next, cost, cost.HasValue && balance >= cost.Value);
+        }
+
+        public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed)
+        {
+            yield return Delay();
+
+            if (!OwnsBuilding(buildingId))
+            {
+                failed("보유하지 않은 건물입니다.");
+                yield break;
+            }
+            int level = LevelOf(buildingId);
+            int balance = CrystalOf(buildingId);
+            completed(new BuildingLevelInfo(buildingId, null, level, MaxBuildingLevel, balance, NextLevelOf(level, balance)));
+        }
+
+        /// <summary>서버 levelUp과 같다. 지금 레벨과 같은 목표는 다시 보낸 요청으로 보고 결정을 쓰지 않는다.</summary>
+        public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+            Action<string> failed)
+        {
+            yield return Delay();
+
+            if (!OwnsBuilding(buildingId))
+            {
+                failed("보유하지 않은 건물입니다.");
+                yield break;
+            }
+            int current = LevelOf(buildingId);
+            if (targetLevel == current)
+            {
+                int kept = CrystalOf(buildingId);
+                completed(new BuildingLevelUpResult(current, 0, kept, NextLevelOf(current, kept)));
+                yield break;
+            }
+            if (targetLevel != current + 1)
+            {
+                failed("건물 레벨이 바뀌었습니다. 새로고침 후 다시 시도해주세요.");
+                yield break;
+            }
+            int balance = CrystalOf(buildingId);
+            if (targetLevel > MaxBuildingLevel || !LevelUpCosts.TryGetValue(targetLevel, out int cost) || balance < cost)
+            {
+                failed("시대의 결정이 부족합니다.");
+                yield break;
+            }
+
+            balance -= cost;
+            _eraCrystals[buildingId] = balance;
+            _buildingLevels[buildingId] = targetLevel;
+            completed(new BuildingLevelUpResult(targetLevel, cost, balance, NextLevelOf(targetLevel, balance)));
         }
 
         public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed)
