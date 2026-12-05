@@ -139,6 +139,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 'buildingId':2,'level':1,'maxLevel':3,'balance':0,'nextLevel':null}")));
             Assert.Throws<FormatException>(() => WorkbenchServerMapper.LevelUpResult(Data(@"{
                 'level':2,'spent':-1,'balance':0,'nextLevel':null}")));
+            // 다음 레벨이 지금 레벨 + 1이 아니면 강화 결과도 형식 오류다.
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.LevelUpResult(Data(@"{
+                'level':2,'spent':30,'balance':15,'nextLevel':{'level':2,'cost':60,'affordable':false}}")));
         }
 
         // ---------- 모의 백엔드 ----------

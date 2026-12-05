@@ -86,10 +86,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>다음 레벨. 최대 레벨이면 null.</summary>
         public BuildingNextLevel Next { get; }
 
-        /// <exception cref="ArgumentOutOfRangeException">level이 1보다 작거나 spent·balance가 음수인 경우.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// level이 1보다 작거나, spent·balance가 음수이거나, next의 레벨이 level + 1이 아닌 경우.
+        /// </exception>
         public BuildingLevelUpResult(int level, int spent, int balance, BuildingNextLevel next)
         {
             if (level <= 0) throw new ArgumentOutOfRangeException(nameof(level), "level은 1부터 시작합니다.");
+            // 맞지 않는 다음 레벨을 여기서 막아야 매퍼가 형식 오류로 바꾼다. 그냥 두면 화면이 With에서 예외를 맞는다.
+            if (next != null && next.Level != level + 1)
+                throw new ArgumentOutOfRangeException(nameof(next), "다음 레벨은 지금 레벨 + 1이어야 합니다.");
             if (spent < 0) throw new ArgumentOutOfRangeException(nameof(spent), "쓴 정성은 0 이상입니다.");
             if (balance < 0) throw new ArgumentOutOfRangeException(nameof(balance), "정성은 0 이상입니다.");
             Level = level;
