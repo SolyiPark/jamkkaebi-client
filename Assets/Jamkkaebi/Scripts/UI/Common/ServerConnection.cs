@@ -9,7 +9,8 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// 서버 주소·토큰을 찾아 공용 API 클라이언트를 만든다. 주소가 없으면 null이고, 부르는 쪽은 모의 모드로 동작한다.
     /// </summary>
     /// <remarks>
-    /// 로그인 화면이 아직 없어 토큰은 프로세스 환경 변수로만 받는다(친구 탭과 같은 방식).
+    /// 여기서 받는 토큰은 검증용이다(프로세스 환경 변수). 실제 로그인의 토큰은 이 클라이언트가 교환 응답에서 받고,
+    /// 기기에 남긴 refresh 토큰은 <see cref="ServerSession.Resume"/>이 넣는다.
     /// 에디터에서는 환경 변수가 없으면 로컬 검증 서버 스크립트(Tools/serve-workbench-contract.sh)가 만든
     /// <see cref="DevSessionPath"/>를 읽는다. 이 파일은 UserSettings 아래에 있어 커밋되지 않고 스크립트가 끝나면 지운다.
     /// 토큰은 메모리에만 두고 기록하지 않는다.
