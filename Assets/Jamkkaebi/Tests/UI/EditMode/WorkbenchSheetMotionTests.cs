@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
-    /// <summary>작업대 홈 목록 패널을 끌고 놓고 붙이는 움직임과, 말풍선이 떠다니는 거리를 검사합니다.</summary>
+    /// <summary>작업대 홈 목록 패널을 꺾쇠로 펼치고 접는 움직임과, 말풍선이 떠다니는 거리를 검사합니다.</summary>
     public sealed class WorkbenchSheetMotionTests
     {
         private const float Frame = 1 / 60f;
@@ -31,74 +31,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(_motion.IsExpanded);
         }
 
-        /// <summary>끌기를 시작하지 않았으면 끈 거리를 무시하는지 검사합니다.</summary>
-        [Test]
-        public void Drag_IgnoredWithoutBegin()
-        {
-            _motion.Drag(100);
-
-            Assert.AreEqual(0, _motion.Progress);
-        }
-
-        /// <summary>끈 거리를 패널이 올라가는 거리로 나눠 진행도로 바꾸고, 0~1을 넘지 않는지 검사합니다.</summary>
-        [Test]
-        public void Drag_FollowsFingerWithinRange()
-        {
-            _motion.BeginDrag();
-
-            _motion.Drag(_motion.Travel / 2);
-            Assert.AreEqual(0.5f, _motion.Progress, 1e-5f);
-
-            _motion.Drag(10000);
-            Assert.AreEqual(1, _motion.Progress);
-            Assert.IsFalse(_motion.IsExpanded, "끄는 중에는 끝까지 올려도 펼친 것으로 보지 않는다");
-
-            _motion.Drag(-10000);
-            Assert.AreEqual(0, _motion.Progress);
-            Assert.IsFalse(_motion.IsCollapsed);
-        }
-
-        /// <summary>천천히 놓으면 절반을 넘은 쪽으로 붙는지(정확히 절반이면 펼침) 검사합니다.</summary>
-        [TestCase(0.6f, 1)]
-        [TestCase(0.5f, 1)]
-        [TestCase(0.4f, 0)]
-        public void Release_Slow_SnapsToNearer(float progress, float target)
-        {
-            _motion.BeginDrag();
-            _motion.Drag(progress * _motion.Travel);
-
-            _motion.Release(0);
-
-            Assert.IsFalse(_motion.Dragging);
-            Assert.AreEqual(target, _motion.Target);
-        }
-
-        /// <summary>빠르게 튕기면 위치와 상관없이 튕긴 쪽으로 붙는지 검사합니다.</summary>
-        [Test]
-        public void Release_Flick_FollowsDirection()
-        {
-            _motion.BeginDrag();
-            _motion.Drag(0.2f * _motion.Travel);
-            _motion.Release(WorkbenchSheetMotion.FlickSpeed);
-            Assert.AreEqual(1, _motion.Target, "조금만 올렸어도 위로 튕기면 펼친다");
-
-            _motion.SetExpanded(true, true);
-            _motion.BeginDrag();
-            _motion.Drag(-0.2f * _motion.Travel);
-            _motion.Release(-WorkbenchSheetMotion.FlickSpeed);
-            Assert.AreEqual(0, _motion.Target, "조금만 내렸어도 아래로 튕기면 접는다");
-        }
-
-        /// <summary>놓은 뒤 시간이 지나면 목표에 닿아 멈추고, 멈춘 뒤에는 더 움직이지 않는지 검사합니다.</summary>
+        /// <summary>꺾쇠를 누른 뒤 시간이 지나면 목표에 닿아 멈추고, 멈춘 뒤에는 더 움직이지 않는지 검사합니다.</summary>
         [Test]
         public void Step_ConvergesAndStops()
         {
-            _motion.BeginDrag();
-            _motion.Drag(0.7f * _motion.Travel);
-            _motion.Release(0);
+            _motion.Toggle();
 
             Assert.IsTrue(_motion.Step(Frame));
-            Assert.Greater(_motion.Progress, 0.7f);
+            Assert.Greater(_motion.Progress, 0);
             Settle();
 
             Assert.AreEqual(1, _motion.Progress);
@@ -123,18 +63,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(_motion.IsExpanded);
         }
 
-        /// <summary>짧은 거리는 더 빨리(그래도 MinDuration 이상 걸려) 붙는지 검사합니다.</summary>
+        /// <summary>움직이는 중에 다시 누르면 그 자리에서 돌아서고, 남은 거리가 짧아 더 빨리(그래도 MinDuration 이상 걸려) 붙는지 검사합니다.</summary>
         [Test]
-        public void Step_ShortTravelIsQuicker()
+        public void Toggle_MidwayTurnsBackQuicker()
         {
-            _motion.BeginDrag();
-            _motion.Drag(0.9f * _motion.Travel);
-            _motion.Release(0);
+            _motion.Toggle();
+            _motion.Step(WorkbenchSheetMotion.FullDuration * .02f);
+            float turnedAt = _motion.Progress;
+            Assert.That(turnedAt, Is.GreaterThan(0).And.LessThan(.2f));
 
+            _motion.Toggle();
+            Assert.AreEqual(0, _motion.Target, "펼치는 중에 누르면 접는다");
             _motion.Step(WorkbenchSheetMotion.MinDuration - 0.01f);
-            Assert.Less(_motion.Progress, 1);
+            Assert.Greater(_motion.Progress, 0);
             _motion.Step(WorkbenchSheetMotion.FullDuration - WorkbenchSheetMotion.MinDuration);
-            Assert.AreEqual(1, _motion.Progress, "남은 거리 10%면 FullDuration보다 일찍 닿는다");
+            Assert.AreEqual(0, _motion.Progress, "남은 거리가 짧으면 FullDuration보다 일찍 닿는다");
+            Assert.IsTrue(_motion.IsCollapsed);
         }
 
         /// <summary>감속 곡선이 0에서 시작해 1에 닿고, 끝에서 기울기가 0(부드럽게 도착)인지 검사합니다.</summary>
@@ -149,30 +93,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.LessOrEqual(WorkbenchSheetMotion.Ease(u), WorkbenchSheetMotion.Ease(u + 0.05f), "되돌아가지 않는다");
         }
 
-        /// <summary>올라가는 거리는 1보다 작게 정할 수 없는지 검사합니다.</summary>
+        /// <summary>시간이 0 이하면 움직이지 않는지 검사합니다.</summary>
         [Test]
-        public void Travel_AtLeastOne()
-        {
-            _motion.Travel = 0;
-            Assert.AreEqual(1, _motion.Travel);
-            _motion.Travel = 600;
-            Assert.AreEqual(600, _motion.Travel);
-        }
-
-        /// <summary>끄는 중이거나 시간이 0이면 움직이지 않는지 검사합니다.</summary>
-        [Test]
-        public void Step_HoldsWhileDraggingOrNoTime()
+        public void Step_HoldsWithoutTime()
         {
             _motion.SetExpanded(true, false);
             Assert.IsFalse(_motion.Step(0));
-            Assert.AreEqual(0, _motion.Progress);
-
-            _motion.BeginDrag();
-            Assert.IsFalse(_motion.Step(Frame));
+            Assert.IsFalse(_motion.Step(-1));
             Assert.AreEqual(0, _motion.Progress);
         }
 
-        /// <summary>꺾쇠를 누를 때마다 펼침·접힘이 바뀌고, 끄는 중에는 무시하는지 검사합니다.</summary>
+        /// <summary>꺾쇠를 누를 때마다 펼침·접힘이 바뀌는지 검사합니다.</summary>
         [Test]
         public void Toggle_FlipsTarget()
         {
@@ -183,21 +114,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             _motion.Toggle();
             Assert.AreEqual(0, _motion.Target, "펼친 상태에서 누르면 접는다");
-
-            _motion.BeginDrag();
-            _motion.Toggle();
-            Assert.AreEqual(0, _motion.Target, "끄는 중에는 무시한다");
         }
 
-        /// <summary>바로 정하면 움직이지 않고 그 자리에 두고, 끄던 중이어도 끌기를 끝내는지 검사합니다.</summary>
+        /// <summary>바로 정하면 움직이지 않고 그 자리에 두는지 검사합니다.</summary>
         [Test]
         public void SetExpanded_Immediate()
         {
-            _motion.BeginDrag();
-
             _motion.SetExpanded(true, true);
 
-            Assert.IsFalse(_motion.Dragging);
             Assert.AreEqual(1, _motion.Progress);
             Assert.IsTrue(_motion.IsExpanded);
         }

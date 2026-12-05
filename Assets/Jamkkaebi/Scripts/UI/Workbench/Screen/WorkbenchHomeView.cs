@@ -11,7 +11,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 {
     /// <summary>
     /// 작업대 홈 화면(시안 Workbench.psd·Workbench0.psd). 위쪽 작업대에는 정화 중인 유물의 도깨비와 말풍선, 빈 슬롯이 있고,
-    /// 아래 패널에는 도깨비·건물 탭과 정령 카드 목록이 있다. 패널을 위로 끌면 목록이 넓어지고 책상(과 그 위의 도깨비)이 함께 올라간다.
+    /// 아래 패널에는 도깨비·건물 탭과 정령 카드 목록이 있다. 꺾쇠를 누르면 패널이 올라와 책상을 덮으며 목록이 넓어지고, 다시 누르면 내려간다.
     /// 벽·창문·아래쪽 그림자는 배경이라 그대로 둔다.
     /// 그리기만 하고, 사용자의 선택은 이벤트로 알린다(백엔드 호출은 컨트롤러가 한다).
     /// </summary>
@@ -455,12 +455,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private void BuildSheet(RectTransform design, WorkbenchHomeData data)
         {
-            // 시트: 선택한 탭 윗변에서 시안 아래 끝까지. 끌면 위로 올라가며 패널이 늘어난다.
+            // 시트: 선택한 탭 윗변에서 시안 아래 끝까지. 펼치면 위로 올라가며 패널이 늘어난다. 끌기는 받지 않고 꺾쇠로만 움직인다.
             _sheet = UIFactory.Rect("Sheet", design, Vector2.zero, new Vector2(1, 1));
             _sheet.offsetMin = Vector2.zero;
             _sheet.offsetMax = new Vector2(0, -HiddenSheetTop());
-            var handle = _sheet.gameObject.AddComponent<WorkbenchSheetHandle>();
-            handle.Initialize(_motion, Advance);
+            _sheet.gameObject.AddComponent<WorkbenchSheetTicker>().Initialize(Advance);
 
             // 탭은 패널 뒤에 있다. 고른 탭이 위로 올라와 보인다.
             BuildTab(_sheet, "Tab_Spirits", ListTab.Spirits, 97, _art ? _art.labelSpirits : null, "도깨비");
@@ -477,7 +476,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 panel.color = Color.white;
             }
 
-            // 패널 바탕도 끌기를 받는다(카드 사이·윗부분을 끌어도 패널이 움직인다).
+            // 패널 바탕이 누르기를 받아 뒤의 책상·슬롯이 눌리지 않게 한다.
             panel.raycastTarget = true;
 
             Image chevron = Fill("Chevron", panel.rectTransform, _art ? _art.chevron : null,
@@ -694,7 +693,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             label.rectTransform.sizeDelta = new Vector2(width, 44);
         }
 
-        /// <summary>세로 스크롤 목록. 가로 끌기는 CollectionScrollRect가 무시한다. 접혀 있는 동안에는 꺼서 끌기가 패널로 가게 한다.</summary>
+        /// <summary>세로 스크롤 목록. 가로 끌기는 CollectionScrollRect가 무시한다. 접혀 있는 동안에는 꺼 둔다(목록이 보이지 않는다).</summary>
         private RectTransform MakeScroll(RectTransform panel)
         {
             RectTransform viewport = UIFactory.Rect("Spirit Scroll", panel, Vector2.zero, Vector2.one,
@@ -739,7 +738,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             float expandedTop = ExpandedSheetTop();
             float hiddenTop = HiddenSheetTop();
-            _motion.Travel = hiddenTop - expandedTop;
             float t = _motion.Progress;
             _appliedProgress = t;
             _appliedExpanded = _motion.IsExpanded;

@@ -399,12 +399,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(-88, stage.anchoredPosition.y, 0.01f, "숨김에서는 책상이 그대로다");
             Assert.AreEqual(0, list.alpha, 1e-4f);
 
-            // 끄는 중(1600)에도 책상은 움직이지 않는다.
-            _view.Sheet.BeginDrag();
-            _view.Sheet.Drag(1875 - 1600);
-            _view.Advance(0);
-            Assert.AreEqual(-1600, sheet.offsetMax.y, 0.01f);
-            Assert.AreEqual(-88, stage.anchoredPosition.y, 0.01f, "끄는 중에도 책상은 그대로다");
+            // 꺾쇠를 눌러 올라가는 중에도 책상은 움직이지 않는다.
+            _view.Sheet.Toggle();
+            _view.Advance(WorkbenchSheetMotion.FullDuration * .1f);
+            float progress = _view.Sheet.Progress;
+            Assert.That(progress, Is.GreaterThan(0).And.LessThan(.6f), "탭이 튀어나오기 전");
+            Assert.AreEqual(-(1875 - progress * (1875 - 746)), sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-88, stage.anchoredPosition.y, 0.01f, "올라가는 중에도 책상은 그대로다");
             Assert.Greater(list.alpha, 0.5f, "목록은 앞쪽에서 먼저 나타난다");
             Assert.AreEqual(-(tabTop + 125), tab.anchoredPosition.y, 0.01f, "탭은 끝 무렵에야 튀어나온다");
 
