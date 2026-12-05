@@ -55,6 +55,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _refreshingClock;
         // 지금 나가 있는 요청을 보낼 때의 계정(친구 코드). 응답이 올 때 세션의 계정이 이것과 다르면 그 응답의 닉네임은 앞 계정의 것이다.
         private string _requestAccount;
+        // 요청을 보낼 때 세션이 프로필을 바꾼 횟수. 응답이 오기 전에 닉네임을 바꿨으면 그 응답의 닉네임은 옛 이름일 수 있다.
+        private int _requestProfileRevision;
         // 보내지 못한 배치를 남기는 기기 파일. 계정을 알 수 없거나 테스트면 null이고 그때는 남기지 않는다.
         private ExhibitionPendingFile _pending;
         // 저장(조회 뒤 PUT)이 나가 있다. 그 사이에는 배치가 마지막으로 맞춘 것과 같아도 서버가 곧 달라질 수 있다.
@@ -243,7 +245,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             ExhibitionServerSnapshot snapshot;
             for (int attempt = 0; ; attempt++)
             {
-                _requestAccount = ServerSession.Account?.FriendCode;
+                _requestAccount = ServerSession.Account?.FriendCode; _requestProfileRevision = ServerSession.ProfileRevision;
                 ServerApiResult result = null;
                 yield return _client.Send("GET", "/api/exhibition", null, value => result = value);
                 if (generation != _generation) yield break;
@@ -316,7 +318,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator Send()
         {
             _busy = true;
-            _requestAccount = ServerSession.Account?.FriendCode;
+            _requestAccount = ServerSession.Account?.FriendCode; _requestProfileRevision = ServerSession.ProfileRevision;
             int generation = _generation;
             string signature = null;
             ServerApiResult result = null;
@@ -413,7 +415,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_clockMissed) return;
             // 닉네임의 원본은 서버 세션의 지금 계정이다. 응답의 닉네임을 세션에 알리고 시계에는 세션의 값을 넣는다.
             // 셸의 공용 클라이언트가 아니거나(테스트, 홈 씬만 연 경우) 요청을 보낸 뒤 계정이 바뀌었으면 세션을 건드리지 않는다.
-            _clock.SetNickname(ServerSession.ObserveNickname(_client, _requestAccount, snapshot.Nickname));
+            _clock.SetNickname(ServerSession.ObserveNickname(_client, _requestAccount, snapshot.Nickname, _requestProfileRevision));
         }
 
         /// <summary>
@@ -423,7 +425,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator RefreshClock()
         {
             _busy = true;
-            _requestAccount = ServerSession.Account?.FriendCode;
+            _requestAccount = ServerSession.Account?.FriendCode; _requestProfileRevision = ServerSession.ProfileRevision;
             _clockMissed = false;
             _refreshingClock = true;
             int generation = _generation;
@@ -459,7 +461,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal IEnumerator ReloadOwned()
         {
             _busy = true;
-            _requestAccount = ServerSession.Account?.FriendCode;
+            _requestAccount = ServerSession.Account?.FriendCode; _requestProfileRevision = ServerSession.ProfileRevision;
             int generation = _generation;
             ServerApiResult result = null;
             yield return _client.Send("GET", "/api/exhibition", null, value => result = value);

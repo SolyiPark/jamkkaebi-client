@@ -80,6 +80,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             {
                 account = gameObject.AddComponent<AccountPanel>();
                 account.Initialize(bar, () => AccountBlocked, input.Cancel);
+                // 프로필 그림으로 고를 도깨비는 셸의 작업대 조회에서 읽는다. 셸의 공유 기록이 없으면 고르기를 감춘다.
+                account.AvatarChoices = (loaded, failed) =>
+                    SharedRecords.Current ? SharedRecords.Current.LoadAvatarChoices(loaded, failed) : null;
             }
             // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 계정 창의 로그아웃은 그 창이 부른다.
             gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => account && account.Step == AccountPanelStep.SigningOut);

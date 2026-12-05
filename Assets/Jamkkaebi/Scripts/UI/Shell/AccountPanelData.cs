@@ -28,6 +28,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>로그아웃을 보일지. 서버에 로그인해 있을 때만이다. 모의 모드와 토큰이 없는 상태에서는 감춘다.</summary>
         public bool CanSignOut { get; }
 
+        /// <summary>
+        /// 닉네임과 프로필 도깨비를 바꿀 수 있는지. 서버에 로그인해 있고 계정을 알 때만이다.
+        /// 모의 모드에는 바꿀 계정이 없고, 계정을 모르면 응답이 누구의 것인지 견줄 수 없다.
+        /// </summary>
+        public bool CanEdit => CanCopy && CanSignOut;
+
         private AccountPanelData(string nickname, string friendCode, int? bestStreakDays, bool canCopy, bool canSignOut)
         {
             Nickname = nickname;

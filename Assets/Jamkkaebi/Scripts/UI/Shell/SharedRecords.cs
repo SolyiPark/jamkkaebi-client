@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
@@ -209,6 +210,29 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _profile.SetProfile(account == null
                 ? _profileDefaults
                 : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance));
+        }
+
+        /// <summary>
+        /// 프로필 그림으로 고를 수 있는 도깨비(최초 정화를 마친 정령)를 작업대 조회로 읽는다. 읽기 요청이라 부를 때마다 다시 묻는다.
+        /// 실패해도 모의 값으로 바꾸지 않는다.
+        /// </summary>
+        /// <param name="loaded">도깨비 목록. 기본 그림은 들어 있지 않다.</param>
+        /// <param name="failed">조회 실패 사유.</param>
+        /// <exception cref="ArgumentNullException">loaded나 failed가 null인 경우.</exception>
+        public IEnumerator LoadAvatarChoices(Action<IReadOnlyList<AvatarChoice>> loaded, Action<string> failed)
+        {
+            if (loaded == null) throw new ArgumentNullException(nameof(loaded));
+            if (failed == null) throw new ArgumentNullException(nameof(failed));
+            return Workbench.GetWorkbench(
+                snapshot =>
+                {
+                    var choices = new List<AvatarChoice>();
+                    foreach (WorkbenchSpirit spirit in snapshot.Spirits)
+                        choices.Add(new AvatarChoice(spirit.RelicId, spirit.SpiritName,
+                            AccountProfile.FindAvatar(spirit.RelicId, _collectionCatalog, WorkbenchRelicSeed.Instance)));
+                    loaded(choices);
+                },
+                failed);
         }
 
         /// <summary>시작할 때 이미 최초 정화를 마친 정령을 도감에 확인한 상태로 채운다(작업대 홈 조회가 먼저 왔으면 그쪽이 이미 채웠다).</summary>
