@@ -161,8 +161,8 @@
 
 - 정령 상세의 난이도 버튼·흰 캡슐·효과 글자와 회색 버튼 안내 말풍선을 없앴다. 「유물 정화하기」는 최초 정화 상세와 같은 자리(167, 1685)다.
 - 정령 상세에서 「유물 정화하기」를 누르면 고를 수 있는 난이도가 둘 이상일 때(`SpiritDetailData.DifficultySelectable`) 난이도 선택 팝업(`WorkbenchDetailView.ShowDifficultyPopup`)이 뜬다. 고를 수 있는 카드를 누르면 `DifficultySelected` → 컨트롤러가 팝업을 닫고 그 난이도로 바로 정화를 시작한다. 최초 정화와 난이도가 하나뿐인 계획은 팝업 없이 바로 시작한다.
-- **범용 팝업(`WorkbenchPopup`):** 캔버스 전체(`Relic Content`)를 검은 0.7로 가리고, 틀(984 너비, 높이는 쓰는 쪽이 정함)을 화면 가운데에 둔다. 틀 위쪽 150은 테두리와 같은 #706969 제목 띠이고, 띠 가운데에 제목(국립박물관문화재단클래식 Bold 62.5pt 흰색, 「정화 성공」과 같은 #303030 외곽선, 기준선 107.5로 글자가 어두운 띠(틀의 어두운 테 포함 7~150)의 세로 가운데에 온다), 오른쪽에 흰 X(72, 누르는 자리 124)가 있다. X를 누르면 닫는다. 어두운 바깥으로도 닫을지는 띄우는 쪽이 고른다(`closeOnDim`, 기본은 닫음). 틀과 어두운 바탕은 형제라 틀 안을 눌러도 닫히지 않는다.
-  - 그림: `WorkbenchPopupFrame`(220×220, 흰 테 7 + #706969 테 8 + #f4f3f3, 9-slice 72), `WorkbenchPopupHeader`(220×150, 틀의 어두운 테와 이어지게 안쪽 11부터 반지름 41, 9-slice 좌우·위 72), `WorkbenchPopupClose`. 테두리 값은 `UiArtTextureImporter`가 넣는다.
+- **범용 팝업(`WorkbenchPopup`, 2026-12-06부터 `CommonPopup`):** 캔버스 전체(`Relic Content`)를 검은 0.7로 가리고, 틀(984 너비, 높이는 쓰는 쪽이 정함)을 화면 가운데에 둔다. 틀 위쪽 150은 테두리와 같은 #706969 제목 띠이고, 띠 가운데에 제목(국립박물관문화재단클래식 Bold 62.5pt 흰색, 「정화 성공」과 같은 #303030 외곽선, 기준선 107.5로 글자가 어두운 띠(틀의 어두운 테 포함 7~150)의 세로 가운데에 온다), 오른쪽에 흰 X(72, 누르는 자리 124)가 있다. X를 누르면 닫는다. 어두운 바깥으로도 닫을지는 띄우는 쪽이 고른다(`closeOnDim`, 기본은 닫음). 틀과 어두운 바탕은 형제라 틀 안을 눌러도 닫히지 않는다.
+  - 그림(2026-12-06부터 `Art/Common/Popup/PopupFrame`·`PopupHeader`·`PopupClose`): `WorkbenchPopupFrame`(220×220, 흰 테 7 + #706969 테 8 + #f4f3f3, 9-slice 72), `WorkbenchPopupHeader`(220×150, 틀의 어두운 테와 이어지게 안쪽 11부터 반지름 41, 9-slice 좌우·위 72), `WorkbenchPopupClose`. 테두리 값은 `UiArtTextureImporter`가 넣는다.
 - **난이도 선택 팝업(틀 높이 960):** 제목 「난이도 선택」. 띠 아래에 정령 상세와 같은 선명도 매듭 줄(가운데 y 260)이 있어 지금 단계를 보고 고를 수 있다. 남은 단계 안내 문장은 쓰지 않는다.
   - 카드 셋(272×452, 위 430, 왼쪽 60부터 24 간격). 카드 윗부분은 난이도 색에 전통문양(「기타(6963).ai」의 안쪽 무늬)을 반복해 아래로 갈수록 옅게 깔고, 아래는 흰 판이다(`WorkbenchDifficultyCardEasy/Normal/Hard`).
   - 이름: 세종학당체 Bold 54pt 흰색, 기준선 100, 기존 난이도 외곽선. 효과: 세종학당체 36pt #383838, 기준선 262(쉬움은 짧게 「시간 초기화」, `WorkbenchText.CardEffectText`). 나눔선(180×3 #d3d1d1, y 296) 아래에 바뀔 선명도 「흐릿 → **반짝**」(Pretendard 30pt, 바뀐 쪽 #a16060 Bold, 기준선 352, `WorkbenchViewDataBuilder.ClarityAfter`).
@@ -189,6 +189,15 @@
 ## 2026-12-06 홈 탭의 바 겹치기
 
 홈 탭에도 `overlayBars`를 켰다. 위 "셸 바 시안과 작업대 홈"의 "지금은 작업대만 켜져 있고, 홈·도감·친구는 바가 커진 만큼 화면이 줄었다"는 이제 작업대·홈이 켜져 있고 도감·친구만 줄어든다. 홈은 바가 덮지 않는 영역(`ExhibitionHousing.SafeArea`)에 배치 목록·상세 화면·가챠 창을 만들고, 아이콘과 배경은 화면 전체에 그린다. 자세한 내용은 `exhibition-design.md`의 "홈 화면 시안: 바 겹치기, 아이콘, 배경 (2026-12-06)"에 있다.
+
+## 2026-12-06 공용 팝업을 Common으로 옮김
+
+- 위 "2026-12-05 난이도 선택 팝업"의 범용 팝업 `WorkbenchPopup`을 `Scripts/UI/Common/CommonPopup.cs`(네임스페이스 `Jamkkaebi.Scripts.UI.Common`)로 이름을 바꿔 옮겼다. 모양·크기·닫기 규칙은 같고, 스크립트와 그림의 GUID는 그대로다.
+- 그림 `WorkbenchPopupFrame`·`WorkbenchPopupHeader`·`WorkbenchPopupClose`는 `Art/Common/Popup/PopupFrame`·`PopupHeader`·`PopupClose`로 옮겼다. 9-slice 테두리는 `UiArtTextureImporter`가 새 자리에 넣는다.
+- 틀·제목 띠·X·공용 버튼(미니게임 결과 팝업의 `Art/Common/ResultPanel/ResultButton`)과 글꼴(제목 국립박물관문화재단클래식 Bold와 #303030 외곽선, 이름 세종학당체 Bold, 본문 Pretendard Medium)을 그림 묶음 `CommonPopupArt`(`Configuration/CommonPopupArt.asset`)에 모았다. 메뉴 `Jamkkaebi/UI/Build Common Popup Art`(`Editor/CommonPopupArtSetup.cs`)가 이 자산을 만들고 작업대(`WorkbenchHomeArt.popup`)와 홈(`HomeHudArt.Popup`)에 잇는다. 작업대 그림 메뉴와 `Jamkkaebi/Home/Apply Home Design`도 이 도구를 부른다. 씬은 바꾸지 않는다.
+- `WorkbenchHomeArt`의 `popupFrame`·`popupHeader`·`popupClose`·`commonButton` 필드는 없앴다.
+- 공용 버튼(325×114, 글자 56pt SemiBold)은 `CommonPopup.AddButton`·`SetButtonEnabled`로, 시안 좌표 사각형·그림·글자·버튼 눌림 색은 `DesignUI`로 옮겨 다른 화면도 쓸 수 있다.
+- 새 팝업은 `CommonPopup.Open(부모, CommonPopupArt, 이름, 제목, 틀 높이, 닫기, closeOnDim)`으로 띄운다. 그림 묶음이 없으면 단색 판과 TMP 기본 글꼴로 그린다. 홈의 상자 팝업이 처음 쓰는 다른 화면이다(`exhibition-design.md`의 "상자 아이콘과 상자 팝업 (2026-12-06)").
 
 ## 2026-12-03 로그인 씬
 

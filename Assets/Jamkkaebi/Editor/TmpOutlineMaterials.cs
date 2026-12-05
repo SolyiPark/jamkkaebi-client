@@ -44,4 +44,25 @@ public static class TmpOutlineMaterials
         AssetDatabase.CreateAsset(material, path);
         return material;
     }
+
+    /// <summary>
+    /// 아틀라스 여백을 끝까지 쓰는 외곽선. 두께와 키움을 같게 두어 글자 면은 원래 크기를 지키고,
+    /// 굵기 표(_WeightNormal·_WeightBold)를 0으로 두어 바깥 거리가 (두께 + 키움) × 아틀라스 여백 텍셀이 되게 한다.
+    /// </summary>
+    /// <remarks>
+    /// 바깥 px을 두께로 바꾸려면: 텍셀 = px × 아틀라스 글자 크기 / 화면 글자 크기, 두께 = 텍셀 / (2 × 여백).
+    /// 예: 32pt·여백 4 아틀라스를 33.3pt로 쓰며 3px이면 2.88텍셀이라 0.36이다. 여백(4텍셀)을 넘는 두께는 잘린다.
+    /// 이미 있으면 두께·색은 그대로 두고 아틀라스 값과 굵기 표만 맞춘다.
+    /// </remarks>
+    /// <returns>머티리얼. 글꼴이 없으면 null.</returns>
+    public static Material GetOrCreateFullPadding(TMP_FontAsset font, string suffix, Color outline, float thickness)
+    {
+        Material material = GetOrCreate(font, suffix, outline, thickness, thickness);
+        if (!material) return null;
+        material.SetFloat(ShaderUtilities.ID_WeightNormal, 0);
+        material.SetFloat(ShaderUtilities.ID_WeightBold, 0);
+        ShaderUtilities.UpdateShaderRatios(material);
+        EditorUtility.SetDirty(material);
+        return material;
+    }
 }

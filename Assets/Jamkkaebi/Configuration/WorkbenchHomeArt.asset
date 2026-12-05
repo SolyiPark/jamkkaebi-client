@@ -155,11 +155,8 @@ MonoBehaviour:
   levelUpCostPill: {fileID: 21300000, guid: d20c785200e034cfa952d86d210bef6b, type: 3}
   levelUpButtonCost: {fileID: 21300000, guid: ae4d9b071319c4875b423ca704e81a27, type: 3}
   levelUpLock: {fileID: 21300000, guid: 52e0febe68d424331b3dc404e7a2d34b, type: 3}
-  popupFrame: {fileID: 21300000, guid: 5a4b1afed571e4b66b20972d9bbd896e, type: 3}
-  popupHeader: {fileID: 21300000, guid: e6d6bbe636caf42ab9c4b6e9053ac901, type: 3}
-  popupClose: {fileID: 21300000, guid: 7c0c094be99984613834c4d35134b585, type: 3}
+  popup: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
   difficultyCards:
   - {fileID: 21300000, guid: c87e60321fea0466886053e1257afe24, type: 3}
   - {fileID: 21300000, guid: 486040f76c8194ffd86a5e982b11e4a6, type: 3}
   - {fileID: 21300000, guid: 129101b21eb324588bd781f03a9066a1, type: 3}
-  commonButton: {fileID: 21300000, guid: fa526a17e6d34913a9d6754387101d90, type: 3}

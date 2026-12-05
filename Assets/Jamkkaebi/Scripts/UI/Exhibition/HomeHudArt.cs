@@ -1,3 +1,4 @@
+using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
@@ -15,10 +16,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [SerializeField] private Sprite _buildingPlacement;
         [Tooltip("스크린샷 모드 아이콘(카메라). 시안의 레이어 27.")]
         [SerializeField] private Sprite _screenshot;
+        [Tooltip("상자 팝업이 쓰는 공용 팝업 그림(Configuration/CommonPopupArt).")]
+        [SerializeField] private CommonPopupArt _popup;
 
         public Sprite DokkaebiPlacement => _dokkaebiPlacement;
         public Sprite BuildingPlacement => _buildingPlacement;
         public Sprite Screenshot => _screenshot;
+        public CommonPopupArt Popup => _popup;
 
         /// <summary>세 그림을 한꺼번에 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void Configure(Sprite dokkaebiPlacement, Sprite buildingPlacement, Sprite screenshot)
@@ -27,5 +31,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _buildingPlacement = buildingPlacement;
             _screenshot = screenshot;
         }
+
+        /// <summary>상자 팝업이 쓸 공용 팝업 그림을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        public void ConfigurePopup(CommonPopupArt popup) => _popup = popup;
     }
 }

@@ -236,13 +236,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float RenameFieldTextSize = 56;
         private const float RenameErrorBaseline = 470;
         private const float RenameErrorSize = 32;
-        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114)을 가운데에 하나 둔다. 글자는 SemiBold 56pt.
+        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114)을 가운데에 하나 둔다. 글자는 SemiBold 56pt(CommonPopup.AddButton).
         private const float RenameButtonTop = 520;
-        private const float RenameButtonWidth = 325;
-        private const float RenameButtonHeight = 114;
-        private const float RenameButtonTextSize = 56;
-        private const float RenameButtonBaseline = 77;
-        private const float RenameDisabledAlpha = .35f;
+        private const float RenameButtonWidth = CommonPopup.ButtonWidth;
         private static readonly Color RenameHintInk = new Color32(112, 105, 105, 255);       // #706969(팝업 띠와 같은 색)
         private static readonly Color RenamePlaceholderInk = new Color32(188, 188, 188, 255); // #bcbcbc(연필과 같은 색)
         private static readonly Color RenameErrorInk = new Color32(184, 46, 53, 255);        // #b82e35
@@ -314,8 +310,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private DateTime _countdownAt;
         private RectTransform _design;
         private RectTransform _notice;
-        private WorkbenchPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
-        private WorkbenchPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
+        private CommonPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
+        private CommonPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
         private TMP_Text _renameMessage; // 이름 바꾸기 팝업의 이유·진행 줄.
         private TMP_Text _buildingStatus; // 건물 강화 팝업의 진행·결과 줄.
         private readonly List<Image> _buildingStars = new List<Image>(); // 강화 팝업의 큰 별(레벨 순서)
@@ -682,6 +678,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return layer;
         }
 
+        /// <summary>공용 팝업 그림(틀·띠·X·공용 버튼). 그림 묶음이 없으면 null이고 팝업은 단색으로 그린다.</summary>
+        private CommonPopupArt PopupArt => _art ? _art.popup : null;
+
         private static Image Fill(string name, RectTransform parent, Sprite sprite, Color fallback, float x, float y,
             float width, float height) =>
             WorkbenchHomeView.Fill(name, parent, sprite, fallback, x, y, width, height);
@@ -691,21 +690,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 상자 높이는 글자 크기의 3배로 넉넉히 잡아(기준선이 상자 가운데) 줄 높이 때문에 글자가 지워지지 않게 한다.
         /// </summary>
         internal static TMP_Text DesignText(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
-            Color color, float x, float baseline, float width)
-        {
-            float height = size * 3;
-            RectTransform rect = WorkbenchHomeView.Rect(name, parent, x - width / 2, baseline - height / 2, width, height);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            if (font) label.font = font;
-            label.text = text;
-            label.fontSize = size;
-            label.color = color;
-            label.alignment = TextAlignmentOptions.Baseline;
-            label.raycastTarget = false;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.overflowMode = TextOverflowModes.Overflow;
-            return label;
-        }
+            Color color, float x, float baseline, float width) =>
+            DesignUI.Text(name, parent, font, text, size, color, x, baseline, width);
 
         /// <summary>
         /// 최초 정화를 마친 정령의 상세(시안 WorkbenchRelicDetail_integrated.psd). 위에서부터 시대 칩·이름 띠(누르면 이름 바꾸기)·
@@ -885,7 +871,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (data == null) throw new ArgumentNullException(nameof(data));
             HideDifficultyPopup();
 
-            _difficultyPopup = WorkbenchPopup.Open(_fullRoot, _art, "DifficultyPopup", WorkbenchText.DifficultyPopupTitle,
+            _difficultyPopup = CommonPopup.Open(_fullRoot, PopupArt, "DifficultyPopup", WorkbenchText.DifficultyPopupTitle,
                 PopupHeight, HideDifficultyPopup, closeOnDim: false); // 고르다 바깥을 잘못 눌러 닫히지 않게 X로만 닫는다
             RectTransform panel = _difficultyPopup.Panel;
             Register("PopupClose", _difficultyPopup.CloseButton);
@@ -1059,7 +1045,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             HideRenameSheet();
 
             // 정령 상세는 캔버스 전체(fullRoot)에 그려져 root보다 위에 보이므로, 팝업도 fullRoot의 맨 위에 띄운다.
-            _renamePopup = WorkbenchPopup.Open(_fullRoot, _art, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
+            _renamePopup = CommonPopup.Open(_fullRoot, PopupArt, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
                 () => RenameCancelled?.Invoke(), closeOnDim: false);
             RectTransform panel = _renamePopup.Panel;
             Register("RenameClose", _renamePopup.CloseButton);
@@ -1067,12 +1053,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             TMP_Text hint = DesignText("Hint", panel, _art ? _art.bodyFont : null,
                 $"{SpiritNameRule.MinLength}~{SpiritNameRule.MaxLength}자. 비워 두면 기본 이름으로 돌아가요.", RenameHintSize,
-                RenameHintInk, WorkbenchPopup.Width / 2, RenameHintBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                RenameHintInk, CommonPopup.Width / 2, RenameHintBaseline, CommonPopup.Width - 2 * RenameSideMargin);
             hint.fontWeight = FontWeight.SemiBold;
 
             // 입력칸: 정령 상세의 흰 이름 띠(430×68)를 같은 비율로 키운다. 글자는 상세의 정령 이름처럼 세종학당체로 가운데에 쓴다.
             Image field = Fill("Name Input", panel, _art ? _art.spiritNameBar : null, Color.white,
-                (WorkbenchPopup.Width - RenameFieldWidth) / 2, RenameFieldTop, RenameFieldWidth, RenameFieldHeight);
+                (CommonPopup.Width - RenameFieldWidth) / 2, RenameFieldTop, RenameFieldWidth, RenameFieldHeight);
             field.raycastTarget = true;
             // 입력칸은 꺼 둔 채로 글자 칸을 다 연결한 뒤 켠다. 켜질 때(OnEnable) 글자 칸이 있어야
             // 입력칸이 커서·선택 표시를 만들고 글자 변화를 듣는다. 켠 채로 붙이면 커서가 없어 눌러도 입력 중인지 보이지 않는다.
@@ -1100,12 +1086,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             RenameInput = input;
 
             _renameMessage = DesignText("Error", panel, _art ? _art.bodyFont : null, "", RenameErrorSize, RenameErrorInk,
-                WorkbenchPopup.Width / 2, RenameErrorBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                CommonPopup.Width / 2, RenameErrorBaseline, CommonPopup.Width - 2 * RenameSideMargin);
             _renameMessage.fontWeight = FontWeight.SemiBold;
 
             // 취소는 X와 같은 일이라 따로 두지 않고 저장만 가운데에 둔다.
             Button save = RenameButton(panel, "RenameSave", WorkbenchText.RenameSave, RenameSaveInk,
-                (WorkbenchPopup.Width - RenameButtonWidth) / 2, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
+                (CommonPopup.Width - RenameButtonWidth) / 2, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
 
             input.onValueChanged.AddListener(value =>
             {
@@ -1150,28 +1136,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Button RenameButton(RectTransform panel, string id, string caption, Color ink, float left, Action click) =>
             CommonButton(panel, id, caption, ink, left, RenameButtonTop, click);
 
-        /// <summary>공용 버튼(흰 캡슐)을 틀 안 (left, top)에 놓는다.</summary>
+        /// <summary>공용 버튼(흰 캡슐, <see cref="CommonPopup.AddButton"/>)을 틀 안 (left, top)에 놓고 검증용으로 등록한다.</summary>
         private Button CommonButton(RectTransform panel, string id, string caption, Color ink, float left, float top, Action click)
         {
-            Image image = Fill(id, panel, _art ? _art.commonButton : null, Color.white, left, top, RenameButtonWidth,
-                RenameButtonHeight);
-            Button button = WorkbenchUI.Button(image, click);
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            Button button = CommonPopup.AddButton(panel, PopupArt, id, caption, ink, left, top, click);
             Register(id, button);
-            TMP_Text label = DesignText("Caption", image.rectTransform, _art ? _art.bodyFont : null, caption, RenameButtonTextSize,
-                ink, RenameButtonWidth / 2, RenameButtonBaseline, RenameButtonWidth);
-            label.fontWeight = FontWeight.SemiBold;
             return button;
         }
 
         /// <summary>저장 버튼을 켜고 끈다. 꺼지면 글자도 함께 흐려진다.</summary>
-        private static void SetRenameSaveEnabled(Button save, bool enabled)
-        {
-            if (!save) return;
-            save.interactable = enabled;
-            TMP_Text caption = save.GetComponentInChildren<TMP_Text>(true);
-            if (caption) caption.alpha = enabled ? 1 : RenameDisabledAlpha;
-        }
+        private static void SetRenameSaveEnabled(Button save, bool enabled) => CommonPopup.SetButtonEnabled(save, enabled);
 
         /// <summary>
         /// 정화 중. 미니게임이 셸을 가리는 동안에는 보이지 않고, 미니게임이 내려간 뒤 보고 응답을 기다리는 동안 보인다.
@@ -1598,24 +1572,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
             UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, NoticePopupName, data.Title, NoticePopupHeight,
+            CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, NoticePopupName, data.Title, NoticePopupHeight,
                 () => NoticeConfirmed?.Invoke(), closeOnDim: false);
             RectTransform panel = popup.Panel;
             Register("NoticeClose", popup.CloseButton);
 
             TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
-                WorkbenchPopup.Width / 2, NoticeNameBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                CommonPopup.Width / 2, NoticeNameBaseline, CommonPopup.Width - 2 * RenameSideMargin);
             // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
             name.richText = false;
             for (int i = 0; i < data.Lines.Count; i++)
             {
                 TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
-                    RenameHintInk, WorkbenchPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
-                    WorkbenchPopup.Width - 2 * RenameSideMargin);
+                    RenameHintInk, CommonPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
+                    CommonPopup.Width - 2 * RenameSideMargin);
                 line.fontWeight = FontWeight.SemiBold;
             }
             CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
-                (WorkbenchPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
+                (CommonPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
             End();
         }
 
@@ -1636,9 +1610,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float rowsBottom = BuildingRowTop + Mathf.Max(0, rowCount - 1) * BuildingRowPitch + BuildingRowHeight;
             float buttonTop = rowsBottom + BuildingButtonGap;
             float height = buttonTop + BuildingButtonHeight + BuildingBottom;
-            const float center = WorkbenchPopup.Width / 2;
+            const float center = CommonPopup.Width / 2;
 
-            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, BuildingPopupName, WorkbenchText.LevelUpTitle, height,
+            CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, BuildingPopupName, WorkbenchText.LevelUpTitle, height,
                 () => BackClicked?.Invoke(), closeOnDim: false);
             RectTransform panel = popup.Panel;
             Register("BuildingClose", popup.CloseButton);
@@ -1690,7 +1664,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Button levelUp = WorkbenchUI.Button(background, () =>
             {
                 if (canLevelUp) LevelUpClicked?.Invoke();
-                else ShowNotice(hint, center, noticeBottom, "BuildingNotice", BuildingNoticeRise, panel, WorkbenchPopup.Width);
+                else ShowNotice(hint, center, noticeBottom, "BuildingNotice", BuildingNoticeRise, panel, CommonPopup.Width);
             });
             levelUp.navigation = new Navigation { mode = Navigation.Mode.None };
             // 꺼진 모습은 비용 칸까지 함께 흐리게 한다(버튼 색 대신 묶음의 투명도로).
@@ -1711,7 +1685,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
 
             _buildingStatus = DesignText("Status", panel, _art ? _art.bodyFont : null, "", BuildingStatusSize,
-                RenameErrorInk, center, buttonTop + BuildingButtonHeight + BuildingStatusGap, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                RenameErrorInk, center, buttonTop + BuildingButtonHeight + BuildingStatusGap, CommonPopup.Width - 2 * RenameSideMargin);
             _buildingStatus.fontWeight = FontWeight.SemiBold;
             End();
         }
@@ -1816,7 +1790,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             string text = string.IsNullOrEmpty(row.Emphasis) ? row.Text
                 : $"{row.Text}<color={BuildingEmphasisColor}><b>{row.Emphasis}</b></color>";
             DesignText("Effect", rect, _art ? _art.bubbleFont : null, text, BuildingEffectSize, TextInk,
-                WorkbenchPopup.Width / 2 - BuildingRowLeft, BuildingEffectBaseline, BuildingEffectWidth);
+                CommonPopup.Width / 2 - BuildingRowLeft, BuildingEffectBaseline, BuildingEffectWidth);
 
             Image cost = Fill("Cost", rect, _art ? _art.levelUpCostPill : null, BuildingCostFallback, BuildingCostLeft,
                 BuildingCostTop, BuildingCostWidth, BuildingCostHeight);
