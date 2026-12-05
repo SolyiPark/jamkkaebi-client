@@ -103,23 +103,57 @@ namespace Jamkkaebi.Scripts.UI.Friends
             {
                 var view = new GameObject("Visit " + obj.Placement.Key);
                 view.transform.SetParent(_content, false);
-                view.transform.position = _surface.CellWorldPosition(obj.Cell);
+                view.transform.position = WorldPosition(obj);
                 view.AddComponent<ExhibitionDepth>().Configure(_surface, view.transform);
                 var visual = new GameObject("Visual"); visual.transform.SetParent(view.transform, false);
-                if (_catalog.TryGet(obj.Placement.IsBuilding, obj.Placement.Id, out var definition) && definition.Prefab)
+                if (obj.Placement.IsBuilding) BuildBuilding(obj.Placement, visual.transform);
+                else if (_catalog.TryGet(false, obj.Placement.Id, out var definition) && definition.Prefab)
                 {
                     // 홈과 같은 표현을 쓴다. 앞·뒤 그림을 함께 만들고 걷는 방향에 따라 바꾼다.
                     var rig = visual.AddComponent<DokkaebiVisualView>();
                     rig.Build(definition, _material);
                     _rigs.Add(obj, rig);
                 }
-                else if (obj.Placement.IsBuilding) _dummy.ExhibitionStand(visual.transform);
                 else _dummy.Dokkaebi(visual.transform);
                 if (obj.Unknown)
                     foreach (var renderer in visual.GetComponentsInChildren<SpriteRenderer>(true)) renderer.color = new Color(.85f, .65f, .35f);
                 MirrorSceneRoot.SetLayer(view.transform, _root.gameObject.layer);
                 _views.Add(obj, view);
             }
+        }
+
+        /// <summary>
+        /// 건물 그림을 내 홈과 같은 방식으로 세운다. 프리팹이 있으면 그 배율·바닥 접점으로, 없으면 임시 그림으로 그리고
+        /// 뒤집어 놓은 건물은 그림 뿌리를 좌우로 뒤집는다(원점이 차지하는 칸의 한가운데라 자리는 그대로다).
+        /// </summary>
+        private void BuildBuilding(SnapshotPlacement placement, Transform visual)
+        {
+            if (_catalog.TryGet(true, placement.Id, out var definition) && definition.Prefab)
+            {
+                var art = Instantiate(definition.Prefab, visual, false);
+                art.transform.localScale = definition.Scale;
+                art.transform.localPosition = definition.FootOffset;
+            }
+            else _dummy.Building(visual);
+            if (placement.Flipped) visual.localScale = new Vector3(-1, 1, 1);
+        }
+
+        /// <summary>방문 객체가 서는 자리. 건물은 차지하는 칸의 한가운데, 도깨비는 지금 선 칸의 가운데다.</summary>
+        private Vector3 WorldPosition(VisitObject obj) => obj.Placement.IsBuilding
+            ? _surface.FootprintWorldPosition(obj.Cell, obj.Placement.Size)
+            : _surface.CellWorldPosition(obj.Cell);
+
+        /// <summary>
+        /// 방문 객체의 터치 영역(그 객체의 원점 기준). 건물은 내 홈과 같은 영역을 쓰고 뒤집어 놓았으면 좌우를 뒤집는다.
+        /// </summary>
+        /// <param name="catalog">표현 카탈로그. 없으면 기본 영역을 쓴다.</param>
+        public static Rect TouchRect(SnapshotPlacement placement, ExhibitionVisualCatalog catalog)
+        {
+            ExhibitionVisualDefinition definition = null;
+            bool listed = catalog && catalog.TryGet(placement.IsBuilding, placement.Id, out definition);
+            if (!placement.IsBuilding) return listed ? definition.TouchRect : new Rect(-.18f, 0, .36f, .48f);
+            var rect = listed && definition.Prefab ? definition.TouchRect : ExhibitionDummyVisuals.BuildingTouchRect;
+            return placement.Flipped ? new Rect(-rect.xMax, rect.y, rect.width, rect.height) : rect;
         }
 
         private void LateUpdate()
@@ -150,7 +184,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             float t = Mathf.Clamp01((Time.unscaledTime - _moveStarted) / WalkDuration);
             foreach (var pair in _views)
             {
-                Vector3 destination = _content.InverseTransformPoint(_surface.CellWorldPosition(pair.Key.Cell));
+                Vector3 destination = _content.InverseTransformPoint(WorldPosition(pair.Key));
                 bool walking = (_starts[pair.Key] - destination).sqrMagnitude > .000001f && t < 1;
                 pair.Value.transform.localPosition = Vector3.Lerp(_starts[pair.Key], destination, t);
                 if (_rigs.TryGetValue(pair.Key, out var rig)) rig.SetMoving(walking);
@@ -182,8 +216,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             VisitObject selected = null; int best = int.MinValue;
             foreach (var pair in _views)
             {
-                var rect = _catalog.TryGet(pair.Key.Placement.IsBuilding, pair.Key.Placement.Id, out var definition)
-                    ? definition.TouchRect : new Rect(-.18f, 0, .36f, .48f);
+                var rect = TouchRect(pair.Key.Placement, _catalog);
                 if (!rect.Contains((Vector2)(point - pair.Value.transform.localPosition))) continue;
                 int order = ExhibitionDepth.OrderFor(pair.Value.transform.localPosition.y);
                 if (order >= best) { best = order; selected = pair.Key; }
