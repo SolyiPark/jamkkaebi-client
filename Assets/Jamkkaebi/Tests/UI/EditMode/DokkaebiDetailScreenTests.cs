@@ -156,6 +156,25 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void FocusUsesTheAreaTheShellBarsDoNotCover()
+        {
+            // 홈은 셸의 바 아래까지 그린다. 상세 화면은 하단 탭 줄을 숨기므로 위쪽 프로필 바만 남는다.
+            const float top = 250f / 2400;
+            _sceneRoot.SetShellInsets(top, 0);
+            Tap(ClearCell);
+            _cameraController.Apply();
+
+            float safeHeight = 1 - top;
+            Vector3 feet = _camera.WorldToViewportPoint(_clear.transform.position);
+            Assert.That(feet.x, Is.EqualTo(.5f).Within(.001f));
+            Assert.That(feet.y, Is.EqualTo((1 - DokkaebiDetailScreen.FeetFromTop) * safeHeight).Within(.001f),
+                "바닥 접점은 바가 덮지 않는 영역 안의 같은 비율 자리다");
+            Vector3 head = _camera.WorldToViewportPoint(_clear.transform.position + Vector3.up * .45f);
+            Assert.That(head.y - feet.y, Is.EqualTo(DokkaebiDetailScreen.BodyHeightFraction * safeHeight).Within(.01f),
+                "키도 바가 덮지 않는 영역 높이에 맞춘다");
+        }
+
+        [Test]
         public void TappingTheFloorOrAnItemDoesNotOpen()
         {
             Tap(EmptyCell);

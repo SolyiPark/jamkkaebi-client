@@ -579,3 +579,42 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 확인(2026-12-05, 이 PC, 에디터): EditMode 1804개 중 1801 통과·3 생략. 에디터 Play(모의 모드)에서 세 건물을 홈 네 모서리 쪽 칸에 세워, 바닥판이 플랫폼 상판의 2×2 칸과 맞는 것을 눈으로 확인했다. **확인하지 않은 것:** 뒤집은 그림의 터치 영역, 건물과 도깨비가 겹칠 때의 깊이 정렬, 친구 방문 화면의 그림, 기기 화면.
 
 2026-12-05 후속: 시대의 결정을 없앴다. 위의 상자 결과 문구("중복은 받은 정성·결정")는 이제 정성만 적고, 건물 강화 비용과 잔액도 정성이다. 자세한 내용은 `workbench-server-integration.md`의 "시대의 결정 폐지".
+
+## 홈 화면 시안: 바 겹치기, 아이콘, 배경 (2026-12-06)
+
+시안 `Design/Jamkkaebi/UI/Home/Home.psd`(1080×2400)와 배경 원본 `HomeBG.psd`에 맞춰 홈을 다시 짰다. 위 "보물상자 아이콘과 가챠 창"의 아이콘 자리(가로 81~96%, 세로 위에서 8.5~17%)는 이 단락으로 바뀐다. 친구 방문 화면과 로딩 화면은 바꾸지 않았다.
+
+### 바 겹치기와 안전 영역
+
+- `MainTabs.asset`의 홈 탭에 `overlayBars`를 켰다. 홈은 뷰포트 전체에 그리고 셸의 상단 프로필 바·하단 탭 줄이 그 위에 겹친다. 바 자리에 깔리던 사각형 띠가 없어졌다. 탭 줄 그라데이션(`toolbarGradient`)은 켜지 않았다.
+- 바가 덮지 않는 곳은 `ExhibitionHousing.SafeArea`(카메라 캔버스의 "Safe Area")다. `MirrorSceneRoot`의 `TopInset`·`BottomInset`을 따르고 `InsetsChanged`로 갱신된다. 상세 화면·가챠 창이 탭 이동을 잠가 탭 줄이 숨으면 아래 여백은 0이 된다.
+- 배치 목록·도깨비 상세·건물 상세·가챠 창은 안전 영역 안에 만든다. 홈 아이콘과 상자 아이콘은 화면 전체 기준이다.
+- 상세 화면의 카메라 자리(`DokkaebiDetailScreen.FeetFromTop`·`BodyHeightFraction`, `BuildingDetailScreen.OriginFromTop`·`BodyHeightFraction`)는 안전 영역에 대한 비율이다. `SafeAreaToViewport`로 화면 전체 비율로 바꿔 `SetFocus`에 넘기고, 키는 `SafeAreaHeight`를 곱해 맞춘다. 초점은 매 프레임 다시 걸리므로 탭 줄이 숨는 순간의 여백 변화도 따라간다.
+
+### 홈 아이콘
+
+- `HomeHud`(MonoBehaviour)·`HomeHudView`·`HomeHudArt`(ScriptableObject, `Configuration/HomeHudArt.asset`)다. `ExhibitionHousing.CreateControls`가 실행 중에 만든다.
+- 자리는 Home.psd의 테두리 포함 사각형(시안 픽셀, 왼쪽 위 원점)이다. 도깨비 배치 (49,1713) 87×93, 유물·건물 배치 (49,1839) 87×87, 스크린샷 (49,1958) 87×72다. 화면 왼쪽 아래에서 재고 캔버스 너비/1080 배율로 줄인다. 그림은 `Art/Home/HomeIcon{Dokkaebi,Placement,Screenshot}.png`이고 그림이 없으면 흰 판으로 그린다.
+- 보이는 조건은 상자 아이콘과 같다. 배치를 고칠 수 있는 내 홈에서, 등장 연출이 끝나고, 잠금·배치 목록·끌기·칸 편집 중이 아닐 때다.
+- 도깨비 아이콘은 배치 목록을 도깨비 탭으로, 유물·건물 아이콘은 건물 탭으로 연다(`ExhibitionHousing.OpenPlacementPicker`). 스크린샷 아이콘은 아직 기능이 정해지지 않아 `HomeHud.ScreenshotRequested` 이벤트만 낸다.
+- 보물상자 아이콘은 Home.psd의 상자 자리(오른쪽 위에서 잰 (873,232) 154×178, 상단 프로필 바 바로 아래)의 `Gacha Slot`에 채운다. 상자 그림과 24:00 타이머 글자는 아직 없다.
+
+### 배경
+
+- 빠진 레이어: HomeBG.psd의 맨 아래 "레이어 0"(흰 바탕)이 없었다. `Art/Exhibition/Artwork00.png`(90×160 흰색)로 넣고 "Artwork 00"으로 하늘 아래(정렬 -10)에 깔았다. 화면을 덮도록 늘이는 레이어는 이것 하나다.
+- 달이 원본 자리에서 벗어난 원인: 1번은 화면 덮기, 2·4·6·7·8번은 너비 맞추기로 레이어마다 배율이 달라 서로의 자리가 원본과 어긋났다.
+- 홈에서는 1~10번을 모두 원본 크기(배율 1)로 두고, 카메라가 그림으로 화면을 덮게 맞춘다(`ExhibitionCameraController.CoverArtwork`, 크기 `min(3.84, 2.16/aspect)`). 1080×2400처럼 9:16보다 긴 화면은 높이에 맞추고 좌우를 자른다. Home.psd도 같은 범위를 보인다. 태블릿처럼 넓은 화면은 너비에 맞추고 위아래를 자른다. 배율을 지정한 포커스(상세 화면)는 이 설정과 상관없다.
+- 흰 달(3번)은 하늘과 한 그림처럼 움직인다. 시차·등장 지연을 하늘과 같게 하고, 하늘처럼 등장 연출 없이 처음부터 보인다(`ExhibitionLayer.SkipIntro`). 정렬은 하늘(0)과 뒷산(10) 사이(5)다. 원본에서 달은 뒷산과 겹치지 않으므로 그림은 같다.
+- 9·10번 질감의 불투명도(0.22·0.075)는 그대로 두었다. HomeBG.psd에서는 100%다.
+- 메뉴 `Jamkkaebi/Home/Apply Home Design`(`Editor/HomeScreenSetup.cs`)이 아이콘 그림 묶음을 만들어 하우징에 잇고, Artwork 00을 만들고, 0~10번을 `ExhibitionArtworkSetup.ConfigureHome`으로 맞추고, 카메라의 `_coverArtwork`를 켠다. 다시 실행해도 결과가 같다.
+
+### 확인 (2026-12-06, 이 PC, Unity 6000.3.23f1 에디터)
+
+- 컴파일 오류 없음. 메뉴를 실행해 Home.unity를 저장했다. 씬 차이는 Artwork 00 추가, 레이어 설정, `_hudArt`·`_coverArtwork`와 Unity의 오브젝트 순서 재정렬·빈 이름 줄 끝 공백이다.
+- 에디터 Play(모의 모드, 1080×2400)에서 Home.psd와 나란히 놓고 달·산·상판·아이콘 자리가 같은 것을 눈으로 확인했다. 도깨비·유물/건물 아이콘이 배치 목록을 각 탭으로 열고 목록이 하단 탭 줄 위에 뜨는 것, 상자 아이콘이 연 가챠 창이 상단 바 아래에 뜨는 것도 확인했다.
+- 새 테스트: `HomeHudTests`, `ExhibitionLayerTests`, `HomeSceneDesignTests`, `ExhibitionCameraTests`의 화면 덮기, `DokkaebiDetailScreenTests`의 안전 영역 초점. PlayMode `DokkaebiDetailShellTests`·`BuildingDetailShellTests`의 자리 단언을 안전 영역 기준으로 고쳤다.
+- 에디터 Test Runner: EditMode 1860개 중 1857 통과·3 생략. PlayMode는 123개 중 119 통과·4 실패였다. 실패 넷은 이 변경 전 커밋에서 생겼고 홈 변경과 관계없다. 같은 날 기대값을 고쳐 다시 돌려 123개 모두 통과했다(`AccountPanelTests`는 "12.5k", `GachaShellTests`는 `MockWorkbenchBackend.PurchasePrice`와 작업대 홈의 빈 슬롯 `EmptySlot_N`).
+  - `AccountPanelTests.ProfileBar_ShowsTheBalanceOnlyWhenKnown`: 프로필 바의 k 표기(09db76a) 뒤로 기대값 "12,500"이 "12.5k"가 됐다.
+  - `GachaShellTests`의 `IconOpensTheWindowAndAFreeBoxShowsItsResult`·`PurchaseAsksBeforeSpending`: 모의 상자 가격이 20으로 바뀌었는데(ba0dca3) 기대값은 50이다. 앞 테스트의 상자 아이콘 자리 단언은 통과했다.
+  - `GachaShellTests.WorkbenchGuideLeadsToTheHomeGacha`: 찾는 작업대 "Register" 버튼이 작업대 시안 변경(045fe3fc)에서 없어져 시간 초과다.
+- **확인하지 않은 것:** Play에서 도깨비·건물 상세의 자리(모의 홈에 놓인 도깨비가 없었다, PlayMode 상세 테스트는 통과), 다른 화면 비율, 기기 화면.

@@ -202,9 +202,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_view.ResidentCount, Is.EqualTo(3), "그 시대의 유물 셋");
             Assert.That(_view.MoveButton.gameObject.activeInHierarchy && _view.FlipButton.gameObject.activeInHierarchy, Is.True);
 
-            // 카메라가 건물로 옮겨 간 뒤: 건물의 원점이 판(화면 위에서 44%부터)보다 위에 보인다.
+            // 카메라가 건물로 옮겨 간 뒤: 건물의 원점이 판(안전 영역 위에서 44%부터)보다 위에 보인다.
+            // 홈은 셸의 바 아래까지 그리므로 비율을 바가 덮지 않는 안전 영역 기준으로 잰다.
             yield return new WaitForSecondsRealtime(1f);
-            float originFromTop = 1 - _camera.WorldToViewportPoint(building.transform.position).y;
+            float originY = _camera.WorldToViewportPoint(building.transform.position).y;
+            float originFromTop = 1 - (originY - _housing.SafeAreaToViewport(Vector2.zero).y) / _housing.SafeAreaHeight;
             Assert.That(originFromTop, Is.EqualTo(BuildingDetailScreen.OriginFromTop).Within(.03f));
             Assert.That(originFromTop, Is.LessThan(BuildingDetailView.PanelTop));
             yield return Capture("02-detail-open");

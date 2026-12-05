@@ -28,10 +28,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>하우징이 도깨비 선택에 붙이는 대상 ID 머리말. 뒤에 relicId가 온다.</summary>
         public const string SelectionPrefix = "home-npc:";
 
-        /// <summary>도깨비의 바닥 접점이 놓이는 높이. 화면 위에서부터의 비율이다. 교감 요소(51%~)보다 위라 버튼에 가려지지 않는다.</summary>
+        /// <summary>도깨비의 바닥 접점이 놓이는 높이. 창(셸의 바가 덮지 않는 안전 영역) 위에서부터의 비율이다. 교감 요소(51%~)보다 위라 버튼에 가려지지 않는다.</summary>
         public const float FeetFromTop = .47f;
 
-        /// <summary>도깨비가 차지할 세로 길이. 화면 높이에 대한 비율이며 무대(8~51%)의 3분의 2쯤이다.</summary>
+        /// <summary>도깨비가 차지할 세로 길이. 창 높이에 대한 비율이며 무대(8~51%)의 3분의 2쯤이다.</summary>
         public const float BodyHeightFraction = .29f;
 
         private const float MinimumFocusZoom = 1.5f;
@@ -223,9 +223,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!controller || !_target) return;
             var sceneCamera = controller.SceneCamera;
             float aspect = sceneCamera ? sceneCamera.aspect : DefaultAspect;
-            float zoom = Mathf.Clamp(ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), BodyHeightFraction),
+            // 창은 셸의 바가 덮지 않는 안전 영역 안에 있다. 비율도 그 영역 기준이라 카메라 화면 전체의 비율로 바꿔 맞춘다.
+            float share = _housing ? _housing.SafeAreaHeight : 1;
+            float zoom = Mathf.Clamp(ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), BodyHeightFraction * share),
                 MinimumFocusZoom, MaximumFocusZoom);
-            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - FeetFromTop));
+            var feet = new Vector2(.5f, 1 - FeetFromTop);
+            controller.SetFocus(_target.transform, zoom, _housing ? _housing.SafeAreaToViewport(feet) : feet);
         }
 
         /// <summary>바닥 접점에서 터치 영역 위쪽 끝까지의 길이. 터치 영역이 없으면 더미 도깨비의 값.</summary>

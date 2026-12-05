@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Friends;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [SerializeField] private ExhibitionSelectionController _selectionController;
         [Tooltip("relicId별 도깨비 표현. 친구 방문과 같은 자산을 쓴다. 비었거나 프리팹이 없는 정령은 더미 그림으로 그린다.")]
         [SerializeField] private ExhibitionVisualCatalog _visualCatalog;
+        [Tooltip("홈 왼쪽 아래 아이콘 그림. 비면 반투명 판으로 그린다. 메뉴 Jamkkaebi/Home/Apply Home Design이 넣는다.")]
+        [SerializeField] private HomeHudArt _hudArt;
         private MirrorSceneRoot _root;
         private ExhibitionDummyVisuals _visuals;
         private readonly Dictionary<int, GameObject> _objects = new Dictionary<int, GameObject>();
@@ -76,6 +79,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>보물상자 아이콘과 가챠 창. 내 홈에서만 아이콘이 보인다.</summary>
         public GachaScreen Gacha { get; private set; }
+
+        /// <summary>홈 왼쪽 아래의 도깨비 배치·유물/건물 배치·스크린샷 모드 아이콘.</summary>
+        public HomeHud Hud { get; private set; }
+
+        /// <summary>
+        /// 셸의 상단 바·하단 탭이 덮지 않는 곳. 홈은 바 아래까지 화면 전체에 그리므로(탭 설정의 overlayBars)
+        /// 배치 목록·도깨비 상세·건물 상세·가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
+        /// <see cref="MirrorSceneRoot.BottomInset"/>)가 바뀌면 따라 바뀐다. 셸 없이 열면 화면 전체다.
+        /// </summary>
+        public RectTransform SafeArea { get; private set; }
         public ExhibitionBehaviorPolicy BehaviorPolicy => _policy;
         public ExhibitionSelectionController SelectionController => _selectionController;
         // A catalog/inventory bridge chooses an item and then calls BeginPlacement(definition).
@@ -626,11 +639,27 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool IsPlaced(ExhibitionPlaceable placeable) =>
             placeable.IsSpirit ? IsSpiritPlaced(placeable.ServerId) : IsBuildingPlaced(placeable.ServerId);
 
-        /// <summary>놓을 대상을 고르는 목록을 띄우고 보유 목록을 다시 읽는다.</summary>
-        private void OpenPicker()
+        /// <summary>
+        /// 놓을 대상을 고르는 목록을 그 탭으로 연다. 홈 왼쪽 아래의 도깨비 배치·유물/건물 배치 아이콘이 부른다.
+        /// 고른 뒤 빈칸을 터치해 놓는 흐름은 빈 상판을 길게 눌러 "배치"를 고른 것과 같다.
+        /// </summary>
+        /// <param name="tab"><see cref="SpiritTab"/> 또는 <see cref="BuildingTab"/>.</param>
+        /// <returns>편집할 수 없어 열지 못했으면 false.</returns>
+        public bool OpenPlacementPicker(int tab)
         {
-            // 목록은 늘 도깨비 탭으로 연다.
-            Picker.SelectTab(SpiritTab);
+            if (!CanEdit || !Picker) return false;
+            if (_selectionController) _selectionController.Clear();
+            HideHoldMenu();
+            ResetSelection();
+            OpenPicker(tab);
+            return true;
+        }
+
+        /// <summary>놓을 대상을 고르는 목록을 띄우고 보유 목록을 다시 읽는다.</summary>
+        /// <param name="tab">처음 보일 탭. 빈 상판의 "배치"는 늘 도깨비 탭으로 연다.</param>
+        private void OpenPicker(int tab = SpiritTab)
+        {
+            Picker.SelectTab(tab);
             Picker.Show(PlacementOptions(), PickerMessage());
             Inventory.Refresh();
             // 서버 모드의 보유 건물은 전시관 응답에서 온다. 방금 받은 건물이 보이도록 목록을 열 때 새로 읽는다.
@@ -816,26 +845,57 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(540, 960);
             scaler.matchWidthOrHeight = .5f;
+            var screen = (RectTransform)canvas.transform;
+            // 화면 위에 떠 있는 아이콘은 바 사이가 아니라 화면 전체를 기준으로 시안 자리에 둔다. 창들보다 먼저 만들어 아래에 그린다.
+            Hud = gameObject.AddComponent<HomeHud>();
+            Hud.Configure(this, screen, _hudArt);
+            // 길게 누르기 메뉴는 누른 자리에 뜨므로 화면 전체를 쓴다.
             Menu = gameObject.AddComponent<HousingRadialMenu>();
-            Menu.Configure((RectTransform)canvas.transform, SceneCamera, _font);
+            Menu.Configure(screen, SceneCamera, _font);
             HideHoldMenu();
+            // 목록·상세·가챠 창은 셸의 바가 덮지 않는 곳에 둔다. 바가 있던 시절의 화면과 같은 자리다.
+            SafeArea = UIFactory.Rect("Safe Area", screen, Vector2.zero, Vector2.one);
+            ApplyInsets();
+            _root.InsetsChanged += ApplyInsets;
             Picker = gameObject.AddComponent<HousingPlacementPicker>();
-            Picker.Configure((RectTransform)canvas.transform, _font, "도깨비", "건물");
+            Picker.Configure(SafeArea, _font, "도깨비", "건물");
             Picker.Chosen += OnPickerChosen;
             Picker.TabChanged += OnInventoryChanged;
             Picker.Cancelled += ClosePicker;
             DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
-            DetailScreen.Configure(this, (RectTransform)canvas.transform, _font);
+            DetailScreen.Configure(this, SafeArea, _font);
             BuildingScreen = gameObject.AddComponent<BuildingDetailScreen>();
-            BuildingScreen.Configure(this, (RectTransform)canvas.transform, _font);
+            BuildingScreen.Configure(this, SafeArea, _font);
             // 도깨비 상세보다 나중에 만들어 가챠 창이 위에 그려진다. 둘이 함께 뜨는 일은 없다(서로 입력 잠금을 본다).
             Gacha = gameObject.AddComponent<GachaScreen>();
-            Gacha.Configure(this, (RectTransform)canvas.transform, _font);
+            Gacha.Configure(this, SafeArea, _font, Hud.View.GachaSlot);
             MirrorSceneRoot.SetLayer(canvas.transform, _root.RenderLayer);
             // Configure may have run before Start. Register the new raycaster either way.
             _root.uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);
             foreach (var raycaster in _root.uiRaycasters) raycaster.enabled = false;
         }
+
+        /// <summary>안전 영역을 셸의 바가 덮지 않는 곳에 맞춘다.</summary>
+        private void ApplyInsets()
+        {
+            if (!SafeArea) return;
+            SafeArea.anchorMin = new Vector2(0, BottomInset);
+            SafeArea.anchorMax = new Vector2(1, 1 - TopInset);
+            SafeArea.offsetMin = Vector2.zero;
+            SafeArea.offsetMax = Vector2.zero;
+        }
+
+        private float TopInset => _root ? _root.TopInset : 0;
+        private float BottomInset => _root ? _root.BottomInset : 0;
+
+        /// <summary>안전 영역이 카메라 화면에서 차지하는 높이의 비율(0~1).</summary>
+        public float SafeAreaHeight => Mathf.Max(.01f, 1 - TopInset - BottomInset);
+
+        /// <summary>
+        /// 안전 영역 안의 비율 위치(왼쪽 아래 (0,0), 오른쪽 위 (1,1))를 카메라 화면 전체의 비율 위치로 바꾼다.
+        /// 상세 화면이 대상을 창의 무대 자리에 맞출 때 쓴다. 바가 겹치지 않으면 그대로다.
+        /// </summary>
+        public Vector2 SafeAreaToViewport(Vector2 point) => new Vector2(point.x, BottomInset + point.y * SafeAreaHeight);
 
         private void LateUpdate()
         {
@@ -858,6 +918,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (Inventory) Inventory.Changed -= OnInventoryChanged;
             if (ServerSync) ServerSync.StateChanged -= OnInventoryChanged;
+            if (_root) _root.InsetsChanged -= ApplyInsets;
             if (Picker) { Picker.Chosen -= OnPickerChosen; Picker.Cancelled -= ClosePicker; Picker.TabChanged -= OnInventoryChanged; }
             _visuals?.Dispose();
         }

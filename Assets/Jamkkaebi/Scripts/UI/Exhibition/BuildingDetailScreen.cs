@@ -25,10 +25,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// </remarks>
     public sealed class BuildingDetailScreen : MonoBehaviour
     {
-        /// <summary>건물의 원점(차지하는 칸의 한가운데)이 놓이는 높이. 화면 위에서부터의 비율이다. 판(44%~)보다 위다.</summary>
+        /// <summary>건물의 원점(차지하는 칸의 한가운데)이 놓이는 높이. 창(셸의 바가 덮지 않는 안전 영역) 위에서부터의 비율이다. 판(44%~)보다 위다.</summary>
         public const float OriginFromTop = .34f;
 
-        /// <summary>건물이 차지할 세로 길이. 화면 높이에 대한 비율이다.</summary>
+        /// <summary>건물이 차지할 세로 길이. 창 높이에 대한 비율이다.</summary>
         public const float BodyHeightFraction = .22f;
 
         private const float MinimumFocusZoom = 1.2f;
@@ -168,9 +168,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!controller || !_target) return;
             var sceneCamera = controller.SceneCamera;
             float aspect = sceneCamera ? sceneCamera.aspect : DefaultAspect;
-            float zoom = Mathf.Clamp(ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), BodyHeightFraction),
+            // 창은 셸의 바가 덮지 않는 안전 영역 안에 있다. 비율도 그 영역 기준이라 카메라 화면 전체의 비율로 바꿔 맞춘다.
+            float share = _housing ? _housing.SafeAreaHeight : 1;
+            float zoom = Mathf.Clamp(ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), BodyHeightFraction * share),
                 MinimumFocusZoom, MaximumFocusZoom);
-            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - OriginFromTop));
+            var origin = new Vector2(.5f, 1 - OriginFromTop);
+            controller.SetFocus(_target.transform, zoom, _housing ? _housing.SafeAreaToViewport(origin) : origin);
         }
 
         /// <summary>터치 영역의 세로 길이. 터치 영역이 없으면 더미 건물의 값.</summary>

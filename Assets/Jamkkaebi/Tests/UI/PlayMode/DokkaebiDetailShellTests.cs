@@ -298,7 +298,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 $"ask={ask.yMin:F3}~{ask.yMax:F3} listen={listen.yMin:F3}~{listen.yMax:F3} workbench={workbench.yMin:F3}~{workbench.yMax:F3} " +
                 $"zoom={baseSize / _camera.orthographicSize:F2}");
             Assert.That(feet.x, Is.EqualTo(.5f).Within(.01f), "도깨비는 가로 가운데에 선다");
-            Assert.That(feet.y, Is.EqualTo(1 - DokkaebiDetailScreen.FeetFromTop).Within(.01f), "바닥 접점은 무대 아래쪽에 온다");
+            // 홈은 셸의 바 아래까지 그린다. 자리는 바가 덮지 않는 안전 영역 기준이다.
+            float feetY = _housing.SafeAreaToViewport(new Vector2(.5f, 1 - DokkaebiDetailScreen.FeetFromTop)).y;
+            Assert.That(feet.y, Is.EqualTo(feetY).Within(.01f), "바닥 접점은 무대 아래쪽에 온다");
             Assert.That(body.yMin, Is.GreaterThan(ask.yMax), "도깨비 그림이 선택지 버튼에 가려지면 안 된다");
             Assert.That(body.yMin, Is.GreaterThanOrEqualTo(summary.yMax - .01f), "도깨비 그림이 수치 요약 글과 겹치면 안 된다");
             Assert.That(body.yMax, Is.LessThan(close.yMin + .02f), "도깨비 그림이 머리띠까지 올라가면 안 된다");
