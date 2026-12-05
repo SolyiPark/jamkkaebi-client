@@ -26,8 +26,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static readonly Rect DokkaebiRect = new Rect(49, 1713, 87, 93);
         public static readonly Rect PlacementRect = new Rect(49, 1839, 87, 87);
         public static readonly Rect ScreenshotRect = new Rect(49, 1958, 87, 72);
-        // 시안의 보물상자 아이콘(레이어 23과 남은 시간 글자). 그림은 아직 임시 표시라 자리만 맞춘다.
-        public static readonly Rect GachaRect = new Rect(873, 232, 154, 178);
+        // 시안의 보물상자 아이콘(레이어 23과 남은 시간 글자). 바깥 흰 획(8px)까지 포함한다(마름모는 873, 232, 154×178).
+        public static readonly Rect GachaRect = new Rect(865, 224, 170, 194);
 
         // 그림이 없을 때 대신 그리는 판.
         private static readonly Color FallbackColor = new Color(1, 1, 1, .85f);

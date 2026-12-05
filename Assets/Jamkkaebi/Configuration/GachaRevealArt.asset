@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce72328a493e94b1a97d99d82157777d, type: 3}
+  m_Name: GachaRevealArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.GachaRevealArt
+  _crystal: {fileID: 21300000, guid: 9d739b63ac5054c0a88f12dd50c85500, type: 3}
+  _crystalTop: {fileID: 21300000, guid: 5910287764c9d42ff8ea5aef0f63baa4, type: 3}
+  _crystalBottom: {fileID: 21300000, guid: b8ce5ac57fe3d4c86bf9e2924520a33d, type: 3}
+  _silhouette: {fileID: 21300000, guid: 483f6f54cd994418ea88b6492464ac72, type: 3}
+  _jeongseongChip: {fileID: 21300000, guid: 679d75d4df1fb4e5283572e7e9c3a08c, type: 3}
+  _newBadge: {fileID: 21300000, guid: 10d715dc052cc44859910b7d6f357a1d, type: 3}
+  _workbench: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}
+  _nameOutline: {fileID: 2100000, guid: f940a89b6cde14449988b5a8023703c0, type: 2}

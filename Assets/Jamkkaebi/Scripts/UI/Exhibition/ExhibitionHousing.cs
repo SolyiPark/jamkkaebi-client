@@ -868,7 +868,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             BuildingScreen.Configure(this, SafeArea, _font);
             // 도깨비 상세보다 나중에 만들어 가챠 창이 위에 그려진다. 둘이 함께 뜨는 일은 없다(서로 입력 잠금을 본다).
             Gacha = gameObject.AddComponent<GachaScreen>();
-            Gacha.Configure(this, SafeArea, _font, Hud.View.GachaSlot);
+            // 상자를 여는 연출은 셸의 바 아래까지 화면 전체에 그린다(시안 HomeGacha.psd).
+            Gacha.Configure(this, SafeArea, _font, Hud.View.GachaSlot, _hudArt, screen);
             MirrorSceneRoot.SetLayer(canvas.transform, _root.RenderLayer);
             // Configure may have run before Start. Register the new raycaster either way.
             _root.uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);
