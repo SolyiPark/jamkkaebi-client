@@ -31,5 +31,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void SelectEra(string eraId) => RequestEra(eraId);
         public void SelectRelic(string relicId) => RequestRelic(relicId);
         public void Back() => RequestBack();
+        public void ChangeVisibility(string relicId, bool hidden) => RequestVisibility(relicId, hidden);
+        public void CheckVisibility(string relicId) => RequestVisibilityCheck(relicId);
     }
 }

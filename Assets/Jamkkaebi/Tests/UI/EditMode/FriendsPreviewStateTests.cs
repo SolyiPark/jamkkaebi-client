@@ -36,6 +36,22 @@ namespace Jamkkaebi.Tests.UI
             Assert.IsFalse(state.Friends.Contains(profile));
         }
 
+        /// <summary>모의 친구 삭제가 관계만 끊고 차단하지 않아, 다시 찾고 요청할 수 있는지 검증합니다.</summary>
+        [Test]
+        public void RemoveEndsTheFriendshipWithoutBlocking()
+        {
+            var state = new FriendsPreviewState(DateTime.Today);
+            var profile = state.Friends[0];
+            int friends = state.Friends.Count;
+
+            Assert.IsTrue(state.Remove(profile));
+            Assert.IsFalse(state.Remove(profile), "이미 친구가 아니다");
+
+            Assert.AreEqual(friends - 1, state.Friends.Count);
+            Assert.IsFalse(state.Blocked.Contains(profile));
+            Assert.IsTrue(state.Request(profile), "다시 요청할 수 있다");
+        }
+
         /// <summary>모의 수락의 목록 정리와 중복 요청 거부를 검증합니다.</summary>
         [Test]
         public void AcceptRemovesRequestAndDuplicateSendIsRejected()

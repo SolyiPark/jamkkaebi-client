@@ -121,6 +121,8 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _relicButtons.Clear();
             StatsText = null;
             BuildingStatusText = null;
+            VisibilityButton = null;
+            VisibilityText = null;
             ApplyFrameAppearance();
             BackButton.gameObject.SetActive(_data.Page != CollectionPage.Overview);
             _heading.text = _data.Page == CollectionPage.Overview ? "도감" : _data.Page == CollectionPage.Era ? "시대별 기록" : "유물 기록";
@@ -288,9 +290,49 @@ namespace Jamkkaebi.Scripts.UI.Collection
             var conservation = Label("Conservation", _content, relic.ConservationNote, 28, Muted, 0, 1445 + shift,
                 ContentWidth, 330, TextAnchor.UpperLeft);
             shift += GrowToFit(conservation, 330);
+            if (_data.SpiritVisibility is { } visibility)
+            {
+                BuildVisibility(relic, visibility, 1820 + shift);
+                shift += VisibilityHeight;
+            }
             Label("Draft Notice", _content, "미리보기 · 도깨비·건물 이름과 설명, 그림은 임시 콘텐츠입니다.\n실제 유물 자료와 도깨비 아트는 추후 교체됩니다.", 22,
                 Muted, 0, 1865 + shift, ContentWidth, 90);
             _content.sizeDelta = new Vector2(0, 2020 + shift);
+        }
+
+        // 숨기기 조작이 차지하는 높이입니다. 표시할 때만 아래 요소와 스크롤 높이를 이만큼 밀어냅니다.
+        private const float VisibilityHeight = 250;
+
+        /// <summary>도깨비를 친구에게 숨기거나 다시 보이는 조작과 지금 상태를 구성합니다.</summary>
+        /// <param name="relic">지금 보는 유물입니다.</param>
+        /// <param name="visibility">이 갱신에서 표시할 숨김 상태입니다.</param>
+        /// <param name="y">본문 위쪽에서 아래로의 거리입니다.</param>
+        private void BuildVisibility(CollectionRelicDefinition relic, SpiritVisibility visibility, float y)
+        {
+            Box("Visibility Rule", _content, new Color(.79f, .79f, .72f), 0, y, ContentWidth, 2,
+                _data.Appearance ? _data.Appearance.Divider : null);
+            Label("Visibility Heading", _content, "친구에게 보이기", 34, Ink, 0, y + 30, ContentWidth - 330, 62);
+            string status = visibility.Loading ? "확인하는 중이에요…"
+                : !visibility.Known ? "숨김 상태를 아직 확인하지 못했어요."
+                : visibility.Hidden.Value ? "친구에게 숨겼어요. 내 홈에서는 그대로 보여요."
+                : "친구가 내 전시관에서 이 도깨비를 볼 수 있어요.";
+            if (!string.IsNullOrEmpty(visibility.Failure)) status = visibility.Known ? status + "\n" + visibility.Failure : visibility.Failure;
+            VisibilityText = Label("Visibility Status", _content, status, 26, Muted, 0, y + 100, ContentWidth, 120, TextAnchor.UpperLeft);
+            // 서버가 준 사유의 꺾쇠가 서식으로 읽히지 않게 합니다.
+            VisibilityText.supportRichText = false;
+            string caption = visibility.Changing ? "바꾸는 중…"
+                : visibility.Loading ? "확인 중…"
+                : !visibility.Known ? "다시 확인"
+                : visibility.Hidden.Value ? "다시 보이기" : "친구에게 숨기기";
+            VisibilityButton = MakeButton("Visibility Button", _content, caption, ContentWidth - 300, y + 22, 300, 78, Ink, Color.white);
+            VisibilityButton.interactable = !visibility.Changing && !visibility.Loading;
+            string relicId = relic.Id;
+            if (!visibility.Known) VisibilityButton.onClick.AddListener(() => RequestVisibilityCheck(relicId));
+            else
+            {
+                bool hide = !visibility.Hidden.Value;
+                VisibilityButton.onClick.AddListener(() => RequestVisibility(relicId, hide));
+            }
         }
 
         /// <summary>

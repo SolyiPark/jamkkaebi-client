@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Collection;
+using Jamkkaebi.Scripts.UI.Shell;
 
 namespace Jamkkaebi.Scripts.UI.Collection
 {
@@ -41,16 +42,24 @@ namespace Jamkkaebi.Scripts.UI.Collection
         /// <summary>0~1 사이 수집 비율입니다. 화면에 55%처럼 쓰는 모양은 View가 정합니다.</summary>
         public float CollectionRate { get; }
 
+        /// <summary>
+        /// 유물 상세에서 그 도깨비를 친구에게 보이는지에 대해 아는 것입니다. null이면 숨기기 조작을 표시하지 않습니다
+        /// (유물 상세가 아니거나, 셸 없이 도감만 열었거나, 서버 유물 번호를 모르는 경우).
+        /// </summary>
+        public SpiritVisibility? SpiritVisibility { get; }
+
         /// <summary>원본 진행 기록을 바꾸지 않고, 표시할 판정과 수치를 한 번 복사합니다.</summary>
         /// <param name="progress">현재 사용자 진행 기록입니다. 생성 중 읽기만 하고 필드에 보관하지 않습니다.</param>
         /// <param name="appearance">공통 그림 자산 또는 기본 표현을 뜻하는 null입니다.</param>
         /// <param name="page">Presenter가 선택한 화면 종류입니다.</param>
         /// <param name="selectedEraId">선택 시대의 ID 또는 시대 목록일 때 null입니다.</param>
         /// <param name="selectedRelicId">선택 유물의 ID 또는 유물 상세가 아닐 때 null입니다.</param>
+        /// <param name="spiritVisibility">선택 유물의 도깨비 숨김 상태 또는 조작을 표시하지 않을 때 null입니다.</param>
         /// <exception cref="ArgumentNullException">복사할 원본 기록이 없는 경우입니다.</exception>
         public CollectionViewData(CollectionProgress progress, CollectionAppearance appearance,
-            CollectionPage page, string selectedEraId, string selectedRelicId)
+            CollectionPage page, string selectedEraId, string selectedRelicId, SpiritVisibility? spiritVisibility = null)
         {
+            SpiritVisibility = spiritVisibility;
             if (progress == null) throw new ArgumentNullException(nameof(progress));
             Catalog = progress.Catalog;
             Appearance = appearance;

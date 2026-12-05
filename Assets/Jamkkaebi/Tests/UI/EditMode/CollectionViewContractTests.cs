@@ -70,6 +70,47 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_presenter.Page, Is.EqualTo(CollectionPage.Overview));
         }
 
+        /// <summary>
+        /// 도깨비 숨기기 요청이 지금 보는 유물일 때만 창구로 가고, 유물 상세의 안내지에만 숨김 상태가 실리는지 확인합니다.
+        /// 창구가 없으면(셸 없이 도감만 연 경우) 조작을 표시하지 않습니다.
+        /// </summary>
+        [Test]
+        public void VisibilityRequestsReachTheDeskOnlyForTheRelicOnScreen()
+        {
+            InvokeLifecycle("Awake");
+            var progress = new CollectionProgress(_catalog);
+            progress.RegisterRestorationCompleted("samguk-frog-figurine");
+            _presenter.BindProgress(progress);
+            Assert.That(SpiritVisibilityDesk.TryFindRelicId(Jamkkaebi.Scripts.UI.Workbench.WorkbenchRelicSeed.Instance,
+                "samguk-frog-figurine", out int relicId), Is.True);
+
+            _view.SelectRelic("samguk-frog-figurine");
+            Assert.That(_view.LastData.SpiritVisibility, Is.Null, "창구가 없으면 표시하지 않는다");
+
+            // 모의 창구는 요청 없이 메모리에서 바꾼다.
+            var desk = new SpiritVisibilityDesk(null, routine => { });
+            _presenter.BindVisibility(desk);
+            Assert.That(desk.Get(relicId).Hidden, Is.False, "유물 상세를 보고 있으면 붙일 때 읽는다");
+
+            // 다른 유물, 잠긴 유물의 요청은 버린다.
+            _view.ChangeVisibility("samguk-turtle-water-dropper", true);
+            _view.ChangeVisibility(null, true);
+            Assert.That(desk.Get(relicId).Hidden, Is.False);
+
+            _view.ChangeVisibility("samguk-frog-figurine", true);
+            Assert.That(desk.Get(relicId).Hidden, Is.True);
+            _view.SelectRelic("samguk-frog-figurine");
+            Assert.That(_view.LastData.SpiritVisibility.HasValue, Is.True);
+            Assert.That(_view.LastData.SpiritVisibility.Value.Hidden, Is.True);
+
+            // 유물 상세를 떠나면 안내지에 싣지 않고, 그 유물의 요청도 받지 않는다.
+            _view.Back();
+            Assert.That(_view.LastData.SpiritVisibility, Is.Null);
+            _view.ChangeVisibility("samguk-frog-figurine", false);
+            _view.CheckVisibility("samguk-frog-figurine");
+            Assert.That(desk.Get(relicId).Hidden, Is.True);
+        }
+
         /// <summary>디자인에 ScrollRect가 없다는 이유로 기록이나 외형 갱신이 중단되지 않는지 확인합니다.</summary>
         [Test]
         public void ProgressAndAppearanceRefreshWorkWithAViewWithoutScrollRect()

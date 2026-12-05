@@ -96,6 +96,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (!Friends.Contains(profile) || profile.GiftFull || GiftRecipient != null) return false;
             GiftRecipient = profile.Code; return true;
         }
+        /// <summary>모의 친구 관계만 끊습니다. 차단하지 않으므로 다시 요청하거나 받을 수 있습니다.</summary>
+        /// <returns>친구였으면 true.</returns>
+        public bool Remove(FriendProfile profile) => Friends.Remove(profile);
+
         /// <summary>모의 친구·요청 관계를 제거하고 차단 목록과 날짜를 기록합니다.</summary>
         public void Block(FriendProfile profile)
         {

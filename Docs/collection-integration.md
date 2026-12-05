@@ -205,3 +205,12 @@ $collectionSyncLog = Join-Path $collectionLogFolder 'catalog-sync.log'
 확정 시트 목록을 반영한 2026-10-09 실행 결과는 [collection-validation.md](collection-validation.md)에 기록했다. 초기 구현 결과와 후속 데이터 반영 결과를 구분한다. `CollectionScrollRect`는 뷰포트 높이 변경 전의 논리적 스크롤 위치를 유지하므로 프로필 표시가 다른 탭에 다녀와도 읽던 위치를 보존한다. 콘텐츠 교체와 명시적 페이지 위치 설정은 새 위치를 사용한다.
 
 이미지 슬롯 확장 후 실제 스프라이트를 연결한 화면 렌더링, 잠금 그림과 복원 그림의 분리, `null` 슬롯의 대체 순서, 원본 색과 9-slice, 장식 그림의 입력 비간섭, 목록 동기화 후 전체 그림 참조와 자산 GUID 보존을 확인했다. 최종 EditMode 64개·Player 183개 실행 범위와 로그는 [collection-validation.md](collection-validation.md)에 기록했다.
+
+## 2026-12-05 도감에서 도깨비를 친구에게 숨기기
+
+- 도감 유물 상세의 맨 아래에 "친구에게 보이기" 칸이 생겼다(위치는 사용자 결정). 숨기면 친구의 방문 화면에서만 빠지고 내 홈의 배치는 그대로다. 배치 송신(전체 PUT)이 숨긴 도깨비를 지우지 않는 계약은 바뀌지 않았다.
+- 숨김 여부와 변경 요청은 셸의 `SharedRecords.Visibility`(`SpiritVisibilityDesk`)가 맡는다. 유물 상세를 열거나 그 화면으로 돌아올 때마다 `GET /api/relics/{relicId}`의 `hidden`을 읽고, 버튼을 누르면 `PATCH /api/exhibition/spirits/{relicId}/visibility`(본문 `{hidden}`)를 한 번만 보낸다. 값은 실행 중 메모리에만 있다.
+- 실패해도 다시 보내지 않는다. 서버가 거절하면 아는 값을 두고 사유를 보인다. 서버에 닿았는지 알 수 없으면(연결 실패, 5xx, 읽지 못한 응답) 아는 값을 버리고 "다시 확인"(읽기)을 사용자가 누르게 한다. 모의 모드는 요청 없이 메모리에서만 바꾼다.
+- 시점: 바꾸기 전에 나간 읽기의 답은 버린다. 로그아웃하거나 다른 계정이 되면 창구를 비우고 그 계정에서 나간 요청의 답도 받지 않는다. 요청은 셸에서 돌아 도감 탭을 숨겨도 끊기지 않는다.
+- 표시 경계: `CollectionViewData.SpiritVisibility`(null이면 조작을 그리지 않음), `CollectionView.VisibilityRequested`·`VisibilityCheckRequested`. Presenter가 지금 보는 유물의 요청만 창구로 넘긴다. 셸 없이 도감 씬만 열면 조작이 없다.
+- 확인한 것은 에디터 테스트뿐이다(`SpiritVisibilityDeskTests`, `CollectionViewContractTests`, `CollectionDefaultViewLayoutTests`; 전송을 바꿔 끼움). 실제 서버 HTTP, 숨긴 뒤 친구 화면에서 빠지는지, 에디터에서 눈으로 본 배치는 확인하지 않았다.

@@ -1,0 +1,182 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Friends;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.UI.PlayMode
+{
+    /// <summary>
+    /// 친구 목록의 각 줄에서 친구를 삭제할 때 한 번 더 묻고, 확인한 뒤에만 지우는지 확인한다.
+    /// 서버 모드는 DELETE /api/friends/{code}를 한 번만 보내고 실패해도 다시 보내지 않는지 본다.
+    /// </summary>
+    /// <remarks>
+    /// 친구 씬만 단독으로 연다(셸 없음). 서버는 없다. 전송을 바꿔 끼운 클라이언트가 로컬 서버가 준 응답 모양(EditMode의 LocalServerFixtures)을 준다.
+    /// 토큰은 테스트가 지어낸 것이다. 버튼은 화면 좌표를 거치지 않고 onClick으로 누른다.
+    /// </remarks>
+    public sealed class FriendRemovalTests
+    {
+        private const string FriendsScene = "Friends";
+
+        private readonly List<string> _sent = new List<string>();
+        private FriendsPresenter _presenter;
+        private JToken _friends;
+        private ServerApiResult _deleteAnswer;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_SERVER_URL")))
+                Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 서버 없이 돕니다.");
+            _sent.Clear();
+            _deleteAnswer = new ServerApiResult(true, "FRIEND_REMOVED", "친구를 삭제했습니다.", null, 200);
+            _friends = Fixture("friends");
+            yield return SceneManager.LoadSceneAsync(FriendsScene, LoadSceneMode.Single);
+            _presenter = Object.FindFirstObjectByType<FriendsPresenter>();
+            Assert.That(_presenter, Is.Not.Null, "친구 씬에 FriendsPresenter가 있어야 한다");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator MockMode_AsksOnceMoreAndRemovesOnlyAfterConfirming()
+        {
+            Assert.That(_presenter.UsesServer, Is.False);
+            FriendProfile friend = _presenter.State.Friends[0];
+            int friends = _presenter.State.Friends.Count;
+
+            Press("Remove_" + friend.Code);
+            Assert.That(Confirmation(), Is.Not.Null, "바로 지우지 않고 한 번 더 묻는다");
+            Assert.That(Confirmation().GetComponentsInChildren<Text>().Any(text => text.text.Contains(friend.Name)), Is.True);
+            Assert.That(_presenter.State.Friends, Has.Member(friend));
+
+            Press("Dismiss");
+            yield return null;
+            Assert.That(Confirmation(), Is.Null);
+            Assert.That(_presenter.State.Friends.Count, Is.EqualTo(friends), "취소하면 그대로다");
+
+            Press("Remove_" + friend.Code);
+            Press("Confirm");
+            yield return null;
+            Assert.That(Confirmation(), Is.Null);
+            Assert.That(_presenter.State.Friends, Has.No.Member(friend));
+            Assert.That(_presenter.State.Blocked, Has.No.Member(friend), "삭제는 차단이 아니다");
+            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
+            Assert.That(_presenter.State.Friends.All(other => _presenter.Buttons.ContainsKey("Remove_" + other.Code)), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ServerMode_SendsTheDeleteOnceAndReadsTheListAgain()
+        {
+            yield return Connect();
+            FriendProfile friend = _presenter.State.Friends[0];
+            string code = FriendsPreviewState.NormalizeCode(friend.Code);
+            _sent.Clear();
+            // 삭제한 뒤의 목록에는 그 친구가 없다.
+            ((JArray)_friends["friends"]).RemoveAt(0);
+
+            Press("Remove_" + friend.Code);
+            Assert.That(_sent, Is.Empty, "확인하기 전에는 보내지 않는다");
+            Press("Confirm");
+            yield return WaitFor(() => !_presenter.State.Friends.Any(other => FriendsPreviewState.NormalizeCode(other.Code) == code), "목록 갱신");
+
+            Assert.That(_sent.Count(request => request.StartsWith("DELETE ")), Is.EqualTo(1));
+            Assert.That(_sent[0], Is.EqualTo("DELETE /api/friends/" + code));
+            Assert.That(_sent.Contains("GET /api/friends"), Is.True, "삭제한 뒤 목록을 다시 읽는다");
+            Assert.That(_sent.Any(request => request.StartsWith("POST /api/blocks")), Is.False);
+            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ServerMode_FailureKeepsTheFriendAndIsNotResent()
+        {
+            yield return Connect();
+            FriendProfile friend = _presenter.State.Friends[0];
+            int friends = _presenter.State.Friends.Count;
+            _sent.Clear();
+            _deleteAnswer = new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요.");
+
+            Press("Remove_" + friend.Code);
+            Press("Confirm");
+            for (int i = 0; i < 10; i++) yield return null;
+
+            CollectionAssert.AreEqual(new[] { "DELETE /api/friends/" + FriendsPreviewState.NormalizeCode(friend.Code) }, _sent,
+                "실패해도 다시 보내지 않고 목록도 다시 읽지 않는다");
+            Assert.That(_presenter.State.Friends.Count, Is.EqualTo(friends));
+            Assert.That(Confirmation(), Is.Null);
+            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.True);
+        }
+
+        // ---------- 도우미 ----------
+
+        private IEnumerator Connect()
+        {
+            _presenter.ConnectServer(new JamkkaebiApiClient("https://example.invalid", Token("5NQ54SE2"), Transport));
+            yield return WaitFor(() => _presenter.UsesServer && _presenter.State.Friends.Count == 3
+                && _presenter.Buttons.ContainsKey("Remove_" + _presenter.State.Friends[0].Code), "서버의 친구 목록");
+        }
+
+        private void Press(string id)
+        {
+            Assert.That(_presenter.Buttons.TryGetValue(id, out Button button), Is.True, id + " 버튼");
+            Assert.That(button.interactable, Is.True, id);
+            button.onClick.Invoke();
+        }
+
+        private GameObject Confirmation()
+        {
+            foreach (Transform child in _presenter.GetComponentsInChildren<Transform>(false))
+                if (child.name == "Confirmation") return child.gameObject;
+            return null;
+        }
+
+        private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
+        {
+            _sent.Add(method + " " + path);
+            yield return null;
+            if (method == "DELETE") { completed(_deleteAnswer); yield break; }
+            JToken data = path == "/api/friends" ? _friends.DeepClone()
+                : path == "/api/friend-requests?direction=RECEIVED" ? Fixture("received")
+                : path == "/api/friend-requests?direction=SENT" ? Fixture("sent")
+                : path == "/api/friends/recommendations" ? Fixture("recommendations")
+                : path == "/api/blocks" ? Fixture("blocks")
+                : null;
+            completed(data != null
+                ? new ServerApiResult(true, "OK", "성공", data, 200)
+                : new ServerApiResult(false, "NETWORK_ERROR", "테스트에는 서버가 없습니다."));
+        }
+
+        private static JToken Fixture(string name)
+        {
+            string path = Path.Combine(Application.dataPath, "Jamkkaebi/Tests/UI/EditMode/LocalServerFixtures", name + ".json");
+            ServerApiResult result = ServerApiResult.Parse(File.ReadAllText(path), 200);
+            Assert.That(result.Success, Is.True, name);
+            return result.Data;
+        }
+
+        private static IEnumerator WaitFor(Func<bool> condition, string what)
+        {
+            float until = Time.realtimeSinceStartup + 10f;
+            while (!condition())
+            {
+                if (Time.realtimeSinceStartup > until) Assert.Fail(what + "을(를) 기다리다 시간이 지났다");
+                yield return null;
+            }
+        }
+
+        private static string Token(string subject) =>
+            Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"" + subject + "\",\"exp\":4102444800}") + ".signature";
+
+        private static string Base64Url(string text) =>
+            Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+}
