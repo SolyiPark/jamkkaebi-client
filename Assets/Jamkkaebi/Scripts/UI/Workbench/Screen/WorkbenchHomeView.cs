@@ -108,7 +108,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 건물 카드는 정령 카드 세 칸을 차지한다(첫 칸 왼쪽 끝 ~ 셋째 칸 오른쪽 끝). 한 줄에 한 장이다.
         private const float BuildingCardWidth = (Columns - 1) * CardPitchX + CardWidth;
         private const float BuildingNameWidth = BuildingCardWidth - 80;
-        private const float BuildingPictureTop = 20; // 그림은 칩 아래가 아니라 카드 위쪽부터 띠 위까지 쓴다(칩은 왼쪽 구석이라 그림과 겹치지 않는다)
+        // 건물 카드 시안: 물결 바탕 위에 건물 그림을 크게 두고, 아래의 곡선 띠(901×153)가 그림 아랫단을 덮는다.
+        // 건물 그림은 원본 픽셀에 배율을 곱해 가로 가운데에 놓는다. 배율·세로 자리는 건물마다 WorkbenchHomeArt.buildingFramings에서 고른다.
+        // 기본값은 시안의 경복궁(1939×1108)이다: 0.503배(976×557), 그림 가운데가 카드 위에서 171.5. 위쪽 병풍 끝과 아래 기단 모서리는 카드 모양과 띠에 가린다.
+        private const float BuildingPictureScale = .503f;
+        private const float BuildingPictureCenterY = 171.5f;
+        private const float BuildingBannerTop = 258; // 띠 그림 윗변(양 끝이 가장 높다)
+        private const float BuildingBannerWidth = 901;
+        private const float BuildingBannerHeight = 153;
+        private const float BuildingNameMid = 325; // 이름 글자 몸의 세로 가운데
+        private static readonly Color BuildingBackdropFallback = new Color32(250, 250, 250, 255);
 
         // 카드 도깨비: 시안(CardPortraitRef)처럼 0.96배(발 너비 98)로, 발 가운데를 카드 가운데·카드 위에서 295에 둔다(발은 이름표에 가린다).
         private const float CardFeetWidth = 98;
@@ -609,8 +618,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 건물 카드: 밝은 바탕 위의 건물 그림, 시대 색 띠 위의 건물 이름·시대, 왼쪽 위의 레벨 칩.
-        /// 정령 카드와 같은 틀(바탕·띠·칩)이지만 가로로 정령 카드 세 칸을 차지한다. 건물 그림이 옆으로 넓기 때문이다.
+        /// 건물 카드: 흰 물결 바탕 위의 건물 그림, 시대 색 곡선 띠 위의 건물 이름, 왼쪽 위의 레벨 칩.
+        /// 가로로 정령 카드 세 칸을 차지한다. 건물 그림이 옆으로 넓기 때문이다.
         /// </summary>
         private void BuildBuildingCard(RectTransform content, BuildingCardData building, float x, float y)
         {
@@ -622,31 +631,40 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int buildingId = building.BuildingId;
             Press(card, () => BuildingSelected?.Invoke(buildingId));
 
-            Fill("Backdrop", card.rectTransform, null, BackdropFallback, 0, 0, BuildingCardWidth, CardHeight);
+            Sprite backdrop = _art ? _art.buildingBackdrop : null;
+            Image back = Fill("Backdrop", card.rectTransform, backdrop, BuildingBackdropFallback, 0, 0, BuildingCardWidth, CardHeight);
+            if (backdrop) Envelope(back, backdrop);
+
             Sprite illustration = BuildingIllustration?.Invoke(building.BuildingId);
             if (illustration)
             {
-                // 띠 위의 자리에 비율을 지켜 넣는다. 가로 가운데, 띠 바로 위에 앉도록 pivot을 아래 가운데로 둔다.
-                Image picture = Fill("Illustration", card.rectTransform, illustration, Color.white, 16, BuildingPictureTop,
-                    BuildingCardWidth - 32, BannerTop - BuildingPictureTop);
-                picture.preserveAspect = true;
-                WorkbenchUI.MovePivot(picture.rectTransform, new Vector2(.5f, 0));
+                // 원본 픽셀 크기에 배율을 곱해 가운데를 맞춘다. 카드 밖으로 나간 부분은 카드 모양에 잘린다.
+                float scale = BuildingPictureScale, centerY = BuildingPictureCenterY;
+                if (_art && _art.TryGetBuildingFraming(building.BuildingId, out WorkbenchHomeArt.BuildingFraming framing))
+                {
+                    scale = framing.scale;
+                    centerY = framing.centerY;
+                }
+                Vector2 size = illustration.rect.size * scale;
+                Image picture = Fill("Illustration", card.rectTransform, illustration, Color.white,
+                    (BuildingCardWidth - size.x) / 2, centerY - size.y / 2, size.x, size.y);
                 picture.raycastTarget = false;
             }
 
-            Sprite banner = _art ? _art.BannerOf(era) : null;
+            // 시대 색 곡선 띠. 그림이 없으면 시대 색으로 채운 사각형 띠를 쓴다. 아래쪽은 카드 모양에 잘린다.
+            Sprite banner = _art ? _art.BuildingBannerOf(era) : null;
             Color tint = Color.white;
             if (!banner)
             {
-                banner = _art ? _art.bannerJoseon : null;
+                banner = _art ? _art.BuildingBannerOf(2) : null;
                 tint = banner ? new Color(.6f, .6f, .6f) : era >= 0 ? EraFallback[era] : new Color(.45f, .45f, .45f);
             }
-            // 띠 그림(330 너비)을 카드 너비만큼 옆으로 늘린다. 정령 카드처럼 양옆으로 28씩 넘친다.
-            Fill("Banner", card.rectTransform, banner, tint, -28, BannerTop, BuildingCardWidth + 56, BannerHeight).color = tint;
+            Fill("Banner", card.rectTransform, banner, tint, (BuildingCardWidth - BuildingBannerWidth) / 2, BuildingBannerTop,
+                BuildingBannerWidth, BuildingBannerHeight).color = tint;
 
             TMP_Text name = Label("BuildingName", card.rectTransform, _art ? _art.titleFont : null, building.Name,
-                SpiritNameSize, Color.white, TextAlignmentOptions.Midline, (BuildingCardWidth - BuildingNameWidth) / 2, SpiritNameMid - 32,
-                BuildingNameWidth, 64);
+                SpiritNameSize, Color.white, TextAlignmentOptions.Midline, (BuildingCardWidth - BuildingNameWidth) / 2,
+                BuildingNameMid - 32, BuildingNameWidth, 64);
             // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
             name.richText = false;
             name.enableAutoSizing = true;
@@ -654,10 +672,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             name.fontSizeMax = SpiritNameSize;
             Material outline = _art ? _art.NameOutlineOf(era) : null;
             if (outline) name.fontSharedMaterial = outline;
-            TMP_Text eraName = Label("EraName", card.rectTransform, _art ? _art.bodyFont : null, building.EraName,
-                RelicNameSize, Color.white, TextAlignmentOptions.Midline, (BuildingCardWidth - BuildingNameWidth) / 2, RelicNameMid - 20,
-                BuildingNameWidth, 40);
-            eraName.fontWeight = FontWeight.Bold;
 
             // 레벨 칩: 선명 칩과 같은 알약 모양.
             Image chip = Fill("Level", card.rectTransform, WorkbenchUI.PillSprite, ChipClear, 14, 14, 100, 44);

@@ -509,7 +509,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private static Transform FindIn(Transform root, string name) =>
             root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
 
-        /// <summary>건물 탭이 정령 카드 세 칸 너비의 건물 카드(이름·시대·레벨 칩·그림)를 한 줄에 하나씩 그리고, 누르면 번호를 알리는지 검사합니다.</summary>
+        /// <summary>건물 탭이 정령 카드 세 칸 너비의 건물 카드(이름·레벨 칩·그림)를 한 줄에 하나씩 그리고, 누르면 번호를 알리는지 검사합니다.</summary>
         [Test]
         public void HomeView_BuildingsTabShowsCardsAndRaisesSelection()
         {
@@ -533,7 +533,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 TMP_Text name = FindIn(card, "BuildingName").GetComponent<TMP_Text>();
                 Assert.AreEqual("<b>수덕사</b>", name.text);
                 Assert.IsFalse(name.richText, "서버가 준 이름의 꺾쇠를 서식으로 읽지 않는다");
-                Assert.AreEqual("고려", FindIn(card, "EraName").GetComponent<TMP_Text>().text);
+                Assert.IsNull(FindIn(card, "EraName"), "시안대로 띠에는 건물 이름만 쓴다(시대는 띠 색으로 보인다)");
                 Assert.AreEqual("Lv.2", FindIn(FindIn(card, "Level"), "Label").GetComponent<TMP_Text>().text);
                 Assert.AreEqual(picture, FindIn(card, "Illustration").GetComponent<Image>().sprite);
                 Assert.IsNull(FindIn(FindIn(canvas.transform, "Building_3"), "Illustration"), "그림이 없으면 그림 자리를 만들지 않는다");

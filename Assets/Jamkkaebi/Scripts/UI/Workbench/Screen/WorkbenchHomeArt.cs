@@ -16,6 +16,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     [CreateAssetMenu(menuName = "Jamkkaebi/Workbench/Home Art")]
     public sealed class WorkbenchHomeArt : ScriptableObject
     {
+        /// <summary>건물 카드에서 건물 그림을 놓는 법. 그림마다 높이와 빈 곳이 달라 건물별로 맞춘다.</summary>
+        [Serializable]
+        public struct BuildingFraming
+        {
+            [Tooltip("건물 번호(도감 시대 순서, 1부터).")]
+            public int buildingId;
+            [Tooltip("원본 픽셀에 곱하는 배율.")]
+            public float scale;
+            [Tooltip("그림 가운데의 카드 위에서부터 거리. 카드는 873×370이고 곡선 띠는 위에서 258(양 끝)~312(가운데)부터 덮는다.")]
+            public float centerY;
+        }
+
         [Serializable]
         public struct Portrait
         {
@@ -105,6 +117,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public Sprite bannerSamguk;
         public Sprite bannerGoryeo;
         public Sprite bannerJoseon;
+        [Tooltip("건물 카드 바탕(흰 물결 무늬). 카드 크기(873×370)에 맞춘 그림이다.")]
+        public Sprite buildingBackdrop;
+        [Tooltip("건물 카드 아래의 곡선 띠. 삼국·고려·조선 순서. 조선 띠를 시대 색으로 칠한 그림이다.")]
+        public Sprite[] buildingBanners = new Sprite[3];
+        [Tooltip("건물 카드의 건물별 그림 배율·위치. 없는 건물은 화면의 기본값(경복궁 시안)을 쓴다.")]
+        public List<BuildingFraming> buildingFramings = new List<BuildingFraming>();
 
         [Header("글꼴")]
         [Tooltip("정령 이름·슬롯 말풍선 제목(세종학당체 Bold).")]
@@ -211,6 +229,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>유물 번호의 도깨비 그림. 없으면 null.</summary>
         public Sprite PortraitOf(int relicId) => TryGetPortrait(relicId, out Portrait portrait) ? portrait.sprite : null;
+
+        /// <summary>건물 번호의 카드 그림 배율·위치. 없으면 false.</summary>
+        public bool TryGetBuildingFraming(int buildingId, out BuildingFraming framing)
+        {
+            foreach (BuildingFraming candidate in buildingFramings)
+            {
+                if (candidate.buildingId != buildingId || candidate.scale <= 0) continue;
+                framing = candidate;
+                return true;
+            }
+            framing = default;
+            return false;
+        }
 
         /// <summary>유물 번호의 도깨비 그림과 발 자리. 그림이 없으면 false.</summary>
         public bool TryGetPortrait(int relicId, out Portrait portrait)
@@ -495,6 +526,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             2 => bannerJoseon,
             _ => null
         };
+
+        /// <summary>시대 번호의 건물 카드 띠 그림. 모르는 시대면 null.</summary>
+        public Sprite BuildingBannerOf(int era) =>
+            buildingBanners != null && era >= 0 && era < buildingBanners.Length ? buildingBanners[era] : null;
 
         /// <summary>시대 번호의 정령 이름 외곽선 재질. 모르는 시대면 null.</summary>
         public Material NameOutlineOf(int era) =>
