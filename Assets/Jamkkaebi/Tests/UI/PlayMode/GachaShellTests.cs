@@ -232,7 +232,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.FreeTitle));
             Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.GiftTitle));
             Assert.That(_view.RowTitle(2), Is.EqualTo(GachaDataBuilder.PurchaseTitle));
-            Assert.That(_view.RowCaption(2), Is.EqualTo("정성 50"));
+            Assert.That(_view.RowCaption(2), Is.EqualTo($"정성 {MockWorkbenchBackend.PurchasePrice}"), "모의 백엔드의 구매 가격");
             Assert.That(_view.OptionButtons[0].interactable, Is.True);
             yield return Capture("1-window-list");
 
@@ -264,7 +264,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return OpenWindow();
 
             yield return Press(_view.OptionButtons[2]);
-            Assert.That(_view.NoticeLabel.text, Is.EqualTo("정성 50을 써서 상자를 열까요?"));
+            Assert.That(_view.NoticeLabel.text, Is.EqualTo($"정성 {MockWorkbenchBackend.PurchasePrice}을 써서 상자를 열까요?"));
             Assert.That(_desk.Opening, Is.False, "묻는 동안에는 보내지 않는다");
             Assert.That(_view.RowTitle(1), Is.Null, "확인할 한 줄만 남는다");
             yield return Capture("3-window-confirm");
@@ -276,7 +276,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(_view.OptionButtons[2]);
             yield return Press(_view.OptionButtons[0]);
             yield return WaitFor(() => _view.RowTitle(0) == null && !_desk.Opening, "구매 결과");
-            Assert.That(_view.NoticeLabel.text, Does.Contain("정성 -50"));
+            Assert.That(_view.NoticeLabel.text, Does.Contain($"정성 -{MockWorkbenchBackend.PurchasePrice}"));
         }
 
         /// <summary>
@@ -311,7 +311,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>
-        /// 작업대의 빈칸 안내를 누르면 상자를 열지 않고 홈으로 넘어가 가챠 창이 뜨는지 확인한다. 상자를 여는 입구는 홈 하나다.
+        /// 작업대 홈의 빈 슬롯을 누르면 상자를 열지 않고 홈으로 넘어가 가챠 창이 뜨는지 확인한다. 상자를 여는 입구는 홈 하나다.
         /// </summary>
         [UnityTest]
         public IEnumerator WorkbenchGuideLeadsToTheHomeGacha()
@@ -322,16 +322,16 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             int workbench = _host.IndexOf(ShellNavigator.WorkbenchTabId);
             _host.SelectTab(workbench);
             yield return WaitFor(() => _host.ActiveIndex == workbench && !_host.IsBusy, "작업대 탭");
-            Button register = null;
+            // 작업대 홈의 빈 슬롯이 뽑기 안내다. 누르면 전시관의 가챠 창으로 넘어간다(WorkbenchHomeView.RegisterClicked).
+            Button emptySlot = null;
             yield return WaitFor(() =>
             {
                 foreach (var button in _host.ActiveRoot.GetComponentsInChildren<Button>())
-                    if (button.name == "Register") register = button;
-                return register;
-            }, "작업대의 빈칸 안내");
-            StringAssert.Contains("전시관", register.GetComponentInChildren<Text>().text);
+                    if (button.name.StartsWith("EmptySlot_")) { emptySlot = button; break; }
+                return emptySlot;
+            }, "작업대의 빈 슬롯");
 
-            register.onClick.Invoke();
+            emptySlot.onClick.Invoke();
 
             yield return WaitFor(() => _host.ActiveIndex == home && !_host.IsBusy, "홈 탭으로 전환");
             yield return WaitFor(() => _screen.IsOpen && _view.WindowVisible, "가챠 창 열림");
