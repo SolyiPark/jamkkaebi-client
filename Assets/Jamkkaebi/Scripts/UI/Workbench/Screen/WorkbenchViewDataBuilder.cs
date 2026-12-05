@@ -245,15 +245,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             (int, int)? jeongseong = jeongseongBefore is int start && start >= 0 && result.Reward != null
                 ? (start, start + result.Reward.Jeongseong)
                 : ((int, int)?)null;
-            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly(), RewardLine(result.Reward), jeongseong);
+            // 얻은 정성은 알약 옆에서 "+N"으로 떠오른다. 완벽 정화는 미니게임 결과 창이 이미 알려 주므로 여기서는 다시 적지 않는다.
+            int gained = Math.Max(0, result.Reward?.Jeongseong ?? 0);
+            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly(), gained, jeongseong);
         }
-
-        /// <summary>
-        /// 성공 화면에 한 줄로 보일, 이번 판으로 얻은 것(결과 화면 문장 <see cref="Settlement"/>과 같은 정성 조각).
-        /// 완벽 정화는 미니게임 결과 창이 이미 알려 주므로 여기서는 다시 적지 않는다.
-        /// </summary>
-        private static string RewardLine(SettlementReward reward) =>
-            reward != null && reward.Jeongseong > 0 ? WorkbenchText.RewardJeongseong(reward.Jeongseong) : null;
 
         /// <summary>최초 정화 중인 유물의 상세. 완료한 정령은 SpiritDetail을 쓴다.</summary>
         public RelicDetailData RelicDetail(RelicDetail detail)

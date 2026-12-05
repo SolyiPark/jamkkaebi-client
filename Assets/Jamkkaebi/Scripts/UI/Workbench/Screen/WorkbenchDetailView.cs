@@ -110,9 +110,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
         private const float SuccessTitleBaseline = 1675;
         private const float SuccessLineBaseline = 1752;
-        // 그 아래 얻은 것 한 줄(정성). 같은 글꼴·외곽선으로 조금 작게 쓴다.
-        private const float SuccessRewardBaseline = 1812;
-        private const float SuccessRewardSize = 30;
         // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
         // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
         // 확인 버튼이 있던 자리(409, 1850, 261×92)의 가운데 높이 1896(기준선 1909)에 두고, 끝 모습에서도 계속 깜빡인다.
@@ -122,7 +119,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SkipHintPeriod = 1.2f;
         private const float SkipHintMinAlpha = .4f;
         // 가진 정성: 마지막 문장 아래에 강화 팝업의 비용 칸(하트 알약)을 1.5배로 두고, 글이 다 나타나면 판을 시작할 때의 값에서
-        // 얻은 만큼 세어 올린 뒤 알약이 한 번 튄다. 알약이 들어가면 건너뛰기 안내를 그 아래로 내린다.
+        // 얻은 만큼 세어 올린 뒤 알약이 한 번 튄다. 얻은 정성은 세기와 함께 알약 오른쪽 옆에서 "+N"으로 떠올랐다 사라진다
+        // (상자 결과와 같은 JeongseongGainFloat). 알약이 들어가면 건너뛰기 안내를 그 아래로 내린다.
         private const float SuccessJeongseongGap = 30;       // 마지막 문장 기준선에서 알약 위 끝까지
         private const float SuccessJeongseongScale = 1.5f;   // 비용 칸(133×52) 대비 배율
         private const float SuccessJeongseongCount = .9f;    // 세어 올리는 시간(초)
@@ -342,6 +340,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private CanvasGroup _successInfo;
         private RectTransform _successJeongseongPill; // 가진 정성 알약. 그리지 않으면 null.
         private TMP_Text _successJeongseong;
+        private TMP_Text _successGain;                // 떠오르는 "+N". 얻은 것이 없으면 null.
+        private float _successGainBaseline;
         private (int From, int To) _successJeongseongRange;
         private TMP_Text _successHint;
         private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
@@ -1221,7 +1221,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             BuildSuccessKnots(data.KnotStates);
             _successInfoEnd = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
-            float lastBaseline = BuildSuccessInfo(data.Line, data.Reward);
+            float lastBaseline = BuildSuccessInfo(data.Line);
             _successTotal = _successInfoEnd;
             if (data.Jeongseong is { } range)
             {
@@ -1229,6 +1229,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _successTotal += SuccessJeongseongCount + SuccessJeongseongPunchTime;
                 // 안내를 알약 아래로 내린다. 기준선만 바꾸므로 안내 글자 상자를 그만큼 옮긴다.
                 hintRect.anchoredPosition += new Vector2(0, -(pillBottom + SkipHintBelowJeongseong - SkipHintBaseline));
+            }
+            if (data.Gained > 0)
+            {
+                BuildSuccessGain(data.Gained, lastBaseline, data.Jeongseong.HasValue);
+                _successTotal = Mathf.Max(_successTotal, _successInfoEnd + JeongseongGainFloat.Length);
             }
             // 도장 연출도 없고 도깨비 모습도 그대로인 판(선명할 때의 관리 플레이)은 보일 변화가 없으므로
             // 글이 다 나타난 모습에서 시작한다. 가진 정성을 세어 올리는 연출은 그대로 이어진다.
@@ -1239,9 +1244,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static Sprite SpriteOf(WorkbenchHomeArt.Portrait portrait, DokkaebiLook look) =>
             portrait.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named);
 
-        /// <summary>도깨비 아래의 제목·정산 문장. 연출이 끝날 때 나타난다.</summary>
+        /// <summary>도깨비 아래의 제목·변화 문장. 연출이 끝날 때 나타난다. 얻은 정성은 문장으로 쓰지 않고 "+N"으로 떠오른다.</summary>
         /// <returns>마지막 줄의 기준선(시안 좌표).</returns>
-        private float BuildSuccessInfo(string message, string reward)
+        private float BuildSuccessInfo(string message)
         {
             float last = SuccessTitleBaseline;
             RectTransform info = DesignLayer("SuccessInfo");
@@ -1260,17 +1265,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
                 last = SuccessLineBaseline;
             }
-
-            // 얻은 것(정성)은 변화 줄 아래에 조금 작게 쓴다. 변화 줄이 없으면 그 자리에 쓴다.
-            if (!string.IsNullOrEmpty(reward))
-            {
-                float baseline = string.IsNullOrEmpty(message) ? SuccessLineBaseline : SuccessRewardBaseline;
-                TMP_Text line = DesignText("SuccessReward", info, _art ? _art.boldFont : null, reward, SuccessRewardSize,
-                    Color.white, 540, baseline, 1000);
-                if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
-                last = baseline;
-            }
             return last;
+        }
+
+        /// <summary>
+        /// 얻은 정성 "+N". 알약이 있으면 알약 오른쪽 옆(숫자와 같은 기준선)에서, 없으면 알약이 놓일 자리 가운데에서 떠오른다.
+        /// 글과 함께 나타나는 묶음 밖에 두어 제 투명도로만 보인다.
+        /// </summary>
+        private void BuildSuccessGain(int gained, float lastBaseline, bool besidePill)
+        {
+            float top = lastBaseline + SuccessJeongseongGap;
+            _successGainBaseline = top + BuildingCostBaseline * SuccessJeongseongScale;
+            float x = besidePill
+                ? DesignWidth / 2 + BuildingCostWidth * SuccessJeongseongScale / 2 + JeongseongGainFloat.Gap
+                : DesignWidth / 2;
+            _successGain = JeongseongGainFloat.Create(DesignLayer("SuccessGain"), _art ? _art.boldFont : null,
+                _art ? _art.noticeOutline : null, "+" + gained.ToString("N0"), x, _successGainBaseline, besidePill);
         }
 
         /// <summary>마지막 문장 아래의 가진 정성 알약. 글과 함께 나타나고, 숫자는 <see cref="SetSuccessTime"/>이 세어 올린다.</summary>
@@ -1350,6 +1360,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 float scale = 1 + SuccessJeongseongPunch * Mathf.Sin(Mathf.PI * punch);
                 _successJeongseongPill.localScale = new Vector3(scale, scale, 1);
             }
+            if (_successGain) JeongseongGainFloat.Apply(_successGain, _successElapsed - _successInfoEnd, _successGainBaseline);
             if (_successHint)
             {
                 // 코사인은 1에서 시작하므로 또렷한 상태에서 흐려지기 시작한다. 끝 모습에서도 계속 깜빡인다.
@@ -1882,6 +1893,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _successHint = null;
             _successJeongseongPill = null;
             _successJeongseong = null;
+            _successGain = null;
             if (_successBlend)
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(_successBlend);

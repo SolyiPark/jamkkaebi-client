@@ -451,7 +451,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         /// <summary>
         /// 성공 화면의 가진 정성: 판을 시작할 때의 값과 얻은 정성을 알면 그 값에서 얻은 만큼 세어 올리고,
-        /// 둘 중 하나라도 모르면 그리지 않는지 검사합니다.
+        /// 둘 중 하나라도 모르면 그리지 않는지, 떠오르는 "+N"은 얻은 양만으로 정하는지 검사합니다.
         /// </summary>
         [Test]
         public void SuccessShow_JeongseongRange()
@@ -465,6 +465,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNull(WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, rewarded).Jeongseong, "시작 값을 모르면 없다");
             Assert.IsNull(WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, unknownReward, 120).Jeongseong,
                 "얻은 양을 모르면 없다");
+            // 떠오르는 "+N"은 시작 값을 몰라도 얻은 양만 알면 보인다.
+            Assert.AreEqual(36, WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, rewarded).Gained);
+            Assert.AreEqual(0, WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, unknownReward, 120).Gained);
         }
 
         /// <summary>

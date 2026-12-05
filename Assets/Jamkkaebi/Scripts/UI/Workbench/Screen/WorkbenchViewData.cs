@@ -354,8 +354,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         public IReadOnlyList<IReadOnlyList<KnotStep>> KnotStates { get; }
 
-        /// <summary>변화 아래 줄: 이번 판으로 얻은 정성. 서버가 알려 주지 않았거나 얻은 것이 없으면 null.</summary>
-        public string Reward { get; }
+        /// <summary>
+        /// 이번 판으로 얻은 정성. 가진 정성 알약 옆에서 "+N"으로 떠오른다(<see cref="Common.JeongseongGainFloat"/>).
+        /// 서버가 알려 주지 않았거나 얻은 것이 없으면 0.
+        /// </summary>
+        public int Gained { get; }
 
         /// <summary>
         /// 가진 정성을 세어 올릴 처음 값(판을 시작할 때 가진 정성)과 끝 값(처음 값 + 이번 판으로 얻은 정성).
@@ -363,10 +366,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         public (int From, int To)? Jeongseong { get; }
 
-        /// <exception cref="ArgumentOutOfRangeException">jeongseong의 처음 값이 음수이거나 끝 값이 처음 값보다 작은 경우.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">gained가 음수이거나, jeongseong의 처음 값이 음수이거나 끝 값이 처음 값보다 작은 경우.</exception>
         public SuccessShowData(int relicId, DokkaebiLook before, DokkaebiLook after, string line = null,
-            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null, string reward = null, (int From, int To)? jeongseong = null)
+            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null, int gained = 0, (int From, int To)? jeongseong = null)
         {
+            if (gained < 0) throw new ArgumentOutOfRangeException(nameof(gained));
             if (jeongseong is { } range && (range.From < 0 || range.To < range.From))
                 throw new ArgumentOutOfRangeException(nameof(jeongseong), "가진 정성은 0 이상이고 줄지 않아야 합니다.");
             RelicId = relicId;
@@ -374,7 +378,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             After = after;
             Line = line;
             KnotStates = knotStates ?? Array.Empty<IReadOnlyList<KnotStep>>();
-            Reward = reward;
+            Gained = gained;
             Jeongseong = jeongseong;
         }
     }
