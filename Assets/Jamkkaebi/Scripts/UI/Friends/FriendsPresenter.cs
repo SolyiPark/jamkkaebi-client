@@ -212,6 +212,29 @@ namespace Jamkkaebi.Scripts.UI.Friends
             }
             State.Block(profile); Show("Friends");
         }
+        /// <summary>
+        /// 친구 관계를 끊습니다. 차단과 달리 다시 친구 요청을 주고받을 수 있습니다. 서버에는 한 번만 보내고 실패해도 다시 보내지 않습니다.
+        /// </summary>
+        private void RemoveFriend(FriendProfile profile)
+        {
+            if (UsesServer)
+            {
+                string code = FriendsPreviewState.NormalizeCode(profile.Code);
+                // 삭제가 확인되면 목록에서 먼저 뺀다. 뒤이은 목록 조회가 실패해도 지운 친구와 그 버튼이 남지 않는다.
+                ChangeServer("DELETE", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code), null,
+                    () =>
+                    {
+                        State.Friends.RemoveAll(friend => FriendsPreviewState.NormalizeCode(friend.Code) == code);
+                        // 답을 기다리는 사이 그 친구의 전시에 들어가 있었으면 나온다. 친구가 아닌 사람의 방문 화면과 보상·선물 버튼을 남기지 않는다.
+                        if (Page == "Visit" && _visitor != null && FriendsPreviewState.NormalizeCode(_visitor.Code) == code) Show("Friends");
+                    });
+                return;
+            }
+            bool removed = State.Remove(profile); Render(); Notify(removed ? "친구를 삭제했어요." : "이미 친구가 아니에요.");
+        }
+        /// <summary>친구 삭제를 한 번 더 묻는 문구입니다.</summary>
+        internal static string RemoveConfirmation(string name) =>
+            name + "님을 친구에서 삭제할까요?\n다시 친구가 되려면 친구 요청을 새로 보내야 해요.";
         /// <summary>차단을 해제하되 이전 친구 관계를 자동으로 복원하지 않습니다.</summary>
         private void UnblockFriend(FriendProfile profile)
         {
@@ -402,8 +425,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
             {
                 FriendRow(profile, y, () => Visit(profile));
                 string gift = profile.GiftFull ? "받기 가득" : (State.GiftRecipient == profile.Code || GiftSentTo(profile, State.GiftRecipient, UsesServer, null, State.ServerGiftCode)) ? "선물 보냄" : "선물";
-                var button = Button("Gift_" + profile.Code, _content, gift, 778, y + 9, 174, 76,
+                var button = Button("Gift_" + profile.Code, _content, gift, 668, y + 9, 174, 76,
                     () => Gift(profile), !profile.GiftFull);
+                // 잘못 눌러도 바로 지워지지 않게 한 번 더 묻는다.
+                Button("Remove_" + profile.Code, _content, "삭제", 854, y + 9, 98, 76,
+                    () => Confirm(RemoveConfirmation(profile.Name), () => RemoveFriend(profile)), false);
                 button.interactable = !profile.GiftFull && State.GiftRecipient == null && (!UsesServer || profile.GiftState == "AVAILABLE");
                 y += 136;
             }
@@ -414,12 +440,13 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>친구 프로필 행에 방문·선물 조작과 서버 또는 모의 상태에 따른 사용 가능 여부를 표시합니다.</summary>
         private void FriendRow(FriendProfile profile, float y, Action click)
         {
-            var profileButton = Button("Profile_" + profile.Code, _content, "", 0, y, 755, 112, click, false);
+            var profileButton = Button("Profile_" + profile.Code, _content, "", 0, y, 650, 112, click, false);
             profileButton.GetComponent<Outline>().enabled = false;
             Avatar(_content, profile, 0, y, 88);
             Label("Name", _content, profile.Name, 31, Ink, 112, y + 2, 455, 45);
-            Label("Stats", _content, $"<color=#B9483E>연속 {profile.Streak}일</color> · 수집률 {profile.CollectionPercent}% · {profile.LastSeen}", 24, Muted, 112, y + 49, 640, 46);
-            if (State.Visited.Contains(profile.Code)) Label("Visited", _content, "방문함", 21, Green, 548, y + 4, 140, 38);
+            var stats = Label("Stats", _content, $"<color=#B9483E>연속 {profile.Streak}일</color> · 수집률 {profile.CollectionPercent}% · {profile.LastSeen}", 24, Muted, 112, y + 49, 540, 46);
+            stats.resizeTextForBestFit = true; stats.resizeTextMinSize = 16; stats.resizeTextMaxSize = 24;
+            if (State.Visited.Contains(profile.Code)) Label("Visited", _content, "방문함", 21, Green, 500, y + 4, 140, 38);
             Box("Divider", _content, Line, 0, y + 116, Width, 1);
         }
 
@@ -651,7 +678,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var card = UIFactory.Image("Confirmation", shade.transform, Paper, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(-425, -175), new Vector2(425, 175));
             Label("Message", card.transform, message, 29, Ink, 36, 35, 778, 165, TextAnchor.MiddleCenter);
             Button("Dismiss", card.transform, "취소", 35, 235, 380, 80, () => { shade.gameObject.SetActive(false); Destroy(shade.gameObject); }, false);
-            Button("Confirm", card.transform, "확인", 435, 235, 380, 80, action);
+            // 확인을 누르면 창부터 닫는다. 요청이 바로 시작되지 못해도(앞 요청 처리 중) 창이 남지 않는다.
+            Button("Confirm", card.transform, "확인", 435, 235, 380, 80, () => { shade.gameObject.SetActive(false); Destroy(shade.gameObject); action(); });
             MirrorSceneRoot.SetLayer(shade.transform, gameObject.layer);
         }
 

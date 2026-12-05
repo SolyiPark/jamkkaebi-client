@@ -22,6 +22,10 @@ namespace Jamkkaebi.Scripts.UI.Collection
         public event Action<string> EraRequested;
         /// <summary>선택한 유물의 ID를 알립니다. 복원 여부를 다시 검사하고 상세를 여는 책임은 Presenter에 있습니다.</summary>
         public event Action<string> RelicRequested;
+        /// <summary>유물의 도깨비를 친구에게 숨기거나(true) 다시 보이고(false) 싶다는 알림입니다. 보낼지는 Presenter가 정합니다.</summary>
+        public event Action<string, bool> VisibilityRequested;
+        /// <summary>유물의 도깨비 숨김 상태를 다시 확인하고 싶다는 알림입니다.</summary>
+        public event Action<string> VisibilityCheckRequested;
 
         // 아래 UI 참조는 기존 입력·통합 검증 코드가 현재 화면을 확인할 때 사용하는 창구입니다.
         // Presenter가 이 참조를 전달한다고 해서 버튼의 모양·위치까지 Presenter가 만들지는 않습니다.
@@ -34,6 +38,10 @@ namespace Jamkkaebi.Scripts.UI.Collection
         public Text StatsText { get; protected set; }
         /// <summary>현재 건물 해금 안내 문구입니다. 기본 View에서는 시대 상세 이외의 화면에서 null입니다.</summary>
         public Text BuildingStatusText { get; protected set; }
+        /// <summary>도깨비를 숨기거나 다시 보이거나 상태를 다시 확인하는 버튼입니다. 그 조작을 표시하지 않는 화면에서는 null입니다.</summary>
+        public Button VisibilityButton { get; protected set; }
+        /// <summary>도깨비 숨김 상태와 실패 사유를 적는 문구입니다. 그 조작을 표시하지 않는 화면에서는 null입니다.</summary>
+        public Text VisibilityText { get; protected set; }
         /// <summary>화면의 현재 세로 위치입니다. 1은 맨 위, 0은 맨 아래이며 스크롤이 없으면 1입니다.</summary>
         /// <remarks>다른 종류의 스크롤을 쓰는 새 View는 이 속성을 재정의해 같은 0~1 의미로 연결합니다.</remarks>
         public virtual float ScrollPosition => Scroll ? Scroll.verticalNormalizedPosition : 1f;
@@ -62,5 +70,12 @@ namespace Jamkkaebi.Scripts.UI.Collection
         /// <summary>유물 선택 입력을 전달합니다. 실제 복원 여부는 Presenter가 다시 확인합니다.</summary>
         /// <param name="relicId">선택한 유물 종류의 고정 ID입니다.</param>
         protected void RequestRelic(string relicId) => RelicRequested?.Invoke(relicId);
+        /// <summary>도깨비 숨김 변경 입력을 전달합니다. 지금 보는 유물인지, 바꿀 수 있는 상태인지는 Presenter와 창구가 확인합니다.</summary>
+        /// <param name="relicId">유물 종류의 고정 ID입니다.</param>
+        /// <param name="hidden">true면 친구에게 숨깁니다.</param>
+        protected void RequestVisibility(string relicId, bool hidden) => VisibilityRequested?.Invoke(relicId, hidden);
+        /// <summary>도깨비 숨김 상태를 다시 확인해 달라는 입력을 전달합니다.</summary>
+        /// <param name="relicId">유물 종류의 고정 ID입니다.</param>
+        protected void RequestVisibilityCheck(string relicId) => VisibilityCheckRequested?.Invoke(relicId);
     }
 }

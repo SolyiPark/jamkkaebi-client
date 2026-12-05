@@ -40,8 +40,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private static string Lines(int count) => string.Join("\n", Enumerable.Repeat("긴 본문 한 줄", count));
 
         /// <summary>구조 카탈로그에서 첫 시대 설명과 첫 유물의 설명·복원 기록만 바꾼 카탈로그로 화면을 그립니다.</summary>
-        private void Render(CollectionPage page, string eraDescription, string description, string note)
+        private void Render(CollectionPage page, string eraDescription, string description, string note,
+            SpiritVisibility? visibility = null)
         {
+            // 앞서 그린 카탈로그는 버린다. 한 검사에서 여러 번 그린다.
+            if (_catalog) Object.DestroyImmediate(_catalog);
+            // 편집 모드에서는 View의 Destroy가 오류를 남긴다. 앞서 그린 본문을 여기서 먼저 치운다.
+            Transform content = _view.Scroll.content;
+            for (int i = content.childCount - 1; i >= 0; i--) Object.DestroyImmediate(content.GetChild(i).gameObject);
             CollectionCatalog structure = CollectionCatalogData.CreateCatalog();
             try
             {
@@ -59,12 +65,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             CollectionProgress progress = new CollectionProgress(_catalog);
             progress.RegisterRestorationCompleted(RelicId);
-            _view.Render(new CollectionViewData(progress, null, page, EraId, page == CollectionPage.Relic ? RelicId : null), 1f);
+            _view.Render(new CollectionViewData(progress, null, page, EraId, page == CollectionPage.Relic ? RelicId : null, visibility), 1f);
         }
 
         private RectTransform Find(string name)
         {
-            Transform found = _view.Scroll.content.Find(name);
+            // 편집 모드에서는 앞서 그린 요소가 지워지지 않고 꺼진 채 남는다. 지금 켜져 있는 것을 찾는다.
+            Transform found = null;
+            foreach (Transform child in _view.Scroll.content)
+                if (child.name == name && child.gameObject.activeSelf) found = child;
             Assert.That(found, Is.Not.Null, name);
             return (RectTransform)found;
         }
@@ -83,6 +92,45 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(Top(Find("Conservation")), Is.EqualTo(1445).Within(.5f));
             Assert.That(_view.Scroll.content.sizeDelta.y, Is.EqualTo(2020).Within(.5f));
         }
+
+        /// <summary>
+        /// 숨김 상태가 실린 안내지에서만 숨기기 조작을 그리고, 그만큼 아래 안내 문구와 스크롤 높이를 밀어내는지 검사합니다.
+        /// 상태에 따라 버튼의 문구와 누를 수 있는지가 달라지는지도 봅니다.
+        /// </summary>
+        [Test]
+        public void SpiritVisibility_AddsTheControlBelowTheRecordAndPushesTheNotice()
+        {
+            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록");
+            Assert.That(_view.VisibilityButton, Is.Null);
+            float noticeTop = Top(Find("Draft Notice"));
+
+            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록", new SpiritVisibility(false, false, false, null));
+            Assert.That(Top(Find("Visibility Rule")), Is.GreaterThanOrEqualTo(Bottom(Find("Conservation"))));
+            Assert.That(Top(Find("Draft Notice")), Is.GreaterThan(noticeTop));
+            Assert.That(Top(Find("Draft Notice")), Is.GreaterThanOrEqualTo(Bottom(Find("Visibility Status"))));
+            Assert.That(_view.Scroll.content.sizeDelta.y, Is.GreaterThanOrEqualTo(Bottom(Find("Draft Notice"))));
+            Assert.That(Caption(), Is.EqualTo("친구에게 숨기기"));
+            Assert.That(_view.VisibilityButton.interactable, Is.True);
+
+            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록", new SpiritVisibility(true, false, false, "<b>거절</b>"));
+            Assert.That(Caption(), Is.EqualTo("다시 보이기"));
+            Assert.That(_view.VisibilityText.text, Does.Contain("<b>거절</b>"));
+            Assert.That(_view.VisibilityText.supportRichText, Is.False, "서버가 준 사유를 서식으로 읽지 않는다");
+
+            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록", new SpiritVisibility(true, false, true, null));
+            Assert.That(_view.VisibilityButton.interactable, Is.False, "답을 기다리는 동안 다시 누르지 못한다");
+
+            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록", new SpiritVisibility(null, true, false, null));
+            Assert.That(_view.VisibilityButton.interactable, Is.False, "읽는 동안에는 누르지 못한다");
+
+            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록",
+                new SpiritVisibility(null, false, false, SpiritVisibilityDesk.UncertainNotice));
+            Assert.That(Caption(), Is.EqualTo("다시 확인"));
+            Assert.That(_view.VisibilityButton.interactable, Is.True);
+            Assert.That(_view.VisibilityText.text, Is.EqualTo(SpiritVisibilityDesk.UncertainNotice));
+        }
+
+        private string Caption() => _view.VisibilityButton.GetComponentInChildren<UnityEngine.UI.Text>().text;
 
         /// <summary>긴 유물 설명·복원 기록이 아래 요소를 밀어내고 스크롤 높이도 함께 늘리는지 검사합니다.</summary>
         [Test]

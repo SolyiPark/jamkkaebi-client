@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Net;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,6 +26,8 @@ namespace Jamkkaebi.Scripts.UI.Collection
         // 선택 사항입니다. 새 디자인을 담은 프리팹의 '씬에 배치된 인스턴스'를 연결합니다.
         // 비워 두어도 기존 씬이 실행되도록 Awake에서 기존 디자인의 기본 View를 준비합니다.
         [SerializeField] private CollectionView _view;
+        // 도깨비를 친구에게 숨기는 셸의 창구입니다. 셸 없이 도감만 열면 null이고 숨기기 조작을 표시하지 않습니다.
+        private SpiritVisibilityDesk _visibility;
         // 기록이 여러 번 바뀌어도 같은 프레임에서 UI 전체를 여러 번 만들지 않도록 갱신을 예약합니다.
         private bool _refreshRequested;
         // 예: 시대 목록에서 내려 본 위치와 삼국 상세에서 내려 본 위치를 따로 기억합니다.
@@ -76,6 +79,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
                 {
                     Progress = shared.Collection;
                 }
+                _visibility = shared.Visibility;
             }
             else
             {
@@ -91,6 +95,8 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _view.BackRequested += GoBack;
             _view.EraRequested += ShowEra;
             _view.RelicRequested += ShowRelic;
+            _view.VisibilityRequested += ChangeVisibility;
+            _view.VisibilityCheckRequested += CheckVisibility;
             _view.Initialize(GetComponent<MirrorSceneRoot>(), _font);
             RenderCurrent(1);
         }
@@ -100,8 +106,11 @@ namespace Jamkkaebi.Scripts.UI.Collection
         {
             if (Progress == null) return;
             Progress.Changed += RequestRefresh;
+            if (_visibility != null) _visibility.Changed += RequestRefresh;
             // 탭이 숨겨진 사이에 기록이 달라졌을 수 있으므로, 다시 보일 때는 최신 복사본을 만들게 합니다.
             _refreshRequested = true;
+            // 꺼졌다 켜진 경우에도 유물 상세를 보던 채면 숨김 여부를 다시 읽습니다. 탭 전환은 NotifyVisible이 맡습니다.
+            LoadVisibility();
         }
 
         /// <summary>비활성화 시 기록 변경 구독을 해제해 중복 알림을 방지합니다.</summary>
@@ -109,6 +118,59 @@ namespace Jamkkaebi.Scripts.UI.Collection
         {
             // 숨겨진 화면이 계속 변경 알림을 받지 않게 합니다. 재활성화 시 OnEnable에서 한 번만 다시 연결합니다.
             if (Progress != null) Progress.Changed -= RequestRefresh;
+            if (_visibility != null) _visibility.Changed -= RequestRefresh;
+        }
+
+        /// <summary>
+        /// 도깨비를 친구에게 숨기는 창구를 교체합니다. null이면 숨기기 조작을 표시하지 않습니다.
+        /// </summary>
+        /// <param name="visibility">셸의 창구 또는 null입니다.</param>
+        public void BindVisibility(SpiritVisibilityDesk visibility)
+        {
+            if (_visibility != null) _visibility.Changed -= RequestRefresh;
+            _visibility = visibility;
+            if (_visibility != null && isActiveAndEnabled) _visibility.Changed += RequestRefresh;
+            LoadVisibility();
+            RequestRefresh();
+        }
+
+        /// <summary>
+        /// 도감이 활성 탭이 되었음을 알립니다. 도감은 숨어 있어도 꺼지지 않으므로(ContinueRunning) 셸이 탭을 보일 때마다 부릅니다.
+        /// 유물 상세를 보던 채로 돌아왔으면 숨김 여부를 다시 읽습니다(다른 기기에서 바꿨을 수 있습니다).
+        /// </summary>
+        public void NotifyVisible() => LoadVisibility();
+
+        /// <summary>유물 상세를 보고 있으면 그 도깨비의 숨김 여부를 서버에서 읽게 합니다.</summary>
+        private void LoadVisibility()
+        {
+            if (_visibility != null && Page == CollectionPage.Relic && TrySelectedServerRelic(out int relicId)) _visibility.Load(relicId);
+        }
+
+        /// <summary>지금 보는 유물의 도깨비를 숨기거나 다시 보입니다. 다른 유물의 요청과 잠긴 유물의 요청은 버립니다.</summary>
+        /// <param name="relicId">View가 보낸 유물 종류 ID입니다.</param>
+        /// <param name="hidden">true면 친구에게 숨깁니다.</param>
+        private void ChangeVisibility(string relicId, bool hidden)
+        {
+            if (_visibility == null || !IsSelectedRelic(relicId) || !TrySelectedServerRelic(out int serverRelicId)) return;
+            _visibility.Change(serverRelicId, hidden);
+        }
+
+        /// <summary>지금 보는 유물의 도깨비 숨김 상태를 다시 읽습니다.</summary>
+        /// <param name="relicId">View가 보낸 유물 종류 ID입니다.</param>
+        private void CheckVisibility(string relicId)
+        {
+            if (_visibility == null || !IsSelectedRelic(relicId) || !TrySelectedServerRelic(out int serverRelicId)) return;
+            _visibility.Load(serverRelicId);
+        }
+
+        private bool IsSelectedRelic(string relicId) =>
+            Page == CollectionPage.Relic && relicId != null && relicId == SelectedRelicId && Progress.IsRestored(relicId);
+
+        private bool TrySelectedServerRelic(out int relicId)
+        {
+            relicId = 0;
+            return SelectedRelicId != null
+                && SpiritVisibilityDesk.TryFindRelicId(WorkbenchRelicSeed.Instance, SelectedRelicId, out relicId);
         }
 
         /// <summary>여러 기록 변경을 다음 프레임의 한 번의 화면 갱신으로 모읍니다.</summary>
@@ -197,6 +259,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             SelectedRelicId = relicId;
             // 신규 N 표시를 지우는 책임도 Presenter에 둡니다. 그림만 다시 그리는 View가 신규 기록을 지우면 안 됩니다.
             Progress.MarkViewed(relicId);
+            LoadVisibility();
             RenderCurrent(SavedScroll());
             // MarkViewed의 변경 알림으로 예약된 갱신은 바로 위에서 이미 표시했으므로 중복 재생성을 막습니다.
             _refreshRequested = false;
@@ -225,7 +288,10 @@ namespace Jamkkaebi.Scripts.UI.Collection
         {
             // 원본 기록을 View에 넘기지 않고 지금 보여줄 수치·판정만 복사합니다.
             // Render는 '이 안내지대로 화면을 보여 달라'는 요청이며 복원·해금을 실행하는 명령이 아닙니다.
-            _view.Render(new CollectionViewData(Progress, _appearance, Page, SelectedEraId, SelectedRelicId), scrollPosition);
+            SpiritVisibility? visibility = null;
+            if (_visibility != null && Page == CollectionPage.Relic && TrySelectedServerRelic(out int relicId))
+                visibility = _visibility.Get(relicId);
+            _view.Render(new CollectionViewData(Progress, _appearance, Page, SelectedEraId, SelectedRelicId, visibility), scrollPosition);
         }
 
         /// <summary>View의 입력 알림 연결을 해제해 파괴된 Presenter를 다시 호출하지 않게 합니다.</summary>
@@ -235,6 +301,8 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _view.BackRequested -= GoBack;
             _view.EraRequested -= ShowEra;
             _view.RelicRequested -= ShowRelic;
+            _view.VisibilityRequested -= ChangeVisibility;
+            _view.VisibilityCheckRequested -= CheckVisibility;
         }
     }
 }
