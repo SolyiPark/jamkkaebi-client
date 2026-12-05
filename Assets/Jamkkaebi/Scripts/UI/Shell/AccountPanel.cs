@@ -533,6 +533,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 // 서버가 준 도깨비 이름의 꺾쇠가 서식으로 읽히지 않게 한다.
                 caption.supportRichText = false;
                 caption.horizontalOverflow = HorizontalWrapMode.Wrap;
+                // 긴 이름은 잘라 내지 않고 칸에 들어가도록 글자를 줄인다.
+                FitText(caption, 14);
                 if (choice.Art)
                 {
                     var rect = (RectTransform)caption.transform;
@@ -579,6 +581,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 alignment: TextAnchor.MiddleLeft);
             _nickname = UIFactory.Label("Nickname", rows, font, string.Empty, 42, Color.white, new Vector2(0.32f, 0.76f),
                 new Vector2(0.74f, 1f), alignment: TextAnchor.MiddleLeft);
+            // "바꾸기" 버튼에 자리를 내준 만큼 좁다. 허용되는 가장 긴 이름도 잘리지 않게 글자를 줄인다.
+            FitText(_nickname, 22);
             _rename = AddButton("Rename", rows, font, "바꾸기", Plain, Color.white, new Vector2(0.76f, 0.78f), new Vector2(1f, 0.98f), BeginNicknameEdit);
             UIFactory.Label("Friend Code Caption", rows, font, "친구 코드", 34, Faint, new Vector2(0f, 0.51f), new Vector2(0.32f, 0.75f),
                 alignment: TextAnchor.MiddleLeft);
@@ -643,6 +647,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 입력한 글의 꺾쇠가 서식으로 읽히지 않게 한다.
             label.supportRichText = false;
             return label;
+        }
+
+        /// <summary>글이 칸을 넘치면 잘라 내는 대신 <paramref name="smallest"/>까지 글자를 줄이게 한다. 가장 큰 크기는 지금 크기다.</summary>
+        private static void FitText(Text label, int smallest)
+        {
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = smallest;
+            label.resizeTextMaxSize = label.fontSize;
         }
 
         private static GameObject AddButton(string name, Transform parent, Font font, string caption, Color back, Color text,

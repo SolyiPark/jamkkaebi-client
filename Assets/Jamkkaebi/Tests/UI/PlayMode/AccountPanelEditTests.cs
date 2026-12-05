@@ -340,6 +340,24 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LongNames_ShrinkInsteadOfBeingCut()
+        {
+            SignIn("가나다라마바사아자차", 2);
+            yield return OpenShell();
+            _bar.Click();
+            Text nickname = Find("Sheet/Info/Nickname").GetComponent<Text>();
+            Assert.That(nickname.resizeTextForBestFit, Is.True);
+            Assert.That(nickname.resizeTextMaxSize, Is.EqualTo(nickname.fontSize));
+
+            Press("Sheet/Change Avatar");
+            _loaded[0](new[] { new AvatarChoice(5, "아주 긴 이름을 가진 도깨비", null) });
+            yield return null;
+            Text caption = Find("Sheet/Choose Avatar/Grid/Choice 5/Caption").GetComponent<Text>();
+            Assert.That(caption.resizeTextForBestFit, Is.True);
+            Assert.That(caption.resizeTextMinSize, Is.LessThan(caption.resizeTextMaxSize));
+        }
+
+        [UnityTest]
         public IEnumerator Avatar_WithNowhereToReadFromSaysSo()
         {
             SignIn("달토끼", 2);
