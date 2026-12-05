@@ -83,8 +83,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private int? _jeongseongBefore;        // 시작한 판의 정화 전 가진 정성(성공 화면이 세어 올릴 처음 값). 모르면 null.
         private BuildingAwardNotices _notices; // 새로 받은 건물을 알릴 차례. 셸이 있으면 셸의 것이라 이 화면보다 오래 산다.
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
-        private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
-        private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
         private int _buildingId;               // 강화 팝업에서 보고 있는 건물
         private BuildingLevelInfo _building;      // 강화 팝업이 보여 주는 값. 강화 응답을 여기에 반영해 다시 그린다.
 
@@ -446,10 +444,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _lookBefore = session.RelicId == relicId ? _shownLook : null;
                     _jeongseongBefore = CurrentJeongseong();
                     SetPage(Page.Playing);
-                    _playingTitle = WorkbenchText.PhaseName(session.Phase)
-                        + (session.Route == EntryRoute.Care ? " · 관리 플레이" : "");
-                    _playingDetail = $"{PlayingNameOf(session)}\n난이도 {WorkbenchText.DifficultyName(session.Difficulty)}";
-                    _detail.RenderPlaying(_playingTitle, _playingDetail);
+                    _detail.RenderPlaying();
                     int playSequence = _viewSequence;
                     StartCoroutine(_launcher.Run(session.ToSetup(), report =>
                     {
@@ -488,9 +483,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 정산을 받을 때까지 씬 밖에 맡겨 둔다. 화면이 응답을 받지 못하고 내려가도(홈으로, 탭 숨김, 로그인이 풀림) 다시 보낼 수 있다.
             object owner = UnsentOwner();
             if (owner != null)
-                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, _playingTitle, _playingDetail,
-                    jeongseongBefore));
-            _detail.ShowStatus("결과를 보내는 중…");
+                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, jeongseongBefore));
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
                 {
@@ -562,8 +555,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (_session == null) return;
             SetPage(Page.Playing);
-            // 재전송 화면의 버튼을 지우고, 보내는 중 문장을 보일 자리(Status)가 있는 정화 중 화면으로 되돌린다.
-            _detail.RenderPlaying(_playingTitle, _playingDetail);
+            // 재전송 화면의 버튼을 지우고 정화 중 화면(작업대 방)으로 되돌린다.
+            _detail.RenderPlaying();
             Report(_reported);
         }
 
@@ -618,10 +611,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _relicId = held.Session.RelicId;
             _careBefore = held.CareBefore;
             _jeongseongBefore = held.JeongseongBefore;
-            _playingTitle = held.Title;
-            _playingDetail = held.Detail;
             SetPage(Page.Playing);
-            _detail.RenderPlaying(_playingTitle, _playingDetail);
+            _detail.RenderPlaying();
             Report(held.Report);
         }
 
@@ -634,16 +625,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             UnsentReports.Clear(held.Session.SessionToken);
             _pendingStatus = WorkbenchText.UnsentDiscarded;
             ShowHome();
-        }
-
-        /// <summary>
-        /// 정화 중 화면에 보일 이름. 정령이 된 유물의 관리 플레이는 정령 상세와 같은 정령 이름을,
-        /// 최초 정화(아직 정령이 아님)는 유물 별칭을 쓴다. 정령 상세를 받지 못했으면 별칭으로 둔다.
-        /// </summary>
-        private string PlayingNameOf(PurificationSession session)
-        {
-            bool spiritShown = session.Route == EntryRoute.Care && _spirit != null && _spirit.RelicId == session.RelicId;
-            return spiritShown ? _spirit.SpiritName : TitleOf(session.RelicId);
         }
 
         private void ReturnFromResult()

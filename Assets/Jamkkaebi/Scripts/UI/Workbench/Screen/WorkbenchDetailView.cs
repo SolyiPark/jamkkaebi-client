@@ -1173,17 +1173,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (caption) caption.alpha = enabled ? 1 : RenameDisabledAlpha;
         }
 
-        /// <summary>정화 중. 미니게임이 셸을 가리는 동안에는 보이지 않고, 미니게임이 내려간 뒤 보고 응답을 기다리는 동안 보인다.</summary>
-        public void RenderPlaying(string title, string detail)
+        /// <summary>
+        /// 정화 중. 미니게임이 셸을 가리는 동안에는 보이지 않고, 미니게임이 내려간 뒤 보고 응답을 기다리는 동안 보인다.
+        /// 글자 없이 작업대 방만 그린다. 성공 화면이 같은 방을 어둡게 가리며 시작하므로 미니게임에서 결과로 바로 넘어가 보인다.
+        /// </summary>
+        public void RenderPlaying()
         {
             Begin();
-            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            WorkbenchUI.Label("Title", _root, _font, title, 40, WorkbenchUI.Ink, new Vector2(.5f, .72f),
-                new Vector2(.5f, .5f), Vector2.zero, new Vector2(940, 70)).fontStyle = FontStyle.Bold;
-            WorkbenchUI.Label("Detail", _root, _font, detail, 28, WorkbenchUI.Muted, new Vector2(.5f, .72f),
-                new Vector2(.5f, .5f), new Vector2(0, -80), new Vector2(940, 100));
-            _status = WorkbenchUI.Label("Status", _root, _font, "", 26, WorkbenchUI.Muted, new Vector2(.5f, .19f),
-                new Vector2(.5f, .5f), Vector2.zero, new Vector2(940, 60));
+            BuildRoom(BuildDesign());
             End();
         }
 
