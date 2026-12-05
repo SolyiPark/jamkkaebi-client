@@ -70,7 +70,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 if (token is not JObject row || row["position"] is not JObject position ||
                     row[isBuilding ? "buildingId" : "relicId"]?.Type != JTokenType.Integer ||
                     position["x"]?.Type != JTokenType.Integer || position["y"]?.Type != JTokenType.Integer ||
-                    (isBuilding && (row["name"]?.Type != JTokenType.String || row["level"]?.Type != JTokenType.Integer)) ||
+                    (isBuilding && row["name"]?.Type != JTokenType.String) ||
                     (!isBuilding && row["spiritName"]?.Type != JTokenType.String && row["realName"]?.Type != JTokenType.String))
                 {
                     warnings.Add("필수 정보가 없는 배치는 표시하지 않았어요.");
@@ -85,7 +85,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                         new Vector2Int((int)position["x"], (int)position["y"]),
                         // 현재 서버(2026-11-15 이후)는 각성 단계를 보내지 않습니다. 없으면 단계 없음(null)으로 두고 행은 유지합니다.
                         isBuilding ? "AWAKENED" : row["awakeningStage"]?.Type == JTokenType.String ? (string)row["awakeningStage"] : null,
-                        isBuilding ? (int)row["level"] : 1));
+                        // 건물의 좌우 방향. 값이 없거나(옛 스냅샷) 참·거짓이 아니면 기본 방향이다. 레벨은 읽지 않는다.
+                        isBuilding && row["flipped"]?.Type == JTokenType.Boolean && (bool)row["flipped"]));
                 }
                 catch (OverflowException) { warnings.Add("값의 범위를 벗어난 배치는 표시하지 않았어요."); }
             }

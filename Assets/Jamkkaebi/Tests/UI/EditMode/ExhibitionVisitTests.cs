@@ -98,7 +98,8 @@ namespace Jamkkaebi.Tests.UI
                 {
                     Assert.That(obj.Cell.x, Is.InRange(0, 6)); Assert.That(obj.Cell.y, Is.InRange(0, 6));
                     if (!obj.Placement.IsBuilding)
-                        Assert.IsFalse(scene.Objects.Any(b => b.Placement.IsBuilding && b.Cell == obj.Cell));
+                        Assert.IsFalse(scene.Objects.Any(b => b.Placement.IsBuilding && b.Placement.Covers(obj.Cell)),
+                            "도깨비가 건물이 차지한 칸에 들어갔습니다.");
                 }
                 Assert.AreEqual(scene.Objects.Count, scene.Objects.Select(o => o.Cell).Distinct().Count());
             }
@@ -171,6 +172,101 @@ namespace Jamkkaebi.Tests.UI
                 diverged |= !first.Objects.Select(obj => obj.Cell).SequenceEqual(different.Objects.Select(obj => obj.Cell));
             }
             Assert.IsTrue(diverged);
+        }
+
+        /// <summary>건물은 기준 칸부터 2×2를 차지하고 도깨비는 한 칸을 차지합니다. 좌우 방향은 건물만 가집니다.</summary>
+        [Test]
+        public void BuildingsCoverTwoByTwoAndOnlyBuildingsKeepFlip()
+        {
+            var building = new SnapshotPlacement(true, 1, "건물", new Vector2Int(2, 3), flipped: true);
+            var spirit = new SnapshotPlacement(false, 1, "도깨비", new Vector2Int(2, 3), flipped: true);
+            Assert.AreEqual(new Vector2Int(2, 2), building.Size);
+            Assert.AreEqual(Vector2Int.one, spirit.Size);
+            Assert.IsTrue(building.Flipped);
+            Assert.IsFalse(spirit.Flipped);
+            foreach (var cell in new[] { new Vector2Int(2, 3), new Vector2Int(3, 3), new Vector2Int(2, 4), new Vector2Int(3, 4) })
+                Assert.IsTrue(building.Covers(cell), cell.ToString());
+            foreach (var cell in new[] { new Vector2Int(1, 3), new Vector2Int(4, 3), new Vector2Int(2, 2), new Vector2Int(2, 5) })
+                Assert.IsFalse(building.Covers(cell), cell.ToString());
+            Assert.IsTrue(spirit.Covers(new Vector2Int(2, 3)));
+            Assert.IsFalse(spirit.Covers(new Vector2Int(3, 3)));
+            CollectionAssert.AreEquivalent(
+                new[] { new Vector2Int(2, 3), new Vector2Int(3, 3), new Vector2Int(2, 4), new Vector2Int(3, 4) },
+                ExhibitionVisitScene.Cells(new VisitObject(building, true)).ToArray());
+        }
+
+        /// <summary>2×2가 격자 밖으로 나가는 건물은 안쪽으로 당기지 않고 경고와 함께 뺍니다. 가장자리에 꼭 맞는 건물은 그립니다.</summary>
+        [TestCase(5, 5, true)]
+        [TestCase(0, 0, true)]
+        [TestCase(6, 5, false)]
+        [TestCase(5, 6, false)]
+        [TestCase(6, 6, false)]
+        public void BuildingsLeavingTheGridAreNotShown(int x, int y, bool shown)
+        {
+            var snapshot = new ExhibitionSnapshot("A", new[] { new SnapshotPlacement(true, 1, "건물", new Vector2Int(x, y)) });
+            var scene = new ExhibitionVisitScene(snapshot);
+            Assert.AreEqual(shown ? 1 : 0, scene.Objects.Count);
+            Assert.AreEqual(shown ? 0 : 1, scene.Warnings.Count);
+            if (shown) Assert.AreEqual(new Vector2Int(x, y), scene.Objects[0].Cell);
+        }
+
+        /// <summary>기준 칸이 달라도 건물의 2×2 안에 놓인 배치는 겹침으로 알리고, 배치마다 한 번만 알립니다.</summary>
+        [Test]
+        public void OverlapWithAnyBuildingCellIsWarnedOncePerPlacement()
+        {
+            var snapshot = new ExhibitionSnapshot("A", new[]
+            {
+                new SnapshotPlacement(true, 1, "건물", new Vector2Int(2, 2)),
+                new SnapshotPlacement(false, 1, "안쪽 도깨비", new Vector2Int(3, 3)),
+                new SnapshotPlacement(true, 2, "걸친 건물", new Vector2Int(3, 3)),
+                new SnapshotPlacement(false, 2, "바깥 도깨비", new Vector2Int(5, 5))
+            });
+            var scene = new ExhibitionVisitScene(snapshot);
+            Assert.AreEqual(4, scene.Objects.Count);
+            Assert.AreEqual(2, scene.Warnings.Count);
+            CollectionAssert.AreEqual(snapshot.Placements.Select(row => row.Anchor), scene.Objects.Select(obj => obj.Cell));
+        }
+
+        /// <summary>걷는 도깨비는 건물의 기준 칸뿐 아니라 나머지 세 칸에도 들어가지 않고, 건물은 움직이지 않습니다.</summary>
+        [Test]
+        public void WalkingNeverEntersAnyCellOfABuilding()
+        {
+            var rows = new[]
+            {
+                new SnapshotPlacement(true, 1, "건물", new Vector2Int(2, 2), flipped: true),
+                new SnapshotPlacement(false, 1, "왼쪽", new Vector2Int(1, 3)),
+                new SnapshotPlacement(false, 2, "위쪽", new Vector2Int(3, 4)),
+                new SnapshotPlacement(false, 3, "오른쪽", new Vector2Int(4, 2)),
+                new SnapshotPlacement(false, 4, "아래쪽", new Vector2Int(2, 1))
+            };
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var scene = new ExhibitionVisitScene(new ExhibitionSnapshot("A", rows), seed: seed);
+                Assert.AreEqual(0, scene.Warnings.Count);
+                for (int step = 0; step < 200; step++)
+                {
+                    scene.Walk(step);
+                    Assert.AreEqual(new Vector2Int(2, 2), scene.Objects[0].Cell);
+                    foreach (var obj in scene.Objects.Skip(1))
+                        Assert.IsFalse(rows[0].Covers(obj.Cell), $"seed {seed} step {step}: {obj.Placement.Name} {obj.Cell}");
+                }
+            }
+        }
+
+        /// <summary>건물의 터치 영역은 내 홈과 같고, 뒤집어 놓은 건물은 원점을 축으로 좌우가 뒤집힙니다.</summary>
+        [Test]
+        public void BuildingTouchRectMatchesHomeAndMirrorsWhenFlipped()
+        {
+            var home = Jamkkaebi.Scripts.UI.Exhibition.ExhibitionDummyVisuals.BuildingTouchRect;
+            var plain = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(true, 1, "건물", Vector2Int.zero), null);
+            var flipped = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(true, 1, "건물", Vector2Int.zero, flipped: true), null);
+            Assert.AreEqual(home, plain);
+            Assert.AreEqual(-home.xMax, flipped.xMin, 1e-5f);
+            Assert.AreEqual(-home.xMin, flipped.xMax, 1e-5f);
+            Assert.AreEqual(home.yMin, flipped.yMin, 1e-5f);
+            Assert.AreEqual(home.size, flipped.size);
+            var spirit = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(false, 1, "도깨비", Vector2Int.zero), null);
+            Assert.AreEqual(new Rect(-.18f, 0, .36f, .48f), spirit);
         }
     }
 }

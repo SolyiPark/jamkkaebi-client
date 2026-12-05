@@ -592,7 +592,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 new Vector2(0, 24), new Vector2(0, 300));
             var detail = Box("Object Detail", footer, new Color(.95f, .95f, .93f), 0, 0, Width, 130);
             var selected = scene?.Objects.FirstOrDefault(o => o.Placement.Key == _selectedObject);
-            Label("Selected", detail.transform, selected == null ? "전시 객체를 선택해 보세요" : selected.Placement.Name + (selected.Placement.IsBuilding ? " · Lv." + selected.Placement.Level : !ShowAwakeningStage || string.IsNullOrEmpty(selected.Placement.Stage) ? "" : " · " + StageLabel(selected.Placement.Stage)), 29, Ink, 28, 12, 880, 43);
+            Label("Selected", detail.transform, selected == null ? "전시 객체를 선택해 보세요" : selected.Placement.Name + (selected.Placement.IsBuilding || !ShowAwakeningStage || string.IsNullOrEmpty(selected.Placement.Stage) ? "" : " · " + StageLabel(selected.Placement.Stage)), 29, Ink, 28, 12, 880, 43);
             Label("Description", detail.transform, scene != null && scene.Warnings.Count > 0 ? scene.Warnings[0] : "친구의 저장된 배치 · 방문 중에는 편집할 수 없어요", 24, Muted, 28, 61, 880, 44);
             bool ready = scene != null && !VisitSession.Loading;
             var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,

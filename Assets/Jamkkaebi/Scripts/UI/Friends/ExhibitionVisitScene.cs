@@ -31,11 +31,15 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var occupied = new HashSet<Vector2Int>();
             foreach (var row in snapshot.Placements)
             {
-                if (row == null || row.Id < 1 || !InBounds(row.Anchor)) { _warnings.Add("잘못된 배치는 표시하지 않았어요."); continue; }
+                // 건물은 차지하는 2×2가 모두 격자 안이어야 한다. 밖으로 나간 배치를 안쪽으로 당겨 그리지 않는다.
+                if (row == null || row.Id < 1 || !InBounds(row.Anchor) || !InBounds(row.Anchor + row.Size - Vector2Int.one))
+                { _warnings.Add("잘못된 배치는 표시하지 않았어요."); continue; }
                 if (!seen.Add(row.Key)) { _warnings.Add("중복된 배치는 표시하지 않았어요."); continue; }
                 var obj = new VisitObject(row, (isKnown ?? IsDefaultKnown)(row.IsBuilding, row.Id));
                 if (obj.Unknown) _warnings.Add("아직 지원하지 않는 객체는 임시 모습으로 표시해요.");
-                if (!occupied.Add(row.Anchor)) _warnings.Add("같은 칸에 겹친 배치가 있어요. 원본 좌표대로 표시해요.");
+                bool overlaps = false;
+                foreach (var cell in Cells(obj)) overlaps |= !occupied.Add(cell);
+                if (overlaps) _warnings.Add("같은 칸에 겹친 배치가 있어요. 원본 좌표대로 표시해요.");
                 _objects.Add(obj);
             }
         }
@@ -43,12 +47,21 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private static bool InBounds(Vector2Int cell) => cell.x >= 0 && cell.y >= 0 && cell.x < 7 && cell.y < 7;
         /// <summary>표현 카탈로그를 주입하지 않은 호출에서 현재 서버 시드의 콘텐츠 범위를 확인합니다.</summary>
         public static bool IsDefaultKnown(bool isBuilding, int id) => id >= 1 && id <= (isBuilding ? 3 : 9);
-        /// <summary>건물과 다른 NPC를 피하는 임시 이동을 진행하며 저장된 배치 앵커는 유지합니다.</summary>
+        /// <summary>방문 객체가 지금 차지하는 칸들. 건물은 기준 칸부터 2×2, 도깨비는 서 있는 한 칸이다.</summary>
+        public static IEnumerable<Vector2Int> Cells(VisitObject obj)
+        {
+            var size = obj.Placement.Size;
+            for (int x = 0; x < size.x; x++)
+                for (int y = 0; y < size.y; y++)
+                    yield return obj.Cell + new Vector2Int(x, y);
+        }
+        /// <summary>건물(차지하는 2×2 전부)과 다른 NPC를 피하는 임시 이동을 진행하며 저장된 배치 앵커는 유지합니다.</summary>
         public void Walk(int step)
         {
             var occupied = new Dictionary<Vector2Int, int>();
             foreach (var obj in _objects)
-                occupied[obj.Cell] = occupied.TryGetValue(obj.Cell, out int initialCount) ? initialCount + 1 : 1;
+                foreach (var cell in Cells(obj))
+                    occupied[cell] = occupied.TryGetValue(cell, out int initialCount) ? initialCount + 1 : 1;
             Vector2Int[] directions = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
             var random = new System.Random(unchecked(_seed * 486187739 + step * 16777619));
             foreach (var obj in _objects)
