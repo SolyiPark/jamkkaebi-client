@@ -268,5 +268,43 @@ namespace Jamkkaebi.Tests.UI
             var spirit = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(false, 1, "도깨비", Vector2Int.zero), null);
             Assert.AreEqual(new Rect(-.18f, 0, .36f, .48f), spirit);
         }
+
+        /// <summary>
+        /// 프리팹이 있는 건물은 카탈로그의 터치 영역을 쓰고, 좌우가 다른 영역은 뒤집으면 원점 반대쪽으로 넘어갑니다.
+        /// 프리팹이 없는 항목은 카탈로그에 있어도 내 홈과 같은 기본 영역입니다.
+        /// </summary>
+        [Test]
+        public void CatalogBuildingTouchRectIsMirroredAroundTheOrigin()
+        {
+            var prefab = new GameObject("Building Art");
+            var catalog = ScriptableObject.CreateInstance<ExhibitionVisualCatalog>();
+            try
+            {
+                var lopsided = new Rect(.1f, -.05f, .5f, .7f);
+                catalog.Configure(new ExhibitionVisualDefinition[0], new[]
+                {
+                    new ExhibitionVisualDefinition(1, prefab, Vector3.one, Vector2.zero, lopsided),
+                    new ExhibitionVisualDefinition(2, null, Vector3.one, Vector2.zero, lopsided)
+                });
+                var plain = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(true, 1, "건물", Vector2Int.zero), catalog);
+                var flipped = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(true, 1, "건물", Vector2Int.zero, flipped: true), catalog);
+                Assert.AreEqual(lopsided, plain);
+                Assert.AreEqual(-.6f, flipped.xMin, 1e-5f);
+                Assert.AreEqual(-.1f, flipped.xMax, 1e-5f);
+                Assert.AreEqual(lopsided.yMin, flipped.yMin, 1e-5f);
+                Assert.AreEqual(lopsided.height, flipped.height, 1e-5f);
+                Assert.IsTrue(plain.Contains(new Vector2(.5f, .2f)));
+                Assert.IsFalse(flipped.Contains(new Vector2(.5f, .2f)));
+                Assert.IsTrue(flipped.Contains(new Vector2(-.5f, .2f)));
+
+                var noArt = FriendExhibitionRebuilder.TouchRect(new SnapshotPlacement(true, 2, "건물", Vector2Int.zero, flipped: true), catalog);
+                Assert.AreEqual(Jamkkaebi.Scripts.UI.Exhibition.ExhibitionDummyVisuals.BuildingTouchRect.size, noArt.size);
+            }
+            finally
+            {
+                Object.DestroyImmediate(catalog);
+                Object.DestroyImmediate(prefab);
+            }
+        }
     }
 }
