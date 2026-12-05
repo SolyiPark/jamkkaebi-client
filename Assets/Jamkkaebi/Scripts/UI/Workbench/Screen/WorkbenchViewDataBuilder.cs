@@ -82,7 +82,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 : WorkbenchText.NextCostUndecided;
             return new BuildingLevelUpData(detail.BuildingId, name, era ?? WorkbenchText.UnknownEra,
                 WorkbenchText.BuildingLevel(era, detail.Level, detail.MaxLevel), WorkbenchText.JeongseongBalance(detail.Balance),
-                nextLine, next != null && next.Affordable, next?.Level);
+                nextLine, next != null && next.Affordable, next?.Level,
+                WorkbenchText.BuildingEffects(era, detail.Level), next == null ? null : WorkbenchText.NextBuildingEffect(next.Level));
         }
 
         /// <summary>새로 받은 건물을 알림 창의 문장으로 바꾼다.</summary>

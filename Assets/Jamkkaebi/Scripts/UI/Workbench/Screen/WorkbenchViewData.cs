@@ -165,11 +165,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>레벨 줄. 예: "고려 · Lv.2 / 3".</summary>
         public string LevelLine { get; }
 
+        /// <summary>지금 레벨까지 쌓인 효과 줄. 아직 효과가 없으면 null이고 줄을 그리지 않는다.</summary>
+        public string EffectLine { get; }
+
         /// <summary>가진 정성 줄.</summary>
         public string BalanceLine { get; }
 
         /// <summary>다음 레벨 비용 줄. 최대 레벨이거나 비용이 정해지지 않았으면 그 안내.</summary>
         public string NextLine { get; }
+
+        /// <summary>다음 레벨이 되면 생기는 효과 줄. 최대 레벨이거나 그 레벨에 효과가 없으면 null.</summary>
+        public string NextEffectLine { get; }
 
         /// <summary>강화 버튼을 누를 수 있는지. 다음 레벨이 있고, 비용이 정해졌고, 정성이 넉넉할 때만.</summary>
         public bool CanLevelUp { get; }
@@ -178,7 +184,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public int? TargetLevel { get; }
 
         public BuildingLevelUpData(int buildingId, string name, string eraName, string levelLine, string balanceLine,
-            string nextLine, bool canLevelUp, int? targetLevel)
+            string nextLine, bool canLevelUp, int? targetLevel, string effectLine = null, string nextEffectLine = null)
         {
             BuildingId = buildingId;
             Name = name;
@@ -188,6 +194,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             NextLine = nextLine;
             CanLevelUp = canLevelUp;
             TargetLevel = targetLevel;
+            EffectLine = effectLine;
+            NextEffectLine = nextEffectLine;
         }
     }
 

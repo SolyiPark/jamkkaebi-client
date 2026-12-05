@@ -20,7 +20,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const int PurchasePrice = 50;
         // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 정성)과 같다.
         public const int MaxBuildingLevel = 3;
-        private static readonly IReadOnlyDictionary<int, int> LevelUpCosts = new Dictionary<int, int> { [2] = 30, [3] = 60 };
+        private static readonly IReadOnlyDictionary<int, int> LevelUpCosts = new Dictionary<int, int> { [2] = 50, [3] = 100 };
 
         private readonly RelicInventory _inventory;
         private readonly PlayPlanner _planner;
@@ -44,8 +44,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private int _dropReportResponses;
         private int _jeongseong = DefaultStartingJeongseong;
 
-        /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(30 + 60).</summary>
-        public const int DefaultStartingJeongseong = 90;
+        /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(50 + 100).</summary>
+        public const int DefaultStartingJeongseong = 150;
 
         /// <summary>
         /// 개발용. 모의 계정이 가진 정성. 중복 유물로 늘고 상자 구매·건물 강화로 준다.

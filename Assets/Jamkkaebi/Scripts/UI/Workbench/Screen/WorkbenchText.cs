@@ -76,6 +76,31 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ? $"Lv.{level} 강화에 정성 {cost:N0} 필요"
             : $"Lv.{level} 강화에 정성 {cost:N0} 필요 ({cost - balance:N0} 부족)";
 
+        /// <summary>그 레벨이 되면 새로 생기는 효과(<see cref="BuildingLevelEffects"/>). 효과가 없는 레벨이면 null.</summary>
+        public static string BuildingEffectName(int level)
+        {
+            if (level == BuildingLevelEffects.ScoutBonusLevel) return $"관리 플레이 돋보기 +{BuildingLevelEffects.ScoutBonus}";
+            if (level == BuildingLevelEffects.ClarityBonusLevel) return $"선명 유지 +{BuildingLevelEffects.ClarityBonus.TotalDays:0}일";
+            return null;
+        }
+
+        /// <summary>
+        /// 지금 레벨까지 쌓인 효과 줄. 효과는 그 시대 도깨비에게만 적용된다.
+        /// 예: "조선 도깨비: 관리 플레이 돋보기 +1 · 선명 유지 +1일". 아직 효과가 없으면 null.
+        /// </summary>
+        public static string BuildingEffects(string eraName, int level)
+        {
+            var effects = new System.Collections.Generic.List<string>();
+            for (int at = 1; at <= level; at++)
+                if (BuildingEffectName(at) is string effect) effects.Add(effect);
+            if (effects.Count == 0) return null;
+            return $"{(eraName == null ? "이 시대" : eraName)} 도깨비: {string.Join(" · ", effects)}";
+        }
+
+        /// <summary>다음 레벨이 되면 생기는 효과 줄. 예: "Lv.2 효과: 관리 플레이 돋보기 +1". 그 레벨에 효과가 없으면 null.</summary>
+        public static string NextBuildingEffect(int nextLevel) =>
+            BuildingEffectName(nextLevel) is string effect ? $"Lv.{nextLevel} 효과: {effect}" : null;
+
         /// <summary>강화가 끝났을 때 상태 줄.</summary>
         public static string LeveledUp(int level) => $"Lv.{level}이 되었어요!";
 

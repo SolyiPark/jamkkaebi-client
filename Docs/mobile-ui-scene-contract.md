@@ -80,7 +80,7 @@
   - 진행 중 유물 위의 말풍선은 제자리에서 천천히 오르내린다(`WorkbenchFloat`). 말풍선 제목(유물 별칭)은 세종학당체 Bold(`titleFont`)로 쓰고, 굵은 글꼴이 없으면 Regular(`bubbleFont`)로 대신한다.
   - 신규 유물 뽑기는 홈(전시관)의 상자에서 한다. 작업대의 등록 버튼은 없고, 빈 슬롯을 누르면 전시관의 가챠 창으로 넘어간다(`WorkbenchHomeView.RegisterClicked` → `ShellNavigator.OpenHomeGacha`). 셸이 없으면 안내만 보인다.
   - 보내지 못한 정화 결과가 있으면 안내 문구 자리 아래에 다시 보내기·버리기 상자를 띄운다(`ShowUnsent`). 건물 획득 알림은 공용 팝업(`BuildingNoticePopup`)으로 띄우고 확인이나 X로만 닫는다.
-  - 건물 탭은 가진 건물 카드를 정령 카드와 같은 틀(카드 바탕·시대 띠·왼쪽 위 칩)로 그리되, 카드 하나가 정령 카드 세 칸 너비(278 + 297.5 × 2 = 873)이고 한 줄에 한 장이다. 건물 그림(도감 카탈로그의 시대별 `BuildingIllustration`)은 띠 바로 위 가운데에 비율을 지켜 앉힌다. 건물 목록이 없는 응답이면 "불러오지 못했어요", 없으면 얻는 법을 안내한다. 카드를 누르면 건물 강화 팝업(`BuildingPopup`)이 홈 위에 뜬다(`WorkbenchScreenController.Page.BuildingLevelUp`).
+  - 건물 탭은 가진 건물 카드를 정령 카드와 같은 틀(카드 바탕·시대 띠·왼쪽 위 칩)로 그리되, 카드 하나가 정령 카드 세 칸 너비(278 + 297.5 × 2 = 873)이고 한 줄에 한 장이다. 건물 그림(도감 카탈로그의 시대별 `BuildingIllustration`)은 띠 바로 위 가운데에 비율을 지켜 앉힌다. 건물 목록이 없는 응답이면 "불러오지 못했어요", 없으면 얻는 법을 안내한다. 카드를 누르면 건물 강화 팝업(`BuildingPopup`)이 홈 위에 뜬다(`WorkbenchScreenController.Page.BuildingLevelUp`). 팝업은 레벨·지금 효과·가진 정성·다음 비용·다음 레벨 효과 줄을 그리며 효과 줄은 있을 때만 그린다.
 
 ## 2026-12-04 최초 정화 유물 상세
 

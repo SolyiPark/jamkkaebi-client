@@ -145,7 +145,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float NoticeLineGap = 50;
         private const float NoticeLineSize = 34;
         private const float NoticeButtonTop = 466;
-        // 건물 강화 팝업: 제목 띠 아래에 건물 그림, 이름, 레벨·정성·다음 비용 세 줄, 상태 줄, 강화 버튼.
+        // 건물 강화 팝업: 제목 띠 아래에 건물 그림, 이름, 레벨·효과·정성·다음 비용·다음 효과 줄(효과는 있을 때만), 상태 줄, 강화 버튼.
         private const string BuildingPopupName = "BuildingPopup";
         private const float BuildingPictureTop = 180;
         private const float BuildingPictureHeight = 300;
@@ -1498,7 +1498,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float pictureBottom = illustration ? BuildingPictureTop + BuildingPictureHeight : WorkbenchPopup.HeaderHeight;
             float nameBaseline = pictureBottom + BuildingNameGap;
             float firstLine = nameBaseline + BuildingLineGap;
-            string[] lines = { data.LevelLine, data.BalanceLine, data.NextLine };
+            // 효과 줄은 있을 때만 그린다: 레벨, 지금 효과, 가진 정성, 다음 비용, 다음 레벨 효과.
+            string[] lines = new[] { data.LevelLine, data.EffectLine, data.BalanceLine, data.NextLine, data.NextEffectLine }
+                .Where(line => line != null).ToArray();
             float statusBaseline = firstLine + (lines.Length - 1) * NoticeLineGap + BuildingStatusGap;
             float buttonTop = statusBaseline + BuildingButtonGap;
             float height = buttonTop + RenameButtonHeight + BuildingBottom;

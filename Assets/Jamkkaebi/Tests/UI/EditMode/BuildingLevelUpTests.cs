@@ -206,7 +206,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, detail.Level);
             Assert.AreEqual(MockWorkbenchBackend.DefaultStartingJeongseong, detail.Balance);
             Assert.AreEqual(2, detail.Next.Level);
-            Assert.AreEqual(30, detail.Next.Cost);
+            Assert.AreEqual(50, detail.Next.Cost);
             Assert.IsTrue(detail.Next.Affordable);
 
             Assert.IsFalse(Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(2, c, f)).Succeeded);
@@ -224,21 +224,21 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             BuildingLevelUpResult first = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f)).Value;
             Assert.AreEqual(2, first.Level);
-            Assert.AreEqual(30, first.Spent);
-            Assert.AreEqual(60, first.Balance);
+            Assert.AreEqual(50, first.Spent);
+            Assert.AreEqual(100, first.Balance);
             Assert.AreEqual(3, first.Next.Level);
             Assert.IsTrue(first.Next.Affordable);
 
             BuildingLevelUpResult again = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f)).Value;
             Assert.AreEqual(2, again.Level);
             Assert.AreEqual(0, again.Spent, "응답을 못 받고 다시 보낸 요청은 정성을 다시 쓰지 않는다");
-            Assert.AreEqual(60, again.Balance);
+            Assert.AreEqual(100, again.Balance);
 
             Assert.IsFalse(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 4, c, f)).Succeeded);
 
             BuildingLevelUpResult last = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 3, c, f)).Value;
             Assert.AreEqual(3, last.Level);
-            Assert.AreEqual(60, last.Spent);
+            Assert.AreEqual(100, last.Spent);
             Assert.AreEqual(0, last.Balance);
             Assert.IsNull(last.Next);
 
@@ -304,6 +304,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("고려 · Lv.1 / 3", ready.LevelLine);
             Assert.AreEqual("가진 정성 45", ready.BalanceLine);
             Assert.AreEqual("Lv.2 강화에 정성 30 필요", ready.NextLine);
+            Assert.IsNull(ready.EffectLine, "1레벨은 효과가 없다");
+            Assert.AreEqual("Lv.2 효과: 관리 플레이 돋보기 +1", ready.NextEffectLine);
             Assert.IsTrue(ready.CanLevelUp);
             Assert.AreEqual(2, ready.TargetLevel);
 
@@ -311,6 +313,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 new BuildingLevelInfo(2, "절", 2, 3, 15, new BuildingNextLevel(3, 60, false)));
             Assert.AreEqual("절", poor.Name);
             Assert.AreEqual("Lv.3 강화에 정성 60 필요 (45 부족)", poor.NextLine);
+            Assert.AreEqual("고려 도깨비: 관리 플레이 돋보기 +1", poor.EffectLine);
+            Assert.AreEqual("Lv.3 효과: 선명 유지 +1일", poor.NextEffectLine);
             Assert.IsFalse(poor.CanLevelUp);
 
             BuildingLevelUpData max = builder.BuildingLevelUp(new BuildingLevelInfo(2, null, 3, 3, 0, null));
@@ -318,12 +322,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.BuildingMaxLevel, max.NextLine);
             Assert.IsFalse(max.CanLevelUp);
             Assert.IsNull(max.TargetLevel);
+            Assert.AreEqual("고려 도깨비: 관리 플레이 돋보기 +1 · 선명 유지 +1일", max.EffectLine, "효과는 레벨이 오르면 쌓인다");
+            Assert.IsNull(max.NextEffectLine);
 
             BuildingLevelUpData undecided = builder.BuildingLevelUp(
                 new BuildingLevelInfo(9, null, 1, 3, 100, new BuildingNextLevel(2, null, false)));
             Assert.AreEqual(WorkbenchText.NextCostUndecided, undecided.NextLine);
             Assert.AreEqual("시대 미상 · Lv.1 / 3", undecided.LevelLine);
             Assert.AreEqual("가진 정성 100", undecided.BalanceLine);
+            Assert.IsNull(undecided.EffectLine);
             Assert.IsFalse(undecided.CanLevelUp);
         }
 
@@ -429,6 +436,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
             new BuildingLevelUpData(2, "<b>수덕사</b>", "고려", "고려 · Lv.1 / 3", "가진 정성 45",
                 "Lv.2 강화에 정성 30 필요", canLevelUp, 2);
 
+        /// <summary>효과 줄이 있으면 레벨 다음과 다음 비용 다음에 끼워 그리는지 검사합니다.</summary>
+        [Test]
+        public void DetailView_LevelUpPopup_DrawsEffectLines()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                view.RenderBuilding(new BuildingLevelUpData(2, "수덕사", "고려", "고려 · Lv.2 / 3", "가진 정성 45",
+                    "Lv.3 강화에 정성 100 필요 (55 부족)", false, 3, "고려 도깨비: 관리 플레이 돋보기 +1", "Lv.3 효과: 선명 유지 +1일"));
+
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                CollectionAssert.AreEqual(new[]
+                    {
+                        "고려 · Lv.2 / 3", "고려 도깨비: 관리 플레이 돋보기 +1", "가진 정성 45",
+                        "Lv.3 강화에 정성 100 필요 (55 부족)", "Lv.3 효과: 선명 유지 +1일"
+                    },
+                    Enumerable.Range(0, 5).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
+                Assert.IsNull(FindIn(popup, "Line_5"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+            }
+        }
+
         /// <summary>
         /// 강화 팝업이 이름(서식 없이)·세 줄·버튼을 그리고, 강화하기는 강화를, X는 뒤로를 알리며, 바깥은 아무것도 하지 않는지 검사합니다.
         /// 상태 줄은 ShowStatus가 쓴다.
@@ -454,6 +488,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.IsFalse(name.richText);
                 CollectionAssert.AreEqual(new[] { "고려 · Lv.1 / 3", "가진 정성 45", "Lv.2 강화에 정성 30 필요" },
                     Enumerable.Range(0, 3).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
+                Assert.IsNull(FindIn(popup, "Line_3"), "효과가 없으면 효과 줄을 그리지 않는다");
                 Assert.IsNull(FindIn(popup, "Building Picture"), "그림이 없으면 그림 자리를 만들지 않는다");
 
                 FindIn(popup, "Dim").GetComponent<Button>().onClick.Invoke();
