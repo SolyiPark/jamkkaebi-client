@@ -11,7 +11,7 @@
 3. `Assets/Jamkkaebi/Scenes/UIPrototype.unity`(셸)를 열고 Play를 실행합니다.
    `Prototype > Open UI Prototype` 메뉴로 세로형 Game 뷰도 설정할 수 있습니다.
 
-서버 주소를 주지 않으면 **모의 모드**로 돕니다. 가짜 데이터가 Play 세션 동안만 유지되고 로그인 화면을 거치지 않습니다.
+서버 주소를 주지 않으면 **모의 모드**로 돕니다. 로그인 화면을 거치지 않고, 유물·도감·배치·친구 같은 가짜 게임 데이터는 Play 세션 동안만 유지됩니다. 도깨비와의 대화 기억만은 모의 모드에서도 기기 파일(`Application.persistentDataPath`의 `npc_memory.json`)에 남아 다음 실행으로 이어집니다.
 
 셸을 직접 열면 로딩 화면이 하는 일(로그인 화면으로 보내기, 기기에 남긴 로그인 잇기)을 건너뜁니다. 서버 주소만 주고 셸을 직접 열면 로그인되지 않은 채로 뜹니다. 에디터에서 로그인 흐름을 보려면 `Assets/Jamkkaebi/Scenes/Loading.unity`를 열고 Play합니다.
 
