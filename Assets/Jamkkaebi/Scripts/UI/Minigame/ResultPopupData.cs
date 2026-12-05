@@ -14,18 +14,22 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         public int DamagePercent { get; }
         /// <summary>찾은 정성 타일 수.</summary>
         public int BonusCount { get; }
+        /// <summary>완벽 정화(손상 없이 성공)인지. 참이면 손상도 줄 대신 완벽 보너스 안내를 쓴다.</summary>
+        public bool Perfect { get; }
         /// <summary>이어서 할 다음 페이즈가 있는지. 마지막 페이즈면 false.</summary>
         public bool HasNextPhase { get; }
         /// <summary>실패했을 때 "다시 하기"를 보여 줄지. 작업대에서는 정화를 새로 시작해야 해서 false.</summary>
         public bool CanRetry { get; }
 
-        public ResultPopupData(bool succeeded, int damagePercent, int bonusCount, bool hasNextPhase, bool canRetry)
+        public ResultPopupData(bool succeeded, int damagePercent, int bonusCount, bool hasNextPhase, bool canRetry,
+            bool perfect = false)
         {
             Succeeded = succeeded;
             DamagePercent = damagePercent;
             BonusCount = bonusCount;
             HasNextPhase = hasNextPhase;
             CanRetry = canRetry;
+            Perfect = perfect;
         }
     }
 }

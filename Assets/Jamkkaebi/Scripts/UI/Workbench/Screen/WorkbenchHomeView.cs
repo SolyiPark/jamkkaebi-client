@@ -105,6 +105,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SpiritNameMid = 281;
         private const float RelicNameMid = 331;
         private const float NameWidth = 260;
+        // 건물 카드는 정령 카드 세 칸을 차지한다(첫 칸 왼쪽 끝 ~ 셋째 칸 오른쪽 끝). 한 줄에 한 장이다.
+        private const float BuildingCardWidth = (Columns - 1) * CardPitchX + CardWidth;
+        private const float BuildingNameWidth = BuildingCardWidth - 80;
+        // 건물 카드 시안: 물결 바탕 위에 건물 그림을 크게 두고, 아래의 곡선 띠(901×153)가 그림 아랫단을 덮는다.
+        // 건물 그림은 원본 픽셀에 배율을 곱해 가로 가운데에 놓는다. 배율·세로 자리는 건물마다 WorkbenchHomeArt.buildingFramings에서 고른다.
+        // 기본값은 시안의 경복궁(1939×1108)이다: 0.503배(976×557), 그림 가운데가 카드 위에서 171.5. 위쪽 병풍 끝과 아래 기단 모서리는 카드 모양과 띠에 가린다.
+        private const float BuildingPictureScale = .503f;
+        private const float BuildingPictureCenterY = 171.5f;
+        private const float BuildingBannerTop = 258; // 띠 그림 윗변(양 끝이 가장 높다)
+        private const float BuildingBannerWidth = 901;
+        private const float BuildingBannerHeight = 153;
+        private const float BuildingNameMid = 325; // 이름 글자 몸의 세로 가운데
+        private static readonly Color BuildingBackdropFallback = new Color32(250, 250, 250, 255);
 
         // 카드 도깨비: 시안(CardPortraitRef)처럼 0.96배(발 너비 98)로, 발 가운데를 카드 가운데·카드 위에서 295에 둔다(발은 이름표에 가린다).
         private const float CardFeetWidth = 98;
@@ -183,6 +196,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>정령 카드를 눌렀다(relicId).</summary>
         public event Action<int> SpiritSelected;
+
+        /// <summary>건물 카드를 눌렀다(buildingId).</summary>
+        public event Action<int> BuildingSelected;
+
+        /// <summary>건물 번호로 건물 그림을 찾는다(도감의 건물 그림). 없거나 찾지 못하면 그림 없이 그린다.</summary>
+        public Func<int, Sprite> BuildingIllustration { get; set; }
 
         /// <summary>빈 슬롯을 눌렀다. 새 유물은 전시관의 상자에서 얻는다.</summary>
         public event Action RegisterClicked;
@@ -489,18 +508,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image chevronHit = Fill("Chevron Hit", panel.rectTransform, null, Color.clear, 374, 60, 300, 130);
             Press(chevronHit, _motion.Toggle);
 
+            _listContent = MakeScroll(panel.rectTransform);
+            _listGroup = Scroll.gameObject.AddComponent<CanvasGroup>();
             if (Tab == ListTab.Buildings)
             {
-                Scroll = null;
-                _listContent = null;
-                TMP_Text soon = Label("ComingSoon", panel.rectTransform, _art ? _art.bodyFont : null,
-                    WorkbenchText.BuildingsComingSoon, 34, MutedInk, TextAlignmentOptions.Center, 0, ListTop + 40, PanelWidth, 90);
-                _listGroup = soon.gameObject.AddComponent<CanvasGroup>();
+                BuildBuildings(_listContent, data.Buildings);
+                LayoutList();
                 return;
             }
 
-            _listContent = MakeScroll(panel.rectTransform);
-            _listGroup = Scroll.gameObject.AddComponent<CanvasGroup>();
             if (data.Spirits.Count == 0)
             {
                 Label("Empty", _listContent, _art ? _art.bodyFont : null, "정화를 모두 마친 정령이 여기에 모여요.", 32,
@@ -585,6 +601,78 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             relic.fontWeight = FontWeight.Bold;
 
             BuildChip(card.rectTransform, spirit.Clarity, spirit.ClarityName);
+        }
+
+        /// <summary>건물 탭 목록. 모르면(null) 불러오지 못했다고, 비었으면 얻는 법을 알린다.</summary>
+        private void BuildBuildings(RectTransform content, IReadOnlyList<BuildingCardData> buildings)
+        {
+            if (buildings == null || buildings.Count == 0)
+            {
+                Label("Empty", content, _art ? _art.bodyFont : null,
+                    buildings == null ? WorkbenchText.BuildingsUnknown : WorkbenchText.BuildingsEmpty, 32,
+                    MutedInk, TextAlignmentOptions.Center, 0, 40, PanelWidth, 80);
+                return;
+            }
+            for (int i = 0; i < buildings.Count; i++)
+                BuildBuildingCard(content, buildings[i], CardLeft, ListPaddingTop + i * CardPitchY);
+        }
+
+        /// <summary>
+        /// 건물 카드: 흰 물결 바탕 위의 건물 그림, 시대 색 곡선 띠 위의 건물 이름, 왼쪽 위의 레벨 칩.
+        /// 가로로 정령 카드 세 칸을 차지한다. 건물 그림이 옆으로 넓기 때문이다.
+        /// </summary>
+        private void BuildBuildingCard(RectTransform content, BuildingCardData building, float x, float y)
+        {
+            int era = EraIndexOf(building.EraName);
+            Image card = Fill("Building_" + building.BuildingId, content, _art ? _art.cardBase : null, Color.white, x, y,
+                BuildingCardWidth, CardHeight);
+            if (card.sprite && card.sprite.border != Vector4.zero) card.type = Image.Type.Sliced;
+            card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            int buildingId = building.BuildingId;
+            Press(card, () => BuildingSelected?.Invoke(buildingId));
+
+            Sprite backdrop = _art ? _art.buildingBackdrop : null;
+            Image back = Fill("Backdrop", card.rectTransform, backdrop, BuildingBackdropFallback, 0, 0, BuildingCardWidth, CardHeight);
+            if (backdrop) Envelope(back, backdrop);
+
+            Sprite illustration = BuildingIllustration?.Invoke(building.BuildingId);
+            if (illustration)
+            {
+                // 원본 픽셀 크기에 배율을 곱해 가운데를 맞춘다. 카드 밖으로 나간 부분은 카드 모양에 잘린다.
+                float scale = BuildingPictureScale, centerY = BuildingPictureCenterY;
+                if (_art && _art.TryGetBuildingFraming(building.BuildingId, out WorkbenchHomeArt.BuildingFraming framing))
+                {
+                    scale = framing.scale;
+                    centerY = framing.centerY;
+                }
+                Vector2 size = illustration.rect.size * scale;
+                Image picture = Fill("Illustration", card.rectTransform, illustration, Color.white,
+                    (BuildingCardWidth - size.x) / 2, centerY - size.y / 2, size.x, size.y);
+                picture.raycastTarget = false;
+            }
+
+            // 시대 색 곡선 띠. 그림이 없으면 시대 색으로 채운 사각형 띠를 쓴다. 아래쪽은 카드 모양에 잘린다.
+            Sprite banner = _art ? _art.BuildingBannerOf(era) : null;
+            Color tint = Color.white;
+            if (!banner)
+            {
+                banner = _art ? _art.BuildingBannerOf(2) : null;
+                tint = banner ? new Color(.6f, .6f, .6f) : era >= 0 ? EraFallback[era] : new Color(.45f, .45f, .45f);
+            }
+            Fill("Banner", card.rectTransform, banner, tint, (BuildingCardWidth - BuildingBannerWidth) / 2, BuildingBannerTop,
+                BuildingBannerWidth, BuildingBannerHeight).color = tint;
+
+            TMP_Text name = Label("BuildingName", card.rectTransform, _art ? _art.titleFont : null, building.Name,
+                SpiritNameSize, Color.white, TextAlignmentOptions.Midline, (BuildingCardWidth - BuildingNameWidth) / 2,
+                BuildingNameMid - 32, BuildingNameWidth, 64);
+            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
+            name.richText = false;
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 28;
+            name.fontSizeMax = SpiritNameSize;
+            Material outline = _art ? _art.NameOutlineOf(era) : null;
+            if (outline) name.fontSharedMaterial = outline;
+            // 레벨은 카드에 쓰지 않는다(2026-12-06). 카드를 누르면 뜨는 강화 팝업의 별로 보인다.
         }
 
         /// <summary>
@@ -722,7 +810,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private void LayoutList()
         {
             if (!_listContent || _data == null) return;
-            int rows = (_data.Spirits.Count + Columns - 1) / Columns;
+            // 건물은 한 줄에 한 장, 정령은 한 줄에 세 장.
+            int rows = Tab == ListTab.Buildings ? _data.Buildings?.Count ?? 0
+                : (_data.Spirits.Count + Columns - 1) / Columns;
             float cards = rows > 0 ? (rows - 1) * CardPitchY + CardHeight : 120;
             _listContent.sizeDelta =
                 new Vector2(0, ListPaddingTop + cards + ListPaddingBottom + _bottomInset * CanvasHeight());

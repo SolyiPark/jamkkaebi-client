@@ -112,16 +112,113 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>작업대 슬롯 수. 진행 중 유물이 없는 칸은 빈 슬롯으로 그린다. 진행 중 유물 수보다 작지 않다.</summary>
         public int Capacity { get; }
 
+        /// <summary>건물 탭의 카드. 작업대 응답에 건물 목록이 없어 모르면 null이다(빈 목록과 다르다).</summary>
+        public IReadOnlyList<BuildingCardData> Buildings { get; }
+
         /// <param name="capacity">작업대 슬롯 수. 0 이하면 진행 중 유물 수로 본다.</param>
+        /// <param name="buildings">건물 카드. 모르면 null.</param>
         public WorkbenchHomeData(IReadOnlyList<SlotCardData> slots, IReadOnlyList<SpiritCardData> spirits,
-            bool canRegister, string guide, int lockedCount, int capacity = 0)
+            bool canRegister, string guide, int lockedCount, int capacity = 0,
+            IReadOnlyList<BuildingCardData> buildings = null)
         {
+            Buildings = buildings;
             Slots = slots;
             Spirits = spirits;
             CanRegister = canRegister;
             Guide = guide;
             LockedCount = lockedCount;
             Capacity = System.Math.Max(capacity, slots?.Count ?? 0);
+        }
+    }
+
+    /// <summary>홈 건물 탭의 카드 한 장.</summary>
+    public sealed class BuildingCardData
+    {
+        public int BuildingId { get; }
+        public string Name { get; }
+
+        /// <summary>건물의 시대. 모르면 <see cref="WorkbenchText.UnknownEra"/>.</summary>
+        public string EraName { get; }
+
+        public int Level { get; }
+
+        public BuildingCardData(int buildingId, string name, string eraName, int level)
+        {
+            BuildingId = buildingId;
+            Name = string.IsNullOrWhiteSpace(name) ? WorkbenchText.UnknownBuilding : name;
+            EraName = eraName ?? WorkbenchText.UnknownEra;
+            Level = level;
+        }
+    }
+
+    /// <summary>강화 팝업의 레벨 한 줄: 그 레벨의 효과와 비용. 올린 레벨이면 밝게, 아직이면 어둡게 잠가 그린다.</summary>
+    public sealed class BuildingLevelRow
+    {
+        public int Level { get; }
+
+        /// <summary>효과 문구의 보통 글자. 예: "돋보기 사용 횟수 ".</summary>
+        public string Text { get; }
+
+        /// <summary>효과 문구 끝의 강조 글자. 예: "+1회". 없으면 빈 문자열.</summary>
+        public string Emphasis { get; }
+
+        /// <summary>그 레벨까지 올리는 정성. 모르면 null.</summary>
+        public int? Cost { get; }
+
+        /// <summary>이미 올린 레벨인지.</summary>
+        public bool Unlocked { get; }
+
+        public BuildingLevelRow(int level, string text, string emphasis, int? cost, bool unlocked)
+        {
+            Level = level;
+            Text = text ?? "";
+            Emphasis = emphasis ?? "";
+            Cost = cost;
+            Unlocked = unlocked;
+        }
+    }
+
+    /// <summary>건물 강화 팝업(시안 WorkbenchTowerDetail_integrated.psd)에 그릴 것.</summary>
+    public sealed class BuildingLevelUpData
+    {
+        public int BuildingId { get; }
+        public string Name { get; }
+        public string EraName { get; }
+
+        /// <summary>지금 레벨. 이름 위의 별 중 이만큼 밝다.</summary>
+        public int Level { get; }
+
+        /// <summary>최대 레벨. 별과 레벨 줄의 수다.</summary>
+        public int MaxLevel { get; }
+
+        /// <summary>1레벨부터 최대 레벨까지의 줄.</summary>
+        public IReadOnlyList<BuildingLevelRow> Rows { get; }
+
+        /// <summary>다음 레벨 비용(강화 버튼의 정성 칸). 최대 레벨이거나 비용이 정해지지 않았으면 null이고 칸을 그리지 않는다.</summary>
+        public int? NextCost { get; }
+
+        /// <summary>올릴 수 없는 이유(최대 레벨·비용 미정·정성 부족). 꺼진 강화 버튼을 누르면 잠깐 띄운다. 올릴 수 있으면 null.</summary>
+        public string Hint { get; }
+
+        /// <summary>강화 버튼을 누를 수 있는지. 다음 레벨이 있고, 비용이 정해졌고, 정성이 넉넉할 때만.</summary>
+        public bool CanLevelUp { get; }
+
+        /// <summary>강화 요청에 실을 목표 레벨(지금 + 1). 최대 레벨이면 null.</summary>
+        public int? TargetLevel { get; }
+
+        public BuildingLevelUpData(int buildingId, string name, string eraName, int level, int maxLevel,
+            IReadOnlyList<BuildingLevelRow> rows, int? nextCost, bool canLevelUp, int? targetLevel, string hint = null)
+        {
+            BuildingId = buildingId;
+            Name = name;
+            EraName = eraName;
+            Level = level;
+            MaxLevel = maxLevel;
+            Rows = rows ?? Array.Empty<BuildingLevelRow>();
+            NextCost = nextCost;
+            CanLevelUp = canLevelUp;
+            TargetLevel = targetLevel;
+            Hint = hint;
         }
     }
 
@@ -257,18 +354,28 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         public IReadOnlyList<IReadOnlyList<KnotStep>> KnotStates { get; }
 
-        /// <summary>변화 아래 줄: 이번 판으로 얻은 것(정성, 완벽 정화). 서버가 알려 주지 않았거나 얻은 것이 없으면 null.</summary>
+        /// <summary>변화 아래 줄: 이번 판으로 얻은 정성. 서버가 알려 주지 않았거나 얻은 것이 없으면 null.</summary>
         public string Reward { get; }
 
+        /// <summary>
+        /// 가진 정성을 세어 올릴 처음 값(판을 시작할 때 가진 정성)과 끝 값(처음 값 + 이번 판으로 얻은 정성).
+        /// 처음 값이나 얻은 양을 모르면 null이고, 성공 화면은 가진 정성을 그리지 않는다.
+        /// </summary>
+        public (int From, int To)? Jeongseong { get; }
+
+        /// <exception cref="ArgumentOutOfRangeException">jeongseong의 처음 값이 음수이거나 끝 값이 처음 값보다 작은 경우.</exception>
         public SuccessShowData(int relicId, DokkaebiLook before, DokkaebiLook after, string line = null,
-            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null, string reward = null)
+            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null, string reward = null, (int From, int To)? jeongseong = null)
         {
+            if (jeongseong is { } range && (range.From < 0 || range.To < range.From))
+                throw new ArgumentOutOfRangeException(nameof(jeongseong), "가진 정성은 0 이상이고 줄지 않아야 합니다.");
             RelicId = relicId;
             Before = before;
             After = after;
             Line = line;
             KnotStates = knotStates ?? Array.Empty<IReadOnlyList<KnotStep>>();
             Reward = reward;
+            Jeongseong = jeongseong;
         }
     }
 

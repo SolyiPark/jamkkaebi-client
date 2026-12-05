@@ -108,6 +108,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         // 씬에 넣어 둔 프로필 바의 값. 계정이 주지 않는 칸(모르는 연속 일수, 기본 그림)을 여기서 채운다.
         private ProfileData _profileDefaults;
+        // 모의 모드에서만. 모의 정성이 바뀌면 프로필 바에 그린다.
+        private MockWorkbenchBackend _mockWorkbench;
 
         // 프로필을 마지막으로 물은 게임 일자. 연속 기록은 날이 바뀌면 달라지므로 날이 바뀌면 한 번 다시 묻는다.
         private DateTime _profileDay;
@@ -159,6 +161,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (Api != null) _viewedReporter = new CollectionViewedReporter(Collection, WorkbenchRelicSeed.Instance, Api, this);
             Dialogue = CreateDialogue();
             if (_profile != null) _profileDefaults = _profile.Current;
+            // 모의 모드에는 서버 계정이 없어 프로필이 정성을 모른다. 모의 백엔드의 잔액을 대신 그린다.
+            if (Api == null && Workbench is MockWorkbenchBackend mock)
+            {
+                _mockWorkbench = mock;
+                _mockWorkbench.JeongseongChanged += ShowMockJeongseong;
+                ShowMockJeongseong(mock.Jeongseong);
+            }
 
             Current = this;
         }
@@ -300,8 +309,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Debug.LogWarning($"프로필을 조회하지 못했습니다. {result.Code}", this);
         }
 
+        /// <summary>모의 모드: 씬 기본 프로필에 모의 정성 잔액만 얹어 프로필 바에 넣는다.</summary>
+        private void ShowMockJeongseong(int amount)
+        {
+            if (_profile == null) return;
+            _profile.SetProfile(AccountProfile.WithJeongseong(_profileDefaults, amount));
+        }
+
         private void OnDestroy()
         {
+            if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged -= ShowMockJeongseong;
             if (Current == this) Current = null;
             _viewedReporter?.Dispose();
             // 진행 중인 대사 요청을 버리고, 붙어 있는 모델이 있으면 내린다.

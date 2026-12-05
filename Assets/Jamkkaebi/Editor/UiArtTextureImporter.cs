@@ -27,6 +27,11 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private const string PopupHeaderPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchPopupHeader.png";
     private static readonly Vector4 PopupHeaderBorder = new Vector4(72, 0, 72, 72);
 
+    // 프로필 바의 정성 알약(185×73). 왼쪽 끝 반원과 하트(x 16~76)를 왼쪽 테두리에, 오른쪽 끝 반원(반지름 약 36)을 오른쪽 테두리에 두고
+    // 가운데의 평평한 반투명 띠만 가로로 늘인다. 네 자리 숫자가 들어가게 넓혀 그린다.
+    private const string JeongseongPillPath = "Assets/Jamkkaebi/Art/Shell/ShellJeongseongPill.png";
+    private static readonly Vector4 JeongseongPillBorder = new Vector4(80, 0, 37, 0);
+
     // 정령 카드 바탕(274×274, 모서리 반지름 약 30). 세로로 긴 카드(278×370)로 늘여도 둥근 모서리를 지킨다.
     private const string CardBasePath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchCardBase.png";
     private static readonly Vector4 CardBaseBorder = new Vector4(40, 40, 40, 40);
@@ -88,7 +93,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     /// </summary>
     private static void ApplyBorders()
     {
-        foreach (string path in new[] { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath })
+        foreach (string path in new[] { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath })
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
             Vector4 border = BorderOf(path);
@@ -104,6 +109,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         : path == PopupFramePath ? PopupFrameBorder
         : path == PopupHeaderPath ? PopupHeaderBorder
         : path == CardBasePath ? CardBaseBorder
+        : path == JeongseongPillPath ? JeongseongPillBorder
         : Vector4.zero;
 
     private static bool IsTarget(string path)

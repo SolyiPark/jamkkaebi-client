@@ -288,6 +288,51 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
+        /// 가진 정성을 알면 얻은 것 줄 아래에 하트 알약을 두고, 글이 다 나타난 뒤 처음 값에서 끝 값까지 세어 올린 다음 알약이 한 번 튀는지,
+        /// 건너뛰기 안내를 알약 아래로 내리는지, 누르면 끝 값으로 건너뛰는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_CountsJeongseongUp()
+        {
+            WorkbenchDetailView view = View(Art());
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, "도깨비의 모습이 나타났어요",
+                reward: "정성 +36", jeongseong: (120, 156)));
+            RectTransform pill = Find("SuccessJeongseong");
+            Assert.IsNotNull(pill);
+            Assert.AreSame(Find("SuccessInfo"), pill.parent, "글과 함께 나타난다");
+            TMP_Text amount = pill.Find("Amount").GetComponent<TMP_Text>();
+            Assert.AreEqual("120", amount.text, "처음 값에서 시작한다");
+            // 얻은 것 줄(기준선 1812) 아래 30에 133×52의 1.5배(위 끝 1842), 안내는 알약 아래 끝(1920)에서 70 아래.
+            // 튀도록 pivot을 가운데로 옮겨 위치는 알약 가운데(540, 1881)다.
+            AssertRect(new Rect(540, 1881, 199.5f, 78), pill, "SuccessJeongseong");
+            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1990);
+
+            view.Tick(System.DateTime.UtcNow, 3f); // 글이 다 나타난 순간
+            Assert.AreEqual("120", amount.text);
+            view.Tick(System.DateTime.UtcNow, .45f); // 세는 중간: 1 - (1 - 0.5)³ = 0.875 → 120 + 36 × 0.875 = 151.5
+            Assert.AreEqual("152", amount.text);
+            Assert.AreEqual(1, pill.localScale.x, 1e-4f, "세는 동안은 튀지 않는다");
+            view.Tick(System.DateTime.UtcNow, .575f); // 다 세고 튀는 중간
+            Assert.AreEqual("156", amount.text);
+            Assert.Greater(pill.localScale.x, 1.1f);
+            Assert.IsFalse(view.SuccessDone);
+            view.Tick(System.DateTime.UtcNow, 1f);
+            Assert.IsTrue(view.SuccessDone);
+            Assert.AreEqual(1, pill.localScale.x, 1e-4f);
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, jeongseong: (9990, 10026)));
+            TMP_Text skipped = Find("SuccessJeongseong").Find("Amount").GetComponent<TMP_Text>();
+            Assert.AreEqual("9,990", skipped.text);
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.AreEqual("10k", skipped.text, "누르면 끝 값. 프로필 바와 같은 표기");
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form));
+            Assert.IsNull(Find("SuccessJeongseong"), "모르면 그리지 않는다");
+            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1909);
+        }
+
+        /// <summary>
         /// 재봉인(흑백 반투명)에서 흐려짐(반투명)으로 오르면 두 장을 겹치지 않고 한 장의 채도만 흑백에서 원래 색으로 바꾸며
         /// 투명도는 0.6을 그대로 지키는지, 흐려짐에서 선명으로 오르면 채도는 그대로 두고 투명도만 오르는지 검사합니다.
         /// </summary>
@@ -323,6 +368,30 @@ namespace Jamkkaebi.Tests.UI.EditMode
             view.Tick(System.DateTime.UtcNow, 1.8f);
             Assert.AreEqual(1, before.material.GetFloat("_Saturation"), 1e-4f, "색은 그대로");
             Assert.AreEqual(.8f, before.color.a, 1e-3f, "투명도만 0.6에서 1로");
+        }
+
+        /// <summary>
+        /// 선명할 때의 관리 플레이처럼 도장 연출도 없고 도깨비 모습도 그대로면 글이 다 나타난 모습에서 시작해 가진 정성만 세어 올리고,
+        /// 모습이 바뀌면 처음부터 연출하는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_NothingChanges_StartsAtTheEnd()
+        {
+            WorkbenchDetailView view = View(Art());
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Color, DokkaebiLook.Color, "도깨비가 다시 반짝여요",
+                reward: "정성 +3", jeongseong: (40, 43)));
+            TMP_Text amount = Find("SuccessJeongseong").Find("Amount").GetComponent<TMP_Text>();
+            Assert.AreEqual(1, Find("SuccessInfo").GetComponent<CanvasGroup>().alpha, 1e-4f, "글은 처음부터 다 보인다");
+            Assert.AreEqual("40", amount.text, "정성은 처음 값에서 센다");
+            Assert.IsFalse(view.SuccessDone, "정성을 세는 동안은 끝이 아니다");
+            view.Tick(System.DateTime.UtcNow, 2f);
+            Assert.AreEqual("43", amount.text);
+            Assert.IsTrue(view.SuccessDone);
+            Assert.AreEqual(WorkbenchText.TapHint, Find("SuccessSkipHint").GetComponent<TMP_Text>().text);
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Faded, DokkaebiLook.Color, "도깨비가 다시 반짝여요"));
+            Assert.IsFalse(view.SuccessDone, "모습이 바뀌면 처음부터");
         }
 
         /// <summary>

@@ -19,7 +19,7 @@ MonoBehaviour:
       _height: 7
       _shapeCount: 3
       _shapeCellTotal: 10
-      _threatTileCount: 4
+      _threatTileCount: 3
       _helperTileCount: 1
       _bonusTileCount: 1
       _reinforcedOnShapeCount: 1

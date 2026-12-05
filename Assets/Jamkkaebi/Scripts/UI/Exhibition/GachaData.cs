@@ -178,7 +178,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             else
             {
-                text = $"이미 가진 유물이 나왔어요\n정성 +{Amount(outcome.JeongseongGained)} · 결정 +{Amount(outcome.CrystalGained)}";
+                text = $"이미 가진 유물이 나왔어요\n정성 +{Amount(outcome.JeongseongGained)}";
             }
             if (outcome.JeongseongSpent > 0) text += $"\n정성 -{Amount(outcome.JeongseongSpent)}";
             return new GachaData(text, Array.Empty<GachaOption>(), GachaFooter.Dismiss, DismissLabel);

@@ -38,13 +38,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ReportRetry = 5,
 
             /// <summary>건물 획득 알림. 결과를 확인한 뒤나 홈을 그리기 전에 뜬다.</summary>
-            BuildingNotice = 6
+            BuildingNotice = 6,
+
+            /// <summary>건물 강화 팝업. 홈 위에 뜬다.</summary>
+            BuildingLevelUp = 7
         }
 
         private MirrorSceneRoot _root;
         private RectTransform _canvas;
         private RectTransform _homeRoot;   // 홈 화면. 캔버스 전체.
         private RectTransform _pageLayer;  // 상세·정화 중·결과 화면. 바탕이 캔버스 전체를 덮는다.
+        private Image _pageBackdrop;       // 상세 화면의 바탕. 홈 위에 뜨는 건물 강화 팝업에서는 끈다.
         private RectTransform _pageRoot;   // 상세 화면을 그릴 곳. 셸의 바가 덮는 위아래를 뺀다.
         private RectTransform _relicRoot;  // 최초 정화 중인 유물 상세. 캔버스 전체(바가 위에 겹친다).
         private IWorkbenchBackend _backend;
@@ -76,10 +80,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private SettlementData _settlement;
         private DokkaebiLook? _shownLook;      // 상세 화면이 보여 주는 도깨비 모습. 상세를 그릴 때 정한다.
         private DokkaebiLook? _lookBefore;     // 시작한 판의 정화 전 모습(성공 연출의 시작 모습)
+        private int? _jeongseongBefore;        // 시작한 판의 정화 전 가진 정성(성공 화면이 세어 올릴 처음 값). 모르면 null.
         private BuildingAwardNotices _notices; // 새로 받은 건물을 알릴 차례. 셸이 있으면 셸의 것이라 이 화면보다 오래 산다.
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
-        private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
-        private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
+        private int _buildingId;               // 강화 팝업에서 보고 있는 건물
+        private BuildingLevelInfo _building;      // 강화 팝업이 보여 주는 값. 강화 응답을 여기에 반영해 다시 그린다.
 
         /// <summary>정화 시작·보고·이름 저장처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
         public bool Busy
@@ -122,7 +127,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _canvas = CreateCanvas();
             _homeRoot = UIFactory.Rect("Home", _canvas, Vector2.zero, Vector2.one);
             _pageLayer = UIFactory.Rect("Page", _canvas, Vector2.zero, Vector2.one);
-            UIFactory.Image("Page Backdrop", _pageLayer, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
+            _pageBackdrop = UIFactory.Image("Page Backdrop", _pageLayer, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
             _pageRoot = UIFactory.Rect("Page Content", _pageLayer, Vector2.zero, Vector2.one);
             _relicRoot = UIFactory.Rect("Relic Content", _pageLayer, Vector2.zero, Vector2.one);
             _launcher = GetComponent<MinigameLauncher>();
@@ -134,6 +139,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _home.RegisterClicked += Register;
             _home.SlotSelected += OpenDetail;
             _home.SpiritSelected += OpenDetail;
+            _home.BuildingSelected += OpenBuilding;
+            _home.BuildingIllustration = BuildingIllustrationOf;
             _home.ResendClicked += ResendUnsent;
             _home.DiscardClicked += DiscardUnsent;
 
@@ -143,6 +150,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _detail.PurifyClicked += OnPurifyClicked;
             _detail.SuccessFinished += ReturnFromResult;
             _detail.NoticeConfirmed += ConfirmBuildingNotice;
+            _detail.LevelUpClicked += LevelUpBuilding;
             _detail.RetryClicked += RetryReport;
             _detail.DifficultySelected += SelectDifficulty;
             _detail.RenameClicked += OpenRename;
@@ -171,6 +179,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (_notices.HasPending) ShowBuildingNotice(() => OpenDetail(relicId));
                 else OpenDetail(relicId);
             }
+            // 강화 팝업도 숨김 동안 응답을 버렸을 수 있다(강화가 서버에서는 끝났을 수 있음). 새로 조회해 그린다.
+            else if (CurrentPage == Page.BuildingLevelUp) OpenBuilding(_buildingId);
             WatchBoxes();
         }
 
@@ -247,6 +257,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _home.RegisterClicked -= Register;
                 _home.SlotSelected -= OpenDetail;
                 _home.SpiritSelected -= OpenDetail;
+                _home.BuildingSelected -= OpenBuilding;
                 _home.ResendClicked -= ResendUnsent;
                 _home.DiscardClicked -= DiscardUnsent;
             }
@@ -257,6 +268,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _detail.PurifyClicked -= OnPurifyClicked;
                 _detail.SuccessFinished -= ReturnFromResult;
                 _detail.NoticeConfirmed -= ConfirmBuildingNotice;
+                _detail.LevelUpClicked -= LevelUpBuilding;
                 _detail.RetryClicked -= RetryReport;
                 _detail.DifficultySelected -= SelectDifficulty;
                 _detail.RenameClicked -= OpenRename;
@@ -315,7 +327,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         ShowBuildingNotice(ShowHome);
                         return;
                     }
-                    _home.Render(_builder.Home(snapshot));
+                    _home.Render(_builder.Home(snapshot, BuildingNameOf));
                     ShowPendingStatus();
                     ShowUnsent();
                 },
@@ -430,11 +442,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 정화를 시작할 때 화면이 보여 주던 값이 관리 전의 값이다. 정산 뒤에는 어느 응답에서도 얻을 수 없다.
                     _careBefore = CareStateBefore(session.RelicId, _spiritDetail);
                     _lookBefore = session.RelicId == relicId ? _shownLook : null;
+                    _jeongseongBefore = CurrentJeongseong();
                     SetPage(Page.Playing);
-                    _playingTitle = WorkbenchText.PhaseName(session.Phase)
-                        + (session.Route == EntryRoute.Care ? " · 관리 플레이" : "");
-                    _playingDetail = $"{PlayingNameOf(session)}\n난이도 {WorkbenchText.DifficultyName(session.Difficulty)}";
-                    _detail.RenderPlaying(_playingTitle, _playingDetail);
+                    _detail.RenderPlaying();
                     int playSequence = _viewSequence;
                     StartCoroutine(_launcher.Run(session.ToSetup(), report =>
                     {
@@ -468,12 +478,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             EntryRoute route = _session.Route;
             SpiritDialogueState careBefore = _careBefore;
             DokkaebiLook? lookBefore = _lookBefore;
+            int? jeongseongBefore = _jeongseongBefore;
             int sequence = _viewSequence;
             // 정산을 받을 때까지 씬 밖에 맡겨 둔다. 화면이 응답을 받지 못하고 내려가도(홈으로, 탭 숨김, 로그인이 풀림) 다시 보낼 수 있다.
             object owner = UnsentOwner();
             if (owner != null)
-                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, _playingTitle, _playingDetail));
-            _detail.ShowStatus("결과를 보내는 중…");
+                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, jeongseongBefore));
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
                 {
@@ -490,7 +500,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     SetPage(Page.Result);
                     // 성공은 성공 화면(도깨비가 성공 후 모습으로 바뀌는 연출)을 보이고, 끝난 뒤 누르면 상세로 돌아간다.
                     // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다.
-                    SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement);
+                    SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement,
+                        jeongseongBefore);
                     if (show != null) _detail.RenderSuccess(show);
                     else
                     {
@@ -544,10 +555,21 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (_session == null) return;
             SetPage(Page.Playing);
-            // 재전송 화면의 버튼을 지우고, 보내는 중 문장을 보일 자리(Status)가 있는 정화 중 화면으로 되돌린다.
-            _detail.RenderPlaying(_playingTitle, _playingDetail);
+            // 재전송 화면의 버튼을 지우고 정화 중 화면(작업대 방)으로 되돌린다.
+            _detail.RenderPlaying();
             Report(_reported);
         }
+
+        /// <summary>
+        /// 지금 가진 정성. 서버 모드는 계정 프로필의 값(정성이 바뀌는 응답 뒤에 다시 조회해 맞춘다), 모의 모드는 모의 백엔드의 값이다.
+        /// 모르면(프로필을 아직 받지 못함, 잔액을 주지 않는 서버, 그 밖의 백엔드) null.
+        /// </summary>
+        private int? CurrentJeongseong() => _backend switch
+        {
+            MockWorkbenchBackend mock => mock.Jeongseong,
+            ServerWorkbenchBackend _ => ServerSession.Account?.Jeongseong,
+            _ => null
+        };
 
         // ---------- 못 보낸 결과 ----------
 
@@ -588,10 +610,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _session = held.Session;
             _relicId = held.Session.RelicId;
             _careBefore = held.CareBefore;
-            _playingTitle = held.Title;
-            _playingDetail = held.Detail;
+            _jeongseongBefore = held.JeongseongBefore;
             SetPage(Page.Playing);
-            _detail.RenderPlaying(_playingTitle, _playingDetail);
+            _detail.RenderPlaying();
             Report(held.Report);
         }
 
@@ -604,16 +625,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             UnsentReports.Clear(held.Session.SessionToken);
             _pendingStatus = WorkbenchText.UnsentDiscarded;
             ShowHome();
-        }
-
-        /// <summary>
-        /// 정화 중 화면에 보일 이름. 정령이 된 유물의 관리 플레이는 정령 상세와 같은 정령 이름을,
-        /// 최초 정화(아직 정령이 아님)는 유물 별칭을 쓴다. 정령 상세를 받지 못했으면 별칭으로 둔다.
-        /// </summary>
-        private string PlayingNameOf(PurificationSession session)
-        {
-            bool spiritShown = session.Route == EntryRoute.Care && _spirit != null && _spirit.RelicId == session.RelicId;
-            return spiritShown ? _spirit.SpiritName : TitleOf(session.RelicId);
         }
 
         private void ReturnFromResult()
@@ -650,6 +661,81 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _afterNotice = null;
             if (after != null) after();
             else ShowHome();
+        }
+
+        /// <summary>도감 카탈로그의 건물 그림. 셸이 없거나 모르는 번호면 null.</summary>
+        private static Sprite BuildingIllustrationOf(int buildingId)
+        {
+            var eras = SharedRecords.Current ? SharedRecords.Current.Collection?.Catalog?.Eras : null;
+            return eras != null && buildingId >= 1 && buildingId <= eras.Count ? eras[buildingId - 1]?.BuildingIllustration : null;
+        }
+
+        // ---------- 건물 강화 ----------
+
+        /// <summary>건물 상세를 조회해 강화 팝업을 홈 위에 띄운다. 열지 못하면 홈 안내 자리에 이유를 보인다.</summary>
+        public void OpenBuilding(int buildingId)
+        {
+            if (Busy) return;
+            if (buildingId != _buildingId) _building = null;
+            _buildingId = buildingId;
+            SetPage(Page.BuildingLevelUp);
+            if (!isActiveAndEnabled) return;
+            // 같은 건물을 다시 조회하면(탭에 돌아옴) 응답이 올 때까지 앞의 값을 보인다. 아니면 앞의 상세가 홈 위에 비치지 않게 비운다.
+            if (_building != null) RenderBuilding();
+            else _detail.Clear();
+            int sequence = _viewSequence;
+            Request<BuildingLevelInfo>((done, fail) => _backend.GetBuilding(buildingId, done, fail),
+                detail =>
+                {
+                    if (sequence != _viewSequence) return;
+                    _building = detail;
+                    RenderBuilding();
+                },
+                error =>
+                {
+                    if (sequence != _viewSequence) return;
+                    _pendingStatus = error;
+                    ShowHome();
+                });
+        }
+
+        /// <summary>
+        /// 강화하기. 목표 레벨은 지금 레벨 + 1이다. 실패해도 스스로 다시 보내지 않고 이유만 보인다
+        /// (사용자가 다시 누르면 같은 목표 레벨이라, 앞의 요청이 서버에서 끝났어도 결정이 두 번 빠지지 않는다).
+        /// </summary>
+        private void LevelUpBuilding()
+        {
+            if (Busy || CurrentPage != Page.BuildingLevelUp || _building == null) return;
+            BuildingNextLevel next = _building.Next;
+            if (next == null || !next.Affordable) return;
+
+            Busy = true;
+            int buildingId = _building.BuildingId;
+            int target = next.Level;
+            int sequence = _viewSequence;
+            Request<BuildingLevelUpResult>((done, fail) => _backend.LevelUpBuilding(buildingId, target, done, fail),
+                result =>
+                {
+                    Busy = false;
+                    if (sequence != _viewSequence || _building == null || _building.BuildingId != buildingId) return;
+                    _building = _building.With(result);
+                    // 다시 그린 팝업의 별·줄이 오른 레벨을 보여 주고, 새 별을 찍는 연출로 성공을 알린다. 따로 성공 문구는 쓰지 않는다.
+                    RenderBuilding();
+                    _detail.PlayLevelUp(_building.Level);
+                },
+                error =>
+                {
+                    Busy = false;
+                    if (sequence != _viewSequence) return;
+                    _detail.ShowStatus(error);
+                });
+        }
+
+        private void RenderBuilding()
+        {
+            int buildingId = _building.BuildingId;
+            _detail.RenderBuilding(_builder.BuildingLevelUp(_building, BuildingNameOf(buildingId)),
+                BuildingIllustrationOf(buildingId));
         }
 
         /// <summary>도감 카탈로그의 건물 이름. 건물 번호는 시대 순서(1부터)다. 셸이 없거나 모르는 번호면 null.</summary>
@@ -764,8 +850,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!keepSequence) _viewSequence++;
             CurrentPage = page;
-            if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home);
+            // 건물 강화 팝업은 홈 위에 뜬다. 홈을 그대로 두고 상세 바탕만 끈다(팝업의 어두운 바탕이 홈을 가리고 누르기를 막는다).
+            if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home || page == Page.BuildingLevelUp);
             if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
+            if (_pageBackdrop) _pageBackdrop.gameObject.SetActive(page != Page.BuildingLevelUp);
             // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다). 건물 획득 알림도 확인할 때까지 잡아 둔다.
             if (_root)
                 _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry

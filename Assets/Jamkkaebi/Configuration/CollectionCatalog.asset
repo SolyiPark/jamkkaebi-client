@@ -22,7 +22,7 @@ MonoBehaviour:
     _accent: {r: 0.7607843, g: 0.5176471, b: 0.3019608, a: 1}
     _overviewIllustration: {fileID: 0}
     _contextIllustration: {fileID: 0}
-    _buildingIllustration: {fileID: 0}
+    _buildingIllustration: {fileID: 21300000, guid: c60de2083a19e492dba5da28b9b6b871, type: 3}
     _lockedBuildingIllustration: {fileID: 0}
     _backgroundIllustration: {fileID: 0}
   - _id: goryeo
@@ -34,7 +34,7 @@ MonoBehaviour:
     _accent: {r: 0.36862746, g: 0.6156863, b: 0.5372549, a: 1}
     _overviewIllustration: {fileID: 0}
     _contextIllustration: {fileID: 0}
-    _buildingIllustration: {fileID: 0}
+    _buildingIllustration: {fileID: 21300000, guid: 097c9a3c28d274a43bb1c2f133bc8587, type: 3}
     _lockedBuildingIllustration: {fileID: 0}
     _backgroundIllustration: {fileID: 0}
   - _id: joseon
@@ -46,7 +46,7 @@ MonoBehaviour:
     _accent: {r: 0.44705883, g: 0.5529412, b: 0.67058825, a: 1}
     _overviewIllustration: {fileID: 0}
     _contextIllustration: {fileID: 0}
-    _buildingIllustration: {fileID: 0}
+    _buildingIllustration: {fileID: 21300000, guid: 9877ff81a198b4c5991c9947a353d875, type: 3}
     _lockedBuildingIllustration: {fileID: 0}
     _backgroundIllustration: {fileID: 0}
   _relics:

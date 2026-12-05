@@ -134,6 +134,19 @@ public static class WorkbenchHomeArtSetup
         art.bannerSamguk = Load("WorkbenchBannerSamguk");
         art.bannerGoryeo = Load("WorkbenchBannerGoryeo");
         art.bannerJoseon = Load("WorkbenchBannerJoseon");
+        art.buildingBackdrop = Load("WorkbenchBuildingCardBackdrop");
+        art.buildingBanners = new[]
+        {
+            Load("WorkbenchBuildingBannerSamguk"), Load("WorkbenchBuildingBannerGoryeo"), Load("WorkbenchBuildingBannerJoseon")
+        };
+        // 건물 카드의 그림 자리. 그림이 다르면(높이·빈 곳) 다시 맞춘다.
+        // 경복궁은 시안 그대로 병풍 끝을 자르고, 높은 석탑은 꼭대기가, 석굴암은 불상 머리가 카드 안에 들어오게 줄여서 내린다.
+        art.buildingFramings = new System.Collections.Generic.List<WorkbenchHomeArt.BuildingFraming>
+        {
+            new WorkbenchHomeArt.BuildingFraming { buildingId = 1, scale = .44f, centerY = 218.6f },  // 석굴암 1659×948
+            new WorkbenchHomeArt.BuildingFraming { buildingId = 2, scale = .36f, centerY = 214f },    // 경천사지 십층석탑 1302×1208
+            new WorkbenchHomeArt.BuildingFraming { buildingId = 3, scale = .503f, centerY = 171.5f }  // 경복궁 근정전 1939×1108
+        };
 
         art.detailWindow = Load("WorkbenchDetailWindow");
         art.detailDesk = Load("WorkbenchDetailDesk");
@@ -186,6 +199,13 @@ public static class WorkbenchHomeArtSetup
         if (!art.successTitleFont) Debug.LogWarning($"[WorkbenchHomeArtSetup] 성공 제목 글꼴을 찾지 못했습니다: {SuccessTitleFontPath}");
         art.successTitleOutline = TmpOutlineMaterials.GetOrCreate(art.successTitleFont ? art.successTitleFont : art.titleFont,
             "Outline Ink", NicknameOutlineColor);
+
+        art.levelUpStarLarge = Load("WorkbenchLevelUpStarLarge");
+        art.levelUpStar = Load("WorkbenchLevelUpStar");
+        art.levelUpRow = Load("WorkbenchLevelUpRow");
+        art.levelUpCostPill = Load("WorkbenchLevelUpCostPill");
+        art.levelUpButtonCost = Load("WorkbenchLevelUpButtonCost");
+        art.levelUpLock = Load("WorkbenchLevelUpLock");
 
         art.popupFrame = Load("WorkbenchPopupFrame");
         art.popupHeader = Load("WorkbenchPopupHeader");

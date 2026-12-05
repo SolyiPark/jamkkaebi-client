@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
@@ -16,13 +17,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string RegisterNewRelic = "전시관의 상자를 열어 미확인 유물을 얻으세요.";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
         public const string GachaUnavailable = "상자는 전시관에서 열 수 있어요.";
-        public const string RewardPerfect = "완벽한 정화! 손상 없이 마쳤어요.";
 
         /// <summary>결과 화면에 보일, 이번 판으로 얻은 정성.</summary>
         public static string RewardJeongseong(int amount) => $"정성 +{amount}";
-
-        /// <summary>결과 화면에 보일, 이 도깨비의 연속 완벽 정화 수.</summary>
-        public static string RewardPerfectStreak(int count) => $"완벽 정화 연속 {count}회";
 
         public const string UnsentResend = "다시 보내기";
         public const string UnsentDiscard = "버리기";
@@ -46,7 +43,46 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>정화에 실패해 상세로 돌아왔을 때 화면 가운데에 잠깐 띄우는 문장.</summary>
         public const string PurifyFailed = "정화에 실패했어요. 다시 도전해 보세요";
-        public const string BuildingsComingSoon = "건물은 준비 중이에요.";
+
+        // ---------- 건물 탭과 건물 강화 ----------
+
+        /// <summary>건물 탭에 건물이 하나도 없을 때.</summary>
+        public const string BuildingsEmpty = "한 시대의 유물을 모두 깨우면 건물을 얻어요.";
+
+        /// <summary>작업대 응답에 건물 목록이 없어 가진 건물을 모를 때.</summary>
+        public const string BuildingsUnknown = "건물 목록을 불러오지 못했어요.";
+
+        public const string LevelUpTitle = "건물 강화";
+        public const string LevelUpButton = "건물 강화하기";
+        public const string BuildingMaxLevel = "최대 레벨이에요.";
+        public const string NextCostUndecided = "다음 레벨 비용이 아직 정해지지 않았어요.";
+
+
+        /// <summary>강화 비용만큼 정성이 없을 때. 꺼진 강화 버튼을 누르면 띄운다.</summary>
+        public const string NotEnoughJeongseong = "정성이 부족해요";
+
+        /// <summary>강화 팝업의 비용 칸에서 비용을 모를 때.</summary>
+        public const string UnknownCost = "-";
+
+        /// <summary>
+        /// 강화 팝업의 레벨 줄 문구(<see cref="BuildingLevelEffects"/>). 앞은 보통 글자, 뒤(Emphasis)는 강조 색으로 쓴다.
+        /// 예: 1레벨 ("위협 타일 손상도 33% → ", "25%"). 효과가 없는 레벨이면 null.
+        /// </summary>
+        public static (string Text, string Emphasis)? BuildingEffectRow(int level)
+        {
+            if (level == BuildingLevelEffects.DamageReliefLevel)
+            {
+                // 손상도는 위협 하나에 100 ÷ 허용 위협 수(%)다. 완화하면 허용 위협 수가 늘어난다.
+                int before = (int)Math.Round(100.0 / MinigameRules.AllowedThreatHits);
+                int after = (int)Math.Round(100.0 / (MinigameRules.AllowedThreatHits + BuildingLevelEffects.ThreatHitBonus));
+                return ($"위협 타일 손상도 {before}% → ", $"{after}%");
+            }
+            if (level == BuildingLevelEffects.ScoutBonusLevel)
+                return ("돋보기 사용 횟수 ", $"+{BuildingLevelEffects.ScoutBonus}회");
+            if (level == BuildingLevelEffects.ClarityBonusLevel)
+                return ("선명 상태 유지 기간 ", $"+{BuildingLevelEffects.ClarityBonus.TotalDays:0}일");
+            return null;
+        }
 
         /// <summary>페이즈 화면 이름. 3페이즈는 "오염 관리"(enum은 서버와 같은 Guard).</summary>
         public static string PhaseName(Phase phase) => phase switch

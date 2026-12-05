@@ -11,17 +11,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
         /// <summary>손상 없이 마쳐 완벽 보너스를 받았는지.</summary>
         public bool Perfect { get; }
 
-        /// <summary>이 도깨비의 연속 완벽 정화 수. 최초 정화처럼 세지 않는 판이면 null.</summary>
-        public int? PerfectStreak { get; }
-
-        /// <exception cref="ArgumentOutOfRangeException">jeongseong이나 perfectStreak이 음수인 경우.</exception>
-        public SettlementReward(int jeongseong, bool perfect, int? perfectStreak = null)
+        /// <exception cref="ArgumentOutOfRangeException">jeongseong이 음수인 경우.</exception>
+        public SettlementReward(int jeongseong, bool perfect)
         {
             if (jeongseong < 0) throw new ArgumentOutOfRangeException(nameof(jeongseong), "정성은 0 이상입니다.");
-            if (perfectStreak < 0) throw new ArgumentOutOfRangeException(nameof(perfectStreak), "연속 완벽 수는 0 이상입니다.");
             Jeongseong = jeongseong;
             Perfect = perfect;
-            PerfectStreak = perfectStreak;
         }
     }
 }

@@ -22,7 +22,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         private static UnsentReport Held(object owner, string token = "play-1") =>
             new UnsentReport(owner, new PurificationSession(token, 8, EntryRoute.First, Phase.Unseal,
-                MinigameDifficulty.Normal, SealMedium.Rust, 42), Success, null, "봉인 해제", "유물");
+                MinigameDifficulty.Normal, SealMedium.Rust, 42), Success, null);
 
         [Test]
         public void HeldReport_ComesBackToTheSameOwner_UntilItIsCleared()
@@ -132,7 +132,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             Assert.Throws<ArgumentNullException>(() => UnsentReports.Hold(null));
             Assert.Throws<ArgumentNullException>(() => Held(null));
-            Assert.Throws<ArgumentNullException>(() => new UnsentReport("KM-1", null, Success, null, null, null));
+            Assert.Throws<ArgumentNullException>(() => new UnsentReport("KM-1", null, Success, null));
         }
     }
 }

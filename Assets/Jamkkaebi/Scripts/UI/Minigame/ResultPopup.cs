@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
 using TMPro;
 using UnityEngine;
@@ -11,8 +13,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
     /// </summary>
     /// <remarks>
     /// <see cref="UILoader"/>가 프리팹에서 만든다.
-    /// - 성공: 결과 수치 + [다음 단계](다음 페이즈가 있을 때) + [나가기]
-    /// - 실패: 안내 문구와 떠다니는 위협 아이콘 + [다시 하기](CanRetry일 때만) + [나가기]
+    /// - 성공: 결과 수치(손상도 또는 완벽 보너스 안내·보너스 정성) + [다음 단계](다음 페이즈가 있을 때) + [확인]
+    /// - 실패: 안내 문구와 떠다니는 위협 아이콘 + [다시 하기](CanRetry일 때만) + [확인]
     /// 버튼을 눌러도 직접 판을 바꾸지 않고 이벤트로 알리기만 한다. 어떻게 처리할지는 받는 쪽이 정한다.
     /// </remarks>
     public class ResultPopup : UIPopup
@@ -47,7 +49,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         public event Action NextRequested;
         /// <summary>다시 하기를 눌렀을 때.</summary>
         public event Action RetryRequested;
-        /// <summary>나가기를 눌렀을 때.</summary>
+        /// <summary>확인(나가기)을 눌렀을 때.</summary>
         public event Action ExitRequested;
 
         private void Awake()
@@ -82,14 +84,20 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             }
 
             // 숫자만 색을 바꾸려고 TMP 리치 텍스트의 <color> 태그를 쓴다
+            // 완벽 정화면 손상도 0% 대신 받을 보너스를 알린다. 배율은 서버와 같은 값(PlayReport.PerfectMultiplier)을 쓴다.
             if (_damageText != null)
-                _damageText.text = $"손상도 {Colorize($"{data.DamagePercent}%", _damageValueColor)}";
+                _damageText.text = succeeded && data.Perfect
+                    ? $"완벽한 정화! 정성 보상 {Colorize($"{PerfectMultiplierText}배", _bonusValueColor)}"
+                    : $"손상도 {Colorize($"{data.DamagePercent}%", _damageValueColor)}";
             if (_bonusText != null)
-                _bonusText.text = $"정성 타일 {Colorize($"{data.BonusCount}개", _bonusValueColor)}";
+                _bonusText.text = $"보너스 정성 {Colorize($"{data.BonusCount}개", _bonusValueColor)}";
 
             if (_nextButton != null) _nextButton.gameObject.SetActive(succeeded && data.HasNextPhase);
             if (_retryButton != null) _retryButton.gameObject.SetActive(data.CanRetry && !data.Succeeded);
         }
+
+        private static string PerfectMultiplierText =>
+            PlayReport.PerfectMultiplier.ToString("0.##", CultureInfo.InvariantCulture);
 
         private static string Colorize(string text, Color color) =>
             $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{text}</color>";
