@@ -79,22 +79,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>그 레벨이 되면 새로 생기는 효과(<see cref="BuildingLevelEffects"/>). 효과가 없는 레벨이면 null.</summary>
         public static string BuildingEffectName(int level)
         {
+            if (level == BuildingLevelEffects.DamageReliefLevel) return $"위협 타일 손상도 {BuildingLevelEffects.DamageReliefPercent}% 완화";
             if (level == BuildingLevelEffects.ScoutBonusLevel) return $"관리 플레이 돋보기 +{BuildingLevelEffects.ScoutBonus}";
             if (level == BuildingLevelEffects.ClarityBonusLevel) return $"선명 유지 +{BuildingLevelEffects.ClarityBonus.TotalDays:0}일";
             return null;
         }
 
         /// <summary>
-        /// 지금 레벨까지 쌓인 효과 줄. 효과는 그 시대 도깨비에게만 적용된다.
-        /// 예: "조선 도깨비: 관리 플레이 돋보기 +1 · 선명 유지 +1일". 아직 효과가 없으면 null.
+        /// 지금 레벨까지 쌓인 효과 줄들. 첫 줄은 효과를 받는 도깨비(그 시대 도깨비에게만 적용된다), 다음 줄부터 효과 하나씩이다.
+        /// 효과가 셋까지 쌓이면 한 줄에 다 들어가지 않아 나눈다.
+        /// 예: { "조선 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1" }. 아직 효과가 없으면 빈 배열.
         /// </summary>
-        public static string BuildingEffects(string eraName, int level)
+        public static string[] BuildingEffects(string eraName, int level)
         {
-            var effects = new System.Collections.Generic.List<string>();
+            var lines = new System.Collections.Generic.List<string>();
             for (int at = 1; at <= level; at++)
-                if (BuildingEffectName(at) is string effect) effects.Add(effect);
-            if (effects.Count == 0) return null;
-            return $"{(eraName == null ? "이 시대" : eraName)} 도깨비: {string.Join(" · ", effects)}";
+                if (BuildingEffectName(at) is string effect) lines.Add("· " + effect);
+            if (lines.Count == 0) return Array.Empty<string>();
+            lines.Insert(0, $"{(eraName == null ? "이 시대" : eraName)} 도깨비 효과");
+            return lines.ToArray();
         }
 
         /// <summary>다음 레벨이 되면 생기는 효과 줄. 예: "Lv.2 효과: 관리 플레이 돋보기 +1". 그 레벨에 효과가 없으면 null.</summary>

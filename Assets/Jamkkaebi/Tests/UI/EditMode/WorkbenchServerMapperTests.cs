@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Common;
@@ -375,6 +376,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(7, session.Board.Value.Width);
             Assert.AreEqual(19, session.Board.Value.DestructiveToolLimit);
             Assert.AreEqual(session.Board, session.ToSetup().Board);
+        }
+
+        /// <summary>
+        /// 허용 위협 수(allowedThreatHits)는 선택 필드다. 없으면 기본 3, 있으면(건물 손상도 완화) 그 값을 쓰고, 1 미만이면 거부하는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Session_AllowedThreatHits_IsOptional()
+        {
+            Assert.AreEqual(MinigameRules.AllowedThreatHits,
+                WorkbenchServerMapper.Session(Data(StartJson), 3).Board.Value.AllowedThreatHits);
+            Assert.AreEqual(4, WorkbenchServerMapper.Session(
+                Data(StartJson.Replace("'scoutLimit':3", "'scoutLimit':3,'allowedThreatHits':4")), 3).Board.Value.AllowedThreatHits);
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.Session(
+                Data(StartJson.Replace("'scoutLimit':3", "'scoutLimit':3,'allowedThreatHits':0")), 3));
         }
 
         [Test]

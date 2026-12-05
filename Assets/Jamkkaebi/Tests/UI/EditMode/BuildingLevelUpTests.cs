@@ -286,10 +286,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.IsTrue(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(buildingId, target, c, f)).Succeeded);
         }
 
-        /// <summary>효과 표: 1레벨은 없고, 2레벨부터 돋보기 +1, 3레벨부터 선명 유지 +1일이 쌓이는지 검사합니다.</summary>
+        /// <summary>효과 표: 1레벨부터 허용 위협 +1(손상도 25% 완화), 2레벨부터 돋보기 +1, 3레벨부터 선명 유지 +1일이 쌓이는지 검사합니다.</summary>
         [Test]
         public void Effects_StackByLevel()
         {
+            Assert.AreEqual(0, BuildingLevelEffects.ThreatHitBonusAt(0));
+            Assert.AreEqual(1, BuildingLevelEffects.ThreatHitBonusAt(1));
+            Assert.AreEqual(1, BuildingLevelEffects.ThreatHitBonusAt(3));
+            // 25% 완화는 위협 하나의 손상도 1/3을 1/4로 줄이는 것이라 허용 위협 수가 하나 는다.
+            int relieved = MinigameRules.AllowedThreatHits + BuildingLevelEffects.ThreatHitBonusAt(1);
+            Assert.AreEqual(1.0 / MinigameRules.AllowedThreatHits * (100 - BuildingLevelEffects.DamageReliefPercent) / 100,
+                1.0 / relieved, 1e-9);
             Assert.AreEqual(0, BuildingLevelEffects.ScoutBonusAt(0));
             Assert.AreEqual(0, BuildingLevelEffects.ScoutBonusAt(1));
             Assert.AreEqual(1, BuildingLevelEffects.ScoutBonusAt(2));
@@ -327,6 +334,27 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(board.ReinforcedOnFieldCount, more.ReinforcedOnFieldCount);
             Assert.AreEqual(board.DestructiveToolLimit, more.DestructiveToolLimit);
             Assert.AreEqual(board.AllowedThreatHits, more.AllowedThreatHits);
+
+            MinigameBoardConfig relieved = board.WithAllowedThreatHits(3);
+            Assert.AreEqual(3, relieved.AllowedThreatHits);
+            Assert.AreEqual(board.ScoutToolLimit, relieved.ScoutToolLimit);
+            Assert.AreEqual(board.ThreatTileCount, relieved.ThreatTileCount);
+            Assert.AreEqual(board.DestructiveToolLimit, relieved.DestructiveToolLimit);
+        }
+
+        /// <summary>
+        /// 건물이 있으면(1레벨) 그 시대 유물의 플레이에 허용 위협 +1을 실어 보내고(세션 → 미니게임 시작 값),
+        /// 건물이 없는 시대의 유물이면 0인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Mock_Level1_RelievesThreatDamageOfThatEra()
+        {
+            MockWorkbenchBackend backend = BackendWithOtherEra(() => BaseTime + TimeSpan.FromDays(1));
+
+            PurificationSession relieved = StartCare(backend, 1);
+            Assert.AreEqual(1, relieved.ThreatHitBonus);
+            Assert.AreEqual(1, relieved.ToSetup().ThreatHitBonus, "미니게임 시작 값까지 넘어간다");
+            Assert.AreEqual(0, StartCare(backend, 4).ThreatHitBonus, "건물이 없는 시대 유물에는 붙지 않는다");
         }
 
         /// <summary>
@@ -338,7 +366,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             MockWorkbenchBackend backend = BackendWithOtherEra(() => BaseTime + TimeSpan.FromDays(1));
 
-            Assert.AreEqual(0, StartCare(backend, 1).ScoutBonus, "1레벨은 효과가 없다");
+            Assert.AreEqual(0, StartCare(backend, 1).ScoutBonus, "1레벨에는 돋보기 효과가 없다");
 
             LevelUpTo(backend, 1, 2);
             PurificationSession boosted = StartCare(backend, 1);
@@ -422,7 +450,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("고려 · Lv.1 / 3", ready.LevelLine);
             Assert.AreEqual("가진 정성 45", ready.BalanceLine);
             Assert.AreEqual("Lv.2 강화에 정성 30 필요", ready.NextLine);
-            Assert.IsNull(ready.EffectLine, "1레벨은 효과가 없다");
+            CollectionAssert.AreEqual(new[] { "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화" }, ready.EffectLines);
             Assert.AreEqual("Lv.2 효과: 관리 플레이 돋보기 +1", ready.NextEffectLine);
             Assert.IsTrue(ready.CanLevelUp);
             Assert.AreEqual(2, ready.TargetLevel);
@@ -431,7 +459,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 new BuildingLevelInfo(2, "절", 2, 3, 15, new BuildingNextLevel(3, 60, false)));
             Assert.AreEqual("절", poor.Name);
             Assert.AreEqual("Lv.3 강화에 정성 60 필요 (45 부족)", poor.NextLine);
-            Assert.AreEqual("고려 도깨비: 관리 플레이 돋보기 +1", poor.EffectLine);
+            CollectionAssert.AreEqual(new[] { "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1" },
+                poor.EffectLines);
             Assert.AreEqual("Lv.3 효과: 선명 유지 +1일", poor.NextEffectLine);
             Assert.IsFalse(poor.CanLevelUp);
 
@@ -440,7 +469,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.BuildingMaxLevel, max.NextLine);
             Assert.IsFalse(max.CanLevelUp);
             Assert.IsNull(max.TargetLevel);
-            Assert.AreEqual("고려 도깨비: 관리 플레이 돋보기 +1 · 선명 유지 +1일", max.EffectLine, "효과는 레벨이 오르면 쌓인다");
+            CollectionAssert.AreEqual(new[]
+                {
+                    "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1", "· 선명 유지 +1일"
+                }, max.EffectLines, "효과는 레벨이 오르면 쌓인다");
             Assert.IsNull(max.NextEffectLine);
 
             BuildingLevelUpData undecided = builder.BuildingLevelUp(
@@ -448,7 +480,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.NextCostUndecided, undecided.NextLine);
             Assert.AreEqual("시대 미상 · Lv.1 / 3", undecided.LevelLine);
             Assert.AreEqual("가진 정성 100", undecided.BalanceLine);
-            Assert.IsNull(undecided.EffectLine);
+            CollectionAssert.AreEqual(new[] { "이 시대 도깨비 효과", "· 위협 타일 손상도 25% 완화" }, undecided.EffectLines);
+            Assert.IsEmpty(new BuildingLevelUpData(1, "a", null, "b", "c", "d", false, null).EffectLines, "효과를 주지 않으면 빈 목록");
             Assert.IsFalse(undecided.CanLevelUp);
         }
 
@@ -564,16 +597,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             {
                 var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
                 view.RenderBuilding(new BuildingLevelUpData(2, "수덕사", "고려", "고려 · Lv.2 / 3", "가진 정성 45",
-                    "Lv.3 강화에 정성 100 필요 (55 부족)", false, 3, "고려 도깨비: 관리 플레이 돋보기 +1", "Lv.3 효과: 선명 유지 +1일"));
+                    "Lv.3 강화에 정성 100 필요 (55 부족)", false, 3,
+                    new[] { "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1" }, "Lv.3 효과: 선명 유지 +1일"));
 
                 Transform popup = FindIn(canvas.transform, "BuildingPopup");
                 CollectionAssert.AreEqual(new[]
                     {
-                        "고려 · Lv.2 / 3", "고려 도깨비: 관리 플레이 돋보기 +1", "가진 정성 45",
-                        "Lv.3 강화에 정성 100 필요 (55 부족)", "Lv.3 효과: 선명 유지 +1일"
+                        "고려 · Lv.2 / 3", "고려 도깨비 효과", "· 위협 타일 손상도 25% 완화", "· 관리 플레이 돋보기 +1",
+                        "가진 정성 45", "Lv.3 강화에 정성 100 필요 (55 부족)", "Lv.3 효과: 선명 유지 +1일"
                     },
-                    Enumerable.Range(0, 5).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
-                Assert.IsNull(FindIn(popup, "Line_5"));
+                    Enumerable.Range(0, 7).Select(i => FindIn(popup, "Line_" + i).GetComponent<TMP_Text>().text));
+                Assert.IsNull(FindIn(popup, "Line_7"));
             }
             finally
             {

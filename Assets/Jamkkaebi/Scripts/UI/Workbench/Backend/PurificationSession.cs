@@ -24,9 +24,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>보드가 없을 때(모의 백엔드) 난이도 표 보드에 더할 돋보기 수(<see cref="PlaySetup.ScoutBonus"/>).</summary>
         public int ScoutBonus { get; }
 
+        /// <summary>보드가 없을 때(모의 백엔드) 난이도 표 보드의 허용 위협 수에 더할 값(<see cref="PlaySetup.ThreatHitBonus"/>).</summary>
+        public int ThreatHitBonus { get; }
+
         public PurificationSession(string sessionToken, int relicId, EntryRoute route,
             Phase phase, MinigameDifficulty difficulty, SealMedium sealMedium, long seed,
-            MinigameBoardConfig? board = null, int scoutBonus = 0)
+            MinigameBoardConfig? board = null, int scoutBonus = 0, int threatHitBonus = 0)
         {
             if (sessionToken == null) throw new ArgumentNullException(nameof(sessionToken));
             if (sessionToken.Length == 0) throw new ArgumentException("sessionToken이 비어있습니다.", nameof(sessionToken));
@@ -48,13 +51,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             SealMedium = sealMedium;
             Seed = seed;
             if (scoutBonus < 0) throw new ArgumentOutOfRangeException(nameof(scoutBonus), "돋보기 보너스는 0 이상입니다.");
+            if (threatHitBonus < 0) throw new ArgumentOutOfRangeException(nameof(threatHitBonus), "허용 위협 보너스는 0 이상입니다.");
             Board = board;
             ScoutBonus = scoutBonus;
+            ThreatHitBonus = threatHitBonus;
         }
 
         public PlaySetup ToSetup()
         {
-            return new PlaySetup(RelicId, Phase, Difficulty, SealMedium, Seed, Board, ScoutBonus);
+            return new PlaySetup(RelicId, Phase, Difficulty, SealMedium, Seed, Board, ScoutBonus, ThreatHitBonus);
         }
     }
 }

@@ -306,9 +306,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             long seed = _random.Next();
 
-            // 서버는 건물의 돋보기 효과를 보드에 넣어 보낸다. 모의는 보드가 없어 미니게임이 난이도 표 보드에 더하게 넘긴다.
-            int scoutBonus = plan.Route == EntryRoute.Care ? BuildingLevelEffects.ScoutBonusAt(BuildingLevelOfRelic(relicId)) : 0;
-            completed(new PurificationSession(token, relicId, plan.Route, plan.Phase, chosen, medium, seed, null, scoutBonus));
+            // 서버는 건물의 돋보기·손상도 완화 효과를 보드에 넣어 보낸다. 모의는 보드가 없어 미니게임이 난이도 표 보드에 더하게 넘긴다.
+            // 돋보기는 관리 플레이에만, 손상도 완화는 그 시대 유물의 모든 플레이에 적용한다.
+            int buildingLevel = BuildingLevelOfRelic(relicId);
+            int scoutBonus = plan.Route == EntryRoute.Care ? BuildingLevelEffects.ScoutBonusAt(buildingLevel) : 0;
+            int threatHitBonus = BuildingLevelEffects.ThreatHitBonusAt(buildingLevel);
+            completed(new PurificationSession(token, relicId, plan.Route, plan.Phase, chosen, medium, seed, null,
+                scoutBonus, threatHitBonus));
         }
 
         public IEnumerator ReportPurification(string sessionToken, PlayReport report,

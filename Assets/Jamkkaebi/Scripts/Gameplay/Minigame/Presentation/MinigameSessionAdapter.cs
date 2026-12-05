@@ -74,6 +74,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         private MinigameBoardConfig? _externalBoard;
         // 서버 보드가 없을 때(모의 백엔드) 난이도 표 보드에 더할 돋보기 수. 이번 Begin 한 판에만 쓴다.
         private int _scoutBonus;
+        private int _threatHitBonus;
         private bool _hasReported;
 
         private MinigameSession _session;
@@ -172,6 +173,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             _sealMedium = setup.SealMedium;
             _externalBoard = setup.Board;
             _scoutBonus = setup.ScoutBonus;
+            _threatHitBonus = setup.ThreatHitBonus;
 
             _hasExternalSetup = true;
 
@@ -188,11 +190,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             return true;
         }
 
-        /// <summary>난이도 표의 보드. 모의 백엔드가 준 돋보기 보너스가 있으면 더한다(서버 보드에는 이미 들어 있다).</summary>
+        /// <summary>난이도 표의 보드. 모의 백엔드가 준 돋보기·허용 위협 보너스가 있으면 더한다(서버 보드에는 이미 들어 있다).</summary>
         private MinigameBoardConfig TableBoard()
         {
             MinigameBoardConfig board = _difficultyTable.GetConfig(_difficulty);
-            return _scoutBonus > 0 ? board.WithScoutToolLimit(board.ScoutToolLimit + _scoutBonus) : board;
+            if (_scoutBonus > 0) board = board.WithScoutToolLimit(board.ScoutToolLimit + _scoutBonus);
+            if (_threatHitBonus > 0) board = board.WithAllowedThreatHits(board.AllowedThreatHits + _threatHitBonus);
+            return board;
         }
 
         /// <summary>다음 페이즈로 넘어가 새 판을 시작한다. 마지막 페이즈면 아무 일도 하지 않는다.</summary>
@@ -202,6 +206,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             _phase++;
             _externalBoard = null;
             _scoutBonus = 0;
+            _threatHitBonus = 0;
             BeginSession();
         }
 

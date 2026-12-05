@@ -155,7 +155,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 Int(board, "width"), Int(board, "height"), Int(board, "threatCount"),
                 Int(board, "reinforcedOnShape"), Int(board, "reinforcedOnField"), Int(board, "helperCount"),
                 Int(board, "bonusJeongseongCount"), Int(board, "shapeCount"), Int(board, "shapeCellTotal"),
-                Int(board, "tapBudget"), Int(board, "scoutLimit"));
+                Int(board, "tapBudget"), Int(board, "scoutLimit"),
+                OptionalInt(board, "allowedThreatHits") ?? MinigameRules.AllowedThreatHits);
 
             MinigameBoardConfig config;
             try { config = parameters.ToConfig(); }

@@ -1498,8 +1498,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float pictureBottom = illustration ? BuildingPictureTop + BuildingPictureHeight : WorkbenchPopup.HeaderHeight;
             float nameBaseline = pictureBottom + BuildingNameGap;
             float firstLine = nameBaseline + BuildingLineGap;
-            // 효과 줄은 있을 때만 그린다: 레벨, 지금 효과, 가진 정성, 다음 비용, 다음 레벨 효과.
-            string[] lines = new[] { data.LevelLine, data.EffectLine, data.BalanceLine, data.NextLine, data.NextEffectLine }
+            // 효과 줄은 있을 때만 그린다: 레벨, 지금 효과들, 가진 정성, 다음 비용, 다음 레벨 효과.
+            string[] lines = new[] { data.LevelLine }.Concat(data.EffectLines)
+                .Concat(new[] { data.BalanceLine, data.NextLine, data.NextEffectLine })
                 .Where(line => line != null).ToArray();
             float statusBaseline = firstLine + (lines.Length - 1) * NoticeLineGap + BuildingStatusGap;
             float buttonTop = statusBaseline + BuildingButtonGap;

@@ -29,9 +29,16 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
         public int TapBudget { get; }
         public int ScoutLimit { get; }
 
+        /// <summary>
+        /// 실패까지 허용하는 위협 수. 서버가 건물의 손상도 완화 효과를 반영해 보낸다(3차 요청 14번에서 제안한 선택 필드).
+        /// 서버가 보내지 않으면 <see cref="MinigameRules.AllowedThreatHits"/>를 쓴다.
+        /// </summary>
+        public int AllowedThreatHits { get; }
+
         public PurificationBoardParameters(long seed, int width, int height, int threatCount, int reinforcedOnShape,
             int reinforcedOnField, int helperCount, int bonusJeongseongCount, int shapeCount,
-            int shapeCellTotal, int tapBudget, int scoutLimit)
+            int shapeCellTotal, int tapBudget, int scoutLimit,
+            int allowedThreatHits = MinigameRules.AllowedThreatHits)
         {
             Seed = seed;
             Width = width;
@@ -45,6 +52,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
             ShapeCellTotal = shapeCellTotal;
             TapBudget = tapBudget;
             ScoutLimit = scoutLimit;
+            AllowedThreatHits = allowedThreatHits;
         }
 
         /// <summary>
@@ -52,11 +60,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
         /// </summary>
         /// <remarks>
         /// 검증을 생성자가 아니라 여기서 하는 이유: struct는 <c>default</c>로 만들면 생성자를 거치지 않으므로, 쓰는 시점에 검사해야 빠짐이 없다.
-        /// 탭 예산은 안전·공격 파괴 공용 횟수(<see cref="MinigameBoardConfig.DestructiveToolLimit"/>)로, 허용 위협 횟수는 클라이언트 고정값으로 채운다.
+        /// 탭 예산은 안전·공격 파괴 공용 횟수(<see cref="MinigameBoardConfig.DestructiveToolLimit"/>)로 채운다.
         /// 형상 수·칸 합의 조합과 칸 수 초과는 그리드 생성기가 검증한다.
         /// </remarks>
         /// <returns>세션 생성에 쓸 보드 설정.</returns>
-        /// <exception cref="InvalidOperationException">그리드 크기나 탭 예산이 1 미만이거나, 그리드 한 변이 <see cref="MaxSide"/>를 넘거나, 타일 수·정찰 횟수가 음수일 때.
+        /// <exception cref="InvalidOperationException">그리드 크기·탭 예산·허용 위협 수가 1 미만이거나, 그리드 한 변이 <see cref="MaxSide"/>를 넘거나, 타일 수·정찰 횟수가 음수일 때.
         /// 매개변수가 없는 메서드라 잘못된 인자(<see cref="ArgumentException"/>)가 아니라 인스턴스 상태가 잘못된 경우로 본다.</exception>
         public MinigameBoardConfig ToConfig()
         {
@@ -71,6 +79,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
             RequireAtLeast(BonusJeongseongCount, 0, nameof(BonusJeongseongCount));
             RequireAtLeast(TapBudget, 1, nameof(TapBudget));
             RequireAtLeast(ScoutLimit, 0, nameof(ScoutLimit));
+            RequireAtLeast(AllowedThreatHits, 1, nameof(AllowedThreatHits));
 
             return new MinigameBoardConfig(
                 width: Width,
@@ -84,7 +93,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                 reinforcedOnFieldCount: ReinforcedOnField,
                 destructiveToolLimit: TapBudget,
                 scoutToolLimit: ScoutLimit,
-                allowedThreatHits: MinigameRules.AllowedThreatHits);
+                allowedThreatHits: AllowedThreatHits);
         }
 
         private static void RequireAtMost(int value, int maximum, string name)
