@@ -4,6 +4,7 @@ using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
 using TMPro;
@@ -321,18 +322,18 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(_view.RenamePopupShowing);
             Transform frame = Find("RenamePopup").Find("Frame");
             Assert.AreEqual("새 별명 짓기", frame.Find("Title").GetComponent<TMP_Text>().text);
-            Assert.AreEqual(new Vector2(WorkbenchPopup.Width, 700), ((RectTransform)frame).sizeDelta);
+            Assert.AreEqual(new Vector2(CommonPopup.Width, 700), ((RectTransform)frame).sizeDelta);
 
             var field = (RectTransform)frame.Find("Name Input");
             Assert.AreEqual(new Vector2(760, 120), field.sizeDelta, "상세 이름 띠(430×68)를 같은 비율로 키운다");
-            Assert.AreEqual((WorkbenchPopup.Width - 760) / 2, field.anchoredPosition.x, .01f, "가운데");
+            Assert.AreEqual((CommonPopup.Width - 760) / 2, field.anchoredPosition.x, .01f, "가운데");
             Assert.AreSame(_view.RenameInput.gameObject, field.gameObject);
 
             Assert.IsNull(frame.Find("RenameCancel"), "취소는 X와 같아 따로 두지 않는다");
             Assert.IsFalse(_view.Buttons.ContainsKey("RenameCancel"));
             var save = (RectTransform)frame.Find("RenameSave");
             Assert.AreEqual(new Vector2(325, 114), save.sizeDelta, "공용 버튼 크기");
-            Assert.AreEqual(WorkbenchPopup.Width / 2, save.anchoredPosition.x + 325f / 2, .01f, "저장 버튼은 가운데");
+            Assert.AreEqual(CommonPopup.Width / 2, save.anchoredPosition.x + 325f / 2, .01f, "저장 버튼은 가운데");
             Assert.AreEqual(WorkbenchText.RenameSave, save.GetComponentInChildren<TMP_Text>().text);
 
             _view.Buttons["RenameDim"].onClick.Invoke();

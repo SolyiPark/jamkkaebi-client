@@ -954,23 +954,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>부모의 왼쪽 위를 원점으로 시안 좌표(x, y, 너비, 높이)에 빈 사각형을 놓는다.</summary>
         internal static RectTransform Rect(string name, RectTransform parent, float x, float y, float width,
-            float height)
-        {
-            RectTransform rect = UIFactory.Rect(name, parent, Vector2.zero, Vector2.zero);
-            return WorkbenchUI.Place(rect, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y),
-                new Vector2(width, height));
-        }
+            float height) =>
+            DesignUI.Rect(name, parent, x, y, width, height);
 
         /// <summary>시안 좌표에 그림을 놓는다. 그림이 없으면 대신할 색으로 채운다.</summary>
         internal static Image Fill(string name, RectTransform parent, Sprite sprite, Color fallback, float x, float y,
-            float width, float height)
-        {
-            Image image = UIFactory.Image(name, parent, sprite ? Color.white : fallback, Vector2.zero, Vector2.zero);
-            image.sprite = sprite;
-            WorkbenchUI.Place(image.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y),
-                new Vector2(width, height));
-            return image;
-        }
+            float width, float height) =>
+            DesignUI.Fill(name, parent, sprite, fallback, x, y, width, height);
 
         /// <summary>시안 좌표에 TMP 글자를 놓는다. 글꼴이 없으면 TMP 기본 글꼴을 쓴다.</summary>
         private static TMP_Text Label(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
