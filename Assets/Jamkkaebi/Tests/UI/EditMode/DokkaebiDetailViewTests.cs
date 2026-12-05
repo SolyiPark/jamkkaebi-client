@@ -29,7 +29,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var rect = (RectTransform)_canvas.transform;
             rect.sizeDelta = new Vector2(ScreenWidth, ScreenHeight);
             _view = new DokkaebiDetailView(rect, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
-            _view.Render(new DokkaebiDetailData(2, "달빛", Clarity.Clear, "선명", "요약", true, true, false));
+            _view.Render(new DokkaebiDetailData(2, "달빛", Clarity.Clear, "반짝", "요약", true, true, false));
             _bubble = (RectTransform)_view.BubbleLabel.transform.parent;
             Assume.That(_bubble.rect.height, Is.EqualTo(ScreenHeight * DokkaebiDetailView.BubbleHeight).Within(.5f), "판 크기가 잡혀 있어야 한다");
         }

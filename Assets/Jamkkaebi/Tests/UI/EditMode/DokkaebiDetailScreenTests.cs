@@ -371,7 +371,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _backend.Release();
 
             Assert.That(_view.NameLabel.text, Is.EqualTo(_backend.DetailOf(2).SpiritName));
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("선명"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("반짝"));
             Assert.That(_view.SummaryLabel.text, Is.EqualTo("Lv.1 · 관리 0회 · 마지막 관리 3일 전"));
             Assert.That(_view.WorkbenchEmphasized, Is.False);
             Assert.That(_backend.DetailRequests, Is.EqualTo(1), "열 때 한 번만 조회한다");
@@ -382,7 +382,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             Tap(FadedCell);
 
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐려짐"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐릿"));
             Assert.That(_view.WorkbenchEmphasized, Is.True);
             Assert.That(_view.AskStatusButton.gameObject.activeSelf && _view.ListenStoryButton.gameObject.activeSelf, Is.True);
         }
@@ -392,7 +392,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             Tap(ResealedCell);
 
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("재봉인"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("깜깜"));
             Assert.That(_view.AskStatusButton.gameObject.activeSelf, Is.False);
             Assert.That(_view.ListenStoryButton.gameObject.activeSelf, Is.False);
             Assert.That(_view.WorkbenchButton.gameObject.activeSelf, Is.True);
@@ -456,7 +456,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_screen.RelicId, Is.EqualTo(8));
             Assert.That(_view.NameLabel.text, Is.EqualTo(name));
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐려짐"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐릿"));
         }
 
         // ---------- 대사 ----------

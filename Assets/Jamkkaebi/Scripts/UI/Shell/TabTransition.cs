@@ -15,6 +15,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private RawImage _current;
         private RawImage _next;
         private CanvasGroup _profile;
+        private Image _shade;
         private int _target;
         private int _direction;
         private float _progress;
@@ -39,6 +40,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             host.mirror = _current;
             _profile = host.profileBar.GetComponent<CanvasGroup>();
             if (!_profile) _profile = host.profileBar.AddComponent<CanvasGroup>();
+            _shade = host.toolbarShade;
         }
         /// <summary>
         /// 진행 중 전환이 없고 대상이 현재와 다른 유효한 탭일 때 전환을 시작합니다. 숨김 탭은 저장된 마지막 화면을 사용합니다.
@@ -78,7 +80,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (t >= 1) Finish(true);
         }
         /// <summary>
-        /// 전환 진행률로 두 탭 이미지의 수평 위치·홈 시차·프로필 투명도를 갱신합니다.
+        /// 전환 진행률로 두 탭 이미지의 수평 위치·홈 시차·프로필과 하단 그라데이션의 투명도를 갱신합니다.
         /// 뷰포트 크기는 바꾸지 않으므로 렌더 텍스처를 다시 만들지 않습니다.
         /// </summary>
         private void Apply()
@@ -94,6 +96,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _host.profileBar.SetActive(profile > 0);
             _profile.alpha = profile;
             _profile.blocksRaycasts = false;
+            if (_shade)
+            {
+                float shade = Mathf.Lerp(_host.catalog.tabs[_host.ActiveIndex].toolbarGradient ? 1 : 0,
+                    _host.catalog.tabs[_target].toolbarGradient ? 1 : 0, _progress);
+                _shade.gameObject.SetActive(shade > 0);
+                _shade.color = new Color(1, 1, 1, shade);
+            }
         }
         /// <summary>
         /// 이미지의 세로 여백은 그대로 두고 수평 위치만 바꿉니다.

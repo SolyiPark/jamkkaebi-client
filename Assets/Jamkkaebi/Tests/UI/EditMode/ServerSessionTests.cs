@@ -12,6 +12,9 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
+using SealMedium = Jamkkaebi.Scripts.Gameplay.Data.SealMedium;
+using SealMediumCatalog = Jamkkaebi.Scripts.Gameplay.Minigame.Presentation.SealMediumCatalog;
+using SealMediumData = Jamkkaebi.Scripts.Gameplay.Minigame.Presentation.SealMediumData;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
@@ -685,6 +688,50 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
+        [Test]
+        public void AccountProfile_LaysTheChosenDokkaebisSealMediumTileBehindTheAvatar()
+        {
+            Sprite spirit = NewSprite();
+            Sprite fogTile = NewSprite();
+            Sprite fallback = NewSprite();
+            // 서버의 유물 5번(goryeo-celadon)의 봉인 매개체는 안개다(WorkbenchRelicSeed). 목록에는 안개만 넣는다.
+            CollectionCatalog catalog = CatalogWithSpirit("goryeo-celadon", spirit);
+            SealMediumData fog = ScriptableObject.CreateInstance<SealMediumData>();
+            SetPrivateField(fog, "_sealMedium", SealMedium.Fog);
+            SetPrivateField(fog, "_tileSprite", fogTile);
+            SealMediumCatalog mediums = ScriptableObject.CreateInstance<SealMediumCatalog>();
+            SetPrivateField(mediums, "_sealMediums", new[] { fog });
+            var defaults = new ProfileData { avatarBackdrop = fallback };
+            try
+            {
+                Assert.That(AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", 5), defaults, catalog,
+                    WorkbenchRelicSeed.Instance, mediums).avatarBackdrop, Is.SameAs(fogTile), "고른 도깨비의 매개체 타일");
+
+                Assert.That(AccountProfile.Create(new AccountIdentity(AccountA, "달토끼"), defaults, catalog,
+                    WorkbenchRelicSeed.Instance, mediums).avatarBackdrop, Is.SameAs(fallback), "고르지 않으면 기본 바탕");
+                Assert.That(AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", 6), defaults, catalog,
+                    WorkbenchRelicSeed.Instance, mediums).avatarBackdrop, Is.SameAs(fallback),
+                    "도깨비 그림을 못 찾아 기본 그림을 쓰면 바탕도 기본으로 둔다(6번도 안개지만 카탈로그에 그림이 없다)");
+                Assert.That(AccountProfile.Create(new AccountIdentity(AccountA, "달토끼", 5), defaults, catalog,
+                    WorkbenchRelicSeed.Instance).avatarBackdrop, Is.SameAs(fallback), "매개체 목록이 없으면 기본 바탕");
+
+                Assert.That(AccountProfile.FindBackdrop(5, WorkbenchRelicSeed.Instance, mediums), Is.SameAs(fogTile));
+                Assert.That(AccountProfile.FindBackdrop(8, WorkbenchRelicSeed.Instance, mediums), Is.Null,
+                    "목록에 없는 매개체(8번 마패는 녹)는 예외 없이 null");
+                Assert.That(AccountProfile.FindBackdrop(999, WorkbenchRelicSeed.Instance, mediums), Is.Null, "모르는 유물 번호");
+                Assert.That(AccountProfile.FindBackdrop(null, WorkbenchRelicSeed.Instance, mediums), Is.Null, "고르지 않음");
+            }
+            finally
+            {
+                Object.DestroyImmediate(mediums);
+                Object.DestroyImmediate(fog);
+                Object.DestroyImmediate(catalog);
+                DestroySprite(spirit);
+                DestroySprite(fogTile);
+                DestroySprite(fallback);
+            }
+        }
+
         // ---------- 도구 ----------
 
         private JamkkaebiApiClient Client(string accessToken) =>
@@ -733,6 +780,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 new[] { new CollectionEraDefinition("goryeo", "고려", "", "", "", Color.white) },
                 new[] { new CollectionRelicDefinition(relicId, "goryeo", "유물", "도깨비", "", "", Color.white, spiritIllustration: spirit) });
             return catalog;
+        }
+
+        /// <summary>ScriptableObject의 직렬화 필드를 채운다(SealMediumCatalogTests와 같은 방식).</summary>
+        private static void SetPrivateField(object target, string fieldName, object value)
+        {
+            var field = target.GetType().GetField(fieldName,
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            Assert.That(field, Is.Not.Null, $"{target.GetType().Name}에 '{fieldName}' 필드가 없습니다.");
+            field.SetValue(target, value);
         }
 
         private static Sprite NewSprite()

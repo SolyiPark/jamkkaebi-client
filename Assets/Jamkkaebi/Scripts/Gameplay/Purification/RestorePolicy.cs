@@ -43,6 +43,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             return effect;
         }
 
+        /// <summary>등록된 난이도면 그 복구 효과를 돌려준다.</summary>
+        public bool TryGetEffect(MinigameDifficulty difficulty, out RestoreEffect effect) =>
+            _effects.TryGetValue(difficulty, out effect);
+
         /// <summary>이 선명도에서 관리 플레이로 고를 수 있는 난이도. 쉬운 순.</summary>
         public IReadOnlyList<MinigameDifficulty> AllowedFor(Clarity clarity)
         {

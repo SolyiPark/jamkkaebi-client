@@ -555,7 +555,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 return false;
             }
 
-            Font font = _bar.nickname ? _bar.nickname.font : null;
+            // 바의 글자는 TMP라 창(기본 Text)에 쓸 글꼴은 바가 따로 들고 있다.
+            Font font = _bar.panelFont;
             _font = font;
             Transform parent = canvas.rootCanvas.transform;
 

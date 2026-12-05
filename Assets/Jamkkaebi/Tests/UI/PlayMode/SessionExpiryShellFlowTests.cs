@@ -13,6 +13,7 @@ using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -288,19 +289,18 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_purifications, Is.EqualTo(started), "새 판을 시작하지 않는다");
             Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.RelicDetail));
 
-            // 홈에서 다시 보내면 같은 판·같은 결과가 나가고 결과 화면이 열린다.
+            // 홈에서 다시 보내면 같은 판·같은 결과가 나간다. 실패한 판이라 결과 화면 없이 그 유물의 상세로 돌아간다.
             workbench.ShowHome();
             yield return WaitFor(() => workbench.Home.ResendButton != null, "홈의 다시 보내기");
             workbench.Home.ResendButton.onClick.Invoke();
-            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail, "정산 뒤의 유물 상세");
             Assert.That(_reports, Has.Count.EqualTo(2));
             Assert.That(_reports[1].Path, Is.EqualTo(_reports[0].Path), "같은 판으로 보낸다");
             Assert.That(JToken.DeepEquals(_reports[1].Body, _reports[0].Body), Is.True, "같은 결과로 보낸다");
             Assert.That((string)_reports[0].Body["result"], Is.EqualTo("FAILURE"));
             Assert.That(UnsentReports.Find(Account), Is.Null, "정산을 받으면 치운다");
 
-            // 결과를 확인하고 나오면 안내는 더 없다.
-            workbench.Detail.Buttons["Confirm"].onClick.Invoke();
+            // 홈으로 나오면 안내는 더 없다.
             workbench.ShowHome();
             for (int i = 0; i < 10; i++) yield return null;
             Assert.That(workbench.Home.ResendButton == null, Is.True);
@@ -368,7 +368,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         };
 
         private static string NoticeName(WorkbenchScreenController workbench) =>
-            workbench.GetComponentsInChildren<Text>(true).First(text => text.name == "Building Name").text;
+            workbench.GetComponentsInChildren<TMP_Text>(true).First(text => text.name == "Building Name").text;
 
         [UnityTest]
         public IEnumerator SettlementThatAwardsABuilding_ShowsTheNoticeAfterTheResultIsConfirmed_AndOnlyOnce()
@@ -381,11 +381,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 다시 보낸 판의 정산이 건물을 지급했다고 알린다(같은 판을 다시 보고해도 서버는 그대로 싣는다).
             _awardedBuilding = Building(3, "경복궁");
             workbench.Home.ResendButton.onClick.Invoke();
-            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
-            Assert.That(workbench.Detail.Buttons.ContainsKey("NoticeConfirm"), Is.False, "결과를 확인하기 전에는 알리지 않는다");
-
-            workbench.Detail.Buttons["Confirm"].onClick.Invoke();
-            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice));
+            // 실패한 판이라 결과 화면 없이, 상세로 돌아가기 전에 알린다.
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "건물 획득 알림");
             Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
             // 확인할 때까지 탭을 넘기지 못한다.
             host.SelectTab(host.IndexOf(ShellNavigator.HomeTabId));
@@ -413,10 +410,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return CutOffTheReportAndLogInAgain(value => workbench = value);
             _awardedBuilding = Building(3, "경복궁");
             workbench.Home.ResendButton.onClick.Invoke();
-            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "결과 화면");
+            // 실패한 판이라 결과 화면 없이 바로 알림이 뜬다.
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "건물 획득 알림");
             Assert.That(UnsentReports.Find(Account), Is.Null, "정산을 받아 다시 보낼 것이 없다");
 
-            // 결과를 확인하기 전에 셸이 내려갔다가 다시 뜬다(로그인이 풀려 다시 로그인한 경우와 같다). 서버에는 건물이 이미 있다.
+            // 알림을 확인하기 전에 셸이 내려갔다가 다시 뜬다(로그인이 풀려 다시 로그인한 경우와 같다). 서버에는 건물이 이미 있다.
             _ownedBuildings = new JArray { Building(3, "경복궁") };
             yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
             var host = Object.FindFirstObjectByType<TabHost>();

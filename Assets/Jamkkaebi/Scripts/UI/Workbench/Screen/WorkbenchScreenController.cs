@@ -17,10 +17,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 작업대 화면의 흐름을 맡는다. 백엔드를 부르고, 응답을 화면 값으로 바꿔 View에 넘긴다.
     /// 작업대 탭은 숨기면 루트가 비활성화되어(PauseWhileHidden) 코루틴이 멈추므로,
     /// 다시 보일 때 보던 화면을 새로 조회하고, 숨기기 전에 시작한 요청의 늦은 응답은 버린다(수명 번호).
-    /// 화면을 바꿀 때마다 화면 번호를 올린다. 조회(홈·상세)와 명령(상자 열기·정화 시작·보고·이름 저장)의 응답은
+    /// 화면을 바꿀 때마다 화면 번호를 올린다. 조회(홈·상세)와 명령(정화 시작·보고·이름 저장)의 응답은
     /// 시작할 때의 화면 번호가 그대로일 때만 화면을 바꾼다. 그래서 사용자가 다른 화면으로 옮긴 뒤 늦게 온 응답이
     /// 새 화면을 덮지 않는다. 명령이 진행 중(Busy)이면 화면을 떠나는 버튼(뒤로·홈으로·그만두기)을 받지 않는다.
+    /// 새 유물 뽑기(상자 열기)는 홈(전시관)에서 하므로 작업대에는 없다.
     /// </summary>
+    /// <remarks>
+    /// 홈과 최초 정화 중인 유물 상세는 셸의 바 아래까지 화면 전체에 그리고, 바가 덮는 높이만 받아 여백을 맞춘다.
+    /// 정령 상세·정화 중·결과 화면은 바가 덮지 않는 자리(<see cref="MirrorSceneRoot.TopInset"/>·<see cref="MirrorSceneRoot.BottomInset"/>를 뺀 곳)에 그린다.
+    /// </remarks>
     public sealed class WorkbenchScreenController : MonoBehaviour
     {
         public enum Page
@@ -38,6 +43,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private MirrorSceneRoot _root;
         private RectTransform _canvas;
+        private RectTransform _homeRoot;   // 홈 화면. 캔버스 전체.
+        private RectTransform _pageLayer;  // 상세·정화 중·결과 화면. 바탕이 캔버스 전체를 덮는다.
+        private RectTransform _pageRoot;   // 상세 화면을 그릴 곳. 셸의 바가 덮는 위아래를 뺀다.
+        private RectTransform _relicRoot;  // 최초 정화 중인 유물 상세. 캔버스 전체(바가 위에 겹친다).
         private IWorkbenchBackend _backend;
         private WorkbenchViewDataBuilder _builder;
         private WorkbenchHomeView _home;
@@ -45,7 +54,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private int _lifetime;         // 숨길 때마다 올린다. 이전 수명에서 시작한 요청의 응답은 버린다.
         private BoxDesk _boxes;        // 듣고 있는 셸의 상자 창구. 화면이 꺼지면 놓는다.
         private int _viewSequence;     // 화면을 바꿀 때마다 올린다. 이전 화면에서 시작한 요청의 응답은 화면을 바꾸지 않는다.
-        private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상자 결과 등)
+        private string _pendingStatus; // 다음에 홈을 그린 뒤 안내 자리에 보일 문장(상세를 열지 못한 이유 등)
         private bool _initialized;
         private CollectionRecorder _recorder; // 셸이 없으면 null. 최초 정화를 마치면 도감에 등록한다.
         private ISpiritDialogueSource _dialogue; // 셸이 없으면 null. 최초 정화를 마치거나 관리 플레이가 성공하면 그 정령이 전할 감사를, 이름을 저장하면 이름 짓기 반응을 남긴다.
@@ -57,6 +66,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private SpiritDialogueState _careBefore = SpiritDialogueState.Unknown; // 시작한 판의 관리 전 상태
         private MinigameDifficulty _difficulty = MinigameDifficulty.Normal; // 관리 플레이에서 고른 난이도
         private string _pendingDetailStatus;   // 다음에 상세를 그린 뒤 보일 문장(이름 저장 등)
+        private string _pendingDetailNotice;   // 다음에 상세를 그린 뒤 화면 가운데에 잠깐 띄울 문장(정화 실패)
         // 이름 저장 응답을 기다리는 유물. 이 요청은 셸에서 돌아 화면을 숨겨도 끝까지 가므로 Busy와 따로 둔다.
         // 같은 정령에 저장을 겹쳐 보내면 응답이 뒤바뀌어 올 때 이름 짓기 반응이 예전 이름으로 남는다.
         private readonly HashSet<int> _renaming = new HashSet<int>();
@@ -64,12 +74,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private MinigameLauncher _launcher;
         private PlayReport _reported;          // 보낸 보고. 보고가 실패하면 이것을 그대로 다시 보낸다(서버는 같은 내용이어야 정산을 돌려줌)
         private SettlementData _settlement;
+        private DokkaebiLook? _shownLook;      // 상세 화면이 보여 주는 도깨비 모습. 상세를 그릴 때 정한다.
+        private DokkaebiLook? _lookBefore;     // 시작한 판의 정화 전 모습(성공 연출의 시작 모습)
         private BuildingAwardNotices _notices; // 새로 받은 건물을 알릴 차례. 셸이 있으면 셸의 것이라 이 화면보다 오래 산다.
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
         private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
         private string _playingDetail;         // 정화 중 화면의 두 번째 줄(유물·정령 이름과 난이도)
 
-        /// <summary>상자 열기·정화 시작·보고처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
+        /// <summary>정화 시작·보고·이름 저장처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
         public bool Busy
         {
             get => _busy;
@@ -91,9 +103,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <param name="clock">지금 시각. 백엔드와 같은 시계를 써야 경과일이 맞는다. 생략하면 UTC 현재 시각.</param>
         /// <param name="recorder">최초 정화를 마친 유물을 도감에 등록한다. 생략하면(셸 없이 단독 실행) 등록하지 않는다.</param>
         /// <param name="dialogue">관리 플레이가 성공하면 그 정령이 전할 감사를 남겨 둘 곳. 생략하면(셸 없이 단독 실행) 남기지 않는다.</param>
+        /// <param name="homeArt">홈·유물 상세 화면의 그림·글꼴. 생략하면 단색 상자와 기본 글꼴로 그린다.</param>
         /// <param name="notices">새로 받은 건물을 알릴 차례. 생략하면(셸 없이 단독 실행) 이 화면만의 것을 만든다.</param>
         public void Initialize(MirrorSceneRoot root, Font font, IWorkbenchBackend backend = null, Func<DateTime> clock = null,
-            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null, BuildingAwardNotices notices = null)
+            CollectionRecorder recorder = null, ISpiritDialogueSource dialogue = null, WorkbenchHomeArt homeArt = null,
+            BuildingAwardNotices notices = null)
         {
             if (_initialized) return;
             _root = root ? root : throw new ArgumentNullException(nameof(root));
@@ -106,11 +120,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _backend = backend ?? WorkbenchDemo.CreateBackend(_clock);
             _builder = new WorkbenchViewDataBuilder(WorkbenchRelicSeed.Instance, IntimacyPolicy.Default, RestorePolicy.Default);
             _canvas = CreateCanvas();
+            _homeRoot = UIFactory.Rect("Home", _canvas, Vector2.zero, Vector2.one);
+            _pageLayer = UIFactory.Rect("Page", _canvas, Vector2.zero, Vector2.one);
+            UIFactory.Image("Page Backdrop", _pageLayer, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
+            _pageRoot = UIFactory.Rect("Page Content", _pageLayer, Vector2.zero, Vector2.one);
+            _relicRoot = UIFactory.Rect("Relic Content", _pageLayer, Vector2.zero, Vector2.one);
             _launcher = GetComponent<MinigameLauncher>();
             if (!_launcher) _launcher = gameObject.AddComponent<MinigameLauncher>();
             _launcher.Initialize(_root);
 
-            _home = new WorkbenchHomeView(_canvas, font);
+            _home = new WorkbenchHomeView(_homeRoot, homeArt);
             _home.Rebuilt += ApplyLayer;
             _home.RegisterClicked += Register;
             _home.SlotSelected += OpenDetail;
@@ -118,17 +137,21 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _home.ResendClicked += ResendUnsent;
             _home.DiscardClicked += DiscardUnsent;
 
-            _detail = new WorkbenchDetailView(_canvas, font);
+            _detail = new WorkbenchDetailView(_pageRoot, font, _relicRoot, homeArt);
             _detail.Rebuilt += ApplyLayer;
             _detail.BackClicked += OnBack;
-            _detail.PurifyClicked += StartPurification;
-            _detail.ConfirmClicked += ConfirmResult;
+            _detail.PurifyClicked += OnPurifyClicked;
+            _detail.SuccessFinished += ReturnFromResult;
             _detail.NoticeConfirmed += ConfirmBuildingNotice;
             _detail.RetryClicked += RetryReport;
             _detail.DifficultySelected += SelectDifficulty;
             _detail.RenameClicked += OpenRename;
             _detail.RenameSubmitted += Rename;
             _detail.RenameCancelled += _detail.HideRenameSheet;
+
+            _root.InsetsChanged += ApplyInsets;
+            ApplyInsets();
+            ApplyLayer();
 
             _initialized = true;
             ShowHome();
@@ -199,6 +222,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (isActiveAndEnabled && CurrentPage == Page.Home) ShowHome();
         }
 
+        private void Update()
+        {
+            // 정령 상세의 남은 시간·난이도 안내 말풍선과 성공 화면의 연출. 탭이 숨겨져 비활성이면 멈춘다.
+            if (_initialized) _detail.Tick(_clock(), Time.unscaledDeltaTime);
+        }
+
         private void OnDisable()
         {
             UnwatchBoxes();
@@ -225,8 +254,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 _detail.Rebuilt -= ApplyLayer;
                 _detail.BackClicked -= OnBack;
-                _detail.PurifyClicked -= StartPurification;
-                _detail.ConfirmClicked -= ConfirmResult;
+                _detail.PurifyClicked -= OnPurifyClicked;
+                _detail.SuccessFinished -= ReturnFromResult;
                 _detail.NoticeConfirmed -= ConfirmBuildingNotice;
                 _detail.RetryClicked -= RetryReport;
                 _detail.DifficultySelected -= SelectDifficulty;
@@ -234,7 +263,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _detail.RenameSubmitted -= Rename;
                 _detail.RenameCancelled -= _detail.HideRenameSheet;
             }
-            if (_root) _root.SetNavigationLocked(false);
+            if (_root)
+            {
+                _root.InsetsChanged -= ApplyInsets;
+                _root.SetNavigationLocked(false);
+            }
+        }
+
+        /// <summary>셸의 바가 덮는 높이를 홈 목록 여백과 상세 화면 자리에 반영한다.</summary>
+        private void ApplyInsets()
+        {
+            if (!_root) return;
+            _home?.SetInsets(_root.TopInset, _root.BottomInset);
+            _detail?.SetInsets(_root.TopInset, _root.BottomInset);
+            if (_pageRoot)
+            {
+                _pageRoot.anchorMin = new Vector2(0, _root.BottomInset);
+                _pageRoot.anchorMax = new Vector2(1, 1 - _root.TopInset);
+                _pageRoot.offsetMin = Vector2.zero;
+                _pageRoot.offsetMax = Vector2.zero;
+            }
         }
 
         // ---------- 홈 ----------
@@ -250,6 +298,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 ShowBuildingNotice(ShowHome);
                 return;
             }
+            // 처음 열 때는 그린 것이 없다. 응답이 올 때까지 배경과 안내만 보인다.
+            if (!_home.HasContent) _home.RenderMessage("작업대를 불러오는 중…");
             int sequence = _viewSequence;
             Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
                 snapshot =>
@@ -298,6 +348,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (relicId != _relicId) _spirit = null;
             _relicId = relicId;
+            _shownLook = null;
             SetPage(_spirit != null ? Page.SpiritDetail : Page.RelicDetail);
             if (!isActiveAndEnabled) return;
             int sequence = _viewSequence;
@@ -311,7 +362,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _spirit = null;
                         _spiritDetail = null;
                         SetPage(Page.RelicDetail, keepSequence: true);
-                        _detail.RenderRelic(_builder.RelicDetail(detail));
+                        RelicDetailData relic = _builder.RelicDetail(detail);
+                        _shownLook = WorkbenchViewDataBuilder.LookOf(relic.RevealLevel);
+                        _detail.RenderRelic(relic);
                     }
                     else
                     {
@@ -319,17 +372,36 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _spiritDetail = detail;
                         _difficulty = ChooseDifficulty(_spirit, _difficulty);
                         SetPage(Page.SpiritDetail, keepSequence: true);
-                        _detail.RenderSpirit(_spirit, _difficulty);
+                        _shownLook = WorkbenchViewDataBuilder.LookOf(_spirit.Clarity);
+                        _detail.RenderSpirit(_spirit, _clock());
                     }
                     if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
                     _pendingDetailStatus = null;
+                    if (_pendingDetailNotice != null) _detail.ShowCenterNotice(_pendingDetailNotice);
+                    _pendingDetailNotice = null;
                 },
                 error =>
                 {
                     if (sequence != _viewSequence) return;
                     _pendingStatus = error;
+                    _pendingDetailNotice = null; // 상세를 열지 못했으면 띄울 곳이 없다
                     ShowHome();
                 });
+        }
+
+        /// <summary>
+        /// 정화 버튼. 정령 상세에서 난이도를 고를 수 있으면 난이도 선택 팝업을 띄우고(카드를 누르면 <see cref="SelectDifficulty"/>가 시작한다),
+        /// 최초 정화나 난이도가 하나뿐이면 바로 시작한다.
+        /// </summary>
+        private void OnPurifyClicked()
+        {
+            if (Busy) return;
+            if (CurrentPage == Page.SpiritDetail && _spirit != null && _spirit.DifficultySelectable)
+            {
+                _detail.ShowDifficultyPopup(_spirit);
+                return;
+            }
+            StartPurification();
         }
 
         private void StartPurification()
@@ -357,6 +429,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _session = session;
                     // 정화를 시작할 때 화면이 보여 주던 값이 관리 전의 값이다. 정산 뒤에는 어느 응답에서도 얻을 수 없다.
                     _careBefore = CareStateBefore(session.RelicId, _spiritDetail);
+                    _lookBefore = session.RelicId == relicId ? _shownLook : null;
                     SetPage(Page.Playing);
                     _playingTitle = WorkbenchText.PhaseName(session.Phase)
                         + (session.Route == EntryRoute.Care ? " · 관리 플레이" : "");
@@ -394,6 +467,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int relicId = _session.RelicId;
             EntryRoute route = _session.Route;
             SpiritDialogueState careBefore = _careBefore;
+            DokkaebiLook? lookBefore = _lookBefore;
             int sequence = _viewSequence;
             // 정산을 받을 때까지 씬 밖에 맡겨 둔다. 화면이 응답을 받지 못하고 내려가도(홈으로, 탭 숨김, 로그인이 풀림) 다시 보낼 수 있다.
             object owner = UnsentOwner();
@@ -414,7 +488,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _session = null;
                     _settlement = _builder.Settlement(relicId, settlement);
                     SetPage(Page.Result);
-                    _detail.RenderResult(_settlement);
+                    // 성공은 성공 화면(도깨비가 성공 후 모습으로 바뀌는 연출)을 보이고, 끝난 뒤 누르면 상세로 돌아간다.
+                    // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다.
+                    SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement);
+                    if (show != null) _detail.RenderSuccess(show);
+                    else
+                    {
+                        _pendingDetailNotice = WorkbenchText.PurifyFailed;
+                        ReturnFromResult();
+                    }
                 },
                 error =>
                 {
@@ -534,9 +616,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return spiritShown ? _spirit.SpiritName : TitleOf(session.RelicId);
         }
 
-        private void ConfirmResult()
+        private void ReturnFromResult()
         {
-            // 결과를 확인하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
+            // 성공 화면을 닫거나 실패하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
             SettlementData settlement = _settlement;
             _settlement = null;
             Action next = settlement == null ? (Action)ShowHome : () => OpenDetail(settlement.RelicId);
@@ -593,20 +675,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 정령 상세 ----------
 
+        /// <summary>난이도 선택 팝업에서 카드를 골랐다. 팝업을 닫고 그 난이도로 바로 정화를 시작한다.</summary>
         private void SelectDifficulty(MinigameDifficulty difficulty)
         {
-            if (_spirit == null || CurrentPage != Page.SpiritDetail) return;
+            if (_spirit == null || CurrentPage != Page.SpiritDetail || Busy) return;
             _difficulty = difficulty;
-            _detail.RenderSpirit(_spirit, _difficulty);
+            _detail.HideDifficultyPopup();
+            StartPurification();
         }
 
-        /// <summary>계획이 허용하는 난이도 중 이전에 고른 것을, 없으면 보통을, 그것도 없으면 첫 번째를 고른다.</summary>
+        /// <summary>
+        /// 고를 수 있는(회색이 아닌) 난이도 중 이전에 고른 것을, 없으면 보통을, 그것도 없으면 첫 번째를 고른다.
+        /// 상세를 열 때 정해 두는 기본값이며, 팝업에서 카드를 고르면 그 난이도로 바뀐다.
+        /// </summary>
         public static MinigameDifficulty ChooseDifficulty(SpiritDetailData spirit, MinigameDifficulty previous)
         {
-            if (spirit.Difficulties.Count == 0) return previous;
-            if (spirit.Difficulties.Any(option => option.Difficulty == previous)) return previous;
-            if (spirit.Difficulties.Any(option => option.Difficulty == MinigameDifficulty.Normal)) return MinigameDifficulty.Normal;
-            return spirit.Difficulties[0].Difficulty;
+            List<DifficultyOption> enabled = spirit.Difficulties.Where(option => option.Enabled).ToList();
+            if (enabled.Count == 0) return previous;
+            if (enabled.Any(option => option.Difficulty == previous)) return previous;
+            if (enabled.Any(option => option.Difficulty == MinigameDifficulty.Normal)) return MinigameDifficulty.Normal;
+            return enabled[0].Difficulty;
         }
 
         private void OpenRename()
@@ -676,6 +764,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!keepSequence) _viewSequence++;
             CurrentPage = page;
+            if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home);
+            if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
             // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다). 건물 획득 알림도 확인할 때까지 잡아 둔다.
             if (_root)
                 _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry

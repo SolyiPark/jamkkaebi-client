@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -440,6 +441,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _bar = barObject.AddComponent<ProfileBar>();
             _bar.nickname = NewText("Nickname", barObject.transform);
             _bar.streak = NewText("Consecutive days", barObject.transform);
+            // 바의 글자는 TMP라 계정 창(기본 Text)의 글꼴은 바가 따로 준다.
+            _bar.panelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _bar.avatar = new GameObject("Avatar", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             _bar.avatar.transform.SetParent(barObject.transform, false);
             barObject.SetActive(true);
@@ -465,11 +468,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield break;
         }
 
-        private static Text NewText(string name, Transform parent)
+        private static TMP_Text NewText(string name, Transform parent)
         {
-            var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            var text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             text.transform.SetParent(parent, false);
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             return text;
         }
 

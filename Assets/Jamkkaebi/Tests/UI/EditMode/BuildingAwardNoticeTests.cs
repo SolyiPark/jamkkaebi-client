@@ -7,6 +7,7 @@ using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
+using TMPro;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -490,13 +491,21 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
                 view.RenderBuildingNotice(new BuildingNoticeData(2, "새 건물을 얻었어요", "<b>수덕사</b>", new[] { "첫 줄", "둘째 줄" }));
 
-                Text name = canvas.GetComponentsInChildren<Text>(true).Single(t => t.name == "Building Name");
+                TMP_Text name = canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Building Name");
                 Assert.That(name.text, Is.EqualTo("<b>수덕사</b>"));
-                Assert.That(name.supportRichText, Is.False);
-                Assert.That(canvas.GetComponentsInChildren<Text>(true).Single(t => t.name == "Lines").text, Is.EqualTo("첫 줄\n둘째 줄"));
+                Assert.That(name.richText, Is.False);
+                Assert.That(canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Line_0").text, Is.EqualTo("첫 줄"));
+                Assert.That(canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Line_1").text, Is.EqualTo("둘째 줄"));
+                Transform frame = canvas.GetComponentsInChildren<Transform>(true).Single(t => t.name == "BuildingNoticePopup").Find("Frame");
+                Assert.That(frame.Find("Title").GetComponent<TMP_Text>().text, Is.EqualTo("새 건물을 얻었어요"));
+
+                // 바깥을 눌러서는 닫히지 않는다. 확인과 X는 모두 확인으로 알린다.
+                frame.parent.Find("Dim").GetComponent<Button>().onClick.Invoke();
+                Assert.That(confirmed, Is.EqualTo(0));
                 view.Buttons["NoticeConfirm"].onClick.Invoke();
-                Assert.That(confirmed, Is.EqualTo(1));
-                Assert.That(view.Buttons.ContainsKey("Confirm"), Is.False, "결과 화면의 확인과 다른 버튼이다");
+                view.Buttons["NoticeClose"].onClick.Invoke();
+                Assert.That(confirmed, Is.EqualTo(2));
+                Assert.That(view.Buttons.ContainsKey("SuccessTap"), Is.False, "성공 화면의 누르기와 다른 버튼이다");
                 Assert.Throws<ArgumentNullException>(() => view.RenderBuildingNotice(null));
             }
             finally

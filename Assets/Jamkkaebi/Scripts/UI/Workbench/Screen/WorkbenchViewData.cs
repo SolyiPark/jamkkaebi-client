@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
@@ -76,13 +78,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public Clarity Clarity { get; }
         public string ClarityName { get; }
 
-        public SpiritCardData(int relicId, string spiritName, string relicName, Clarity clarity)
+        /// <summary>시대 이름(삼국·고려·조선). 카드 아래 띠의 색을 고른다. 모르면 <see cref="WorkbenchText.UnknownEra"/>.</summary>
+        public string EraName { get; }
+
+        /// <summary>봉인 매개체. 카드 바탕 그림을 고른다. 모르면 null.</summary>
+        public SealMedium? SealMedium { get; }
+
+        public SpiritCardData(int relicId, string spiritName, string relicName, Clarity clarity, string eraName = null,
+            SealMedium? sealMedium = null)
         {
             RelicId = relicId;
             SpiritName = spiritName;
             RelicName = relicName;
             Clarity = clarity;
             ClarityName = WorkbenchText.ClarityName(clarity);
+            EraName = eraName ?? WorkbenchText.UnknownEra;
+            SealMedium = sealMedium;
         }
     }
 
@@ -98,29 +109,44 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public string Guide { get; }
         public int LockedCount { get; }
 
+        /// <summary>작업대 슬롯 수. 진행 중 유물이 없는 칸은 빈 슬롯으로 그린다. 진행 중 유물 수보다 작지 않다.</summary>
+        public int Capacity { get; }
+
+        /// <param name="capacity">작업대 슬롯 수. 0 이하면 진행 중 유물 수로 본다.</param>
         public WorkbenchHomeData(IReadOnlyList<SlotCardData> slots, IReadOnlyList<SpiritCardData> spirits,
-            bool canRegister, string guide, int lockedCount)
+            bool canRegister, string guide, int lockedCount, int capacity = 0)
         {
             Slots = slots;
             Spirits = spirits;
             CanRegister = canRegister;
             Guide = guide;
             LockedCount = lockedCount;
+            Capacity = System.Math.Max(capacity, slots?.Count ?? 0);
         }
     }
 
-    /// <summary>관리 플레이에서 고를 수 있는 난이도 하나.</summary>
+    /// <summary>관리 플레이의 난이도 버튼 하나. 계획이 허용하지 않는 난이도도 회색 버튼으로 보인다.</summary>
     public readonly struct DifficultyOption
     {
         public MinigameDifficulty Difficulty { get; }
         public string Name { get; }
+        public RestoreEffect Effect { get; }
         public string EffectText { get; }
 
-        public DifficultyOption(MinigameDifficulty difficulty, RestoreEffect effect)
+        /// <summary>이번 판에 고를 수 있는지(계획이 허용하는지).</summary>
+        public bool Enabled { get; }
+
+        /// <summary>고를 수 없는 이유. 회색 버튼을 누르면 버튼 위에 띄운다. 고를 수 있으면 null.</summary>
+        public string DisabledReason { get; }
+
+        public DifficultyOption(MinigameDifficulty difficulty, RestoreEffect effect, bool enabled = true)
         {
             Difficulty = difficulty;
             Name = WorkbenchText.DifficultyName(difficulty);
+            Effect = effect;
             EffectText = WorkbenchText.RestoreEffectText(effect);
+            Enabled = enabled;
+            DisabledReason = enabled ? null : WorkbenchText.DifficultyLocked(difficulty, effect);
         }
     }
 
@@ -131,7 +157,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public RevealLevel RevealLevel { get; }
         public string Title { get; }
         public string EraName { get; }
+
+        /// <summary>패널 아래 안내 문구: 이번 페이즈(진행 중인 칸)를 마치면 생기는 변화. 진행 중인 칸이 없으면 빈 문자열.</summary>
         public string Notice { get; }
+
         public IReadOnlyList<PhaseStep> Steps { get; }
         public string PurifyButton { get; }
 
@@ -142,9 +171,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             RevealLevel = revealLevel;
             Title = title;
             EraName = eraName;
-            Notice = WorkbenchText.CompleteAllToDisplay;
             Steps = steps;
             PurifyButton = purifyButton;
+            // 진행 중인 칸은 steps가 이미 알려 주므로 페이즈를 따로 받지 않는다(둘이 어긋날 일이 없다).
+            Notice = steps?.Where(step => step.State == PhaseStepState.Current)
+                .Select(step => WorkbenchText.PhaseReward(step.Phase))
+                .FirstOrDefault() ?? string.Empty;
         }
     }
 
@@ -162,20 +194,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>복구 진행. 선명도 세 칸(재봉인 → 흐려짐 → 선명) 중 지금 선명도가 현재.</summary>
         public IReadOnlyList<ClarityStep> ClaritySteps { get; }
 
-        /// <summary>선명까지 남은 단계와 다음에 선명도가 바뀌는 때. 예: "선명까지 한 단계 남았어요 · 7일 뒤 재봉인 상태가 돼요".</summary>
+        /// <summary>반짝(선명)까지 남은 단계와 다음에 선명도가 바뀌는 때. 예: "반짝 상태까지 한 단계 남았어요 · 7일 뒤 깜깜해져요".</summary>
         public string ClarityNotice { get; }
 
-        public string DaysSincePurified { get; }
+        /// <summary>선명도가 한 단계 떨어지는 때(UTC). 화면이 남은 시간을 1초마다 센다. 재봉인이거나 모르면 null.</summary>
+        public DateTime? ClarityChangesAt { get; }
+
         public string PurifyButton { get; }
 
-        /// <summary>고를 수 있는 난이도. 하나뿐이면 화면은 고르지 않고 그 난이도로 시작한다.</summary>
+        /// <summary>난이도 버튼(쉬운 순). 고를 수 없는 난이도는 <see cref="DifficultyOption.Enabled"/>가 false다.</summary>
         public IReadOnlyList<DifficultyOption> Difficulties { get; }
 
-        public bool DifficultySelectable => Difficulties.Count > 1;
+        /// <summary>고를 수 있는 난이도가 둘 이상인지. 하나뿐이면 시작할 때 난이도를 보내지 않는다(계획의 그 난이도로 시작).</summary>
+        public bool DifficultySelectable => Difficulties.Count(option => option.Enabled) > 1;
 
         public SpiritDetailData(int relicId, string spiritName, string relicName, string eraName, Clarity clarity,
             IntimacyGauge intimacy, IReadOnlyList<ClarityStep> claritySteps, string clarityNotice,
-            string daysSincePurified, string purifyButton, IReadOnlyList<DifficultyOption> difficulties)
+            string purifyButton, IReadOnlyList<DifficultyOption> difficulties,
+            DateTime? clarityChangesAt = null)
         {
             RelicId = relicId;
             SpiritName = spiritName;
@@ -186,9 +222,68 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Intimacy = intimacy;
             ClaritySteps = claritySteps;
             ClarityNotice = clarityNotice;
-            DaysSincePurified = daysSincePurified;
             PurifyButton = purifyButton;
             Difficulties = difficulties;
+            ClarityChangesAt = clarity == Clarity.Resealed ? null : clarityChangesAt;
+        }
+    }
+
+    /// <summary>
+    /// 상세 화면의 도깨비 모습. 최초 정화 중에는 공개 단계(검은 실루엣 → 흑백 → 원래 색),
+    /// 정령은 선명도(원래 색 → 반투명 → 흑백 반투명)가 정한다.
+    /// </summary>
+    public enum DokkaebiLook
+    {
+        Silhouette = 0, // 봉인 해제 전: 검은 실루엣에 흰 빛
+        Form = 1,       // 봉인 해제 뒤: 흑백
+        Color = 2,      // 기억 회복 뒤·선명: 원래 색
+        Faded = 3,      // 흐려짐: 반투명
+        Resealed = 4    // 재봉인: 흑백 반투명
+    }
+
+    /// <summary>성공 화면: 어둡게 가린 화면에서 도깨비가 이전 모습에서 성공 후 모습으로 서서히 바뀌고, 제목·문장이 나타난다. 끝 모습에서 화면을 누르면 닫힌다.</summary>
+    public sealed class SuccessShowData
+    {
+        public int RelicId { get; }
+        public DokkaebiLook Before { get; }
+        public DokkaebiLook After { get; }
+
+        /// <summary>제목 아래 문장: 도깨비에게 생긴 변화. 없으면 null.</summary>
+        public string Line { get; }
+
+        /// <summary>
+        /// 도장 연출에 쓸 매듭 줄의 차례. 첫 줄은 플레이 전, 마지막 줄은 성공 후이고, 사이 줄마다 지금 매듭에 도장을 하나 찍는다.
+        /// 두 줄보다 적으면 도장 연출 없이 도깨비만 보인다.
+        /// </summary>
+        public IReadOnlyList<IReadOnlyList<KnotStep>> KnotStates { get; }
+
+        /// <summary>변화 아래 줄: 이번 판으로 얻은 것(정성, 완벽 정화). 서버가 알려 주지 않았거나 얻은 것이 없으면 null.</summary>
+        public string Reward { get; }
+
+        public SuccessShowData(int relicId, DokkaebiLook before, DokkaebiLook after, string line = null,
+            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null, string reward = null)
+        {
+            RelicId = relicId;
+            Before = before;
+            After = after;
+            Line = line;
+            KnotStates = knotStates ?? Array.Empty<IReadOnlyList<KnotStep>>();
+            Reward = reward;
+        }
+    }
+
+    /// <summary>성공 화면 도장 연출의 매듭 하나. 최초 정화의 페이즈와 관리의 선명도를 같은 모양으로 그린다.</summary>
+    public readonly struct KnotStep
+    {
+        public string Id { get; }
+        public string Name { get; }
+        public PhaseStepState State { get; }
+
+        public KnotStep(string id, string name, PhaseStepState state)
+        {
+            Id = id;
+            Name = name;
+            State = state;
         }
     }
 

@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
@@ -327,7 +328,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(ask.yMin, Is.GreaterThan(listen.yMax), "버튼 사이에 틈이 있다");
 
             // 내용
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐려짐"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐릿"));
             Assert.That(_view.WorkbenchEmphasized, Is.True);
             Assert.That(_view.SummaryLabel.text, Does.StartWith("Lv.1 · 관리 0회"));
             Assert.That(_view.BubbleVisible, Is.True);
@@ -371,7 +372,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return LoadShell();
 
             yield return OpenAndSettle(2);
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("선명"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("반짝"));
             Assert.That(_view.AskStatusButton.gameObject.activeInHierarchy && _view.ListenStoryButton.gameObject.activeInHierarchy, Is.True);
             Assert.That(_view.WorkbenchEmphasized, Is.False);
             yield return Capture(_home, "3-clear-open");
@@ -398,7 +399,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Seconds(.4f);
 
             yield return OpenAndSettle(9);
-            Assert.That(_view.ClarityLabel.text, Is.EqualTo("재봉인"));
+            Assert.That(_view.ClarityLabel.text, Is.EqualTo("깜깜"));
             Assert.That(_view.AskStatusButton.gameObject.activeInHierarchy, Is.False);
             Assert.That(_view.ListenStoryButton.gameObject.activeInHierarchy, Is.False);
             Assert.That(_view.WorkbenchButton.gameObject.activeInHierarchy, Is.True);
@@ -447,7 +448,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.SpiritDetail, "작업대의 정령 상세");
             yield return WaitFor(() =>
             {
-                foreach (var text in workbenchRoot.GetComponentsInChildren<Text>(false))
+                // 정령 상세는 TMP 글자로 그린다.
+                foreach (var text in workbenchRoot.GetComponentsInChildren<TMP_Text>(false))
                     if (text.text.Contains(spiritName)) return true;
                 return false;
             }, $"작업대 상세에 '{spiritName}' 표시");

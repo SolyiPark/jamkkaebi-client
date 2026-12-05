@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
-using Jamkkaebi.Scripts.UI.Collection;
+using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Common;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,30 +14,282 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 유물 상세, 정화 중(임시 결과 버튼), 정산 결과, 요청 실패 화면을 그린다.
     /// 홈과 같은 캔버스를 쓰며, 그릴 때마다 이전 화면을 지운다. 버튼은 이벤트로 알린다.
     /// </summary>
+    /// <remarks>
+    /// 최초 정화 중인 유물 상세(<see cref="RenderRelic"/>)는 시안 WorkbenchDetail_intergrated.psd대로,
+    /// 정령 상세(<see cref="RenderSpirit"/>)는 시안 WorkbenchRelicDetail_integrated.psd대로 캔버스 전체에 그리고,
+    /// 셸의 바가 그 위에 겹친다. 나머지 화면은 바가 덮지 않는 자리(생성자의 root)에 그린다.
+    /// </remarks>
     public sealed class WorkbenchDetailView
     {
-        private const float PanelTop = .47f;
-        private const float RelicPanelHeight = 760;
-        private const float ResultPanelHeight = 620;
+        // ---------- 유물 상세(시안 좌표, 1080×2400, 왼쪽 위 원점) ----------
+        private const float DesignWidth = 1080;
+        private const float DesignHeight = 2400;
+
+        // 진행 단계 패널. 상단 바(시안 0~250) 아래 119에 있다. 화면이 짧아도 상단 바 밑으로 들어가지 않게 내린다.
+        private const float CardTop = 369;
+        private const float CardTopMargin = 16;
+
+        // 단계 매듭의 가운데(x)와 세로 가운데. 이번 단계는 134×134, 나머지는 113×111(잠김 112×111).
+        private static readonly float[] StepCenters = { 391.5f, 540, 690 };
+        private const float StepCenterY = 707.5f;
+        // 매듭 사이 선(46×11)의 왼쪽 위. 시안 그대로 둔다.
+        private static readonly Vector2[] LinePositions = { new Vector2(437, 702), new Vector2(596, 701) };
+        private const float LineWidth = 46;
+        private static readonly Vector2 CurrentKnotSize = new Vector2(134, 134);
+        private const float LineHeight = 11;
+        // 단계 이름의 기준선. 이번 단계는 33.3pt로 더 아래, 나머지는 25pt.
+        private const float StepNameBaseline = 793.4f;
+        private const float CurrentNameBaseline = 814.4f;
+        private const float StepNameSize = 25;
+        private const float CurrentNameSize = 33.33f;
+        // 마친 단계 매듭 위의 도장(매듭 왼쪽 위에서 5,5, 65×65).
+        private const float StampInset = 5;
+        private const float StampSize = 65;
+
+        // 도깨비: 시안처럼 발 너비 178로, 발 가운데를 (540, 1541)에 둔다(책상 위).
+        private const float DokkaebiFeetX = 540;
+        private const float DokkaebiFeetY = 1541;
+        private const float DokkaebiFeetWidth = 178;
+        // 실루엣 뒤 흰 빛의 불투명도(시안 drop-shadow의 60%).
+        private const float GlowAlpha = .6f;
+
+        // ---------- 정령 상세(시안 WorkbenchRelicDetail_integrated.psd, 같은 좌표계) ----------
+        // 패널은 유물 상세보다 40 위(329)에 있다. 선명도 매듭·선·이름은 유물 상세의 단계 매듭과 같은 그림·간격이고 44 아래에 있다.
+        // (시안은 58 아래지만, 양옆 매듭이 클 때 이름이 패널 아래 테두리에 붙어서 14 올렸다. 친밀도 게이지는 매듭과 가깝도록 6만 올렸다.)
+        private const float SpiritCardTop = 329;
+        private const float SpiritStepOffset = 44;
+        // 친밀도 게이지: 테두리(141, 625, 798×44) 안쪽 3px에 채움(높이 39)을 친밀도만큼 늘인다.
+        private const float GaugeLeft = 144;
+        private const float GaugeTop = 628;
+        private const float GaugeWidth = 792;
+        private const float GaugeHeight = 39;
+        // 채움이 이보다 짧으면 "N단계" 흰 글자가 흰 바탕에 놓이므로 글자를 녹색으로 칠한다(글자 오른쪽 끝 218 - 144 + 여유).
+        private const float GaugeLevelCover = 90;
+        // 도깨비: 시안의 거북이(발 너비 0.432)가 432×455로 (324, 1048)에 있다 → 발 너비 186.7, 발 가운데 (540, 1501).
+        private const float SpiritFeetY = 1501;
+        private const float SpiritFeetWidth = 186.7f;
+        // 남은 시간 줄의 기준선. 정화 버튼(위 1685) 바로 위에 붙인다(글자 아래와 버튼 위 사이 약 29).
+        private const float CountdownBaseline = 1656;
+        // 돌아가기 버튼: 정화 버튼(아래 끝 1839) 아래 60, 가운데. 글자는 세종학당체 41.67pt, 자간 -3.3(시안 그대로).
+        private const float BackButtonLeft = 409;
+        private const float BackButtonTop = 1899;
+        private const float BackButtonWidth = 261;
+        private const float BackButtonHeight = 92;
+        private const float BackCaptionX = 540.7f;
+        private const float BackCaptionBaseline = 1957.8f;
+        private const float BackCaptionSize = 41.67f;
+        private const float BackCaptionSpacing = -3.3f;
+        private const float FadedAlpha = .6f;
+        private static readonly int SaturationId = Shader.PropertyToID("_Saturation");
+
+        // ---------- 성공 연출 ----------
+        // 방 위를 검은 반투명으로 가리고, 도깨비를 상세 화면보다 크게 가운데에 둔다(발 가운데 (540, 1560), 발 너비 260).
+        private const float SuccessDimAlpha = .72f;
+        private const float SuccessFeetY = 1560;
+        private const float SuccessFeetWidth = 260;
+        // 어둡게 가리며 이전 모습이 나타나는 시간, 잠시 멈춤, 성공 후 모습으로 바뀌는 시간(초).
+        private const float SuccessFadeIn = .4f;
+        private const float SuccessHold = .6f;
+        private const float SuccessMorph = 1.6f;
+        // 다 바뀐 뒤 제목·문장이 나타나는 시간(초).
+        private const float SuccessInfoFade = .4f;
+        // 도장 연출: 도깨비보다 먼저, 상세의 매듭 줄을 따로 새로 그려 보이는 화면 가운데에서 크게 확대하고
+        // 지금 매듭에 도장을 찍은 뒤 다음 매듭으로 옮겨 가 그 매듭을 진행 중 그림으로 바꾼다. 매듭 줄이 사라지면 도깨비가 나타난다.
+        private const float KnotZoom = 1.8f; // 확대 배율
+        private const float KnotZoomIn = .5f; // 줄 전체에서 지금 매듭으로 확대하는 시간
+        private const float StampDrop = .25f; // 도장이 크게 떠 있다가 내려찍히는 시간
+        private const float StampDropScale = 2.6f; // 내려찍기 시작할 때 도장 크기 배율
+        private const float StampSettle = .1f; // 찍힌 도장이 끝난 매듭 그림으로 바뀌는 시간
+        private const float StampPunch = .04f; // 찍힐 때 줄이 살짝 커졌다 돌아오는 비율
+        private const float StampHold = .35f; // 찍고 멈추는 시간
+        private const float KnotPan = .5f; // 다음 매듭으로 옮겨 가는 시간
+        private const float KnotGrow = .2f; // 다음 매듭(잠긴 그림)이 진행 중 매듭 크기만큼 커지는 시간
+        private const float KnotSwap = .25f; // 커진 다음 매듭이 진행 중 그림으로 바뀌는 시간
+        private const float KnotSwapHold = .4f; // 바꾸고 멈추는 시간
+        private const float KnotsOut = .4f; // 매듭 줄이 사라지는 시간
+        // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
+        private const float SuccessTitleBaseline = 1675;
+        private const float SuccessLineBaseline = 1752;
+        // 그 아래 얻은 것 한 줄(정성·완벽 정화). 같은 글꼴·외곽선으로 조금 작게 쓴다.
+        private const float SuccessRewardBaseline = 1812;
+        private const float SuccessRewardSize = 30;
+        // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
+        // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
+        // 확인 버튼이 있던 자리(409, 1850, 261×92)의 가운데 높이 1896(기준선 1909)에 두고, 끝 모습에서도 계속 깜빡인다.
+        private const float SkipHintBaseline = 1909;
+        private const float SkipHintSize = 36;
+        private const float SkipHintAppear = .2f;
+        private const float SkipHintPeriod = 1.2f;
+        private const float SkipHintMinAlpha = .4f;
+        // 난이도 선택 팝업(틀 984×960, 틀 왼쪽 위 원점). 제목 띠(150) 아래에 선명도 매듭, 그 아래에 카드 셋이 있다.
+        private const float PopupHeight = 960;
+        // 매듭 줄은 정령 상세의 매듭(가운데 x 391.5·540·690, 가운데 y 707.5)을 그대로 옮긴다: 틀 왼쪽(48)만큼 왼쪽, 가운데 y 260.
+        private const float PopupKnotLeft = -48;
+        private const float PopupKnotCenterY = 260;
+        // 카드 272×452, 사이 24. 첫 카드 왼쪽 60, 위 430.
+        private const float CardLeft = 60;
+        private const float CardGap = 24;
+        private const float CardsTop = 430;
+
+        // ---------- 이름 바꾸기 팝업(틀 984×700, 틀 왼쪽 위 원점) ----------
+        // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 저장 버튼이 차례로 있다. 닫기는 X뿐이다.
+        private const string RenamePopupName = "RenamePopup";
+
+        // ---------- 건물 획득 알림 팝업(틀 984×640, 틀 왼쪽 위 원점) ----------
+        // 제목 띠 아래에 건물 이름, 안내 두 줄, 확인 버튼이 차례로 있다. 버튼과 글자는 이름 바꾸기 팝업과 같은 것을 쓴다.
+        private const string NoticePopupName = "BuildingNoticePopup";
+        private const float NoticePopupHeight = 640;
+        private const float NoticeNameBaseline = 270;
+        private const float NoticeNameSize = 56;
+        private const float NoticeLineBaseline = 350;
+        private const float NoticeLineGap = 50;
+        private const float NoticeLineSize = 34;
+        private const float NoticeButtonTop = 466;
+        private const float RenamePopupHeight = 700;
+        private const float RenameSideMargin = 72;
+        private const float RenameHintBaseline = 240;
+        private const float RenameHintSize = 36;
+        // 정령 상세의 이름 띠 430×68을 같은 비율(약 1.77배)로 키운다.
+        private const float RenameFieldWidth = 760;
+        private const float RenameFieldHeight = 120;
+        private const float RenameFieldTop = 280;
+        private const float RenameFieldPadding = 48;
+        // 상세 이름 33.3pt를 띠와 같은 비율로 키운 크기.
+        private const float RenameFieldTextSize = 56;
+        private const float RenameErrorBaseline = 470;
+        private const float RenameErrorSize = 32;
+        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114)을 가운데에 하나 둔다. 글자는 SemiBold 56pt.
+        private const float RenameButtonTop = 520;
+        private const float RenameButtonWidth = 325;
+        private const float RenameButtonHeight = 114;
+        private const float RenameButtonTextSize = 56;
+        private const float RenameButtonBaseline = 77;
+        private const float RenameDisabledAlpha = .35f;
+        private static readonly Color RenameHintInk = new Color32(112, 105, 105, 255);       // #706969(팝업 띠와 같은 색)
+        private static readonly Color RenamePlaceholderInk = new Color32(188, 188, 188, 255); // #bcbcbc(연필과 같은 색)
+        private static readonly Color RenameErrorInk = new Color32(184, 46, 53, 255);        // #b82e35
+        private static readonly Color RenameSaveInk = new Color32(43, 128, 110, 255);        // #2b806e(결과 팝업 '다음 단계')
+        private const float CardWidth = 272;
+        private const float CardHeight = 452;
+        // 카드 안: 난이도 이름(윗부분 무늬 위), 흰 판 위의 효과·나눔선·선명도 변화. 기준선은 카드 위에서 잰다.
+        private const float CardNameBaseline = 100;
+        private const float CardNameSize = 54;
+        private const float CardEffectBaseline = 262;
+        private const float CardEffectSize = 36;
+        private const float CardDividerTop = 296;
+        private const float CardDividerWidth = 180;
+        private const float CardResultBaseline = 352;
+        private const float CardResultSize = 30;
+        private const float CardLockedBaseline = 290;
+        private const float CardLockedSize = 28;
+        // 고를 수 없는 카드는 흑백 재질에 어둡게 칠하고 이름도 회색으로 둔다.
+        private static readonly Color CardDisabledTint = new Color(.62f, .62f, .62f, 1);
+        private static readonly Color CardDisabledName = new Color(.8f, .8f, .8f, 1);
+        private static readonly Color DisabledFallback = new Color32(170, 170, 170, 255);
+        // 요청 결과 알약: 돌아가기 버튼 아래(2064)와 하단 바(위 끝 2136) 사이에 낮게 둔다.
+        private const float SpiritStatusTop = 2064;
+        private const float SpiritStatusHeight = 70;
+        // 화면 가운데에 잠깐 뜨는 안내(정화 실패 등). 미니게임의 "이미 열린 칸이에요"와 같은 시간에 사라진다.
+        private const float NoticeHeight = 96;
+        private const float NoticeDuration = 1.2f;
+        private const float NoticeHoldRatio = .5f;
+
+        private static readonly Color DesignWall = new Color32(213, 207, 203, 255);
+        private static readonly Color DeskFallback = new Color32(60, 52, 50, 255);
+        private static readonly Color PanelFallback = new Color32(242, 242, 242, 255);
+        private static readonly Color TextInk = new Color32(56, 56, 56, 255);      // #383838
+        private static readonly Color StepInk = new Color32(112, 105, 105, 255);   // #706969
+        private static readonly Color CurrentInk = new Color32(161, 96, 96, 255);  // #a16060
+        private static readonly Color LineReached = new Color32(161, 96, 96, 255); // #a16060
+        private static readonly Color LineLocked = new Color32(211, 209, 209, 255); // #d3d1d1
+        private static readonly Color PurifyFallback = new Color32(115, 173, 176, 255);
+        private static readonly Color CloseFallback = new Color32(146, 146, 146, 255);
+        private static readonly Color GaugeInk = new Color32(61, 115, 108, 255);      // #3d736c
+        private static readonly Color GaugeFillFallback = new Color32(145, 188, 179, 255); // #91bcb3
+        private static readonly Color CountdownInk = new Color32(201, 65, 65, 255);   // #c94141
+        private static readonly Color PencilInk = new Color32(188, 188, 188, 255);    // #bcbcbc
+        // 난이도 버튼 색(그림이 없을 때). 쉬움·보통·어려움.
+        private static readonly Color[] DifficultyFallback =
+        {
+            new Color32(146, 172, 125, 255), new Color32(113, 152, 184, 255), new Color32(183, 113, 113, 255)
+        };
+        // 시대 칩 색(그림이 없을 때). 삼국·고려·조선 띠의 옅은 색.
+        private static readonly Color[] EraChipFallback =
+        {
+            new Color32(191, 162, 87, 255), new Color32(115, 173, 176, 255), new Color32(108, 131, 182, 255)
+        };
 
         private readonly RectTransform _root;
+        private readonly RectTransform _fullRoot;
         private readonly Font _font;
+        private readonly WorkbenchHomeArt _art;
         private readonly Dictionary<string, Button> _buttons = new Dictionary<string, Button>();
         private Text _status;
+        private TMP_Text _relicStatus;
+        private RectTransform _relicStatusBox;
+        private RectTransform _card;
+        private float _cardTop = CardTop;
+        private float _topInset;
+        // 정령 상세의 남은 시간(1초마다 Tick이 고친다)과 화면 가운데 안내.
+        private TMP_Text _countdown;
+        private Clarity _countdownNext;
+        private DateTime _countdownAt;
+        private RectTransform _design;
+        private RectTransform _notice;
+        private WorkbenchPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
+        private WorkbenchPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
+        private TMP_Text _renameMessage; // 이름 바꾸기 팝업의 이유·진행 줄.
+        private CanvasGroup _noticeGroup;
+        private Vector2 _noticeStart;
+        private float _noticeElapsed;
+        private float _noticeRise;
+        // 성공 연출
+        private Image _successDim;
+        private CanvasGroup _successGroup;
+        private Image _successGlow;
+        private Image _successBefore;
+        private Image _successAfter;
+        private float _successAfterAlpha;
+        // 같은 그림끼리 바뀌면(흑백↔원래 색, 반투명↔불투명) 두 장을 겹치지 않고 한 장의 채도·투명도만 바꾼다.
+        // 겹치면 반투명끼리 더해져 중간에 진해졌다가 끝에서 다시 옅어진다.
+        private Material _successBlend;
+        private Vector2 _successSaturation; // (이전, 이후) 채도 0~1
+        private Vector2 _successAlpha; // (이전, 이후) 투명도
+        private float _successElapsed;
+        private float _successTotal;
+        private CanvasGroup _successInfo;
+        private TMP_Text _successHint;
+        private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
+        // 도장 연출: 매듭 줄 층, 확대·이동하는 줄 묶음, 도장 차례, 매듭 줄이 사라지는 시각(도깨비가 나타나기 시작하는 시각)
+        private CanvasGroup _knotLayer;
+        private RectTransform _knotRig;
+        private readonly List<CanvasGroup> _knotRows = new List<CanvasGroup>();
+        private readonly List<KnotBeat> _knotBeats = new List<KnotBeat>();
+        private float _knotsEnd;
+
+        /// <summary>도장 하나: 찍기 시작하는 시각, 찍는 매듭·다음 매듭 순번, 찍기 전·찍은 뒤·다음 매듭이 바뀐 뒤 줄, 내려찍는 도장.</summary>
+        private sealed class KnotBeat
+        {
+            public float Start;
+            public int Stamp;
+            public int Next;
+            public CanvasGroup From;
+            public CanvasGroup Stamped;
+            public CanvasGroup To;
+            public Image Flying;
+            public RectTransform LineFill;
+            public RectTransform Grow;
+            public Vector2 GrowScale;
+            public TMP_Text GrowName;
+            public Vector2 GrowNameFrom;
+        }
 
         public IReadOnlyDictionary<string, Button> Buttons => _buttons;
 
-        /// <summary>
-        /// 상세·결과 패널의 세로 스크롤. 세로가 짧은 화면에서도 버튼과 안내 문구까지 내려 볼 수 있다.
-        /// 가로 드래그는 CollectionScrollRect가 공통 탭 전환에 넘긴다. 패널이 없는 화면에서는 null.
-        /// </summary>
-        public CollectionScrollRect Scroll { get; private set; }
-
         public event Action BackClicked;
         public event Action PurifyClicked;
-        public event Action ConfirmClicked;
 
-        /// <summary>건물 획득 알림의 확인을 눌렀다.</summary>
+        /// <summary>건물 획득 알림의 확인(또는 X)을 눌렀다.</summary>
         public event Action NoticeConfirmed;
         public event Action RetryClicked;
         public event Action<MinigameDifficulty> DifficultySelected;
@@ -45,13 +298,46 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public event Action RenameCancelled;
         public event Action Rebuilt;
 
-        /// <summary>이름 바꾸기 입력칸. 열려 있을 때만 값이 있다.</summary>
-        public InputField RenameInput { get; private set; }
+        /// <summary>성공 화면이 끝 모습일 때 화면을 누르면 알린다(연출 중에 누르면 끝 모습으로 건너뛸 뿐이다).</summary>
+        public event Action SuccessFinished;
 
-        public WorkbenchDetailView(RectTransform root, Font font)
+        /// <summary>성공 연출이 바뀌는 중이거나 끝 모습에서 누르기를 기다리는지.</summary>
+        public bool SuccessShowing => _successDim;
+
+        /// <summary>성공 연출이 끝 모습까지 갔는지.</summary>
+        public bool SuccessDone => _successDim && _successElapsed >= _successTotal;
+
+        /// <summary>화면 가운데에 잠깐 띄운 안내 문장(<see cref="ShowCenterNotice"/>). 떠 있지 않으면 null.</summary>
+        public string Notice => _notice ? _notice.GetComponentInChildren<TMP_Text>(true).text : null;
+
+        /// <summary>난이도 선택 팝업이 떠 있는지.</summary>
+        public bool DifficultyPopupShowing => _difficultyPopup != null && _difficultyPopup.Root;
+
+        /// <summary>이름 바꾸기 입력칸. 열려 있을 때만 값이 있다.</summary>
+        public TMP_InputField RenameInput { get; private set; }
+
+        /// <summary>이름 바꾸기 팝업이 떠 있는지.</summary>
+        public bool RenamePopupShowing => _renamePopup != null && _renamePopup.Root;
+
+        /// <param name="root">바가 덮지 않는 자리. 정령 상세·정화 중·결과·재전송 화면을 그린다.</param>
+        /// <param name="font">root에 그리는 화면의 글꼴.</param>
+        /// <param name="fullRoot">캔버스 전체. 유물 상세를 그린다. 생략하면 root에 그린다.</param>
+        /// <param name="art">유물 상세의 그림·글꼴. 생략하면 단색 상자와 TMP 기본 글꼴로 그린다(EditMode 테스트).</param>
+        public WorkbenchDetailView(RectTransform root, Font font, RectTransform fullRoot = null, WorkbenchHomeArt art = null)
         {
             _root = root ? root : throw new ArgumentNullException(nameof(root));
             _font = font ? font : throw new ArgumentNullException(nameof(font));
+            _fullRoot = fullRoot ? fullRoot : root;
+            _art = art;
+        }
+
+        /// <summary>
+        /// 셸의 바가 화면을 덮는 높이(화면 높이에 대한 비율). 유물 상세의 단계 패널이 상단 바 밑으로 들어가지 않게 한다.
+        /// </summary>
+        public void SetInsets(float top, float bottom)
+        {
+            _topInset = Mathf.Clamp01(top);
+            PlaceCard();
         }
 
         public void RenderLoading()
@@ -62,140 +348,726 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             End();
         }
 
-        /// <summary>최초 정화 중인 유물 상세(시안 2번).</summary>
+        /// <summary>
+        /// 최초 정화 중인 유물 상세(시안 WorkbenchDetail_intergrated.psd). 위에서부터 시대 칩·제목 띠·세 단계 매듭·안내가 든 패널,
+        /// 책상 위의 도깨비와 정화 버튼이 있다.
+        /// </summary>
+        /// <remarks>
+        /// 도깨비는 봉인을 풀기 전에는 검은 실루엣에 흰 빛을 두르고, 봉인을 풀면 흑백, 기억을 되찾으면 원래 색이다.
+        /// 정화 버튼 아래의 돌아가기 버튼이 <see cref="BackClicked"/>를 알린다. 빈 곳을 눌러서는 돌아가지 않는다.
+        /// </remarks>
         public void RenderRelic(RelicDetailData data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
 
-            RectTransform top = UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one).rectTransform;
-            BackButton(top);
-            WorkbenchUI.Box("Artwork", top, ToneOf(data.RevealLevel), new Vector2(.5f, 1), new Vector2(.5f, 1),
-                new Vector2(0, -140), new Vector2(430, 500));
+            RectTransform design = BuildDesign();
+            BuildRoom(design);
+            BuildDokkaebi(design, data);
+            BuildCard(design, data);
 
-            RectTransform panel = Panel(PanelTop, RelicPanelHeight);
-            WorkbenchUI.Label("Title", panel, _font, data.Title, 40, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -46), new Vector2(900, 64)).fontStyle = FontStyle.Bold;
-            EraChip(panel, data.EraName, -118);
-            WorkbenchUI.Label("Notice", panel, _font, data.Notice, 28, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -186), new Vector2(940, 50));
-            Steps(panel, data.Steps, -260);
-            ActionButton(panel, "Purify", data.PurifyButton, -560, () => PurifyClicked?.Invoke());
-            _status = WorkbenchUI.Label("Status", panel, _font, "", 26, WorkbenchUI.Muted, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -680), new Vector2(940, 50));
+            Image purify = Fill("Purify", design, _art ? _art.purifyButton : null, PurifyFallback, 167, 1685, 747, 154);
+            WorkbenchHomeView.Press(purify, () => PurifyClicked?.Invoke());
+            Register("Purify", purify.GetComponent<Button>());
+            TMP_Text caption = DesignText("PurifyCaption", design, _art ? _art.titleFont : null, data.PurifyButton, 62.5f, Color.white,
+                543.2f, 1780.5f, 700);
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 40;
+            caption.fontSizeMax = 62.5f;
+            if (_art && _art.purifyOutline) caption.fontSharedMaterial = _art.purifyOutline;
+
+            BuildBackButton(design);
+            BuildRelicStatus(design, 2004);
+            PlaceCard();
             End();
         }
 
-        /// <summary>최초 정화를 마친 정령의 상세(시안 3번, 성장 대신 친밀도).</summary>
-        /// <param name="selected">지금 고른 난이도. 고를 수 없는 계획이면 무시한다.</param>
-        public void RenderSpirit(SpiritDetailData data, MinigameDifficulty selected)
+        /// <summary>벽·창문·책상과 책상 아래쪽을 어둡게 하는 그라데이션. 유물 상세와 정령 상세가 같다.</summary>
+        private void BuildRoom(RectTransform design)
+        {
+            // 방 그림은 누르기를 받지 않는다(누를 것은 버튼뿐이다).
+            Fill("Wall", design, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight).raycastTarget = false;
+            Fill("Window", design, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052).raycastTarget = false;
+            Fill("Desk", design, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050).raycastTarget = false;
+            Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199).raycastTarget = false;
+        }
+
+        /// <summary>정화 버튼 아래의 돌아가기 버튼(상세의 닫기 그림 261×92). 누르면 <see cref="BackClicked"/>를 알린다.</summary>
+        private void BuildBackButton(RectTransform design)
+        {
+            Image close = Fill("Close", design, _art ? _art.closeButton : null, CloseFallback, BackButtonLeft, BackButtonTop,
+                BackButtonWidth, BackButtonHeight);
+            WorkbenchHomeView.Press(close, () => BackClicked?.Invoke());
+            Register("Close", close.GetComponent<Button>());
+            TMP_Text caption = DesignText("CloseCaption", design, _art ? _art.titleFont : null, WorkbenchText.BackButton,
+                BackCaptionSize, Color.white, BackCaptionX, BackCaptionBaseline, BackButtonWidth - 21);
+            caption.characterSpacing = BackCaptionSpacing;
+        }
+
+        /// <summary>책상 위의 도깨비. 발을 기준으로 시안과 같은 크기·자리에 놓고 공개 단계에 맞춰 칠한다.</summary>
+        private void BuildDokkaebi(RectTransform design, RelicDetailData data)
+        {
+            if (_art && _art.TryGetPortrait(data.RelicId, out WorkbenchHomeArt.Portrait portrait))
+            {
+                Rect at = WorkbenchHomeView.PortraitRect(portrait, DokkaebiFeetX, DokkaebiFeetY, DokkaebiFeetWidth);
+                if (data.RevealLevel == RevealLevel.Silhouette && portrait.glow)
+                {
+                    // 빛 그림은 원본보다 사방이 GlowMargin(원본 px)만큼 크다. 같은 배율로 키워 윤곽을 맞춘다.
+                    float margin = WorkbenchHomeArt.GlowMargin * at.width / portrait.sprite.rect.width;
+                    Image glow = Fill("Glow", design, portrait.glow, Color.white, at.x - margin, at.y - margin,
+                        at.width + margin * 2, at.height + margin * 2);
+                    glow.color = new Color(1, 1, 1, GlowAlpha);
+                }
+                Image dokkaebi = Fill("Dokkaebi", design, portrait.SpriteFor(data.RevealLevel), Color.white, at.x, at.y,
+                    at.width, at.height);
+                ApplyReveal(dokkaebi, data.RevealLevel);
+                return;
+            }
+            // 그림이 없으면 시안의 도깨비 자리를 상자로 채운다.
+            ApplyReveal(Fill("Dokkaebi", design, null, Color.white, 278, 1045, 524, 498), data.RevealLevel);
+        }
+
+        /// <summary>봉인 중에는 검은 실루엣, 봉인을 풀면 흑백(재질이 없으면 회색), 기억을 되찾으면 원래 색.</summary>
+        private void ApplyReveal(Image image, RevealLevel level) => ApplyLook(image, WorkbenchViewDataBuilder.LookOf(level));
+
+        /// <summary>
+        /// 도깨비 모습대로 칠한다. 실루엣은 검게, 흑백은 흑백 재질(없으면 회색), 흐려짐은 반투명, 재봉인은 흑백 반투명이다.
+        /// 흑백 재질은 그림이 있을 때만 쓴다(상자에 쓰면 색이 사라진다).
+        /// </summary>
+        private void ApplyLook(Image image, DokkaebiLook look)
+        {
+            image.material = null;
+            switch (look)
+            {
+                case DokkaebiLook.Silhouette:
+                    image.color = Color.black;
+                    break;
+                case DokkaebiLook.Form:
+                case DokkaebiLook.Resealed:
+                    if (_art && _art.grayscale && image.sprite)
+                    {
+                        image.material = _art.grayscale;
+                        image.color = Color.white;
+                    }
+                    else image.color = new Color(.6f, .6f, .6f);
+                    if (look == DokkaebiLook.Resealed) image.color = new Color(image.color.r, image.color.g, image.color.b, FadedAlpha);
+                    break;
+                case DokkaebiLook.Faded:
+                    image.color = new Color(1, 1, 1, FadedAlpha);
+                    break;
+                default:
+                    image.color = Color.white;
+                    break;
+            }
+        }
+
+        /// <summary>진행 단계 패널: 시대 칩, 제목 띠, 세 단계 매듭과 이름, 안내 문구.</summary>
+        private void BuildCard(RectTransform design, RelicDetailData data)
+        {
+            // 패널과 그 안의 것은 한 층에 시안 좌표 그대로 놓고, 층을 내려 상단 바를 피한다(PlaceCard).
+            _card = WorkbenchHomeView.Rect("Card", design, 0, 0, DesignWidth, DesignHeight);
+            _cardTop = CardTop;
+            Fill("Panel", _card, _art ? _art.detailPanel : null, PanelFallback, 86, CardTop, 909, 642);
+
+            int era = WorkbenchHomeView.EraIndexOf(data.EraName);
+            Sprite chipSprite = _art ? _art.EraChipOf(era) : null;
+            Fill("Era", _card, chipSprite, era >= 0 ? EraChipFallback[era] : CloseFallback, 478, 471, 123, 50);
+            TMP_Text eraLabel = DesignText("EraName", _card, _art ? _art.bodyFont : null, data.EraName, 29.17f, Color.white,
+                539.2f, 506.3f, 110);
+            eraLabel.fontWeight = FontWeight.SemiBold;
+
+            Fill("TitleBar", _card, _art ? _art.titleBar : null, Color.white, 273, 545, 535, 66);
+            TMP_Text title = DesignText("Title", _card, _art ? _art.titleFont : null, data.Title, 33.33f, TextInk,
+                539.2f, 587.9f, 500);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 24;
+            title.fontSizeMax = 33.33f;
+
+            BuildSteps(_card, data.Steps.Select(step => (step.Phase.ToString(), step.Name, step.State)).ToList(), 0);
+
+            TMP_Text notice = DesignText("Notice", _card, _art ? _art.bodyFont : null, data.Notice, 29.17f, TextInk, 540.3f, 887.2f, 800);
+            notice.fontWeight = FontWeight.Regular;
+        }
+
+        /// <summary>
+        /// 세 단계 매듭. 마친 단계는 옅은 매듭에 '完' 도장, 이번 단계는 크고 진한 매듭, 잠긴 단계는 회색 매듭이다.
+        /// 사이의 선은 다다른 단계 쪽이면 붉은색, 잠긴 단계 쪽이면 회색이다. 정령 상세의 선명도 매듭도 같은 그림이다.
+        /// </summary>
+        /// <param name="steps">왼쪽부터 매듭의 이름(오브젝트 이름 Step_{Id}·Name_{Id})·화면 이름·상태.</param>
+        /// <param name="offsetY">유물 상세의 매듭 자리에서 아래로 내릴 거리.</param>
+        private void BuildSteps(RectTransform card, IReadOnlyList<(string Id, string Name, PhaseStepState State)> steps,
+            float offsetY)
+        {
+            int count = Mathf.Min(steps.Count, StepCenters.Length);
+            for (int i = 1; i < count; i++)
+            {
+                Vector2 at = LinePositions[i - 1];
+                Fill("Line_" + i, card, null, steps[i].State == PhaseStepState.Locked ? LineLocked : LineReached,
+                    at.x, at.y + offsetY, LineWidth, LineHeight);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                var step = steps[i];
+                (Sprite sprite, Vector2 size, Color fallback) = step.State switch
+                {
+                    PhaseStepState.Done => (_art ? _art.stepDone : null, new Vector2(113, 111), new Color32(232, 224, 224, 255)),
+                    PhaseStepState.Current => (_art ? _art.stepCurrent : null, CurrentKnotSize, new Color32(248, 248, 248, 255)),
+                    _ => (_art ? _art.stepLocked : null, new Vector2(112, 111), new Color32(216, 216, 216, 255))
+                };
+                float left = StepCenters[i] - size.x / 2;
+                float top = StepCenterY + offsetY - size.y / 2;
+                Image knot = Fill("Step_" + step.Id, card, sprite, fallback, left, top, size.x, size.y);
+                if (step.State == PhaseStepState.Done)
+                    Fill("Stamp", knot.rectTransform, _art ? _art.stepStamp : null, LineReached, StampInset, StampInset,
+                        StampSize, StampSize);
+
+                bool current = step.State == PhaseStepState.Current;
+                TMP_Text name = DesignText("Name_" + step.Id, card, _art ? _art.titleFont : null, step.Name,
+                    current ? CurrentNameSize : StepNameSize, current ? CurrentInk : StepInk, StepCenters[i],
+                    (current ? CurrentNameBaseline : StepNameBaseline) + offsetY, 180);
+                if (_art && _art.stepOutline) name.fontSharedMaterial = _art.stepOutline;
+            }
+        }
+
+        /// <summary>요청 결과를 알릴 문장. 닫기 버튼 아래(시안 y = top, 높이 height)의 반투명 알약 안에 보이고, 비어 있으면 감춘다.</summary>
+        private void BuildRelicStatus(RectTransform design, float top, float height = 96)
+        {
+            Image box = Fill("Status", design, WorkbenchUI.PillSprite, new Color(1, 1, 1, .88f), 70, top, 940, height);
+            box.color = new Color(1, 1, 1, .88f);
+            box.type = Image.Type.Sliced;
+            _relicStatusBox = box.rectTransform;
+            RectTransform text = WorkbenchHomeView.Rect("Text", _relicStatusBox, 30, 0, 880, height);
+            _relicStatus = text.gameObject.AddComponent<TextMeshProUGUI>();
+            if (_art && _art.bubbleFont) _relicStatus.font = _art.bubbleFont;
+            _relicStatus.fontSize = 30;
+            _relicStatus.enableAutoSizing = true;
+            _relicStatus.fontSizeMin = 22;
+            _relicStatus.fontSizeMax = 30;
+            _relicStatus.color = TextInk;
+            _relicStatus.alignment = TextAlignmentOptions.Center;
+            _relicStatus.textWrappingMode = TextWrappingModes.Normal;
+            _relicStatus.raycastTarget = false;
+            _relicStatus.text = string.Empty;
+            _relicStatusBox.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 단계 패널을 시안 자리에 두되, 화면이 시안보다 짧아 상단 바 밑으로 들어가면 바 아래로 내린다.
+        /// 시안 영역은 캔버스 아래에 붙어 있어, 화면이 짧을수록 패널이 위로 올라간다.
+        /// </summary>
+        private void PlaceCard()
+        {
+            if (!_card) return;
+            float height = _fullRoot.rect.height > 1 ? _fullRoot.rect.height : DesignHeight;
+            float top = _cardTop - (DesignHeight - height);
+            float limit = _topInset * height + CardTopMargin;
+            float shift = Mathf.Max(0, limit - top);
+            _card.anchoredPosition = new Vector2(_card.anchoredPosition.x, -shift);
+        }
+
+        /// <summary>시안 영역(1080×2400)을 캔버스 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다.</summary>
+        private RectTransform BuildDesign()
+        {
+            UIFactory.Image("Backdrop", _fullRoot, DesignWall, Vector2.zero, Vector2.one);
+            _design = DesignLayer("Design");
+            return _design;
+        }
+
+        /// <summary>캔버스 아래쪽 가운데에 붙인 시안 크기(1080×2400)의 빈 층. 지금까지 그린 것보다 위에 놓인다.</summary>
+        private RectTransform DesignLayer(string name)
+        {
+            RectTransform layer = UIFactory.Rect(name, _fullRoot, new Vector2(.5f, 0), new Vector2(.5f, 0));
+            layer.pivot = new Vector2(.5f, 0);
+            layer.sizeDelta = new Vector2(DesignWidth, DesignHeight);
+            return layer;
+        }
+
+        private static Image Fill(string name, RectTransform parent, Sprite sprite, Color fallback, float x, float y,
+            float width, float height) =>
+            WorkbenchHomeView.Fill(name, parent, sprite, fallback, x, y, width, height);
+
+        /// <summary>
+        /// 한 줄 TMP 글자를 시안의 기준선에 맞춰 놓는다. (x, baseline)은 시안 글자의 가운데 정렬 기준점이다.
+        /// 상자 높이는 글자 크기의 3배로 넉넉히 잡아(기준선이 상자 가운데) 줄 높이 때문에 글자가 지워지지 않게 한다.
+        /// </summary>
+        internal static TMP_Text DesignText(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
+            Color color, float x, float baseline, float width)
+        {
+            float height = size * 3;
+            RectTransform rect = WorkbenchHomeView.Rect(name, parent, x - width / 2, baseline - height / 2, width, height);
+            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (font) label.font = font;
+            label.text = text;
+            label.fontSize = size;
+            label.color = color;
+            label.alignment = TextAlignmentOptions.Baseline;
+            label.raycastTarget = false;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
+            return label;
+        }
+
+        /// <summary>
+        /// 최초 정화를 마친 정령의 상세(시안 WorkbenchRelicDetail_integrated.psd). 위에서부터 시대 칩·이름 띠(누르면 이름 바꾸기)·
+        /// "○○의 도깨비"·친밀도 게이지·선명도 매듭이 든 패널, 책상 위의 도깨비, 다음 선명도까지 남은 시간과 정화 버튼이 있다.
+        /// </summary>
+        /// <remarks>
+        /// 난이도는 정화 버튼을 누른 뒤 뜨는 난이도 선택 팝업(<see cref="ShowDifficultyPopup"/>)에서 고른다.
+        /// 도깨비는 선명이면 원래 색, 흐려짐이면 반투명, 재봉인이면 흑백 반투명이다. 정화 버튼 아래의 돌아가기 버튼이 <see cref="BackClicked"/>를 알린다.
+        /// </remarks>
+        /// <param name="now">남은 시간을 셀 지금 시각(UTC). 생략하면 기기 시각. 그 뒤로는 <see cref="Tick"/>이 고친다.</param>
+        public void RenderSpirit(SpiritDetailData data, DateTime? now = null)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
 
-            RectTransform top = UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one).rectTransform;
-            BackButton(top);
-            Image artwork = WorkbenchUI.Box("Artwork", top, WorkbenchUI.NamedTone, new Vector2(.5f, 1), new Vector2(.5f, 1),
-                new Vector2(0, -120), new Vector2(380, 420));
-            WorkbenchUI.Fill("Clarity", artwork.transform, _font, data.ClarityName, 30, Color.white);
+            RectTransform design = BuildDesign();
+            BuildRoom(design);
+            BuildSpiritDokkaebi(design, data);
+            BuildSpiritCard(design, data);
+            BuildClarityLines(design, data, now ?? DateTime.UtcNow);
 
-            float buttonY = data.DifficultySelectable ? -696 : -584;
-            RectTransform panel = Panel(.6f, -(buttonY - 118 - 44) + 30);
-            WorkbenchUI.Label("Title", panel, _font, data.SpiritName, 40, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -34), new Vector2(700, 60)).fontStyle = FontStyle.Bold;
-            Image rename = WorkbenchUI.Box("Rename", panel, WorkbenchUI.Card, new Vector2(.5f, 1), new Vector2(0, 1),
-                new Vector2(300, -36), new Vector2(150, 56));
-            Register("Rename", WorkbenchUI.Button(rename, () => RenameClicked?.Invoke()));
-            WorkbenchUI.Fill("Caption", rename.transform, _font, "이름 바꾸기", 22, WorkbenchUI.Ink, TextAnchor.MiddleCenter, 2);
-            WorkbenchUI.Label("RelicName", panel, _font, data.RelicName, 26, WorkbenchUI.Muted, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -96), new Vector2(900, 40));
-            EraChip(panel, data.EraName, -142);
+            Image purify = Fill("Purify", design, _art ? _art.purifyButton : null, PurifyFallback, 167, 1685, 747, 154);
+            WorkbenchHomeView.Press(purify, () => PurifyClicked?.Invoke());
+            Register("Purify", purify.GetComponent<Button>());
+            TMP_Text caption = DesignText("PurifyCaption", design, _art ? _art.titleFont : null, data.PurifyButton, 62.5f,
+                Color.white, 543.2f, 1780.5f, 700);
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 40;
+            caption.fontSizeMax = 62.5f;
+            if (_art && _art.purifyOutline) caption.fontSharedMaterial = _art.purifyOutline;
 
-            WorkbenchUI.Label("IntimacyLabel", panel, _font, IntimacyText(data), 28, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -204), new Vector2(900, 44));
-            Image bar = WorkbenchUI.Box("IntimacyBar", panel, WorkbenchUI.Card, new Vector2(.5f, 1), new Vector2(.5f, 1),
-                new Vector2(0, -252), new Vector2(620, 26));
-            UIFactory.Image("Fill", bar.transform, new Color32(255, 150, 40, 255), Vector2.zero,
-                new Vector2(Mathf.Clamp01(data.Intimacy.Fill), 1));
-
-            StepRow(panel, data.ClaritySteps.Select(step => ("Step_" + step.Clarity, step.Name, step.State)).ToList(),
-                -302, 110, 120, "지금");
-            WorkbenchUI.Label("Days", panel, _font, data.DaysSincePurified, 28, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -480), new Vector2(900, 44));
-            if (data.ClarityNotice != null)
-            {
-                WorkbenchUI.Label("ClarityNotice", panel, _font, data.ClarityNotice, 26, WorkbenchUI.Muted, new Vector2(.5f, 1),
-                    new Vector2(.5f, 1), new Vector2(0, -524), new Vector2(940, 44));
-            }
-
-            if (data.DifficultySelectable) DifficultyRow(panel, data, selected, -584);
-            ActionButton(panel, "Purify", data.PurifyButton, buttonY, () => PurifyClicked?.Invoke());
-            _status = WorkbenchUI.Label("Status", panel, _font, "", 26, WorkbenchUI.Muted, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, buttonY - 118), new Vector2(940, 44));
+            BuildBackButton(design);
+            BuildRelicStatus(design, SpiritStatusTop, SpiritStatusHeight);
+            PlaceCard();
             End();
         }
 
-        /// <summary>이름 바꾸기 입력창을 지금 화면 위에 띄운다. 비워 두면 기본 이름으로 되돌린다.</summary>
+        /// <summary>
+        /// 남은 시간과 화면 가운데 안내를 움직인다. 컨트롤러가 매 프레임 부른다.
+        /// 남은 시간은 글자가 바뀔 때(1초마다)만 고친다.
+        /// </summary>
+        /// <param name="now">지금 시각(UTC).</param>
+        /// <param name="deltaTime">지난 프레임부터 흐른 시간(초). 게임 시간 배율과 상관없는 값을 준다.</param>
+        public void Tick(DateTime now, float deltaTime)
+        {
+            if (_countdown)
+            {
+                string text = WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now);
+                if (_countdown.text != text) _countdown.text = text;
+            }
+            AnimateNotice(deltaTime);
+            if (_successDim)
+            {
+                _successHintTime += deltaTime;
+                SetSuccessTime(_successElapsed + deltaTime);
+            }
+        }
+
+        /// <summary>책상 위의 도깨비. 선명도에 따라 원래 색·반투명·흑백 반투명으로 칠한다.</summary>
+        private void BuildSpiritDokkaebi(RectTransform design, SpiritDetailData data)
+        {
+            Image dokkaebi;
+            if (_art && _art.TryGetPortrait(data.RelicId, out WorkbenchHomeArt.Portrait portrait))
+            {
+                Rect at = WorkbenchHomeView.PortraitRect(portrait, DokkaebiFeetX, SpiritFeetY, SpiritFeetWidth);
+                dokkaebi = Fill("Dokkaebi", design, portrait.sprite, Color.white, at.x, at.y, at.width, at.height);
+            }
+            else
+            {
+                // 그림이 없으면 시안의 도깨비 자리를 상자로 채운다.
+                dokkaebi = Fill("Dokkaebi", design, null, Color.white, 324, 1048, 432, 455);
+            }
+
+            ApplyLook(dokkaebi, WorkbenchViewDataBuilder.LookOf(data.Clarity));
+        }
+
+        /// <summary>정령 상세의 패널: 시대 칩, 이름 띠와 연필(이름 바꾸기), 유물 이름, 친밀도 게이지, 선명도 매듭.</summary>
+        private void BuildSpiritCard(RectTransform design, SpiritDetailData data)
+        {
+            _card = WorkbenchHomeView.Rect("Card", design, 0, 0, DesignWidth, DesignHeight);
+            _cardTop = SpiritCardTop;
+            Fill("Panel", _card, _art ? _art.detailPanel : null, PanelFallback, 86, SpiritCardTop, 909, 642);
+
+            // 시대 칩은 유물 상세와 같은 그림·크기이고, 가운데가 (540, 446.5)다.
+            int era = WorkbenchHomeView.EraIndexOf(data.EraName);
+            Fill("Era", _card, _art ? _art.EraChipOf(era) : null, era >= 0 ? EraChipFallback[era] : CloseFallback,
+                478.5f, 421.5f, 123, 50);
+            TMP_Text eraLabel = DesignText("EraName", _card, _art ? _art.bodyFont : null, data.EraName, 29.17f, Color.white,
+                539.2f, 456.8f, 110);
+            eraLabel.fontWeight = FontWeight.SemiBold;
+
+            // 이름 띠와 연필을 한 버튼으로 누른다. 연필·글자는 누름을 가로채지 않는다.
+            Image nameBar = Fill("Rename", _card, _art ? _art.spiritNameBar : null, Color.white, 325, 484, 430, 68);
+            WorkbenchHomeView.Press(nameBar, () => RenameClicked?.Invoke());
+            Register("Rename", nameBar.GetComponent<Button>());
+            TMP_Text title = DesignText("Title", _card, _art ? _art.titleFont : null, data.SpiritName, 33.33f, TextInk,
+                539.2f, 527.9f, 300);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 24;
+            title.fontSizeMax = 33.33f;
+            Image pencil = Fill("Pencil", _card, _art ? _art.pencilIcon : null, PencilInk, 700, 500, 36, 36);
+            pencil.color = PencilInk;
+            pencil.raycastTarget = false;
+
+            TMP_Text relicName = DesignText("RelicName", _card, _art ? _art.bodyFont : null, $"<b>{data.RelicName}</b>의 도깨비",
+                29.17f, TextInk, 539.3f, 591.2f, 800);
+            relicName.fontWeight = FontWeight.Regular;
+
+            BuildIntimacy(_card, data.Intimacy);
+            BuildSteps(_card, data.ClaritySteps.Select(step => (step.Clarity.ToString(), step.Name, step.State)).ToList(),
+                SpiritStepOffset);
+        }
+
+        /// <summary>
+        /// 친밀도 게이지. 위에 "친밀도"·"관리 정화 횟수", 막대 안 왼쪽에 단계, 오른쪽에 이번 단계의 관리 횟수(현재/필요)를 쓴다.
+        /// 최고 단계면 막대를 가득 채우고 오른쪽에 "최고"라고 쓴다.
+        /// </summary>
+        private void BuildIntimacy(RectTransform card, IntimacyGauge gauge)
+        {
+            TMP_FontAsset font = _art ? _art.bodyFont : null;
+            DesignText("IntimacyLabel", card, font, "친밀도", 25, GaugeInk, 188.6f, 617.9f, 200).fontWeight = FontWeight.Regular;
+            DesignText("CareLabel", card, font, "관리 정화 횟수", 25, GaugeInk, 852.5f, 617.9f, 300).fontWeight =
+                FontWeight.Regular;
+
+            Fill("IntimacyFrame", card, _art ? _art.intimacyFrame : null, Color.white, 141, 625, 798, 44);
+            float width = GaugeWidth * Mathf.Clamp01(gauge.Fill);
+            if (width > 0)
+            {
+                // 양 끝 반원(지름 39)이 찌그러지지 않게 너비는 높이보다 작게 하지 않는다.
+                Image fill = Fill("IntimacyFill", card, _art ? _art.intimacyFill : null, GaugeFillFallback, GaugeLeft, GaugeTop,
+                    Mathf.Max(width, GaugeHeight + 1), GaugeHeight);
+                if (fill.sprite) fill.type = Image.Type.Sliced;
+            }
+
+            TMP_Text level = DesignText("IntimacyLevel", card, font, $"{gauge.Level}단계", 25,
+                width >= GaugeLevelCover ? Color.white : GaugeInk, 162 + 100, 656.2f, 200);
+            level.fontWeight = FontWeight.SemiBold;
+            level.alignment = TextAlignmentOptions.BaselineLeft;
+
+            TMP_Text count = DesignText("IntimacyCount", card, font, gauge.IsMax ? "최고" : $"{gauge.Current}/{gauge.Max}", 25,
+                GaugeInk, 916 - 100, 656.2f, 200);
+            count.fontWeight = FontWeight.SemiBold;
+            count.alignment = TextAlignmentOptions.BaselineRight;
+        }
+
+        /// <summary>
+        /// 책상 앞의 한 줄: 다음 선명도까지 남은 시간(붉은 글자). 재봉인(깜깜)이면 더 떨어지지 않아 아무것도 쓰지 않는다.
+        /// </summary>
+        private void BuildClarityLines(RectTransform design, SpiritDetailData data, DateTime now)
+        {
+            TMP_FontAsset font = _art ? _art.boldFont : null;
+            Material outline = _art ? _art.noticeOutline : null;
+
+            if (data.ClarityChangesAt.HasValue && data.Clarity != Clarity.Resealed)
+            {
+                _countdownNext = data.Clarity.StepDown();
+                _countdownAt = data.ClarityChangesAt.Value;
+                _countdown = DesignText("Countdown", design, font,
+                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 33.33f, CountdownInk, 540.3f, CountdownBaseline,
+                    900);
+                if (outline) _countdown.fontSharedMaterial = outline;
+            }
+        }
+
+        /// <summary>
+        /// 정령 상세 위에 난이도 선택 팝업을 띄운다. 제목 띠 아래에 선명도 매듭(지금 단계를 보고 난이도를 고르도록),
+        /// 그 아래에 난이도 카드 셋이 있다. 카드에는 난이도 이름, 효과, 정화에 성공하면 바뀌는 선명도("흐릿 → 반짝")를 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// 고를 수 있는 카드를 누르면 <see cref="DifficultySelected"/>를 알린다(받는 쪽이 바로 정화를 시작한다).
+        /// 고를 수 없는 카드는 흑백으로 어둡고 이유를 카드에 쓰며, 눌러도 아무 일이 없다.
+        /// X나 팝업 바깥을 누르면 팝업만 닫는다. 이미 떠 있으면 새로 그린다.
+        /// </remarks>
+        public void ShowDifficultyPopup(SpiritDetailData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            HideDifficultyPopup();
+
+            _difficultyPopup = WorkbenchPopup.Open(_fullRoot, _art, "DifficultyPopup", WorkbenchText.DifficultyPopupTitle,
+                PopupHeight, HideDifficultyPopup, closeOnDim: false); // 고르다 바깥을 잘못 눌러 닫히지 않게 X로만 닫는다
+            RectTransform panel = _difficultyPopup.Panel;
+            Register("PopupClose", _difficultyPopup.CloseButton);
+            Register("PopupDim", _difficultyPopup.DimButton);
+
+            RectTransform knots = WorkbenchHomeView.Rect("Knots", panel, PopupKnotLeft, PopupKnotCenterY - StepCenterY,
+                DesignWidth, StepCenterY * 2);
+            BuildSteps(knots, data.ClaritySteps.Select(step => (step.Clarity.ToString(), step.Name, step.State)).ToList(), 0);
+
+            foreach (DifficultyOption option in data.Difficulties)
+            {
+                int index = (int)option.Difficulty - (int)MinigameDifficulty.Easy;
+                if (index < 0 || index >= DifficultyFallback.Length) continue;
+                BuildDifficultyCard(panel, option, data.Clarity, CardLeft + index * (CardWidth + CardGap));
+            }
+
+            // 화면을 다 그린 뒤에 생기므로 콘텐츠 카메라가 비추는 레이어를 맞춘다.
+            End();
+        }
+
+        /// <summary>난이도 선택 팝업을 닫는다. 떠 있지 않으면 아무 일도 없다.</summary>
+        public void HideDifficultyPopup()
+        {
+            if (_difficultyPopup == null) return;
+            _difficultyPopup.Destroy();
+            _difficultyPopup = null;
+            foreach (string id in _buttons.Keys.Where(id => id.StartsWith("Popup") || id.StartsWith("DifficultyCard_")).ToList())
+                _buttons.Remove(id);
+        }
+
+        /// <summary>난이도 카드 하나. 버튼 이름은 DifficultyCard_{난이도}다.</summary>
+        private void BuildDifficultyCard(RectTransform panel, DifficultyOption option, Clarity clarity, float left)
+        {
+            int index = (int)option.Difficulty - (int)MinigameDifficulty.Easy;
+            Image card = Fill("DifficultyCard_" + option.Difficulty, panel, _art ? _art.DifficultyCardOf(option.Difficulty) : null,
+                DifficultyFallback[index], left, CardsTop, CardWidth, CardHeight);
+            RectTransform rect = card.rectTransform;
+            float center = CardWidth / 2;
+
+            TMP_Text name = DesignText("Name", rect, _art ? _art.titleFont : null, option.Name, CardNameSize, Color.white, center,
+                CardNameBaseline, CardWidth - 32);
+
+            if (!option.Enabled)
+            {
+                if (_art && _art.grayscale && card.sprite) card.material = _art.grayscale;
+                else card.color = DisabledFallback;
+                card.color *= CardDisabledTint;
+                name.color = CardDisabledName;
+                if (_art && _art.difficultyDisabledOutline) name.fontSharedMaterial = _art.difficultyDisabledOutline;
+
+                TMP_Text locked = DesignText("Locked", rect, _art ? _art.bodyFont : null, WorkbenchText.CardLocked(option.Effect),
+                    CardLockedSize, TextInk, center, CardLockedBaseline, CardWidth - 40);
+                locked.alignment = TextAlignmentOptions.Center;
+                locked.fontWeight = FontWeight.Regular;
+                return;
+            }
+
+            if (_art && _art.DifficultyOutlineOf(option.Difficulty)) name.fontSharedMaterial = _art.DifficultyOutlineOf(option.Difficulty);
+            DesignText("Effect", rect, _art ? _art.titleFont : null, WorkbenchText.CardEffectText(option.Effect), CardEffectSize,
+                TextInk, center, CardEffectBaseline, CardWidth - 36);
+            Image divider = Fill("Divider", rect, null, LineLocked, center - CardDividerWidth / 2, CardDividerTop,
+                CardDividerWidth, 3);
+            divider.raycastTarget = false;
+            Clarity after = WorkbenchViewDataBuilder.ClarityAfter(clarity, option.Effect);
+            TMP_Text result = DesignText("Result", rect, _art ? _art.bodyFont : null,
+                $"{WorkbenchText.ClarityName(clarity)} → <color=#a16060><b>{WorkbenchText.ClarityName(after)}</b></color>",
+                CardResultSize, TextInk, center, CardResultBaseline, CardWidth - 40);
+            result.fontWeight = FontWeight.Regular;
+
+            MinigameDifficulty difficulty = option.Difficulty;
+            WorkbenchHomeView.Press(card, () => DifficultySelected?.Invoke(difficulty));
+            Register("DifficultyCard_" + option.Difficulty, card.GetComponent<Button>());
+        }
+
+        /// <summary>
+        /// 화면 가운데(보이는 높이의 가운데)에 반투명 흰 캡슐을 잠깐 띄운다. 미니게임 안내와 같은 시간에 사라지지만
+        /// 떠오르지 않고 그 자리에서 투명해진다. 상세를 그린 뒤에 부른다(정화 실패 등).
+        /// </summary>
+        public void ShowCenterNotice(string message)
+        {
+            float height = _fullRoot.rect.height > 1 ? _fullRoot.rect.height : DesignHeight;
+            float center = DesignHeight - height / 2;
+            ShowNotice(message, DesignWidth / 2, center + NoticeHeight / 2, "CenterNotice", 0);
+        }
+
+        /// <summary>
+        /// (x, bottom) 위에 반투명한 흰 알약 안내를 띄운다. rise만큼 떠오르며 사라지고, 다시 부르면 이전 것을 지우고 새로 띄운다.
+        /// </summary>
+        private void ShowNotice(string message, float x, float bottom, string name, float rise)
+        {
+            if (!_design || string.IsNullOrEmpty(message)) return;
+            RemoveNotice();
+
+            Image box = Fill(name, _design, WorkbenchUI.PillSprite, Color.white, 0, 0, 10, NoticeHeight);
+            box.color = new Color(1, 1, 1, .85f);
+            box.type = Image.Type.Sliced;
+            // 알약 그림의 둥근 테두리(31)를 높이의 절반까지 키워 양 끝이 반원인 캡슐로 만든다.
+            box.pixelsPerUnitMultiplier = WorkbenchUI.PillSprite.border.x / (NoticeHeight / 2);
+            box.raycastTarget = false;
+            _notice = box.rectTransform;
+
+            RectTransform textRect = UIFactory.Rect("Text", _notice, Vector2.zero, Vector2.one);
+            var text = textRect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (_art && _art.bodyFont) text.font = _art.bodyFont;
+            text.text = message;
+            text.fontSize = 34;
+            text.fontWeight = FontWeight.Bold;
+            text.color = TextInk;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+
+            // 글자 너비에 맞추고, 화면(시안 너비) 밖으로 나가지 않게 가운데를 옮긴다.
+            float width = Mathf.Clamp(text.GetPreferredValues(message).x + 80, 300, DesignWidth - 40);
+            float center = Mathf.Clamp(x, 20 + width / 2, DesignWidth - 20 - width / 2);
+            _notice.pivot = new Vector2(.5f, 0);
+            _notice.sizeDelta = new Vector2(width, NoticeHeight);
+            _noticeStart = new Vector2(center, -bottom);
+            _notice.anchoredPosition = _noticeStart;
+
+            _noticeGroup = _notice.gameObject.AddComponent<CanvasGroup>();
+            _noticeGroup.blocksRaycasts = false;
+            _noticeElapsed = 0;
+            _noticeRise = rise;
+
+            // 화면을 다 그린 뒤에 생기므로, 콘텐츠 카메라가 비추는 레이어를 직접 맞춘다.
+            foreach (Transform child in _notice.GetComponentsInChildren<Transform>(true))
+                child.gameObject.layer = _design.gameObject.layer;
+        }
+
+        /// <summary>안내 말풍선: 처음에 빠르게 떠오르다 느려지고, 시간의 절반이 지나면 서서히 투명해진다.</summary>
+        private void AnimateNotice(float deltaTime)
+        {
+            if (!_notice) return;
+            _noticeElapsed += Mathf.Max(0, deltaTime);
+            float t = _noticeElapsed / NoticeDuration;
+            if (t >= 1)
+            {
+                RemoveNotice();
+                return;
+            }
+            float eased = 1 - (1 - t) * (1 - t);
+            _notice.anchoredPosition = _noticeStart + new Vector2(0, _noticeRise * eased);
+            _noticeGroup.alpha = t < NoticeHoldRatio ? 1 : 1 - (t - NoticeHoldRatio) / (1 - NoticeHoldRatio);
+        }
+
+        private void RemoveNotice()
+        {
+            if (_notice)
+            {
+                _notice.gameObject.SetActive(false);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(_notice.gameObject);
+                else UnityEngine.Object.DestroyImmediate(_notice.gameObject);
+            }
+            _notice = null;
+            _noticeGroup = null;
+        }
+
+        /// <summary>이름 바꾸기 팝업을 지금 화면 위에 띄운다. 비워 두면 기본 이름으로 되돌린다.</summary>
+        /// <remarks>
+        /// 범용 팝업 틀 안에 안내 한 줄, 정령 상세의 흰 이름 띠를 키운 입력칸, 규칙에 어긋날 때의 이유, 저장(공용 버튼)이 있다.
+        /// X로만 닫히며 X는 <see cref="RenameCancelled"/>를 알린다. 어두운 바깥은 누르기만 막는다(잘못 눌러 입력이 사라지지 않게). 떠 있는 동안 <see cref="ShowStatus"/>는 팝업의 이유 줄에 쓴다.
+        /// </remarks>
         /// <param name="current">지금 이름. 입력칸의 처음 값.</param>
         /// <param name="defaultName">기본 이름. 입력칸을 비우면 흐리게 보여 "비우고 저장하면 이 이름"임을 알린다.</param>
         public void ShowRenameSheet(string current, string defaultName)
         {
-            RectTransform shade = UIFactory.Image("Rename Shade", _root, new Color(0, 0, 0, .4f), Vector2.zero, Vector2.one).rectTransform;
-            shade.GetComponent<Image>().raycastTarget = true;
-            Image sheet = WorkbenchUI.Box("Rename Sheet", shade, WorkbenchUI.Panel, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
-                new Vector2(0, 120), new Vector2(940, 520));
-            WorkbenchUI.Label("Title", sheet.transform, _font, "정령 이름 바꾸기", 36, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -36), new Vector2(880, 56)).fontStyle = FontStyle.Bold;
-            WorkbenchUI.Label("Hint", sheet.transform, _font,
-                $"{SpiritNameRule.MinLength}~{SpiritNameRule.MaxLength}자. 비워 두면 기본 이름으로 돌아가요.", 24,
-                WorkbenchUI.Muted, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -100), new Vector2(880, 40));
+            HideRenameSheet();
 
-            Image field = WorkbenchUI.Box("Name Input", sheet.transform, WorkbenchUI.Backdrop, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -160), new Vector2(800, 96));
+            // 정령 상세는 캔버스 전체(fullRoot)에 그려져 root보다 위에 보이므로, 팝업도 fullRoot의 맨 위에 띄운다.
+            _renamePopup = WorkbenchPopup.Open(_fullRoot, _art, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
+                () => RenameCancelled?.Invoke(), closeOnDim: false);
+            RectTransform panel = _renamePopup.Panel;
+            Register("RenameClose", _renamePopup.CloseButton);
+            Register("RenameDim", _renamePopup.DimButton);
+
+            TMP_Text hint = DesignText("Hint", panel, _art ? _art.bodyFont : null,
+                $"{SpiritNameRule.MinLength}~{SpiritNameRule.MaxLength}자. 비워 두면 기본 이름으로 돌아가요.", RenameHintSize,
+                RenameHintInk, WorkbenchPopup.Width / 2, RenameHintBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+            hint.fontWeight = FontWeight.SemiBold;
+
+            // 입력칸: 정령 상세의 흰 이름 띠(430×68)를 같은 비율로 키운다. 글자는 상세의 정령 이름처럼 세종학당체로 가운데에 쓴다.
+            Image field = Fill("Name Input", panel, _art ? _art.spiritNameBar : null, Color.white,
+                (WorkbenchPopup.Width - RenameFieldWidth) / 2, RenameFieldTop, RenameFieldWidth, RenameFieldHeight);
             field.raycastTarget = true;
-            RenameInput = field.gameObject.AddComponent<InputField>();
-            Text inputText = WorkbenchUI.Fill("Input Text", field.transform, _font, "", 34, WorkbenchUI.Ink, TextAnchor.MiddleLeft, 20);
-            inputText.supportRichText = false;
-            RenameInput.textComponent = inputText;
-            RenameInput.placeholder = WorkbenchUI.Fill("Placeholder", field.transform, _font, defaultName, 34, WorkbenchUI.Muted,
-                TextAnchor.MiddleLeft, 20);
-            RenameInput.lineType = InputField.LineType.SingleLine;
+            // 입력칸은 꺼 둔 채로 글자 칸을 다 연결한 뒤 켠다. 켜질 때(OnEnable) 글자 칸이 있어야
+            // 입력칸이 커서·선택 표시를 만들고 글자 변화를 듣는다. 켠 채로 붙이면 커서가 없어 눌러도 입력 중인지 보이지 않는다.
+            field.gameObject.SetActive(false);
+            RectTransform area = UIFactory.Rect("Text Area", field.rectTransform, Vector2.zero, Vector2.one);
+            area.offsetMin = new Vector2(RenameFieldPadding, 0);
+            area.offsetMax = new Vector2(-RenameFieldPadding, 0);
+            area.gameObject.AddComponent<RectMask2D>();
+            TMP_Text placeholder = FieldText("Placeholder", area, defaultName, RenamePlaceholderInk);
+            TMP_Text inputText = FieldText("Text", area, "", TextInk);
+            inputText.richText = false;
+
+            TMP_InputField input = field.gameObject.AddComponent<TMP_InputField>();
+            input.textViewport = area;
+            input.textComponent = inputText;
+            input.placeholder = placeholder;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.richText = false;
             // 이모지는 UTF-16 두 칸이라 넉넉히 받고, 실제 길이 검사는 SpiritNameRule이 코드포인트로 한다.
-            RenameInput.characterLimit = SpiritNameRule.MaxLength * 2;
-            RenameInput.text = current;
+            input.characterLimit = SpiritNameRule.MaxLength * 2;
+            input.navigation = new Navigation { mode = Navigation.Mode.None };
+            input.transition = Selectable.Transition.None;
+            input.text = current;
+            field.gameObject.SetActive(true);
+            RenameInput = input;
 
-            Text error = WorkbenchUI.Label("Error", sheet.transform, _font, "", 24, new Color32(200, 60, 60, 255),
-                new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -268), new Vector2(880, 40));
-            RenameInput.onValueChanged.AddListener(value =>
+            _renameMessage = DesignText("Error", panel, _art ? _art.bodyFont : null, "", RenameErrorSize, RenameErrorInk,
+                WorkbenchPopup.Width / 2, RenameErrorBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+            _renameMessage.fontWeight = FontWeight.SemiBold;
+
+            // 취소는 X와 같은 일이라 따로 두지 않고 저장만 가운데에 둔다.
+            Button save = RenameButton(panel, "RenameSave", WorkbenchText.RenameSave, RenameSaveInk,
+                (WorkbenchPopup.Width - RenameButtonWidth) / 2, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
+
+            input.onValueChanged.AddListener(value =>
             {
-                error.text = SpiritNameRule.TryNormalize(value, out _, out string message) ? "" : message;
-                if (_buttons.TryGetValue("RenameSave", out Button save)) save.interactable = message == null;
+                bool valid = SpiritNameRule.TryNormalize(value, out _, out string message);
+                if (_renameMessage) _renameMessage.text = valid ? "" : message;
+                SetRenameSaveEnabled(save, valid);
             });
+            SetRenameSaveEnabled(save, SpiritNameRule.TryNormalize(current, out _, out _));
 
-            Image cancel = WorkbenchUI.Box("RenameCancel", sheet.transform, WorkbenchUI.Card, new Vector2(.5f, 0),
-                new Vector2(1, 0), new Vector2(-12, 36), new Vector2(300, 96));
-            Register("RenameCancel", WorkbenchUI.Button(cancel, () => RenameCancelled?.Invoke()));
-            WorkbenchUI.Fill("Caption", cancel.transform, _font, "취소", 30, WorkbenchUI.Ink);
-            Image save = WorkbenchUI.Box("RenameSave", sheet.transform, WorkbenchUI.Ink, new Vector2(.5f, 0),
-                new Vector2(0, 0), new Vector2(12, 36), new Vector2(300, 96));
-            Register("RenameSave", WorkbenchUI.Button(save, () => RenameSubmitted?.Invoke(RenameInput.text)));
-            WorkbenchUI.Fill("Caption", save.transform, _font, "저장", 30, Color.white);
-            _status = error;
+            // 화면을 다 그린 뒤에 생기므로 콘텐츠 카메라가 비추는 레이어를 맞춘다.
             End();
         }
 
+        /// <summary>이름 바꾸기 팝업을 닫는다. 떠 있지 않으면 아무 일도 없다.</summary>
         public void HideRenameSheet()
         {
-            Transform shade = _root.Find("Rename Shade");
-            if (shade)
-            {
-                shade.gameObject.SetActive(false);
-                if (Application.isPlaying) UnityEngine.Object.Destroy(shade.gameObject);
-                else UnityEngine.Object.DestroyImmediate(shade.gameObject);
-            }
-            _buttons.Remove("RenameSave");
-            _buttons.Remove("RenameCancel");
+            _renamePopup?.Destroy();
+            _renamePopup = null;
+            _renameMessage = null;
+            foreach (string id in _buttons.Keys.Where(id => id.StartsWith("Rename") && id != "Rename").ToList())
+                _buttons.Remove(id);
             RenameInput = null;
+        }
+
+        /// <summary>입력칸 안의 한 줄 글자(입력한 이름·기본 이름). 입력칸 가운데에 맞춘다.</summary>
+        private TMP_Text FieldText(string name, RectTransform area, string text, Color color)
+        {
+            RectTransform rect = UIFactory.Rect(name, area, Vector2.zero, Vector2.one);
+            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (_art && _art.titleFont) label.font = _art.titleFont;
+            label.text = text;
+            label.fontSize = RenameFieldTextSize;
+            label.color = color;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        /// <summary>공용 버튼(흰 캡슐) 하나. 글자는 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold다.</summary>
+        private Button RenameButton(RectTransform panel, string id, string caption, Color ink, float left, Action click) =>
+            CommonButton(panel, id, caption, ink, left, RenameButtonTop, click);
+
+        /// <summary>공용 버튼(흰 캡슐)을 틀 안 (left, top)에 놓는다.</summary>
+        private Button CommonButton(RectTransform panel, string id, string caption, Color ink, float left, float top, Action click)
+        {
+            Image image = Fill(id, panel, _art ? _art.commonButton : null, Color.white, left, top, RenameButtonWidth,
+                RenameButtonHeight);
+            Button button = WorkbenchUI.Button(image, click);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            Register(id, button);
+            TMP_Text label = DesignText("Caption", image.rectTransform, _art ? _art.bodyFont : null, caption, RenameButtonTextSize,
+                ink, RenameButtonWidth / 2, RenameButtonBaseline, RenameButtonWidth);
+            label.fontWeight = FontWeight.SemiBold;
+            return button;
+        }
+
+        /// <summary>저장 버튼을 켜고 끈다. 꺼지면 글자도 함께 흐려진다.</summary>
+        private static void SetRenameSaveEnabled(Button save, bool enabled)
+        {
+            if (!save) return;
+            save.interactable = enabled;
+            TMP_Text caption = save.GetComponentInChildren<TMP_Text>(true);
+            if (caption) caption.alpha = enabled ? 1 : RenameDisabledAlpha;
         }
 
         /// <summary>정화 중. 미니게임이 셸을 가리는 동안에는 보이지 않고, 미니게임이 내려간 뒤 보고 응답을 기다리는 동안 보인다.</summary>
@@ -212,38 +1084,383 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             End();
         }
 
-        /// <summary>정산 결과. 확인을 누르면 컨트롤러가 다음 화면을 정한다.</summary>
-        public void RenderResult(SettlementData data)
+        /// <summary>
+        /// 성공 화면(성공한 판의 결과. 실패하면 컨트롤러가 바로 상세로 돌아간다). 작업대 방을 검은 반투명으로 가리고, 가운데의 도깨비가 이전 모습에서
+        /// 성공 후 모습으로 서서히 바뀐 뒤, 도깨비 아래에 제목·정산 문장이 나타난다. <see cref="Tick"/>이 시간을 흘리고,
+        /// 연출 중에 화면을 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 <see cref="SuccessFinished"/>를 알린다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">data가 null인 경우.</exception>
+        public void RenderSuccess(SuccessShowData data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
-            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            RectTransform panel = Panel(PanelTop, ResultPanelHeight);
-            WorkbenchUI.Label("Title", panel, _font, data.Title, 44, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -60), new Vector2(900, 70)).fontStyle = FontStyle.Bold;
-            WorkbenchUI.Label("Lines", panel, _font, string.Join("\n", data.Lines), 30, WorkbenchUI.Ink,
-                new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -150), new Vector2(940, 260));
-            ActionButton(panel, "Confirm", "확인", -470, () => ConfirmClicked?.Invoke());
+            RectTransform design = BuildDesign();
+            BuildRoom(design);
+
+            _successDim = UIFactory.Image("SuccessDim", _fullRoot, Color.black, Vector2.zero, Vector2.one);
+            RectTransform stage = DesignLayer("SuccessStage"); // 어둡게 가린 층보다 위, 시안 좌표는 방과 같다.
+            _successGroup = stage.gameObject.AddComponent<CanvasGroup>();
+            _successGroup.blocksRaycasts = false;
+
+            if (_art && _art.TryGetPortrait(data.RelicId, out WorkbenchHomeArt.Portrait portrait))
+            {
+                Rect at = WorkbenchHomeView.PortraitRect(portrait, DokkaebiFeetX, SuccessFeetY, SuccessFeetWidth);
+                if (data.Before == DokkaebiLook.Silhouette && portrait.glow)
+                {
+                    float margin = WorkbenchHomeArt.GlowMargin * at.width / portrait.sprite.rect.width;
+                    _successGlow = Fill("SuccessGlow", stage, portrait.glow, Color.white, at.x - margin, at.y - margin,
+                        at.width + margin * 2, at.height + margin * 2);
+                }
+                _successBefore = Fill("SuccessBefore", stage, SpriteOf(portrait, data.Before), Color.white, at.x, at.y,
+                    at.width, at.height);
+                _successAfter = Fill("SuccessAfter", stage, SpriteOf(portrait, data.After), Color.white, at.x, at.y,
+                    at.width, at.height);
+            }
+            else
+            {
+                // 그림이 없으면 도깨비 자리를 상자로 채운다.
+                _successBefore = Fill("SuccessBefore", stage, null, Color.white, 290, 1000, 500, 560);
+                _successAfter = Fill("SuccessAfter", stage, null, Color.white, 290, 1000, 500, 560);
+            }
+            ApplyLook(_successBefore, data.Before);
+            ApplyLook(_successAfter, data.After);
+            _successAfterAlpha = _successAfter.color.a;
+            if (_art && _art.grayscale && _successBefore.sprite && _successBefore.sprite == _successAfter.sprite
+                && _art.grayscale.HasProperty(SaturationId))
+            {
+                _successSaturation = new Vector2(_successBefore.material == _art.grayscale ? 0 : 1,
+                    _successAfter.material == _art.grayscale ? 0 : 1);
+                _successAlpha = new Vector2(_successBefore.color.a, _successAfter.color.a);
+                _successBlend = new Material(_art.grayscale) { name = "SuccessBlend", hideFlags = HideFlags.DontSave };
+                _successBefore.material = _successBlend;
+                _successAfter.gameObject.SetActive(false);
+            }
+
+            _successHint = DesignText("SuccessSkipHint", DesignLayer("SuccessHint"), _art ? _art.bodyFont : null,
+                WorkbenchText.SkipHint, SkipHintSize, Color.white, DesignWidth / 2, SkipHintBaseline, 900);
+
+            // 화면 어디를 눌러도 받는 투명한 판. 연출 중에는 끝 모습으로 건너뛰고, 끝 모습에서는 상세로 돌아간다.
+            Image tap = UIFactory.Image("SuccessTap", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
+            tap.raycastTarget = true;
+            Register("SuccessTap", WorkbenchUI.Button(tap, OnSuccessTap));
+
+            BuildSuccessKnots(data.KnotStates);
+            _successTotal = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
+            BuildSuccessInfo(data.Line, data.Reward);
+            SetSuccessTime(0);
             End();
         }
 
-        /// <summary>건물 획득 알림. 확인을 누르면 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다.</summary>
+        private static Sprite SpriteOf(WorkbenchHomeArt.Portrait portrait, DokkaebiLook look) =>
+            portrait.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named);
+
+        /// <summary>도깨비 아래의 제목·정산 문장. 연출이 끝날 때 나타난다.</summary>
+        private void BuildSuccessInfo(string message, string reward)
+        {
+            RectTransform info = DesignLayer("SuccessInfo");
+            _successInfo = info.gameObject.AddComponent<CanvasGroup>();
+            _successInfo.blocksRaycasts = false; // 글자만 있다. 누르기는 아래의 투명한 판이 받는다.
+
+            TMP_FontAsset titleFont = _art ? (_art.successTitleFont ? _art.successTitleFont : _art.titleFont) : null;
+            TMP_Text title = DesignText("SuccessTitle", info, titleFont, WorkbenchText.SuccessTitle, 62.5f,
+                Color.white, 540, SuccessTitleBaseline, 900);
+            if (_art && _art.successTitleOutline) title.fontSharedMaterial = _art.successTitleOutline;
+
+            if (!string.IsNullOrEmpty(message))
+            {
+                TMP_Text line = DesignText("SuccessLine", info, _art ? _art.boldFont : null, message, 33.33f, Color.white, 540,
+                    SuccessLineBaseline, 1000);
+                if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
+            }
+
+            // 얻은 것(정성·완벽 정화)은 변화 줄 아래에 조금 작게 쓴다. 변화 줄이 없으면 그 자리에 쓴다.
+            if (!string.IsNullOrEmpty(reward))
+            {
+                float baseline = string.IsNullOrEmpty(message) ? SuccessLineBaseline : SuccessRewardBaseline;
+                TMP_Text line = DesignText("SuccessReward", info, _art ? _art.boldFont : null, reward, SuccessRewardSize,
+                    Color.white, 540, baseline, 1000);
+                if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
+            }
+        }
+
+        private void OnSuccessTap()
+        {
+            if (!_successDim) return;
+            if (_successElapsed < _successTotal) SetSuccessTime(_successTotal);
+            else SuccessFinished?.Invoke();
+        }
+
+        /// <summary>
+        /// 성공 연출을 time초 지점의 모습으로 놓는다. 어둡게 가리며 이전 모습이 나타나고, 잠시 멈춘 뒤
+        /// 성공 후 모습이 이전 모습 위에 서서히 겹쳐진다(둘을 함께 옅게 하면 가운데에서 뒤가 비친다). 다 바뀌면 이전 모습을 숨긴다.
+        /// </summary>
+        private void SetSuccessTime(float time)
+        {
+            _successElapsed = Mathf.Clamp(time, 0, _successTotal);
+            float dim = Mathf.SmoothStep(0, 1, _successElapsed / SuccessFadeIn);
+            // 도깨비는 매듭 줄이 사라진 뒤(도장 연출이 없으면 처음부터) 나타난다.
+            float shown = _successElapsed - _knotsEnd;
+            float fade = Mathf.SmoothStep(0, 1, shown / SuccessFadeIn);
+            float morph = Mathf.SmoothStep(0, 1, (shown - SuccessFadeIn - SuccessHold) / SuccessMorph);
+
+            _successDim.color = new Color(0, 0, 0, SuccessDimAlpha * dim);
+            _successGroup.alpha = fade;
+            if (_successGlow) _successGlow.color = new Color(1, 1, 1, GlowAlpha * (1 - morph));
+            if (_successBlend)
+            {
+                // 한 장의 채도와 투명도만 바꾼다. 흐려짐(반투명)까지 오르면 투명도는 그대로 두고 색만 돌아온다.
+                _successBlend.SetFloat(SaturationId, Mathf.Lerp(_successSaturation.x, _successSaturation.y, morph));
+                _successBefore.color = new Color(1, 1, 1, Mathf.Lerp(_successAlpha.x, _successAlpha.y, morph));
+            }
+            else
+            {
+                Color after = _successAfter.color;
+                _successAfter.color = new Color(after.r, after.g, after.b, _successAfterAlpha * morph);
+                _successBefore.gameObject.SetActive(morph < 1);
+            }
+            SetKnotTime(_successElapsed);
+            if (_successInfo)
+                _successInfo.alpha = Mathf.SmoothStep(0, 1, (_successElapsed - _successTotal + SuccessInfoFade) / SuccessInfoFade);
+            if (_successHint)
+            {
+                // 코사인은 1에서 시작하므로 또렷한 상태에서 흐려지기 시작한다. 끝 모습에서도 계속 깜빡인다.
+                float pulse = Mathf.Lerp(SkipHintMinAlpha, 1,
+                    .5f + .5f * Mathf.Cos(_successHintTime * Mathf.PI * 2 / SkipHintPeriod));
+                _successHint.color = new Color(1, 1, 1, Mathf.Clamp01(_successHintTime / SkipHintAppear) * pulse);
+                // 연출 중에는 건너뛰기, 끝 모습에서는 닫기를 알린다.
+                string hint = _successElapsed >= _successTotal ? WorkbenchText.TapHint : WorkbenchText.SkipHint;
+                if (_successHint.text != hint) _successHint.text = hint;
+            }
+        }
+
+        /// <summary>
+        /// 도장 연출의 매듭 줄을 그린다. 상세 화면의 매듭이 아니라 이 화면에 따로 새로 그린 줄이다.
+        /// 차례마다 찍기 전·찍은 뒤·다음 매듭이 바뀐 뒤 줄을 겹쳐 두고, 시각에 따라 하나씩 비춘다.
+        /// </summary>
+        private void BuildSuccessKnots(IReadOnlyList<IReadOnlyList<KnotStep>> states)
+        {
+            _knotsEnd = 0;
+            if (states == null || states.Count < 2) return;
+
+            RectTransform layer = DesignLayer("SuccessKnots");
+            _knotLayer = layer.gameObject.AddComponent<CanvasGroup>();
+            _knotLayer.blocksRaycasts = false;
+            _knotRig = WorkbenchHomeView.Rect("KnotRig", layer, 0, 0, DesignWidth, DesignHeight);
+
+            CanvasGroup from = KnotRow("Knots_0", states[0]);
+            float start = SuccessFadeIn + KnotZoomIn;
+            for (int i = 0; i + 1 < states.Count; i++)
+            {
+                int stamp = CurrentKnot(states[i]);
+                if (stamp < 0) break;
+                int next = CurrentKnot(states[i + 1]);
+
+                // 찍은 뒤 줄: 찍기 전 줄에서 찍은 매듭만 끝난 매듭. 다음 매듭이 없으면 성공 후 줄과 같다.
+                CanvasGroup stamped = null;
+                RectTransform lineFill = null;
+                RectTransform grow = null;
+                Vector2 growScale = Vector2.one;
+                TMP_Text growName = null;
+                Vector2 growNameFrom = Vector2.zero;
+                if (next >= 0)
+                {
+                    stamped = KnotRow($"Knots_{i}_Stamped", states[i]
+                        .Select((step, index) => index == stamp
+                            ? new KnotStep(step.Id, step.Name, PhaseStepState.Done)
+                            : step)
+                        .ToList());
+                    // 다음 매듭으로 옮겨 가는 동안 두 매듭 사이 줄이 왼쪽부터 게이지처럼 차오른다.
+                    // 매듭보다 아래에 그려야 하므로 찍은 뒤 줄 안에서 그 사이 줄 바로 위에 둔다.
+                    Transform line = stamped.transform.Find("Line_" + next);
+                    if (line && next - 1 < LinePositions.Length)
+                    {
+                        Vector2 at = LinePositions[next - 1];
+                        lineFill = Fill("LineFill_" + next, (RectTransform)stamped.transform, null, LineReached, at.x,
+                            at.y, 0, LineHeight).rectTransform;
+                        lineFill.SetSiblingIndex(line.GetSiblingIndex() + 1);
+                    }
+
+                    // 다음 매듭은 진행 중 그림으로 바꾸기 전에 그 크기만큼 먼저 커진다. 가운데를 기준으로 키운다.
+                    grow = (RectTransform)stamped.transform.Find("Step_" + states[i][next].Id);
+                    if (grow)
+                    {
+                        Vector2 size = grow.sizeDelta;
+                        grow.pivot = new Vector2(.5f, .5f);
+                        grow.anchoredPosition += new Vector2(size.x / 2, -size.y / 2);
+                        growScale = new Vector2(CurrentKnotSize.x / size.x, CurrentKnotSize.y / size.y);
+                    }
+                    // 이름도 같이 진행 중 이름의 크기·색·기준선으로 바뀐다(글자 상자의 가운데가 기준선이라 가운데 기준으로 키운다).
+                    growName = stamped.transform.Find("Name_" + states[i][next].Id)?.GetComponent<TMP_Text>();
+                    if (growName)
+                    {
+                        RectTransform rect = growName.rectTransform;
+                        Vector2 size = rect.sizeDelta;
+                        rect.pivot = new Vector2(.5f, .5f);
+                        rect.anchoredPosition += new Vector2(size.x / 2, -size.y / 2);
+                        growNameFrom = rect.anchoredPosition;
+                    }
+                }
+                CanvasGroup to = KnotRow($"Knots_{i + 1}", states[i + 1]);
+
+                // 내려찍는 도장: 끝난 매듭 그림의 도장 자리(가운데 기준)에 놓고 크기를 바꾼다.
+                float center = StepCenters[Mathf.Min(stamp, StepCenters.Length - 1)];
+                Image flying = UIFactory.Image("StampDrop_" + i, _knotRig, _art && _art.stepStamp ? Color.white : LineReached,
+                    Vector2.zero, Vector2.zero);
+                flying.sprite = _art ? _art.stepStamp : null;
+                flying.raycastTarget = false;
+                WorkbenchUI.Place(flying.rectTransform, new Vector2(0, 1), new Vector2(.5f, .5f),
+                    new Vector2(center - 113 / 2f + StampInset + StampSize / 2,
+                        -(StepCenterY - 111 / 2f + StampInset + StampSize / 2)),
+                    new Vector2(StampSize, StampSize));
+                flying.gameObject.SetActive(false);
+
+                _knotBeats.Add(new KnotBeat
+                {
+                    Start = start, Stamp = stamp, Next = next, From = from, Stamped = stamped ?? to, To = to,
+                    Flying = flying, LineFill = lineFill, Grow = grow, GrowScale = growScale,
+                    GrowName = growName, GrowNameFrom = growNameFrom
+                });
+                start += StampDrop + StampSettle + StampHold
+                    + (next >= 0 ? KnotPan + KnotGrow + KnotSwap + KnotSwapHold : 0);
+                from = to;
+            }
+            _knotsEnd = _knotBeats.Count > 0 ? start + KnotsOut : 0;
+            if (_knotBeats.Count == 0)
+            {
+                layer.gameObject.SetActive(false);
+                _knotLayer = null;
+            }
+        }
+
+        private CanvasGroup KnotRow(string name, IReadOnlyList<KnotStep> steps)
+        {
+            RectTransform row = WorkbenchHomeView.Rect(name, _knotRig, 0, 0, DesignWidth, DesignHeight);
+            CanvasGroup group = row.gameObject.AddComponent<CanvasGroup>();
+            BuildSteps(row, steps.Select(step => (step.Id, step.Name, step.State)).ToList(), 0);
+            _knotRows.Add(group);
+            return group;
+        }
+
+        private static int CurrentKnot(IReadOnlyList<KnotStep> steps)
+        {
+            for (int i = 0; i < steps.Count; i++)
+                if (steps[i].State == PhaseStepState.Current) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// 도장 연출을 time초 지점의 모습으로 놓는다. 가리며 줄 전체가 나타나고, 지금 매듭을 화면 가운데로 크게 확대한 뒤
+        /// 차례마다 도장을 내려찍고(찍은 매듭이 끝난 매듭 그림으로), 다음 매듭으로 옮겨 가 그 매듭을 진행 중 그림으로 바꾼다.
+        /// 마지막 차례 뒤 줄이 사라진다.
+        /// </summary>
+        private void SetKnotTime(float time)
+        {
+            if (!_knotLayer) return;
+            float leave = Mathf.SmoothStep(0, 1, (time - _knotsEnd + KnotsOut) / KnotsOut);
+            _knotLayer.alpha = Mathf.SmoothStep(0, 1, time / SuccessFadeIn) * (1 - leave);
+            _knotLayer.gameObject.SetActive(leave < 1);
+
+            foreach (CanvasGroup row in _knotRows) row.alpha = 0;
+            foreach (KnotBeat beat in _knotBeats)
+            {
+                beat.Flying.gameObject.SetActive(false);
+                if (beat.LineFill) beat.LineFill.sizeDelta = new Vector2(0, LineHeight);
+                if (beat.Grow) beat.Grow.localScale = Vector3.one;
+                SetGrowName(beat, 0);
+            }
+
+            float zoom = Mathf.SmoothStep(0, 1, (time - SuccessFadeIn) / KnotZoomIn);
+            float focus = Mathf.Lerp(StepCenters[1], KnotCenter(_knotBeats[0].Stamp), zoom);
+            float punch = 0;
+            CanvasGroup shown = _knotBeats[0].From;
+            shown.alpha = 1;
+            foreach (KnotBeat beat in _knotBeats)
+            {
+                float drop = Mathf.Clamp01((time - beat.Start) / StampDrop);
+                float settle = Mathf.Clamp01((time - beat.Start - StampDrop) / StampSettle);
+                if (drop > 0 && settle < 1)
+                {
+                    // 크게 떠 있던 도장이 점점 빨리 내려와 매듭에 닿는다.
+                    beat.Flying.gameObject.SetActive(true);
+                    float scale = Mathf.Lerp(StampDropScale, 1, drop * drop);
+                    beat.Flying.rectTransform.localScale = new Vector3(scale, scale, 1);
+                    Color color = beat.Flying.color;
+                    beat.Flying.color = new Color(color.r, color.g, color.b, drop);
+                }
+                if (settle <= 0) break;
+                punch = Mathf.Sin(Mathf.PI * Mathf.Clamp01((time - beat.Start - StampDrop) / (StampSettle * 2)));
+                shown.alpha = 1 - settle;
+                beat.Stamped.alpha = settle;
+                shown = beat.Stamped;
+                if (settle < 1 || beat.Next < 0) continue;
+
+                float panStart = beat.Start + StampDrop + StampSettle + StampHold;
+                float pan = Mathf.SmoothStep(0, 1, (time - panStart) / KnotPan);
+                focus = Mathf.Lerp(KnotCenter(beat.Stamp), KnotCenter(beat.Next), pan);
+                if (beat.LineFill) beat.LineFill.sizeDelta = new Vector2(LineWidth * pan, LineHeight);
+                float grow = Mathf.SmoothStep(0, 1, (time - panStart - KnotPan) / KnotGrow);
+                if (beat.Grow)
+                {
+                    Vector2 scale = Vector2.Lerp(Vector2.one, beat.GrowScale, grow);
+                    beat.Grow.localScale = new Vector3(scale.x, scale.y, 1);
+                }
+                SetGrowName(beat, grow);
+                float swap = Mathf.Clamp01((time - panStart - KnotPan - KnotGrow) / KnotSwap);
+                if (swap <= 0) break;
+                shown.alpha = 1 - swap;
+                beat.To.alpha = swap;
+                shown = beat.To;
+                if (swap < 1) break;
+            }
+
+            // 묶음의 왼쪽 위가 시안 (0, 0)이다. 초점 매듭의 가운데가 보이는 화면의 가운데에 오도록 옮긴다.
+            float size = Mathf.Lerp(1, KnotZoom, zoom) * (1 + StampPunch * punch);
+            float height = _fullRoot.rect.height > 1 ? _fullRoot.rect.height : DesignHeight;
+            float screenCenter = DesignHeight - height / 2;
+            _knotRig.localScale = new Vector3(size, size, 1);
+            _knotRig.anchoredPosition = new Vector2(DesignWidth / 2 - size * focus, -screenCenter + size * StepCenterY);
+        }
+
+        /// <summary>다음 매듭 이름을 잠긴 이름(25pt, 회색, 기준선 793.4)에서 진행 중 이름(33.3pt, 붉은색, 기준선 814.4)으로 옮긴다.</summary>
+        private static void SetGrowName(KnotBeat beat, float t)
+        {
+            if (!beat.GrowName) return;
+            float scale = Mathf.Lerp(1, CurrentNameSize / StepNameSize, t);
+            RectTransform rect = beat.GrowName.rectTransform;
+            rect.localScale = new Vector3(scale, scale, 1);
+            rect.anchoredPosition = beat.GrowNameFrom + new Vector2(0, -(CurrentNameBaseline - StepNameBaseline) * t);
+            beat.GrowName.color = Color.Lerp(StepInk, CurrentInk, t);
+        }
+
+        private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
+
+        /// <summary>
+        /// 건물 획득 알림. 범용 팝업에 건물 이름과 안내 두 줄, 확인(공용 버튼)을 놓는다. 확인과 X 모두 <see cref="NoticeConfirmed"/>를 알리고,
+        /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다. 바깥을 눌러서는 닫히지 않는다(알림을 놓치지 않게).
+        /// </summary>
         public void RenderBuildingNotice(BuildingNoticeData data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
             UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            RectTransform panel = Panel(PanelTop, ResultPanelHeight);
-            WorkbenchUI.Label("Title", panel, _font, data.Title, 34, WorkbenchUI.Muted, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -50), new Vector2(900, 56));
-            Text name = WorkbenchUI.Label("Building Name", panel, _font, data.Name, 52, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -130), new Vector2(900, 84));
-            name.fontStyle = FontStyle.Bold;
+            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, NoticePopupName, data.Title, NoticePopupHeight,
+                () => NoticeConfirmed?.Invoke(), closeOnDim: false);
+            RectTransform panel = popup.Panel;
+            Register("NoticeClose", popup.CloseButton);
+
+            TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
+                WorkbenchPopup.Width / 2, NoticeNameBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
             // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
-            name.supportRichText = false;
-            WorkbenchUI.Label("Lines", panel, _font, string.Join("\n", data.Lines), 30, WorkbenchUI.Ink,
-                new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -250), new Vector2(940, 200));
-            ActionButton(panel, "NoticeConfirm", "확인", -470, () => NoticeConfirmed?.Invoke());
+            name.richText = false;
+            for (int i = 0; i < data.Lines.Count; i++)
+            {
+                TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
+                    RenameHintInk, WorkbenchPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
+                    WorkbenchPopup.Width - 2 * RenameSideMargin);
+                line.fontWeight = FontWeight.SemiBold;
+            }
+            CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
+                (WorkbenchPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
             End();
         }
 
@@ -261,136 +1478,62 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public void ShowStatus(string message)
         {
+            // 이름 바꾸기 팝업이 떠 있으면 팝업 안에 알린다(뒤의 상세 안내는 팝업에 가려 보이지 않는다).
+            if (_renameMessage)
+            {
+                _renameMessage.text = message;
+                return;
+            }
             if (_status) _status.text = message;
+            if (_relicStatus)
+            {
+                _relicStatus.text = message;
+                _relicStatusBox.gameObject.SetActive(!string.IsNullOrEmpty(message));
+            }
         }
 
         private void Begin()
         {
             WorkbenchUI.ClearChildren(_root);
+            if (_fullRoot != _root) WorkbenchUI.ClearChildren(_fullRoot);
             _buttons.Clear();
             _status = null;
+            _relicStatus = null;
+            _relicStatusBox = null;
+            _card = null;
+            _cardTop = CardTop;
+            _countdown = null;
+            _design = null;
+            _notice = null;
+            _noticeGroup = null;
+            _difficultyPopup = null; // 위에서 캔버스를 비울 때 함께 지워졌다
+            _renamePopup = null;
+            _renameMessage = null;
+            _successDim = null;
+            _successGroup = null;
+            _successGlow = null;
+            _successBefore = null;
+            _successAfter = null;
+            _successInfo = null;
+            _successHint = null;
+            if (_successBlend)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(_successBlend);
+                else UnityEngine.Object.DestroyImmediate(_successBlend);
+            }
+            _successBlend = null;
+            _successHintTime = 0;
+            _successElapsed = 0;
+            _successTotal = 0;
+            _knotLayer = null;
+            _knotRig = null;
+            _knotRows.Clear();
+            _knotBeats.Clear();
+            _knotsEnd = 0;
             RenameInput = null;
-            Scroll = null;
         }
 
         private void End() => Rebuilt?.Invoke();
-
-        /// <summary>
-        /// 아래쪽 흰 패널과 그 안의 세로 스크롤을 만들고, 내용을 놓을 Content를 돌려준다.
-        /// 내용은 Content 위쪽 기준 좌표로 놓으며, 높이가 패널보다 크면 스크롤된다.
-        /// </summary>
-        private RectTransform Panel(float top, float contentHeight)
-        {
-            RectTransform panel = UIFactory.Image("Panel", _root, WorkbenchUI.Panel, Vector2.zero, new Vector2(1, top),
-                new Vector2(30, 0), new Vector2(-30, 0)).rectTransform;
-
-            RectTransform viewport = UIFactory.Rect("Panel Scroll", panel, Vector2.zero, Vector2.one);
-            Image hit = viewport.gameObject.AddComponent<Image>();
-            hit.color = Color.clear;
-            hit.raycastTarget = true;
-            viewport.gameObject.AddComponent<RectMask2D>();
-
-            Scroll = viewport.gameObject.AddComponent<CollectionScrollRect>();
-            Scroll.horizontal = false;
-            Scroll.vertical = true;
-            Scroll.movementType = ScrollRect.MovementType.Clamped;
-            Scroll.scrollSensitivity = 35;
-            Scroll.decelerationRate = .08f;
-
-            RectTransform content = UIFactory.Rect("Content", viewport, new Vector2(0, 1), Vector2.one);
-            content.pivot = new Vector2(.5f, 1);
-            content.sizeDelta = new Vector2(0, contentHeight);
-            Scroll.viewport = viewport;
-            Scroll.content = content;
-            return content;
-        }
-
-        private static string IntimacyText(SpiritDetailData data)
-        {
-            string progress = data.Intimacy.IsMax ? "최고 단계" : $"{data.Intimacy.Current}/{data.Intimacy.Max}";
-            return $"친밀도 Lv.{data.Intimacy.Level} · {progress}";
-        }
-
-        /// <summary>관리 플레이 난이도 선택. 고른 난이도는 진하게 칠한다.</summary>
-        private void DifficultyRow(RectTransform parent, SpiritDetailData data, MinigameDifficulty selected, float y)
-        {
-            const float width = 260;
-            const float gap = 20;
-            int count = data.Difficulties.Count;
-            float x = -(count * width + (count - 1) * gap) / 2 + width / 2;
-            foreach (DifficultyOption option in data.Difficulties)
-            {
-                bool chosen = option.Difficulty == selected;
-                Image background = WorkbenchUI.Box("Difficulty_" + option.Difficulty, parent,
-                    chosen ? WorkbenchUI.Ink : WorkbenchUI.Card, new Vector2(.5f, 1), new Vector2(.5f, 1),
-                    new Vector2(x, y), new Vector2(width, 96));
-                MinigameDifficulty difficulty = option.Difficulty;
-                Register("Difficulty_" + option.Difficulty, WorkbenchUI.Button(background, () => DifficultySelected?.Invoke(difficulty)));
-                WorkbenchUI.Fill("Caption", background.transform, _font, option.Name + "\n" + option.EffectText, 24,
-                    chosen ? Color.white : WorkbenchUI.Ink, TextAnchor.MiddleCenter, 4);
-                x += width + gap;
-            }
-        }
-
-        private void BackButton(RectTransform parent)
-        {
-            Image back = WorkbenchUI.Box("Back", parent, Color.clear, new Vector2(0, 1), new Vector2(0, 1),
-                new Vector2(24, -24), new Vector2(110, 110));
-            Register("Back", WorkbenchUI.Button(back, () => BackClicked?.Invoke()));
-            WorkbenchUI.Fill("Arrow", back.transform, _font, "←", 56, WorkbenchUI.Ink);
-        }
-
-        private void EraChip(RectTransform parent, string era, float y)
-        {
-            Image chip = WorkbenchUI.Box("Era", parent, new Color32(210, 225, 250, 255), new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, y), new Vector2(130, 46));
-            WorkbenchUI.Fill("Label", chip.transform, _font, era, 24, WorkbenchUI.Ink, TextAnchor.MiddleCenter, 2);
-        }
-
-        /// <summary>3단계 진행 표시. 완료·현재·잠김을 색과 글자로 구분한다.</summary>
-        private void Steps(RectTransform parent, IReadOnlyList<PhaseStep> steps, float y, float size = 150, float gap = 110)
-        {
-            StepRow(parent, steps.Select(step => ("Step_" + step.Phase, step.Name, step.State)).ToList(), y, size, gap, "진행");
-        }
-
-        /// <summary>단계 표시 한 줄(동그라미와 이름). 페이즈 진행과 선명도 진행이 같이 쓴다.</summary>
-        /// <param name="currentMark">지금 칸의 동그라미 글자.</param>
-        private void StepRow(RectTransform parent, IReadOnlyList<(string Id, string Name, PhaseStepState State)> steps,
-            float y, float size, float gap, string currentMark)
-        {
-            float x = -(steps.Count * size + (steps.Count - 1) * gap) / 2 + size / 2;
-            for (int i = 0; i < steps.Count; i++)
-            {
-                var step = steps[i];
-                if (i > 0)
-                {
-                    WorkbenchUI.Box("Line_" + i, parent, WorkbenchUI.Ink, new Vector2(.5f, 1), new Vector2(.5f, .5f),
-                        new Vector2(x - (size + gap) / 2, y - size / 2), new Vector2(gap, 3));
-                }
-                Image circle = WorkbenchUI.Box(step.Id, parent,
-                    step.State == PhaseStepState.Current ? WorkbenchUI.Card : new Color32(200, 200, 200, 255),
-                    new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(x, y), new Vector2(size, size));
-                string mark = step.State switch
-                {
-                    PhaseStepState.Done => "완료",
-                    PhaseStepState.Locked => "잠김",
-                    _ => currentMark
-                };
-                WorkbenchUI.Fill("State", circle.transform, _font, mark, 28,
-                    step.State == PhaseStepState.Locked ? WorkbenchUI.Muted : WorkbenchUI.Ink);
-                WorkbenchUI.Label("Name", parent, _font, step.Name, 28, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                    new Vector2(.5f, 1), new Vector2(x, y - size - 14), new Vector2(size + gap, 44));
-                x += size + gap;
-            }
-        }
-
-        private void ActionButton(RectTransform parent, string id, string caption, float y, Action click)
-        {
-            Image background = WorkbenchUI.Box(id, parent, WorkbenchUI.Card, new Vector2(.5f, 1), new Vector2(.5f, 1),
-                new Vector2(0, y), new Vector2(560, 110));
-            Register(id, WorkbenchUI.Button(background, click));
-            WorkbenchUI.Fill("Caption", background.transform, _font, caption, 32, WorkbenchUI.Ink);
-        }
 
         private void ActionButton(RectTransform parent, string id, string caption, Vector2 anchor, Action click)
         {
@@ -401,12 +1544,5 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         private void Register(string id, Button button) => _buttons[id] = button;
-
-        private static Color ToneOf(RevealLevel level) => level switch
-        {
-            RevealLevel.Form => WorkbenchUI.FormTone,
-            RevealLevel.Named => WorkbenchUI.NamedTone,
-            _ => WorkbenchUI.Silhouette
-        };
     }
 }

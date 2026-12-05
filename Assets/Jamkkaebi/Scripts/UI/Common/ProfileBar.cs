@@ -1,28 +1,32 @@
 using System;
+using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Jamkkaebi.Scripts.UI.Common
 {
     /// <summary>
-    /// 화면 위쪽의 프로필 바. 닉네임·연속 일수·프로필 그림·가진 정성을 그리고, 누르면 <see cref="Clicked"/>로 알린다.
-    /// 눌렀을 때 무엇을 여는지는 알지 못한다(셸이 계정 창을 잇는다).
+    /// 화면 위쪽의 프로필 바. 프로필 그림(과 그 뒤의 봉인 매개체 바탕)·닉네임·연속 일수·가진 정성을 그리고, 설정 버튼을 누르면 <see cref="Clicked"/>로 알린다.
+    /// 눌렀을 때 무엇을 여는지는 알지 못한다(셸이 계정 창을 잇는다. 설정 창이 생기면 그것으로 바꾼다).
     /// </summary>
     /// <remarks>
+    /// 바는 탭 화면 위에 겹쳐 그릴 수 있다. 바의 바탕이 누르기를 받아 바 아래의 탭 화면으로 입력이 가지 않는다.
     /// 연속 일수는 오늘 정화에 성공했으면 씬에 넣어 둔 글자색 그대로, 아직이면 흐리게 그린다.
-    /// 임시 표시다. 화면 기획이 정해지면 바꾼다.
-    /// 가진 정성은 연속 일수와 같은 줄의 오른쪽에 그린다. 씬에 글자가 없으면(<see cref="Jeongseong"/>) 연속 일수 글자를 본떠 만들고,
-    /// 값을 모르면 그 글자를 끈다.
+    /// 가진 정성은 씬의 정성 칸(<see cref="jeongseong"/>)에 숫자만 그린다. 값을 모르면(모의 모드, 프로필을 아직 받지 못함) 그 글자를 끈다.
     /// </remarks>
-    public class ProfileBar : MonoBehaviour, IPointerClickHandler
+    public class ProfileBar : MonoBehaviour
     {
         public ProfileDataSource source;
-        public Text nickname;
-        public Text streak;
+        public TMP_Text nickname;
+        public TMP_Text streak;
+        public TMP_Text jeongseong;
         public Image avatar;
-        /// <summary>가진 정성 글자. 씬에서 비워 두면 처음 그릴 때 연속 일수 글자를 본떠 만든다.</summary>
-        public Text Jeongseong;
+        [Tooltip("프로필 그림 뒤의 바탕. 프로필 값에 바탕이 없으면 씬에 넣어 둔 그림을 그대로 둔다.")]
+        public Image avatarBackdrop;
+        [Tooltip("누르면 Clicked로 알리는 버튼. 지금은 설정 톱니바퀴이고 계정 창을 엽니다.")]
+        public Button settings;
+        [Tooltip("이 바에서 여는 창(계정 창)의 글꼴. 창은 아직 기본 Text로 짓습니다.")]
+        public Font panelFont;
 
         /// <summary>오늘 아직 성공하지 않았을 때 연속 일수 글자의 불투명도에 곱하는 값.</summary>
         public const float PendingAlpha = 0.5f;
@@ -30,15 +34,23 @@ namespace Jamkkaebi.Scripts.UI.Common
         // 씬에 넣어 둔 연속 일수 글자색. 처음 그릴 때 한 번 기억한다.
         private Color _streakColor;
         private bool _streakColorKnown;
+        // 씬에 넣어 둔 프로필 그림 바탕. 처음 그릴 때 한 번 기억한다.
+        private Sprite _defaultBackdrop;
+        private bool _defaultBackdropKnown;
 
-        /// <summary>바를 눌렀다.</summary>
+        /// <summary>설정 버튼을 눌렀다.</summary>
         public event Action Clicked;
 
         private void Awake()
         {
-            // 누르기를 받으려면 바의 바탕이 레이캐스트 대상이어야 한다. 씬에서는 꺼져 있어 여기서 켠다.
-            // 바는 탭 화면(미러)과 겹치지 않는 자리에 있어 탭 화면의 입력을 가로채지 않는다.
+            // 바의 바탕이 레이캐스트 대상이어야 바 아래 탭 화면으로 누르기가 가지 않는다. 씬에서는 꺼져 있을 수 있어 여기서 켠다.
             if (TryGetComponent(out Graphic background)) background.raycastTarget = true;
+            if (settings) settings.onClick.AddListener(Click);
+        }
+
+        private void OnDestroy()
+        {
+            if (settings) settings.onClick.RemoveListener(Click);
         }
 
         private void OnEnable()
@@ -53,52 +65,50 @@ namespace Jamkkaebi.Scripts.UI.Common
         }
         public void Display(ProfileData data)
         {
-            nickname.text = data.nickname;
-            streak.text = $"연속 {Mathf.Max(0, data.consecutiveDays)}일";
-            if (!_streakColorKnown)
+            if (nickname) nickname.text = data.nickname;
+            if (streak)
             {
-                _streakColor = streak.color;
-                _streakColorKnown = true;
+                streak.text = Mathf.Max(0, data.consecutiveDays).ToString();
+                if (!_streakColorKnown)
+                {
+                    _streakColor = streak.color;
+                    _streakColorKnown = true;
+                }
+                Color color = _streakColor;
+                if (!data.succeededToday) color.a *= PendingAlpha;
+                streak.color = color;
             }
-            Color color = _streakColor;
-            if (!data.succeededToday) color.a *= PendingAlpha;
-            streak.color = color;
             DisplayJeongseong(data);
-            avatar.sprite = data.avatar;
-            avatar.color = data.avatar ? Color.white : new Color(0.85f, 0.88f, 0.85f);
+            if (avatar)
+            {
+                avatar.sprite = data.avatar;
+                // 그림이 없으면 초상을 감추고 둥근 바탕만 보인다.
+                avatar.color = data.avatar ? Color.white : Color.clear;
+            }
+            if (avatarBackdrop)
+            {
+                if (!_defaultBackdropKnown)
+                {
+                    _defaultBackdrop = avatarBackdrop.sprite;
+                    _defaultBackdropKnown = true;
+                }
+                avatarBackdrop.sprite = data.avatarBackdrop ? data.avatarBackdrop : _defaultBackdrop;
+            }
         }
 
+        // 모르는 잔액은 그리지 않는다. 앞 계정의 값을 남기지 않도록 글자를 끈다.
         private void DisplayJeongseong(ProfileData data)
         {
-            if (!data.JeongseongKnown)
-            {
-                if (Jeongseong) Jeongseong.gameObject.SetActive(false);
-                return;
-            }
-
-            if (!Jeongseong) Jeongseong = CreateJeongseong();
-            Jeongseong.text = FormatJeongseong(data.Jeongseong);
-            Jeongseong.gameObject.SetActive(true);
+            if (!jeongseong) return;
+            jeongseong.gameObject.SetActive(data.JeongseongKnown);
+            if (data.JeongseongKnown) jeongseong.text = FormatJeongseong(data.Jeongseong);
         }
 
-        /// <summary>가진 정성을 프로필 바의 글자로 바꾼다(세 자리마다 쉼표).</summary>
+        /// <summary>가진 정성을 프로필 바의 숫자로 바꾼다(세 자리마다 쉼표, 음수는 0). 칸 옆에 정성 아이콘이 있어 "정성"은 붙이지 않는다.</summary>
         public static string FormatJeongseong(int amount) =>
-            "정성 " + Mathf.Max(0, amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            Mathf.Max(0, amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
-        // 연속 일수 글자와 같은 자리·글꼴로 만들고 오른쪽에 붙인다. 색은 닉네임 것을 쓴다(연속 일수는 오늘 성공 여부로 흐려진다).
-        private Text CreateJeongseong()
-        {
-            Text created = Instantiate(streak, streak.transform.parent);
-            created.name = "Jeongseong";
-            created.alignment = TextAnchor.MiddleRight;
-            created.color = nickname.color;
-            created.raycastTarget = false;
-            return created;
-        }
-
-        /// <summary>바를 누른 것으로 알린다. 화면의 누르기가 부르고, 테스트도 이것으로 누른다.</summary>
+        /// <summary>설정 버튼을 누른 것으로 알린다. 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
         public void Click() => Clicked?.Invoke();
-
-        void IPointerClickHandler.OnPointerClick(PointerEventData eventData) => Click();
     }
 }

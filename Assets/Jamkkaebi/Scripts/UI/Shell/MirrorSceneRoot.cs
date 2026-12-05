@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -24,6 +25,20 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>콘텐츠가 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 셸의 미러, 프로필, 탭 바를 숨겨 달라는 요청입니다.</summary>
         public bool CoverShell { get; private set; }
         public void SetCoverShell(bool covers) => CoverShell = covers;
+        /// <summary>셸의 상단 바가 이 탭 화면 위쪽을 덮는 높이. 탭 화면 높이에 대한 비율(0~1)이다. 바가 겹치지 않는 탭은 0이다.</summary>
+        public float TopInset { get; private set; }
+        /// <summary>셸의 하단 탭이 이 탭 화면 아래쪽을 덮는 높이. 탭 화면 높이에 대한 비율(0~1)이다. 탭 줄을 숨기면 0이다.</summary>
+        public float BottomInset { get; private set; }
+        /// <summary><see cref="TopInset"/>이나 <see cref="BottomInset"/>이 바뀌었다.</summary>
+        public event Action InsetsChanged;
+        /// <summary>셸이 바가 덮는 높이를 알린다. 콘텐츠는 이 높이만큼 누를 것을 비켜 놓는다.</summary>
+        public void SetShellInsets(float top, float bottom)
+        {
+            top = Mathf.Clamp01(top); bottom = Mathf.Clamp01(bottom);
+            if (Mathf.Approximately(top, TopInset) && Mathf.Approximately(bottom, BottomInset)) return;
+            TopInset = top; BottomInset = bottom;
+            InsetsChanged?.Invoke();
+        }
         
         public void Configure(int layer, RenderTexture target)
         {

@@ -15,6 +15,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     {
         private static readonly Phase[] AllPhases = { Phase.Unseal, Phase.Recall, Phase.Guard };
         private static readonly Clarity[] AllClarities = { Clarity.Resealed, Clarity.Faded, Clarity.Clear };
+        private static readonly MinigameDifficulty[] AllDifficulties =
+            { MinigameDifficulty.Easy, MinigameDifficulty.Normal, MinigameDifficulty.Hard };
 
         private readonly IWorkbenchRelicCatalog _catalog;
         private readonly IntimacyPolicy _intimacy;
@@ -43,14 +45,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }).ToList();
 
             List<SpiritCardData> spirits = snapshot.Spirits.Select(spirit =>
-                new SpiritCardData(spirit.RelicId, spirit.SpiritName, RealNameOf(spirit.RelicId), spirit.Clarity)).ToList();
+            {
+                bool known = _catalog.TryFind(spirit.RelicId, out WorkbenchRelicInfo info);
+                return new SpiritCardData(spirit.RelicId, spirit.SpiritName, RealNameOf(spirit.RelicId), spirit.Clarity,
+                    known ? info.EraName : WorkbenchText.UnknownEra, known ? info.SealMedium : (SealMedium?)null);
+            }).ToList();
 
             string guide = snapshot.IsFull ? WorkbenchText.WorkbenchFull
                 : slots.Count > 0 ? WorkbenchText.ChooseRelic
                 : WorkbenchText.RegisterNewRelic;
 
             return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull, guide,
-                snapshot.LockedCount);
+                snapshot.LockedCount, snapshot.Capacity);
         }
 
         /// <summary>새로 받은 건물을 알림 창의 문장으로 바꾼다.</summary>
@@ -105,14 +111,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         break;
                     case NextAction.ContinueRestore:
                         // 관리 계획에는 선명도가 있다. 이번 판으로 오른 선명도다.
-                        lines.Add($"{WorkbenchText.ClarityName(result.NextPlan.Clarity.Value)}까지 회복했어요.");
+                        lines.Add($"{WorkbenchText.ClarityName(result.NextPlan.Clarity.Value)} 상태까지 회복했어요.");
                         lines.Add($"남은 복구 · {WorkbenchText.PhaseName(result.NextPlan.Phase)}");
                         break;
                     case NextAction.Retry:
                         lines.Add($"다시 도전하세요 · {WorkbenchText.PhaseName(result.NextPlan.Phase)}");
                         break;
                     case NextAction.Done:
-                        lines.Add("정령이 다시 선명해졌어요.");
+                        lines.Add("정령이 다시 반짝여요.");
                         break;
                 }
             }
@@ -128,6 +134,87 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             return new SettlementData(relicId, succeeded, succeeded ? "정화 성공" : "정화 실패", lines.AsReadOnly(),
                 result.NextPlan == null);
+        }
+
+        /// <summary>공개 단계에 맞는 도깨비 모습.</summary>
+        public static DokkaebiLook LookOf(RevealLevel level) => level switch
+        {
+            RevealLevel.Silhouette => DokkaebiLook.Silhouette,
+            RevealLevel.Form => DokkaebiLook.Form,
+            _ => DokkaebiLook.Color
+        };
+
+        /// <summary>선명도에 맞는 정령 모습.</summary>
+        public static DokkaebiLook LookOf(Clarity clarity) => clarity switch
+        {
+            Clarity.Faded => DokkaebiLook.Faded,
+            Clarity.Resealed => DokkaebiLook.Resealed,
+            _ => DokkaebiLook.Color
+        };
+
+        /// <summary>
+        /// 성공 화면(결과 패널 대신). 최초 정화는 오른 공개 단계(<see cref="SettlementResult.Revealed"/>),
+        /// 관리 플레이는 오른 선명도(<see cref="SettlementResult.Clarity"/>)가 성공 후 모습이다.
+        /// 모습이 그대로인 성공(오염 관리 완료 등)은 같은 모습을 보인다. 실패면 null(결과 패널을 쓴다).
+        /// </summary>
+        /// <param name="before">정화를 시작할 때 상세 화면이 보여 주던 모습. 모르면 성공 후 모습에서 시작한다.</param>
+        /// <exception cref="ArgumentNullException">result가 null인 경우.</exception>
+        public static SuccessShowData SuccessShow(int relicId, EntryRoute route, DokkaebiLook? before, SettlementResult result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            if (result.Result != PlayResult.Success) return null;
+
+            DokkaebiLook? after = null;
+            string line = null;
+            var knots = new List<IReadOnlyList<KnotStep>>();
+            if (route == EntryRoute.First)
+            {
+                if (result.Revealed.HasValue) after = LookOf(result.Revealed.Value);
+                // 최초 정화의 페이즈는 오른 공개 단계로 안다: 흑백 = 봉인 해제, 원래 색 = 기억 회복, 완료 = 오염 관리.
+                Phase? played = result.CompletedNow ? Phase.Guard
+                    : result.Revealed == RevealLevel.Form ? Phase.Unseal
+                    : result.Revealed == RevealLevel.Named ? Phase.Recall
+                    : (Phase?)null;
+                if (played.HasValue)
+                {
+                    line = WorkbenchText.PhaseDone(played.Value);
+                    knots.Add(Knots(FirstRouteSteps(played.Value)));
+                    // 오염 관리를 마치면 세 매듭이 모두 끝난다.
+                    knots.Add(played == Phase.Guard
+                        ? AllPhases.Select(phase => new KnotStep(phase.ToString(), WorkbenchText.PhaseName(phase),
+                            PhaseStepState.Done)).ToList().AsReadOnly()
+                        : Knots(FirstRouteSteps(played.Value + 1)));
+                }
+            }
+            else if (result.Clarity.HasValue)
+            {
+                after = LookOf(result.Clarity.Value);
+                line = WorkbenchText.ClarityRestored(result.Clarity.Value);
+                // 관리는 플레이 전 선명도에서 오른 선명도까지 한 단계씩 찍는다(전체 복구면 두 번). 오르지 않았으면 찍지 않는다.
+                Clarity? from = before switch
+                {
+                    DokkaebiLook.Resealed => Clarity.Resealed,
+                    DokkaebiLook.Faded => Clarity.Faded,
+                    DokkaebiLook.Color => Clarity.Clear,
+                    _ => null
+                };
+                if (from.HasValue && result.Clarity.Value < from.Value)
+                    for (Clarity clarity = from.Value; clarity >= result.Clarity.Value; clarity--)
+                        knots.Add(Knots(ClaritySteps(clarity)));
+            }
+            DokkaebiLook end = after ?? before ?? DokkaebiLook.Color;
+            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly(), RewardLine(result.Reward));
+        }
+
+        /// <summary>성공 화면에 한 줄로 보일, 이번 판으로 얻은 것. 결과 화면 문장(<see cref="Settlement"/>)과 같은 조각을 " · "로 잇는다.</summary>
+        private static string RewardLine(SettlementReward reward)
+        {
+            if (reward == null) return null;
+            var parts = new List<string>();
+            if (reward.Jeongseong > 0) parts.Add(WorkbenchText.RewardJeongseong(reward.Jeongseong));
+            if (reward.Perfect) parts.Add(WorkbenchText.RewardPerfect);
+            if (reward.Perfect && reward.PerfectStreak >= 2) parts.Add(WorkbenchText.RewardPerfectStreak(reward.PerfectStreak.Value));
+            return parts.Count > 0 ? string.Join(" · ", parts) : null;
         }
 
         /// <summary>최초 정화 중인 유물의 상세. 완료한 정령은 SpiritDetail을 쓴다.</summary>
@@ -156,21 +243,28 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _catalog.TryFind(detail.RelicId, out WorkbenchRelicInfo info);
             PlayPlan plan = detail.NextPlay;
 
-            // 완료한 정령은 RelicDetail 생성자가 선명도와 마지막 정화 시각을 보장한다.
-            int days = DaysBetween(detail.LastPurifiedAt.Value, now);
+            // 완료한 정령은 RelicDetail 생성자가 선명도를 보장한다.
             Clarity clarity = detail.Clarity.Value;
 
-            List<DifficultyOption> difficulties = plan.AllowedDifficulties
-                .Select(d => new DifficultyOption(d, _restore.EffectOf(d)))
+            // 난이도 버튼은 늘 셋 다 보이고, 계획이 허용하지 않는 것은 회색으로 둔다. 효과를 모르는 난이도는 뺀다.
+            List<DifficultyOption> difficulties = AllDifficulties
+                .Where(d => _restore.TryGetEffect(d, out _))
+                .Select(d => new DifficultyOption(d, _restore.EffectOf(d), plan.Allows(d)))
                 .ToList();
 
             return new SpiritDetailData(detail.RelicId, detail.SpiritName, info?.RealName ?? WorkbenchText.UnknownRelic,
                 info?.EraName ?? WorkbenchText.UnknownEra, clarity, _intimacy.GaugeOf(detail.CareCount),
-                ClaritySteps(clarity), ClarityNotice(clarity, detail.ClarityChangesAt, now), WorkbenchText.DaysSincePurified(days),
-                WorkbenchText.PurifyPhaseButton(plan.Phase), difficulties.AsReadOnly());
+                ClaritySteps(clarity), ClarityNotice(clarity, detail.ClarityChangesAt, now),
+                WorkbenchText.PurifyButton, difficulties.AsReadOnly(), detail.ClarityChangesAt);
         }
 
         /// <summary>최초 정화 진행: 지금 페이즈 앞은 완료, 지금은 현재, 뒤는 잠김.</summary>
+        private static IReadOnlyList<KnotStep> Knots(IEnumerable<PhaseStep> steps) =>
+            steps.Select(step => new KnotStep(step.Phase.ToString(), step.Name, step.State)).ToList().AsReadOnly();
+
+        private static IReadOnlyList<KnotStep> Knots(IEnumerable<ClarityStep> steps) =>
+            steps.Select(step => new KnotStep(step.Clarity.ToString(), step.Name, step.State)).ToList().AsReadOnly();
+
         public static IReadOnlyList<PhaseStep> FirstRouteSteps(Phase current)
         {
             return AllPhases.Select(phase => new PhaseStep(phase,
@@ -191,6 +285,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 .ToList().AsReadOnly();
         }
 
+        /// <summary>이 효과로 정화에 성공하면 될 선명도. 시간만 초기화하면 그대로, 한 단계 복구면 한 칸 위, 전체 복구면 선명이다.</summary>
+        public static Clarity ClarityAfter(Clarity clarity, RestoreEffect effect) => effect switch
+        {
+            RestoreEffect.OneStep => clarity.StepUp(),
+            RestoreEffect.Full => Clarity.Clear,
+            _ => clarity
+        };
+
         /// <summary>
         /// 선명까지 남은 단계와 다음 변화 안내. 재봉인은 더 떨어지지 않으므로 남은 단계만 알린다.
         /// 남은 날은 24시간 단위 올림이다(방금 오른 정령은 7일 - 몇 초가 남아도 "7일 뒤"). 하루가 안 남았으면 "하루 안에"라고 쓴다.
@@ -203,13 +305,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             double days = (changesAt.Value - now).TotalDays;
             string change = WorkbenchText.ClarityChangeIn(days < 1 ? 0 : (int)Math.Ceiling(days), clarity.StepDown());
             return remaining == null ? change : $"{remaining} · {change}";
-        }
-
-        /// <summary>마지막 정화부터 지난 날수(24시간 단위, 내림). 기기 시각이 앞서 있으면 0.</summary>
-        public static int DaysBetween(DateTime lastPurifiedAt, DateTime now)
-        {
-            double days = (now - lastPurifiedAt).TotalDays;
-            return days <= 0 ? 0 : (int)Math.Floor(days);
         }
 
         private static string TitleOf(WorkbenchRelicInfo info, RevealLevel reveal)
