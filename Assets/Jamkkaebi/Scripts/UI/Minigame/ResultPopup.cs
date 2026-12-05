@@ -87,7 +87,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             // 완벽 정화면 손상도 0% 대신 받을 보너스를 알린다. 배율은 서버와 같은 값(PlayReport.PerfectMultiplier)을 쓴다.
             if (_damageText != null)
                 _damageText.text = succeeded && data.Perfect
-                    ? $"완벽한 정화! 정성 {Colorize($"{PerfectMultiplierText}배", _bonusValueColor)} 보너스"
+                    ? $"완벽한 정화! 정성 보상 {Colorize($"{PerfectMultiplierText}배", _bonusValueColor)}"
                     : $"손상도 {Colorize($"{data.DamagePercent}%", _damageValueColor)}";
             if (_bonusText != null)
                 _bonusText.text = $"보너스 정성 {Colorize($"{data.BonusCount}개", _bonusValueColor)}";
