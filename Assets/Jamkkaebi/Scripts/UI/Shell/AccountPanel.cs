@@ -277,14 +277,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
             IEnumerator load = AvatarChoices(
                 choices => { if (generation == _choiceGeneration) ShowChoices(choices); },
                 error => { if (generation == _choiceGeneration) FailChoices(); });
-            if (load == null)
-            {
-                _choiceGeneration++;
-                _choicesLoading = false;
-                return;
-            }
             _flow.ClearFailures();
             Show(AccountPanelStep.ChooseAvatar);
+            if (load == null)
+            {
+                // 읽어 줄 곳이 지금 없다(셸의 공유 기록이 아직 없음). 눌러도 아무 일이 없는 것처럼 두지 않고 읽지 못했다고 알린다.
+                _choiceGeneration++;
+                FailChoices();
+                return;
+            }
             StartCoroutine(load);
         }
 

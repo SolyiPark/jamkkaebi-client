@@ -147,7 +147,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 그 이름이나 그림이 지금 계정의 것이 됐다고 말할 수 없기 때문이다.
         /// </summary>
         private static bool Unreachable(ServerApiResult result) =>
-            result == null || result.Success || result.Code == "NETWORK_ERROR" || result.Status >= 500;
+            result == null || result.Success || result.Code == "NETWORK_ERROR" || result.Code == UnreadableResponseCode || result.Status >= 500;
+
+        // 답은 왔지만 읽지 못했다(200이어도). 서버에는 반영됐을 수 있어 거절로 보지 않는다.
+        private const string UnreadableResponseCode = "INVALID_RESPONSE";
 
         private void SetNickname(NicknameFailure failure, string message)
         {

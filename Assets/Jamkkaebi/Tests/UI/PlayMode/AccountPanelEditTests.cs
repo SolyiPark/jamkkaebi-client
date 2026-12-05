@@ -340,6 +340,26 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Avatar_WithNowhereToReadFromSaysSo()
+        {
+            SignIn("달토끼", 2);
+            yield return OpenShell();
+            // 셸의 공유 기록이 없을 때처럼 읽는 길이 아무것도 돌려주지 않는다.
+            _panel.AvatarChoices = (loaded, failed) => null;
+            _bar.Click();
+            Press("Sheet/Change Avatar");
+            yield return null;
+
+            Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.ChooseAvatar), "눌러도 아무 일이 없는 것처럼 두지 않는다");
+            Assert.That(_panel.ShownChoices, Is.Empty);
+            _panel.ChooseAvatar(null);
+            Assert.That(_sent, Is.Empty);
+
+            Press("Sheet/Cancel Edit");
+            Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.Info));
+        }
+
+        [UnityTest]
         public IEnumerator TokensLostWhileEditing_WithdrawsTheEdit()
         {
             SignIn("달토끼", 2);

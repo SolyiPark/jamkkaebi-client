@@ -149,11 +149,13 @@ namespace Jamkkaebi.Scripts.UI.Common
             ServerApiResult result = null;
             int observed = _streakObserved;
             int issued = _profileRequests;
+            // 먼저 나간 조회가 바꾸는 요청을 기다리는 사이에 끝나도 겹친 것이다.
+            bool queryWasOut = _profileInFlight > 0;
             yield return api.Send("PATCH", path, body, value => result = value);
             bool applied = false;
             if (ReferenceEquals(api, Api) && result != null && result.Success)
             {
-                bool queryOverlapped = _profileRequests != issued || _profileInFlight > 0;
+                bool queryOverlapped = queryWasOut || _profileRequests != issued || _profileInFlight > 0;
                 applied = ApplyProfile(result.Data, keepStreak: observed != _streakObserved);
                 if (applied)
                 {

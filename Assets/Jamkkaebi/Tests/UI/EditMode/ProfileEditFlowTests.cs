@@ -254,6 +254,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void UnreadableAnswer_IsNotCalledARejection()
+        {
+            // 200이지만 본문을 읽지 못했다. 서버에는 반영됐을 수 있다.
+            Answer(ProfileEditFlow.NicknamePath, new ServerApiResult(false, "INVALID_RESPONSE", "서버 응답을 읽을 수 없어요.", status: 200));
+            Answer(ProfileEditFlow.AvatarPath, new ServerApiResult(false, "INVALID_RESPONSE", "서버 응답을 읽을 수 없어요.", status: 200));
+
+            Drain(_flow.SubmitNickname("별토끼", () => _saved++));
+            Drain(_flow.SubmitAvatar(7, () => _saved++));
+
+            Assert.That(_sent.Count, Is.EqualTo(2), "다시 보내지 않는다");
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.Unreachable));
+            Assert.That(_flow.AvatarFailure, Is.EqualTo(ProfileEditFailure.Unreachable));
+            Assert.That(_saved, Is.EqualTo(0));
+        }
+
+        [Test]
         public void Avatar_BelowOneIsRefused()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => Drain(_flow.SubmitAvatar(0)));
@@ -294,6 +310,29 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _held.Clear();
             query.Finish();
             Assert.That(ServerSession.Account.Nickname, Is.EqualTo("별토끼"), "바꾸기 전에 읽은 조회의 답을 넣지 않는다");
+        }
+
+        [Test]
+        public void ProfileQuerySentBeforeTheChangeAndAnsweredWhileItIsOut_AsksForAFreshOne()
+        {
+            // 조회가 먼저 나가 있고, 바꾸는 요청을 기다리는 사이에 그 답(늘어난 정성)이 온다.
+            _held.Add(ProfilePath);
+            _held.Add(ProfileEditFlow.AvatarPath);
+            Answer(ProfilePath, Ok(Profile(AccountA, "달토끼", 2, 45)));
+            Answer(ProfileEditFlow.AvatarPath, Ok(Profile(AccountA, "달토끼", 5, 30)));
+            var query = new Runner(ServerSession.LoadProfile());
+            query.Step(20);
+            var change = new Runner(_flow.SubmitAvatar(5, () => _saved++));
+            change.Step(20);
+
+            _held.Remove(ProfilePath);
+            query.Finish();
+            Assert.That(ServerSession.Account.Jeongseong, Is.EqualTo(45));
+
+            _held.Clear();
+            change.Finish();
+            Assert.That(ServerSession.Account.SpiritId, Is.EqualTo(5));
+            Assert.That(_stale, Is.EqualTo(1), "바꾼 응답의 잔액이 그 조회보다 묵었을 수 있어 다시 조회하게 한다");
         }
 
         [Test]
