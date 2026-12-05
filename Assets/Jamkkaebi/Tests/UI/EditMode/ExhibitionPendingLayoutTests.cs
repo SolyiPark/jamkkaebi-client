@@ -160,6 +160,51 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(read.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
             Assert.That(read.Cells[8], Is.EqualTo(new Vector2Int(4, 4)));
             Assert.That(layout.ToJson(), Does.Not.Contain("access").And.Not.Contain("token"), "계정을 알아볼 값은 담지 않는다");
+            Assert.That(read.BuildingCells, Is.Null, "건물을 적지 않은 글이면 건물 자리를 모른다");
+            Assert.That(layout.ToJson(), Does.Not.Contain("buildings"));
+        }
+
+        [Test]
+        public void BuildingCellsSurviveTheRoundTripAndAnEmptyListMeansAllRecalled()
+        {
+            var spirits = new Dictionary<int, Vector2Int> { [2] = new Vector2Int(0, 3) };
+            var buildings = new Dictionary<int, Vector2Int> { [3] = new Vector2Int(5, 5), [1] = new Vector2Int(0, 0) };
+            var layout = new ExhibitionPendingLayout(ServerNow, Grid, spirits, buildings);
+            buildings[1] = new Vector2Int(4, 4);
+
+            var read = ExhibitionPendingLayout.Parse(layout.ToJson());
+
+            Assert.That(read.Cells[2], Is.EqualTo(new Vector2Int(0, 3)));
+            Assert.That(read.BuildingCells, Has.Count.EqualTo(2));
+            Assert.That(read.BuildingCells[1], Is.EqualTo(Vector2Int.zero), "받은 목록을 복사해 둔다");
+            Assert.That(read.BuildingCells[3], Is.EqualTo(new Vector2Int(5, 5)), "2×2가 격자 끝에 닿는 칸까지 받는다");
+
+            var none = ExhibitionPendingLayout.Parse(
+                new ExhibitionPendingLayout(ServerNow, Grid, spirits, new Dictionary<int, Vector2Int>()).ToJson());
+            Assert.That(none.BuildingCells, Is.Not.Null.And.Empty, "빈 목록은 모르는 것이 아니라 모두 회수한 것이다");
+        }
+
+        [Test]
+        public void BuildingFacingSurvivesTheRoundTripAndOldFilesReadAsDefault()
+        {
+            var spirits = new Dictionary<int, Vector2Int>();
+            var buildings = new Dictionary<int, Vector2Int> { [3] = new Vector2Int(5, 5), [1] = new Vector2Int(0, 0) };
+            var layout = new ExhibitionPendingLayout(ServerNow, Grid, spirits, buildings, new[] { 3, 9 });
+
+            var read = ExhibitionPendingLayout.Parse(layout.ToJson());
+
+            Assert.That(read.IsBuildingFlipped(3), Is.True);
+            Assert.That(read.IsBuildingFlipped(1), Is.False);
+            Assert.That(read.FlippedBuildings, Is.EquivalentTo(new[] { 3 }), "놓이지 않은 건물의 방향은 담지 않는다");
+
+            // 방향이 생기기 전에 남긴 파일: 건물 항목에 flipped가 없다.
+            var old = new ExhibitionPendingLayout(ServerNow, Grid, spirits, buildings);
+            Assert.That(old.ToJson(), Does.Not.Contain("flipped"), "뒤집은 건물이 없으면 방향이 없던 때와 같은 글이다");
+            Assert.That(ExhibitionPendingLayout.Parse(old.ToJson()).FlippedBuildings, Is.Empty);
+
+            string broken = layout.ToJson().Replace("\"flipped\":true", "\"flipped\":\"yes\"");
+            Assert.That(broken, Does.Contain("yes"));
+            Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(broken));
         }
 
         [TestCase("")]
@@ -173,6 +218,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':'2','x':1,'y':1}]}")]
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':4294967296,'x':1,'y':1}]}")]
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[{'relicId':9223372036854775808,'x':1,'y':1}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':{}}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[3]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'x':6,'y':0}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'x':0,'y':-1}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'x':0,'y':0},{'buildingId':1,'x':3,'y':3}]}")]
         public void BrokenTextIsRejected(string text)
         {
             Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(text));
@@ -369,7 +419,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _responses.Enqueue(Ok(Response()));
             _responses.Enqueue(Ok(Response()));
             Drain(sync.Send());
-            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"));
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"));
             Assert.That(_file.Exists, Is.False);
         }
 
@@ -399,7 +449,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             finally { LogAssert.ignoreFailingMessages = false; }
 
             Assert.That(Puts, Is.EqualTo(0));
-            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"), "저장을 내보내지 않았으면 서버는 그대로다");
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"), "저장을 내보내지 않았으면 서버는 그대로다");
         }
 
         [Test]
@@ -473,8 +523,108 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var items = Items(_sent[2].body);
             Assert.That(items, Does.Contain("SPIRIT:2@0,3").And.Contain("SPIRIT:9@6,6"));
             Assert.That(items, Has.None.StartsWith("SPIRIT:8@").And.None.StartsWith("SPIRIT:77@"));
-            Assert.That(sync.SyncedSignature, Is.EqualTo("2@0,3;9@6,6;"));
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@0,3;9@6,6;|B:1@5,0;"), "건물을 적지 않은 옛 파일이면 건물은 서버의 자리를 쓴다");
             Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void KeepingABuildingChangeWritesItsCellAndTheNextRunRestoresAndSendsIt()
+        {
+            var sync = BuildLoadedSync();
+            // 건물만 옮긴다. 도깨비는 그대로다.
+            int id = _housing.FindBuilding(1).PlacementId;
+            _housing.ExecuteAction(id, HousingAction.Move);
+            _housing.SelectCell(new Vector2Int(3, 1));
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(2, 0)));
+
+            sync.KeepPending();
+
+            Assert.That(_file.TryRead(out var kept), Is.True, "건물만 달라져도 남긴다");
+            Assert.That(kept.BuildingCells[1], Is.EqualTo(new Vector2Int(2, 0)));
+
+            // 다음 실행. 서버는 아직 옛 자리(5,0)를 갖고 있다.
+            UnityEngine.Object.DestroyImmediate(_root);
+            sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response(); saved["buildings"][0]["position"] = new JObject { ["x"] = 2, ["y"] = 0 };
+            _responses.Enqueue(Ok(saved));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(2, 0)), "남긴 자리에 세운다");
+            Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
+            Assert.That(Items(_sent[_sent.Count - 1].body), Does.Contain("BUILDING:1@2,0"));
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@2,0;"));
+            Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void KeepingAFlipWritesItAndTheNextRunRestoresAndSendsTheFacing()
+        {
+            var sync = BuildLoadedSync();
+            // 건물을 뒤집기만 한다. 자리는 그대로다.
+            Assert.That(_housing.TryFlipBuilding(1), Is.True);
+
+            sync.KeepPending();
+
+            Assert.That(_file.TryRead(out var kept), Is.True, "방향만 달라져도 남긴다");
+            Assert.That(kept.IsBuildingFlipped(1), Is.True);
+
+            // 다음 실행. 서버는 아직 기본 방향을 갖고 있다.
+            UnityEngine.Object.DestroyImmediate(_root);
+            sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response(); saved["buildings"][0]["flipped"] = true;
+            _responses.Enqueue(Ok(saved));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindBuilding(1).Flipped, Is.True, "남긴 방향으로 세운다");
+            Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
+            JObject building = null;
+            foreach (JObject item in (JArray)_sent[_sent.Count - 1].body["items"]) if ((string)item["type"] == "BUILDING") building = item;
+            Assert.That((bool)building["flipped"], Is.True);
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0f;"));
+            Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void KeptBuildingTheServerNoLongerKnowsIsNotRestoredOrSent()
+        {
+            var spirits = new Dictionary<int, Vector2Int> { [2] = new Vector2Int(1, 1), [8] = new Vector2Int(4, 4) };
+            var buildings = new Dictionary<int, Vector2Int> { [1] = new Vector2Int(2, 0), [7] = new Vector2Int(0, 4) };
+            _file.Write(new ExhibitionPendingLayout(ServerNow.AddHours(-1), Grid, spirits, buildings));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(null));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(2, 0)));
+            Assert.That(_housing.FindBuilding(7), Is.Null, "서버의 보유 목록에 없는 건물은 세우지 않는다");
+            Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
+            Assert.That(Items(_sent[_sent.Count - 1].body), Has.None.StartsWith("BUILDING:7"));
+        }
+
+        [Test]
+        public void KeptLayoutWithNoBuildingsRecallsTheServerBuilding()
+        {
+            var spirits = new Dictionary<int, Vector2Int> { [2] = new Vector2Int(1, 1), [8] = new Vector2Int(4, 4) };
+            _file.Write(new ExhibitionPendingLayout(ServerNow.AddHours(-1), Grid, spirits, new Dictionary<int, Vector2Int>()));
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(Response()));
+            var saved = Response(); saved["buildings"][0]["displayed"] = false; ((JObject)saved["buildings"][0]).Remove("position");
+            _responses.Enqueue(Ok(saved));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.Buildings, Is.Empty, "남긴 배치에서 회수한 건물은 세우지 않는다");
+            Assert.That(Items(_sent[_sent.Count - 1].body), Has.None.StartsWith("BUILDING:"));
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;"));
         }
 
         [Test]

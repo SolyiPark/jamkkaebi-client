@@ -25,7 +25,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 셸은 이 화면이 있었는지 알지 못한다.
     /// </item>
     /// <item>
-    /// 보통은 입력을 받지 않는다. 대사 모델을 받을지 물을 때만 버튼과 EventSystem을 만든다(<see cref="ModelDownloadOffer"/>).
+    /// 보통은 입력을 받지 않는다. 대사 모델을 받을지 물을 때(<see cref="ModelDownloadOffer"/>)와, 기기에 남긴 로그인으로 잇다가
+    /// 서버에 닿지 못해 "다시 시도"를 보일 때만 버튼과 EventSystem을 만든다.
     /// 물음은 조건을 채운 기기에서 스위치를 켠 빌드에만 뜬다.
     /// </item>
     /// </list>
@@ -35,13 +36,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>이 화면 다음에 읽을 셸 씬.</summary>
         public const string ShellScenePath = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
 
+        /// <summary>서버 주소는 있는데 로그인돼 있지 않을 때 셸 대신 읽을 로그인 씬.</summary>
+        public const string LoginScenePath = "Assets/Jamkkaebi/Scenes/Login.unity";
+
         /// <summary>화면을 보여 주는 가장 짧은 시간(초). 셸을 더 빨리 읽어도 이만큼은 머문다.</summary>
         public const float MinimumSeconds = 1.5f;
 
         // Unity는 씬을 다 읽고 켜기 직전에 진행률을 0.9에서 멈춘다.
         private const float LoadedProgress = 0.9f;
 
-        private static readonly Color Dim = new Color(0.05f, 0.07f, 0.12f, 0.45f);
         private static readonly Color BarBack = new Color(1f, 1f, 1f, 0.25f);
         private static readonly Color BarFill = new Color(1f, 0.93f, 0.72f, 1f);
 
@@ -55,10 +58,31 @@ namespace Jamkkaebi.Scripts.UI.Shell
                  "셸(SharedRecords)의 기기 안의 대사 모델 스위치와 함께 켜고 끈다.")]
         [SerializeField] private bool _offerModelDownload;
 
+        [Tooltip("서버 기본 주소. 셸(SharedRecords)의 서버 기본 주소와 같은 값을 넣는다. 다르면 로딩 화면과 셸이 서로 다른 서버를 본다. " +
+                 "비우면 환경 변수 JAMKKAEBI_SERVER_URL, 그다음 빌드에 넣은 주소를 쓴다. 토큰은 Inspector에 넣지 않는다.")]
+        [SerializeField] private string _serverBaseUrl = "";
+
         private Image _fill;
         private Text _message;
         private Transform _canvasRoot;
         private GameObject _askPanel;
+        private Button _retry;
+        private bool _retryPressed;
+
+        /// <summary>불러오는 동안의 안내 글.</summary>
+        public const string LoadingMessage = "불러오는 중…";
+
+        /// <summary>남긴 로그인으로 잇다가 서버에 닿지 못했을 때의 안내 글.</summary>
+        public const string UnreachableMessage = "서버에 연결하지 못했어요.";
+
+        /// <summary>기기에 남긴 로그인으로 이어 본 마지막 결과. 이어 보지 않았으면 <see cref="SessionResume.NotNeeded"/>.</summary>
+        public SessionResume Resumed { get; private set; }
+
+        /// <summary>"다시 시도" 버튼이 보이는지.</summary>
+        public bool RetryVisible => _retry && _retry.gameObject.activeSelf;
+
+        /// <summary>지금 보이는 안내 글. 검증용.</summary>
+        public string Message => _message ? _message.text : null;
 
         /// <summary>검증용. 기기에서 읽는 대신 이 상황으로 판정한다.</summary>
         internal static Func<ModelDownloadSituation> SituationOverride { get; set; }
@@ -89,14 +113,38 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 값은 <c>ExhibitionArtworkSetup</c>과 같게 둔다.
         /// </summary>
         /// <param name="number">배경 그림 번호. 1부터.</param>
-        public static float LayerOpacity(int number)
+        public static float LayerOpacity(int number) => LoadingBackdrop.LayerOpacity(number);
+
+        /// <summary>이 화면이 넘어가기로 한 씬. 검증용.</summary>
+        public string NextScenePath { get; private set; }
+
+        /// <summary>
+        /// 이 화면 다음에 읽을 씬을 정한다. 서버 세션에 클라이언트가 없으면 여기서 만들어 넣는다(셸은 세션의 것을 그대로 쓴다).
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>서버 주소가 없으면 모의 모드로 셸.</item>
+        /// <item>서버 주소가 있고 토큰이 있으면(환경 변수, 개발용 세션 파일, 방금 로그인, 기기에 남긴 로그인으로 이음) 셸.</item>
+        /// <item>서버 주소가 있는데 토큰이 없으면 로그인 씬. 로그아웃해 이 씬을 다시 불렀을 때도 이 길이다. 모의 모드로 떨어뜨리지 않는다.</item>
+        /// <item>
+        /// 셸의 Inspector에만 주소를 넣고 이 화면에는 넣지 않으면 이 화면은 서버를 모르고 셸로 넘어가, 셸이 토큰 없는 클라이언트를 만든다.
+        /// 그래서 두 씬의 값이 같은지를 테스트가 본다.
+        /// </item>
+        /// </list>
+        /// </remarks>
+        /// <param name="inspectorBaseUrl">
+        /// Inspector에 넣은 서버 주소. 셸(<see cref="SharedRecords"/>)의 것과 같은 값이어야 하고, 셸과 같은 순서로 찾는다
+        /// (Inspector, 환경 변수, 빌드에 넣은 주소). 비우면 환경 변수부터 본다.
+        /// </param>
+        public static string DecideNextScene(string inspectorBaseUrl = null)
         {
-            switch (number)
+            JamkkaebiApiClient api = ServerSession.Api;
+            if (api == null)
             {
-                case 10: return 0.075f;
-                case 9: return 0.22f;
-                default: return 1f;
+                api = ServerConnection.Create(inspectorBaseUrl);
+                if (api != null) ServerSession.Open(api);
             }
+            return api != null && !api.Authenticated ? LoginScenePath : ShellScenePath;
         }
 
         /// <summary>
@@ -118,11 +166,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private IEnumerator Start()
         {
             float started = Time.realtimeSinceStartup;
-            AsyncOperation load = SceneManager.LoadSceneAsync(ShellScenePath, LoadSceneMode.Single);
+            NextScenePath = DecideNextScene(_serverBaseUrl);
+            if (NextScenePath == LoginScenePath)
+            {
+                // 토큰이 없다. 기기에 남긴 로그인이 있으면 그것으로 이어 보고, 그 결과로 다시 정한다.
+                yield return ResumeSession();
+                NextScenePath = DecideNextScene(_serverBaseUrl);
+            }
+
+            AsyncOperation load = SceneManager.LoadSceneAsync(NextScenePath, LoadSceneMode.Single);
             if (load == null)
             {
-                // 빌드 씬 목록에 셸이 없다. 설정 오류이므로 머무르며 알린다.
-                Debug.LogError($"로딩 화면이 셸 씬을 읽지 못했습니다. 빌드 씬 목록에 {ShellScenePath}가 있는지 확인합니다.", this);
+                // 빌드 씬 목록에 다음 씬이 없다. 설정 오류이므로 머무르며 알린다.
+                Debug.LogError($"로딩 화면이 다음 씬을 읽지 못했습니다. 빌드 씬 목록에 {NextScenePath}가 있는지 확인합니다.", this);
                 yield break;
             }
 
@@ -137,6 +193,58 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield return null;
             }
             load.allowSceneActivation = true;
+        }
+
+        /// <summary>
+        /// 기기에 남긴 로그인으로 이어 본다(<see cref="ServerSession.Resume"/>). 서버에 닿지 못하면 안내와 "다시 시도" 버튼을 보이고
+        /// 누를 때까지 머문다. 스스로 되풀이하지 않고, 모의 모드나 로그인 화면으로 넘기지도 않는다(남긴 로그인은 아직 쓸 수 있을지 모른다).
+        /// </summary>
+        private IEnumerator ResumeSession()
+        {
+            while (true)
+            {
+                SessionResume outcome = SessionResume.NeedsLogin;
+                yield return ServerSession.Resume(value => outcome = value);
+                Resumed = outcome;
+                if (outcome != SessionResume.Unreachable) yield break;
+
+                ShowRetry();
+                _retryPressed = false;
+                while (!_retryPressed) yield return null;
+                _retry.gameObject.SetActive(false);
+                if (_message) _message.text = LoadingMessage;
+            }
+        }
+
+        private void ShowRetry()
+        {
+            EnsureInput();
+            if (_message) _message.text = UnreachableMessage;
+            if (!_retry)
+            {
+                Image image = Box("Retry", _canvasRoot, BarFill, new Vector2(0.5f, 0.09f), new Vector2(480, 96));
+                image.raycastTarget = true;
+                _retry = image.gameObject.AddComponent<Button>();
+                _retry.targetGraphic = image;
+                _retry.onClick.AddListener(PressRetry);
+                Text label = Label("Caption", image.transform, "다시 시도", 36, new Vector2(0.5f, 0.5f), new Vector2(460, 90));
+                label.color = new Color(0.15f, 0.13f, 0.1f);
+            }
+            _retry.gameObject.SetActive(true);
+        }
+
+        /// <summary>서버에 닿지 못했다는 안내에서 다시 시도한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
+        public void PressRetry()
+        {
+            if (RetryVisible) _retryPressed = true;
+        }
+
+        // 이 화면에서 입력을 받는 것은 물음과 "다시 시도"뿐이다. 필요할 때만 입력 장치를 만든다. 다음 씬으로 넘어가면 씬과 함께 사라진다.
+        private void EnsureInput()
+        {
+            if (!FindFirstObjectByType<EventSystem>())
+                new GameObject("Loading EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
+            if (!_canvasRoot.GetComponent<GraphicRaycaster>()) _canvasRoot.gameObject.AddComponent<GraphicRaycaster>();
         }
 
         /// <summary>
@@ -210,10 +318,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void ShowQuestion(bool mobileData)
         {
-            // 이 화면에서 입력을 받는 것은 이 물음뿐이다. 필요할 때만 입력 장치를 만든다. 셸로 넘어가면 씬과 함께 사라진다.
-            if (!FindFirstObjectByType<EventSystem>())
-                new GameObject("Loading EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
-            if (!_canvasRoot.GetComponent<GraphicRaycaster>()) _canvasRoot.gameObject.AddComponent<GraphicRaycaster>();
+            EnsureInput();
 
             Image shade = Fill("Ask Shade", _canvasRoot, new Color(0f, 0f, 0f, 0.55f));
             shade.raycastTarget = true;
@@ -242,40 +347,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Build()
         {
-            var canvasObject = new GameObject("Loading Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            canvasObject.transform.SetParent(transform, false);
-            var canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight = 0.5f;
-            Transform root = canvasObject.transform;
+            Transform root = LoadingBackdrop.Build(transform, "Loading Canvas", _backgroundLayers, _font, out int layerCount);
             _canvasRoot = root;
+            BackgroundLayerCount = layerCount;
 
-            // 배경: 전시관의 그림을 뒤에서 앞 순서로 겹친다. 화면 비율이 그림과 달라도 빈 곳이 없게 화면을 덮는다.
-            BackgroundLayerCount = 0;
-            if (_backgroundLayers != null)
-            {
-                for (int i = 0; i < _backgroundLayers.Length; i++)
-                {
-                    Sprite sprite = _backgroundLayers[i];
-                    if (!sprite) continue;
-                    Image layer = Fill("Background " + (i + 1).ToString("00"), root, new Color(1f, 1f, 1f, LayerOpacity(i + 1)));
-                    layer.sprite = sprite;
-                    layer.preserveAspect = false;
-                    var fitter = layer.gameObject.AddComponent<AspectRatioFitter>();
-                    fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                    fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
-                    BackgroundLayerCount++;
-                }
-            }
-
-            // 글자가 배경에 묻히지 않게 전체를 살짝 어둡게 한다.
-            Fill("Dim", root, Dim);
-
-            Label("Title", root, "잠깨비", 120, new Vector2(0.5f, 0.62f), new Vector2(900, 180));
-            _message = Label("Message", root, "불러오는 중…", 40, new Vector2(0.5f, 0.2f), new Vector2(900, 70));
+            _message = Label("Message", root, LoadingMessage, 40, new Vector2(0.5f, 0.2f), new Vector2(900, 70));
 
             Image back = Box("Progress Back", root, BarBack, new Vector2(0.5f, 0.15f), new Vector2(640, 14));
             _fill = Fill("Progress Fill", back.transform, BarFill);
@@ -288,54 +364,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _fill.fillAmount = 0f;
         }
 
-        private static Image Fill(string name, Transform parent, Color color)
-        {
-            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false);
-            var rect = image.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
+        private static Image Fill(string name, Transform parent, Color color) => LoadingBackdrop.Fill(name, parent, color);
 
-        private static Image Box(string name, Transform parent, Color color, Vector2 anchor, Vector2 size)
-        {
-            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false);
-            var rect = image.rectTransform;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = size;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
+        private static Image Box(string name, Transform parent, Color color, Vector2 anchor, Vector2 size) =>
+            LoadingBackdrop.Box(name, parent, color, anchor, size);
 
-        private Text Label(string name, Transform parent, string text, int size, Vector2 anchor, Vector2 box)
-        {
-            var label = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            label.transform.SetParent(parent, false);
-            var rect = label.rectTransform;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = box;
-            label.font = _font;
-            label.text = text;
-            label.fontSize = size;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = Color.white;
-            label.raycastTarget = false;
-            // 글자 둘레에 옅은 그림자를 둬 밝은 배경 위에서도 읽히게 한다.
-            var shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
-            shadow.effectDistance = new Vector2(2f, -2f);
-            return label;
-        }
+        private Text Label(string name, Transform parent, string text, int size, Vector2 anchor, Vector2 box) =>
+            LoadingBackdrop.Label(name, parent, _font, text, size, anchor, box);
     }
 }

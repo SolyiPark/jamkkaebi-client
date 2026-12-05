@@ -9,6 +9,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Vector2Int Cell { get; internal set; }
         public Vector2Int BaseSize { get; }
         public int QuarterTurns { get; internal set; }
+        /// <summary>좌우로 뒤집어 놓았는지. 차지하는 칸은 달라지지 않는다. 건물만 쓴다.</summary>
+        public bool Flipped { get; internal set; }
         public Vector2Int Size => QuarterTurns % 2 == 0 ? BaseSize : new Vector2Int(BaseSize.y, BaseSize.x);
 
         public HousingPlacement(int id, string itemId, Vector2Int cell, Vector2Int size)

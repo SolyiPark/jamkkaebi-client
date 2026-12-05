@@ -160,6 +160,53 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
+        /// <summary>
+        /// 정성이 바뀌는 응답(상자 열기, 정산)을 받으면 프로필이 묵었다고 알리고, 실패한 요청과 정성과 무관한 요청은 알리지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void BoxAndSettlement_MarkTheProfileStale()
+        {
+            string token = Base64Url("{\"alg\":\"HS256\"}") + "." + Base64Url("{\"sub\":\"AAAA1111\",\"exp\":4102444800}") + ".signature";
+            var client = new JamkkaebiApiClient("http://127.0.0.1:1", token, Transport);
+            var backend = new ServerWorkbenchBackend(client, null, _logs.Add);
+            ServerSession.Open(client);
+            int stale = 0;
+            Action count = () => stale++;
+            ServerSession.ProfileStale += count;
+            try
+            {
+                Respond("{'capacity':3,'slots':[],'spirits':[],'lockedCount':9}");
+                Run<WorkbenchSnapshot>((done, fail) => backend.GetWorkbench(done, fail));
+                Assert.That(stale, Is.EqualTo(0), "조회는 정성을 바꾸지 않는다");
+
+                RespondError("B002", "작업대가 가득 찼습니다.", 409);
+                Run<BoxOpenOutcome>((done, fail) => backend.OpenBox(BoxSource.Free, "3f2504e0-4f89-11d3-9a0c-0305e82c3301", done, fail));
+                Assert.That(stale, Is.EqualTo(0), "실패한 상자는 정성을 바꾸지 않는다");
+
+                // 응답 본문을 화면 값으로 바꾸지 못해도, 서버가 받아들인 요청이면 잔액은 다시 물어야 한다.
+                Respond("{}");
+                Run<BoxOpenOutcome>((done, fail) => backend.OpenBox(BoxSource.Free, "3f2504e0-4f89-11d3-9a0c-0305e82c3301", done, fail));
+                Assert.That(stale, Is.EqualTo(1));
+
+                Respond(StartJson);
+                var (session, _, _) = Run<PurificationSession>((done, fail) => backend.StartPurification(3, null, done, fail));
+                Assert.That(stale, Is.EqualTo(1), "정화 시작은 정성을 바꾸지 않는다");
+
+                Respond(NextPhaseJson);
+                Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
+                Assert.That(stale, Is.EqualTo(2), "연속 기록이 없는 정산 응답이어도 알린다");
+
+                RespondError("P002", "만료된 정화 세션입니다.", 409);
+                Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
+                Assert.That(stale, Is.EqualTo(2));
+            }
+            finally
+            {
+                ServerSession.ProfileStale -= count;
+                ServerSession.Close();
+            }
+        }
+
         private static string Base64Url(string text) =>
             Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
@@ -181,6 +228,43 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(NextAction.NextPhase, settlement.Next);
             Assert.AreEqual("/api/purifications/tok%2Fen/result", _sent[1].Path);
             Assert.AreEqual("SUCCESS", (string)_sent[1].Body["result"]);
+        }
+
+        [Test]
+        public void Resume_LetsAnotherBackendReportTheSamePlay()
+        {
+            Respond(StartJson);
+            var (session, _, _) = Run<PurificationSession>((done, fail) => _backend.StartPurification(3, null, done, fail));
+            // 셸을 다시 불러와 새로 만든 백엔드. 그 판을 시작한 적이 없다.
+            var later = new ServerWorkbenchBackend(new JamkkaebiApiClient("http://127.0.0.1:1", "access", Transport), null, _logs.Add);
+
+            var (_, refused, _) = Run<SettlementResult>((done, fail) =>
+                later.ReportPurification(session.SessionToken, Success, done, fail));
+            Assert.IsNotNull(refused, "넘겨받지 않은 판은 보내지 않는다");
+            Assert.AreEqual(1, _sent.Count);
+
+            Assert.IsTrue(later.Resume(session));
+            Respond(NextPhaseJson);
+            var (settlement, error, _) = Run<SettlementResult>((done, fail) =>
+                later.ReportPurification(session.SessionToken, Success, done, fail));
+
+            Assert.IsNull(error);
+            Assert.AreEqual(NextAction.NextPhase, settlement.Next);
+            Assert.AreEqual("/api/purifications/tok%2Fen/result", _sent[1].Path);
+            Assert.AreEqual(2, _sent.Count, "넘겨받을 때는 서버에 묻지 않는다");
+        }
+
+        [Test]
+        public void Resume_RefusesAPlayReplacedByALaterStart()
+        {
+            var earlier = new PurificationSession("earlier", 3, EntryRoute.First, Phase.Unseal, MinigameDifficulty.Normal,
+                SealMedium.Root, 1);
+            Respond(StartJson);
+            var (current, _, _) = Run<PurificationSession>((done, fail) => _backend.StartPurification(3, null, done, fail));
+
+            Assert.IsFalse(_backend.Resume(earlier), "새 판을 시작했으면 서버가 앞의 판을 대체했다");
+            Assert.IsTrue(_backend.Resume(current), "지금 판은 그대로 받는다");
+            Assert.Throws<ArgumentNullException>(() => _backend.Resume(null));
         }
 
         [Test]

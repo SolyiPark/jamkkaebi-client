@@ -61,6 +61,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             var panel = host.GetComponent<AccountPanel>();
             Assert.That(panel, Is.Not.Null, "셸이 계정 창을 붙인다");
+            Assert.That(host.GetComponent<SessionExpiryWatcher>(), Is.Not.Null, "셸이 로그인이 풀리는 것을 지켜보는 컴포넌트를 붙인다");
             var bar = host.profileBar.GetComponent<ProfileBar>();
             Assert.That(bar.isActiveAndEnabled, Is.True, "시작 탭(홈)에는 프로필 바가 보인다");
 

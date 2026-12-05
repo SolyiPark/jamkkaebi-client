@@ -91,17 +91,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.WorkbenchFull, full.Guide);
         }
 
-        /// <summary>결과를 받지 못한 상자가 있으면 작업대가 가득 차도 등록 버튼을 남겨 결과를 확인하게 하는지 검사합니다.</summary>
-        [Test]
-        public void Home_PendingBox_KeepsRegisterEvenWhenFull()
-        {
-            WorkbenchHomeData full = _builder.Home(
-                Snapshot(1, new[] { new WorkbenchSlot(1, RevealLevel.Silhouette, Phase.Unseal) }), hasPendingBox: true);
-
-            Assert.IsTrue(full.CanRegister);
-            Assert.AreEqual(WorkbenchText.PendingBox, full.Guide);
-        }
-
         /// <summary>정령 카드는 응답의 정령 이름과 카탈로그의 실제 유물 이름을, 응답 순서대로 담는지 검사합니다.</summary>
         [Test]
         public void Home_SpiritCards()
@@ -367,22 +356,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("유물 정화하기", data.PurifyButton);
         }
 
-        // ---------- 상자 결과 ----------
-
-        /// <summary>새 유물은 별칭으로, 중복은 받은 재화로, 구매면 쓴 정성까지 알리는지 검사합니다.</summary>
-        [Test]
-        public void BoxResult_Texts()
-        {
-            Assert.AreEqual("새 유물을 등록했어요 · 백제, 향이 스민 산맥",
-                _builder.BoxResult(new BoxOpenOutcome(AcquireResult.New, 2, 0, 0, 0)));
-            Assert.AreEqual("새 유물을 등록했어요 · 백제, 향이 스민 산맥 · 정성 -50",
-                _builder.BoxResult(new BoxOpenOutcome(AcquireResult.New, 2, 0, 0, 50)));
-            Assert.AreEqual("이미 가진 유물이 나왔어요 · 정성 +10 · 결정 +3",
-                _builder.BoxResult(new BoxOpenOutcome(AcquireResult.Duplicate, 2, 10, 3, 0)));
-            Assert.AreEqual("새 유물을 등록했어요 · " + WorkbenchText.UnknownRelic,
-                _builder.BoxResult(new BoxOpenOutcome(AcquireResult.New, 99, 0, 0, 0)));
-        }
-
         // ---------- 정산 결과 ----------
 
         private static PlayPlan Plan(Phase from) => FirstPlan(from);
@@ -398,6 +371,34 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("정화 성공", data.Title);
             CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복" }, data.Lines);
             Assert.IsFalse(data.Finished);
+        }
+
+        /// <summary>서버가 알려 준 보상을 다음 행동 줄 뒤에 적는지, 모르면(모의) 적지 않는지 검사합니다.</summary>
+        [Test]
+        public void Settlement_ListsTheRewardWhenKnown()
+        {
+            SettlementData Of(SettlementReward reward) => _builder.Settlement(2,
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall), false, RevealLevel.Form, null, reward));
+
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복" }, Of(null).Lines, "모르면 적지 않는다");
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +36" },
+                Of(new SettlementReward(36, false)).Lines);
+            CollectionAssert.AreEqual(
+                new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54", WorkbenchText.RewardPerfect, "완벽 정화 연속 3회" },
+                Of(new SettlementReward(54, true, 3)).Lines);
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54", WorkbenchText.RewardPerfect },
+                Of(new SettlementReward(54, true, 1)).Lines, "한 번은 연속이 아니다");
+        }
+
+        /// <summary>실패한 판은 얻은 정성이 0이라 보상 줄이 없는지 검사합니다.</summary>
+        [Test]
+        public void Settlement_FailureWithNoReward_AddsNoRewardLine()
+        {
+            SettlementData data = _builder.Settlement(2, new SettlementResult(PlayResult.Failure, NextAction.Retry,
+                Plan(Phase.Unseal), false, null, null, new SettlementReward(0, false, 0)));
+
+            Assert.AreEqual(1, data.Lines.Count);
+            StringAssert.StartsWith("다시 도전하세요", data.Lines[0]);
         }
 
         /// <summary>기억 회복 성공: 실제 이름을 공개하는지 검사합니다.</summary>

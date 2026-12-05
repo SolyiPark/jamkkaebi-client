@@ -21,7 +21,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 늦은 응답을 버릴지는 호출한 쪽(작업대 화면의 수명 검사)이 정한다.</item>
     /// </list>
     /// </remarks>
-    public sealed class ServerWorkbenchBackend : IWorkbenchBackend
+    public sealed class ServerWorkbenchBackend : IWorkbenchBackend, IBoxOpenRefusal
     {
         private readonly JamkkaebiApiClient _client;
         private readonly MonoBehaviour _host;
@@ -65,11 +65,28 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return Call("GET", RelicPath(relicId), null, WorkbenchServerMapper.Detail, completed, failed);
         }
 
+        /// <inheritdoc/>
+        public bool LastOpenBoxRefused { get; private set; }
+
+        public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed)
+        {
+            return Call("GET", "/api/box", null, WorkbenchServerMapper.BoxStatusOf, completed, failed);
+        }
+
         public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed,
             Action<string> failed)
         {
+            // 상자는 정성을 쓰거나(구매) 준다(중복 환전). 잔액은 프로필에서만 오므로 다시 조회하게 한다.
             return Call("POST", "/api/box/open", WorkbenchServerMapper.BoxOpenBody(source, requestId),
-                WorkbenchServerMapper.BoxOutcome, completed, failed);
+                WorkbenchServerMapper.BoxOutcome, completed, failed,
+                result =>
+                {
+                    // 4xx는 서버가 요청을 읽고 거절한 것이라 뽑히지 않았다. 다만 인증(401)·시간 초과(408)·요청 과다(429)는
+                    // 상자 규칙의 거절이 아니므로 같은 요청 번호로 다시 보낼 수 있게 거절로 치지 않는다.
+                    LastOpenBoxRefused = !result.Success && result.Status >= 400 && result.Status < 500
+                        && result.Status != 401 && result.Status != 408 && result.Status != 429;
+                    if (result.Success) ServerSession.MarkProfileStale(_client);
+                });
         }
 
         public IEnumerator StartPurification(int relicId, MinigameDifficulty? difficulty,
@@ -82,6 +99,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _current = session;
                     completed(session);
                 }, failed);
+        }
+
+        /// <summary>
+        /// 앞서 시작한 판을 이 백엔드가 다시 보고할 수 있게 넘겨받는다. 판을 시작한 백엔드가 내려간 뒤(셸을 다시 불러옴)
+        /// 못 보낸 결과를 다시 보낼 때 쓴다. 서버에 묻지 않는다(서버 API가 아니라 경계 인터페이스에는 없다).
+        /// 이 백엔드가 그 뒤에 다른 판을 시작했으면 서버가 앞의 판을 대체했으므로 받지 않고 false다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">session이 null인 경우.</exception>
+        public bool Resume(PurificationSession session)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            if (_current != null && _current.SessionToken != session.SessionToken) return false;
+            _current = session;
+            return true;
         }
 
         public IEnumerator ReportPurification(string sessionToken, PlayReport report,
@@ -124,13 +155,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 {
                     if (!result.Success) return;
                     SuccessStreak streak = SuccessStreak.Read(result.Data);
-                    if (streak == null) return;
-                    if (SettledOnAnotherDay == null || !SettledOnAnotherDay(result))
+                    if (streak == null || SettledOnAnotherDay == null || !SettledOnAnotherDay(result))
                     {
-                        ServerSession.ObserveSuccessStreak(_client, account, streak);
+                        if (streak != null) ServerSession.ObserveSuccessStreak(_client, account, streak);
+                        // 정산은 정성을 준다. 잔액은 프로필에서만 오므로 받은 양을 더하지 않고 다시 조회하게 한다.
+                        ServerSession.MarkProfileStale(_client);
                         return;
                     }
                     // 날짜를 넘긴 응답이다. 어제 기준일 수 있는 값을 넣지 않고 지금 날짜의 프로필을 묻는다. 실패하면 앞의 값이 남는다.
+                    // 이 조회가 정산 뒤의 잔액도 함께 가져온다.
                     if (_host != null && _host.isActiveAndEnabled && ReferenceEquals(_client, ServerSession.Api))
                         _host.StartCoroutine(ServerSession.LoadProfile());
                 });

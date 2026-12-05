@@ -27,6 +27,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Vector3 CellWorldPosition(Vector2Int cell) => transform.TransformPoint(_grid.CellCenter(cell));
 
         /// <summary>
+        /// 기준 칸에서 두 축의 양의 방향으로 펼친 칸들의 한가운데를 월드 위치로 반환합니다. 1×1이면 그 칸의 중심과 같습니다.
+        /// 여러 칸을 차지하는 배치물(건물)을 세울 자리이며 유효성은 호출자가 확인해야 합니다.
+        /// </summary>
+        public Vector3 FootprintWorldPosition(Vector2Int cell, Vector2Int size) =>
+            transform.TransformPoint(_grid.ToLocal((Vector2)cell + (Vector2)size * .5f));
+
+        /// <summary>
         /// 선택된 오브젝트에서 옵션이 켜진 경우에만 에디터 격자를 그립니다. 게임 화면에는 격자선을 표시하지 않습니다.
         /// </summary>
         private void OnDrawGizmosSelected()

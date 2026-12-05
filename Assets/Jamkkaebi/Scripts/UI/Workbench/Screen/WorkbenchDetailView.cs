@@ -110,6 +110,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
         private const float SuccessTitleBaseline = 1675;
         private const float SuccessLineBaseline = 1752;
+        // 그 아래 얻은 것 한 줄(정성·완벽 정화). 같은 글꼴·외곽선으로 조금 작게 쓴다.
+        private const float SuccessRewardBaseline = 1812;
+        private const float SuccessRewardSize = 30;
         // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
         // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
         // 확인 버튼이 있던 자리(409, 1850, 261×92)의 가운데 높이 1896(기준선 1909)에 두고, 끝 모습에서도 계속 깜빡인다.
@@ -131,6 +134,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // ---------- 이름 바꾸기 팝업(틀 984×700, 틀 왼쪽 위 원점) ----------
         // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 저장 버튼이 차례로 있다. 닫기는 X뿐이다.
         private const string RenamePopupName = "RenamePopup";
+
+        // ---------- 건물 획득 알림 팝업(틀 984×640, 틀 왼쪽 위 원점) ----------
+        // 제목 띠 아래에 건물 이름, 안내 두 줄, 확인 버튼이 차례로 있다. 버튼과 글자는 이름 바꾸기 팝업과 같은 것을 쓴다.
+        private const string NoticePopupName = "BuildingNoticePopup";
+        private const float NoticePopupHeight = 640;
+        private const float NoticeNameBaseline = 270;
+        private const float NoticeNameSize = 56;
+        private const float NoticeLineBaseline = 350;
+        private const float NoticeLineGap = 50;
+        private const float NoticeLineSize = 34;
+        private const float NoticeButtonTop = 466;
         private const float RenamePopupHeight = 700;
         private const float RenameSideMargin = 72;
         private const float RenameHintBaseline = 240;
@@ -274,6 +288,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public event Action BackClicked;
         public event Action PurifyClicked;
+
+        /// <summary>건물 획득 알림의 확인(또는 X)을 눌렀다.</summary>
+        public event Action NoticeConfirmed;
         public event Action RetryClicked;
         public event Action<MinigameDifficulty> DifficultySelected;
         public event Action RenameClicked;
@@ -1027,9 +1044,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>공용 버튼(흰 캡슐) 하나. 글자는 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold다.</summary>
-        private Button RenameButton(RectTransform panel, string id, string caption, Color ink, float left, Action click)
+        private Button RenameButton(RectTransform panel, string id, string caption, Color ink, float left, Action click) =>
+            CommonButton(panel, id, caption, ink, left, RenameButtonTop, click);
+
+        /// <summary>공용 버튼(흰 캡슐)을 틀 안 (left, top)에 놓는다.</summary>
+        private Button CommonButton(RectTransform panel, string id, string caption, Color ink, float left, float top, Action click)
         {
-            Image image = Fill(id, panel, _art ? _art.commonButton : null, Color.white, left, RenameButtonTop, RenameButtonWidth,
+            Image image = Fill(id, panel, _art ? _art.commonButton : null, Color.white, left, top, RenameButtonWidth,
                 RenameButtonHeight);
             Button button = WorkbenchUI.Button(image, click);
             button.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -1125,7 +1146,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             BuildSuccessKnots(data.KnotStates);
             _successTotal = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
-            BuildSuccessInfo(data.Line);
+            BuildSuccessInfo(data.Line, data.Reward);
             SetSuccessTime(0);
             End();
         }
@@ -1134,7 +1155,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             portrait.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named);
 
         /// <summary>도깨비 아래의 제목·정산 문장. 연출이 끝날 때 나타난다.</summary>
-        private void BuildSuccessInfo(string message)
+        private void BuildSuccessInfo(string message, string reward)
         {
             RectTransform info = DesignLayer("SuccessInfo");
             _successInfo = info.gameObject.AddComponent<CanvasGroup>();
@@ -1149,6 +1170,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 TMP_Text line = DesignText("SuccessLine", info, _art ? _art.boldFont : null, message, 33.33f, Color.white, 540,
                     SuccessLineBaseline, 1000);
+                if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
+            }
+
+            // 얻은 것(정성·완벽 정화)은 변화 줄 아래에 조금 작게 쓴다. 변화 줄이 없으면 그 자리에 쓴다.
+            if (!string.IsNullOrEmpty(reward))
+            {
+                float baseline = string.IsNullOrEmpty(message) ? SuccessLineBaseline : SuccessRewardBaseline;
+                TMP_Text line = DesignText("SuccessReward", info, _art ? _art.boldFont : null, reward, SuccessRewardSize,
+                    Color.white, 540, baseline, 1000);
                 if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
             }
         }
@@ -1403,6 +1433,36 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
+
+        /// <summary>
+        /// 건물 획득 알림. 범용 팝업에 건물 이름과 안내 두 줄, 확인(공용 버튼)을 놓는다. 확인과 X 모두 <see cref="NoticeConfirmed"/>를 알리고,
+        /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다. 바깥을 눌러서는 닫히지 않는다(알림을 놓치지 않게).
+        /// </summary>
+        public void RenderBuildingNotice(BuildingNoticeData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            Begin();
+            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
+            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, NoticePopupName, data.Title, NoticePopupHeight,
+                () => NoticeConfirmed?.Invoke(), closeOnDim: false);
+            RectTransform panel = popup.Panel;
+            Register("NoticeClose", popup.CloseButton);
+
+            TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
+                WorkbenchPopup.Width / 2, NoticeNameBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
+            name.richText = false;
+            for (int i = 0; i < data.Lines.Count; i++)
+            {
+                TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
+                    RenameHintInk, WorkbenchPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
+                    WorkbenchPopup.Width - 2 * RenameSideMargin);
+                line.fontWeight = FontWeight.SemiBold;
+            }
+            CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
+                (WorkbenchPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
+            End();
+        }
 
         /// <summary>보고처럼 다시 보내도 되는 요청이 실패했을 때. 같은 내용으로 다시 보내거나 홈으로 간다.</summary>
         public void RenderRetry(string message)

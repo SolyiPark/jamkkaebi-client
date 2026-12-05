@@ -1,3 +1,4 @@
+using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
 
@@ -10,6 +11,40 @@ namespace Jamkkaebi.Scripts.UI.Shell
     {
         /// <summary>탭 설정(MainTabs.asset)에서 작업대 탭의 ID.</summary>
         public const string WorkbenchTabId = "Workbench";
+
+        /// <summary>탭 설정(MainTabs.asset)에서 홈(전시관) 탭의 ID.</summary>
+        public const string HomeTabId = "Home";
+
+        /// <summary>작업대 탭으로 넘어간다. 부르는 쪽이 탭 잠금을 걸고 있었다면 먼저 풀고 부른다.</summary>
+        /// <returns>셸이나 작업대 탭을 찾지 못했으면 false이며 아무것도 하지 않는다.</returns>
+        public static bool OpenWorkbench()
+        {
+            var host = Object.FindFirstObjectByType<TabHost>();
+            if (!host || !host.IsReady) return false;
+            int index = host.IndexOf(WorkbenchTabId);
+            if (!host.GetRoot(index)) return false;
+            host.SelectTabWhenUnlocked(index);
+            return true;
+        }
+
+        /// <summary>
+        /// 홈(전시관) 탭으로 넘어가 가챠 창을 연다. 상자를 여는 입구는 홈의 가챠 창 하나다.
+        /// 홈이 켜지고 열 수 있게 되는 대로(등장 연출이 끝난 뒤) 창이 뜬다.
+        /// </summary>
+        /// <returns>셸이나 홈의 가챠 화면을 찾지 못했으면(탭 씬만 단독으로 연 경우 등) false이며 아무것도 하지 않는다.</returns>
+        public static bool OpenHomeGacha()
+        {
+            var host = Object.FindFirstObjectByType<TabHost>();
+            if (!host || !host.IsReady) return false;
+            int index = host.IndexOf(HomeTabId);
+            var root = host.GetRoot(index);
+            if (!root) return false;
+            var gacha = root.GetComponent<GachaScreen>();
+            if (!gacha) return false;
+            gacha.RequestOpen();
+            host.SelectTabWhenUnlocked(index);
+            return true;
+        }
 
         /// <summary>
         /// 작업대 탭으로 넘어가 그 유물의 상세를 연다. 작업대 탭은 숨겨져 있는 동안 꺼져 있으므로,

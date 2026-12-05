@@ -561,10 +561,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         public void Cancel(int relicId) => _manager.Cancel(relicId);
 
         /// <summary>응답을 화면이 띄울 반응으로 바꾼다. 띄울 것이 없는 응답이면 대사 없는 반응이다.</summary>
+        /// <remarks>
+        /// 관리(정화)를 부탁하는 대사인지는 패키지가 응답에 실어 준 값(<see cref="ReactionResult.AsksCare"/>, npc-v0.5.0)을 그대로 쓴다.
+        /// 패키지는 그 값을 요청에 넘긴 선명도와 고른 행동으로 정하므로(안부 답하기 + 흐려짐·재봉인), 여기서 같은 규칙을 다시 세우지 않는다.
+        /// </remarks>
         public SpiritDialogueLine LineOf(NpcResponse response)
         {
             if (response == null || !response.ShouldShow || response.Reaction == null) return new SpiritDialogueLine(null);
-            return new SpiritDialogueLine(response.Reaction.Line, ActionOf(response.Reaction.ActionId));
+            ReactionResult reaction = response.Reaction;
+            return new SpiritDialogueLine(reaction.Line, ActionOf(reaction.ActionId), reaction.AsksCare);
         }
 
         /// <summary>

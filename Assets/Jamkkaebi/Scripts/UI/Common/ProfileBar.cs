@@ -6,12 +6,13 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Common
 {
     /// <summary>
-    /// 화면 위쪽의 프로필 바. 프로필 그림(과 그 뒤의 봉인 매개체 바탕)·닉네임·연속 일수·정성을 그리고, 설정 버튼을 누르면 <see cref="Clicked"/>로 알린다.
+    /// 화면 위쪽의 프로필 바. 프로필 그림(과 그 뒤의 봉인 매개체 바탕)·닉네임·연속 일수·가진 정성을 그리고, 설정 버튼을 누르면 <see cref="Clicked"/>로 알린다.
     /// 눌렀을 때 무엇을 여는지는 알지 못한다(셸이 계정 창을 잇는다. 설정 창이 생기면 그것으로 바꾼다).
     /// </summary>
     /// <remarks>
     /// 바는 탭 화면 위에 겹쳐 그릴 수 있다. 바의 바탕이 누르기를 받아 바 아래의 탭 화면으로 입력이 가지 않는다.
     /// 연속 일수는 오늘 정화에 성공했으면 씬에 넣어 둔 글자색 그대로, 아직이면 흐리게 그린다.
+    /// 가진 정성은 씬의 정성 칸(<see cref="jeongseong"/>)에 숫자만 그린다. 값을 모르면(모의 모드, 프로필을 아직 받지 못함) 그 글자를 끈다.
     /// </remarks>
     public class ProfileBar : MonoBehaviour
     {
@@ -77,7 +78,7 @@ namespace Jamkkaebi.Scripts.UI.Common
                 if (!data.succeededToday) color.a *= PendingAlpha;
                 streak.color = color;
             }
-            if (jeongseong) jeongseong.text = Mathf.Max(0, data.jeongseong).ToString();
+            DisplayJeongseong(data);
             if (avatar)
             {
                 avatar.sprite = data.avatar;
@@ -94,6 +95,18 @@ namespace Jamkkaebi.Scripts.UI.Common
                 avatarBackdrop.sprite = data.avatarBackdrop ? data.avatarBackdrop : _defaultBackdrop;
             }
         }
+
+        // 모르는 잔액은 그리지 않는다. 앞 계정의 값을 남기지 않도록 글자를 끈다.
+        private void DisplayJeongseong(ProfileData data)
+        {
+            if (!jeongseong) return;
+            jeongseong.gameObject.SetActive(data.JeongseongKnown);
+            if (data.JeongseongKnown) jeongseong.text = FormatJeongseong(data.Jeongseong);
+        }
+
+        /// <summary>가진 정성을 프로필 바의 숫자로 바꾼다(세 자리마다 쉼표, 음수는 0). 칸 옆에 정성 아이콘이 있어 "정성"은 붙이지 않는다.</summary>
+        public static string FormatJeongseong(int amount) =>
+            Mathf.Max(0, amount).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
         /// <summary>설정 버튼을 누른 것으로 알린다. 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
         public void Click() => Clicked?.Invoke();

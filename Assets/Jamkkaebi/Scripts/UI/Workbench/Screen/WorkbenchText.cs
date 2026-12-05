@@ -9,12 +9,32 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     {
         public const string UnknownRelic = "알 수 없는 유물";
         public const string UnknownEra = "시대 미상";
+        public const string UnknownBuilding = "건물";
+        public const string BuildingAwardedTitle = "새 건물을 얻었어요";
+        public const string NoticeConfirm = "확인";
         public const string ChooseRelic = "복원을 진행할 유물을 선택하세요.";
-        public const string RegisterNewRelic = "신규 미확인 유물을 등록하세요.";
+        public const string RegisterNewRelic = "전시관의 상자를 열어 미확인 유물을 얻으세요.";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
-        public const string PendingBox = "결과를 받지 못한 상자가 있어요. 등록 버튼을 눌러 결과를 확인하세요.";
-        public const string RegisterButton = "신규 미확인\n유물 등록";
+        public const string GachaUnavailable = "상자는 전시관에서 열 수 있어요.";
+        public const string RewardPerfect = "완벽한 정화! 손상 없이 마쳤어요.";
+
+        /// <summary>결과 화면에 보일, 이번 판으로 얻은 정성.</summary>
+        public static string RewardJeongseong(int amount) => $"정성 +{amount}";
+
+        /// <summary>결과 화면에 보일, 이 도깨비의 연속 완벽 정화 수.</summary>
+        public static string RewardPerfectStreak(int count) => $"완벽 정화 연속 {count}회";
+
+        public const string UnsentResend = "다시 보내기";
+        public const string UnsentDiscard = "버리기";
+        public const string UnsentBlocksStart = "보내지 못한 정화 결과가 있어요. 홈에서 다시 보내거나 버려 주세요.";
+        public const string UnsentDiscarded = "보내지 못한 정화 결과를 버렸어요.";
+        public const string UnsentGone = "다시 보낼 수 없는 판이라 지웠어요.";
+
+        /// <summary>작업대 홈에 보일, 보내지 못한 결과의 안내.</summary>
+        public static string UnsentCaption(string relicTitle) => "보내지 못한 정화 결과가 있어요\n" + relicTitle;
+        public const string CompleteAllToDisplay = "모든 단계를 완료하면 전시관에 배치할 수 있습니다.";
         public const string PurifyButton = "유물 정화하기";
+
         /// <summary>성공 화면의 제목.</summary>
         public const string SuccessTitle = "정화 성공";
 

@@ -36,8 +36,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 succeededToday = account.SuccessStreak?.SucceededToday ?? defaults.succeededToday,
                 avatar = avatar ? avatar : defaults.avatar,
                 avatarBackdrop = backdrop ? backdrop : defaults.avatarBackdrop,
-                // 정성은 아직 서버에서 받지 않는다. 씬의 값을 그대로 둔다.
-                jeongseong = defaults.jeongseong
+                // 잔액은 기본값으로 메우지 않는다. 모르면 그리지 않는다.
+                JeongseongKnown = account.Jeongseong.HasValue,
+                Jeongseong = account.Jeongseong ?? 0
             };
         }
 

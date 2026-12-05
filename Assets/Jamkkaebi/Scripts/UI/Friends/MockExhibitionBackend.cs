@@ -38,8 +38,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
             rows.Add(new SnapshotPlacement(false, 2, "향산이", new Vector2Int(5, 2), "FULLY_AWAKENED"));
             rows.Add(new SnapshotPlacement(false, 8, "말발굽", new Vector2Int(0, 1), "AWAKENED_PLUS"));
             rows.Add(new SnapshotPlacement(true, 1, "석굴암", new Vector2Int(3, 4)));
-            rows.Add(new SnapshotPlacement(true, 2, "경천사지 십층석탑", new Vector2Int(6, 6), level: 2));
-            if (scenario == ExhibitionPreviewScenario.Unknown) rows.Add(new SnapshotPlacement(true, 999, "새 건물", new Vector2Int(6, 0)));
+            // 건물은 기준 칸부터 2×2를 차지한다. 격자 밖으로 나가지 않는 자리에 둔다.
+            rows.Add(new SnapshotPlacement(true, 2, "경천사지 십층석탑", new Vector2Int(5, 5), flipped: true));
+            if (scenario == ExhibitionPreviewScenario.Unknown) rows.Add(new SnapshotPlacement(true, 999, "새 건물", new Vector2Int(5, 0)));
             if (scenario == ExhibitionPreviewScenario.Invalid) rows.Add(new SnapshotPlacement(false, 4, "잘못된 배치", new Vector2Int(8, -1)));
             if (scenario == ExhibitionPreviewScenario.Duplicate) rows.Add(rows[0]);
             return new ExhibitionSnapshot(code, rows, width: scenario == ExhibitionPreviewScenario.Mismatch ? 20 : 7,

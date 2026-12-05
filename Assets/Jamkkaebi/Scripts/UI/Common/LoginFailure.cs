@@ -28,5 +28,8 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         /// <summary>그 밖에 서버가 거절했다. <see cref="LoginFlow.FailureMessage"/>에 서버의 안내 문장이 있다.</summary>
         Rejected,
+
+        /// <summary>로그인은 됐는데 닉네임을 정하는 사이 토큰이 폐기됐다(A003·A005). 토큰은 지워졌다.</summary>
+        SessionLost,
     }
 }

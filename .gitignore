@@ -234,3 +234,7 @@ $RECYCLE.BIN/
 # Assets/Plugins에 커밋할 파일을 처음 넣을 때 아래 두 줄을 지우고 .meta를 함께 커밋한다.
 /Assets/Plugins.meta
 /Assets/Plugins/Android.meta
+
+# 빌드할 때만 생기는 서버 주소 글 자산(ServerAddressBuildStep). 운영 주소를 커밋하지 않는다.
+/Assets/Jamkkaebi/Resources/
+/Assets/Jamkkaebi/Resources.meta

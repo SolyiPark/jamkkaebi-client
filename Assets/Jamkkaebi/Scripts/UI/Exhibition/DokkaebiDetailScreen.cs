@@ -355,7 +355,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             DokkaebiDetailLog.Write(line == null || line.IsSilent
                 ? $"대사 없음 relicId={relicId} 입력={input}"
                 : $"대사 표시 relicId={relicId} 입력={input}");
-            if (line != null) PlayAction(relicId, line.Action);
+            if (line != null) PlayAction(relicId, ReactionTrigger(line));
             return true;
         }
 
@@ -367,14 +367,28 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.ShowLine(text);
         }
 
-        private void PlayAction(int relicId, SpiritDialogueAction action)
+        /// <summary>
+        /// 대사와 함께 재생할 도깨비 애니메이터 트리거. 재생할 것이 없으면 null.
+        /// </summary>
+        /// <remarks>
+        /// 관리(정화)를 부탁하는 대사는 시무룩(Negative)으로 재생한다. 인사처럼 다른 대사에서는 흐려진 도깨비여도 시무룩하지 않다.
+        /// 기뻐함(Positive)은 감사(Thankful)로 재생한다. 버둥거림(Struggle)은 리그에서 집어 들린 동안의 반복 동작이라
+        /// 대사로는 재생하지 않는다.
+        /// </remarks>
+        internal static string ReactionTrigger(SpiritDialogueLine line)
         {
-            if (action == SpiritDialogueAction.Idle) return;
-            string name = action.ToString();
-            bool played = _target && _target.TryPlayReaction(name);
+            if (line == null) return null;
+            if (line.AsksForCare) return "Negative";
+            return line.Action == SpiritDialogueAction.Positive ? "Thankful" : null;
+        }
+
+        private void PlayAction(int relicId, string trigger)
+        {
+            if (trigger == null) return;
+            bool played = _target && _target.TryPlayReaction(trigger);
             DokkaebiDetailLog.Write(played
-                ? $"행동 재생 relicId={relicId} 행동={name}"
-                : $"행동 요청됨 relicId={relicId} 행동={name}, 애니메이터에 없어 재생 생략");
+                ? $"행동 재생 relicId={relicId} 행동={trigger}"
+                : $"행동 요청됨 relicId={relicId} 행동={trigger}, 애니메이터에 없어 재생 생략");
         }
 
         /// <summary>

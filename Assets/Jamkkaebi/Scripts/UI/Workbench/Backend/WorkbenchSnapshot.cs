@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Purification;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
 {
@@ -74,10 +75,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>아직 뽑지 못한 유물 수.</summary>
         public int LockedCount { get; }
 
+        /// <summary>
+        /// 보유한 건물. 건물 획득 알림이 "새로 생긴 건물"을 가리는 데만 쓴다. 백엔드가 목록을 주지 않았으면 null.
+        /// </summary>
+        public IReadOnlyList<AwardedBuilding> Buildings { get; }
+
         public bool IsFull => Slots.Count >= Capacity;
 
         public WorkbenchSnapshot(int capacity, IEnumerable<WorkbenchSlot> slots,
-            IEnumerable<WorkbenchSpirit> spirits, int lockedCount)
+            IEnumerable<WorkbenchSpirit> spirits, int lockedCount, IEnumerable<AwardedBuilding> buildings = null)
         {
             if (capacity <= 0) throw new ArgumentOutOfRangeException(nameof(capacity), "작업대 용량은 1 이상이어야 합니다.");
             if (slots == null) throw new ArgumentNullException(nameof(slots));
@@ -94,6 +100,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Slots = slotList.AsReadOnly();
             Spirits = spiritList.AsReadOnly();
             LockedCount = lockedCount;
+            if (buildings != null)
+            {
+                List<AwardedBuilding> buildingList = buildings.ToList();
+                if (buildingList.Contains(null)) throw new ArgumentException("건물 목록에 null이 있습니다.", nameof(buildings));
+                Buildings = buildingList.AsReadOnly();
+            }
         }
     }
 }

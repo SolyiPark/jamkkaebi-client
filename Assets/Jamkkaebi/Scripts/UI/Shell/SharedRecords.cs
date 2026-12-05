@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
@@ -26,7 +27,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("도감 씬과 같은 CollectionCatalog.asset. 다른 인스턴스면 도감이 기록을 거부한다.")]
         [SerializeField] private CollectionCatalog _collectionCatalog;
 
-        [Tooltip("서버 기본 주소. 비우면 환경 변수 JAMKKAEBI_SERVER_URL을 쓰고, 그것도 없으면 모의 모드다. 토큰은 Inspector에 넣지 않는다.")]
+        [Tooltip("서버 기본 주소. 비우면 환경 변수 JAMKKAEBI_SERVER_URL을 쓰고, 그것도 없으면 모의 모드다. 토큰은 Inspector에 넣지 않는다. " +
+                 "로딩 씬(LoadingScreen)의 서버 기본 주소에도 같은 값을 넣는다. 로딩 화면이 그 주소로 로그인 화면을 거칠지 정한다.")]
         [SerializeField] private string _serverBaseUrl = "";
 
         [Tooltip("기기 안의 대사 모델(SLM)을 쓴다. 꺼 두면 도깨비는 기본 대사로만 말한다. " +
@@ -72,6 +74,18 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public ISpiritDialogueSource Dialogue { get; private set; }
 
         public IWorkbenchBackend Workbench { get; private set; }
+
+        /// <summary>상자를 여는 하나의 창구. 상자 상태와 결과를 받지 못한 열기 요청을 탭 화면보다 오래 기억한다.</summary>
+        public BoxDesk Boxes { get; private set; }
+
+        /// <summary>
+        /// 새로 받은 건물을 알릴 차례. 같은 건물을 두 번 알리지 않게 한다. 씬보다 오래 사는 하나라, 알림을 보기 전에
+        /// 로그인이 풀려 셸이 다시 떠도 남는다.
+        /// </summary>
+        public BuildingAwardNotices BuildingNotices => BuildingAwardNotices.Shared;
+
+        // 상자 창구가 기억하는 값의 주인(친구 코드). 다른 계정으로 바뀌면 창구를 비운다.
+        private string _boxAccount;
 
         /// <summary>
         /// 공용 서버 API 클라이언트. 모의 모드면 null. 서버 세션(<see cref="ServerSession"/>)의 것과 같은 객체라
@@ -124,6 +138,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? CreateServerWorkbench() : WorkbenchDemo.CreateBackend(Clock);
+            Boxes = new BoxDesk(Workbench, routine => StartCoroutine(routine));
+            // 건물 알림의 기억은 앞 셸에서 넘어온다. 모의 모드는 백엔드가 새로 만들어져 앞의 것이 뜻이 없으니 비운다.
+            // 서버 모드는 같은 계정이면 그대로 잇는다(보지 못한 알림도, 가진 건물의 기준도). 로그인해 들어왔으면 계정을 이미 알고 있어,
+            // 작업대 조회가 오기 전에 여기서 다른 계정의 기억을 버린다. 계정을 아직 모르면(토큰만 있음) 프로필이 올 때까지 알림을 보류한다.
+            if (Api == null) BuildingNotices.Reset();
+            else if (ServerSession.Account != null) BuildingNotices.ClaimFor(ServerSession.Account.FriendCode);
+            else BuildingNotices.AwaitOwner();
+            _boxAccount = ServerSession.Account?.FriendCode;
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
             if (Api != null) _viewedReporter = new CollectionViewedReporter(Collection, WorkbenchRelicSeed.Instance, Api, this);
@@ -147,11 +169,26 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // Awake에서 쓰지 않기로 한 컴포넌트(중복, 카탈로그 없음)는 듣지 않는다.
             if (Current != this) return;
             ServerSession.AccountChanged += ShowAccount;
+            ServerSession.ProfileStale += ReloadProfile;
             // 씬을 다시 불러온 셸은 세션이 이미 아는 계정을 바로 그린다.
             ShowAccount();
         }
 
-        private void OnDisable() => ServerSession.AccountChanged -= ShowAccount;
+        private void OnDisable()
+        {
+            ServerSession.AccountChanged -= ShowAccount;
+            ServerSession.ProfileStale -= ReloadProfile;
+        }
+
+        /// <summary>
+        /// 정성이 바뀌는 응답(정화 정산, 상자 열기, 방문 보상)을 받은 뒤 프로필을 다시 묻는다. 잔액은 프로필 응답에서만 온다.
+        /// 실패하면 앞의 값이 남고 다시 보내지 않는다. 응답을 받은 화면이 꺼져도 셸이 코루틴을 들고 있어 끝까지 간다.
+        /// </summary>
+        private void ReloadProfile()
+        {
+            if (Current != this || !UsesServer || !isActiveAndEnabled) return;
+            StartCoroutine(ServerSession.LoadProfile(ReportProfile));
+        }
 
         /// <summary>
         /// 서버 세션의 지금 계정을 게임 시계의 닉네임과 프로필 바에 넣는다. 모의 모드는 프로필 바의 더미 값을 그대로 둔다.
@@ -160,6 +197,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!UsesServer) return;
             AccountIdentity account = ServerSession.Account;
+            // 상자 상태와 결과를 받지 못한 요청은 계정의 것이다. 다른 계정으로 바뀌었으면 비운다(로그아웃의 null은 그대로 둔다).
+            if (account != null && Boxes != null && !string.Equals(_boxAccount, account.FriendCode, StringComparison.Ordinal))
+            {
+                if (_boxAccount != null) Boxes.Reset();
+                _boxAccount = account.FriendCode;
+            }
+            // 건물 알림의 기억도 계정의 것이다. 앞 셸에서 다른 계정이 남긴 것이면 버린다.
+            // 로그아웃되면 기억은 그대로 두되 다음 계정이 확인될 때까지 보류한다. 그사이 온 응답을 앞 계정의 기준에 견주지 않는다.
+            if (account != null) BuildingNotices.ClaimFor(account.FriendCode);
+            else BuildingNotices.AwaitOwner();
             // 대사가 부르는 이름도 세션의 닉네임을 본다. 로그아웃되면 비운다.
             GameClock.SetNickname(account?.Nickname);
             if (_profile == null) return;
@@ -167,6 +214,29 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _profile.SetProfile(account == null
                 ? _profileDefaults
                 : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance, _sealMediums));
+        }
+
+        /// <summary>
+        /// 프로필 그림으로 고를 수 있는 도깨비(최초 정화를 마친 정령)를 작업대 조회로 읽는다. 읽기 요청이라 부를 때마다 다시 묻는다.
+        /// 실패해도 모의 값으로 바꾸지 않는다.
+        /// </summary>
+        /// <param name="loaded">도깨비 목록. 기본 그림은 들어 있지 않다.</param>
+        /// <param name="failed">조회 실패 사유.</param>
+        /// <exception cref="ArgumentNullException">loaded나 failed가 null인 경우.</exception>
+        public IEnumerator LoadAvatarChoices(Action<IReadOnlyList<AvatarChoice>> loaded, Action<string> failed)
+        {
+            if (loaded == null) throw new ArgumentNullException(nameof(loaded));
+            if (failed == null) throw new ArgumentNullException(nameof(failed));
+            return Workbench.GetWorkbench(
+                snapshot =>
+                {
+                    var choices = new List<AvatarChoice>();
+                    foreach (WorkbenchSpirit spirit in snapshot.Spirits)
+                        choices.Add(new AvatarChoice(spirit.RelicId, spirit.SpiritName,
+                            AccountProfile.FindAvatar(spirit.RelicId, _collectionCatalog, WorkbenchRelicSeed.Instance)));
+                    loaded(choices);
+                },
+                failed);
         }
 
         /// <summary>시작할 때 이미 최초 정화를 마친 정령을 도감에 확인한 상태로 채운다(작업대 홈 조회가 먼저 왔으면 그쪽이 이미 채웠다).</summary>

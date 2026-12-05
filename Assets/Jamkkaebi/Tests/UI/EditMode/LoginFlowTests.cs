@@ -185,10 +185,199 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
             Assert.That(_flow.NewUser, Is.True);
+            Assert.That(_flow.Nickname, Is.EqualTo("user1234"), "입력 칸에 먼저 넣을 이름");
+        }
 
-            _flow.CompleteNickname();
+        // ---------- 닉네임 ----------
+
+        /// <summary>새로 가입한 계정으로 교환까지 마쳐 닉네임 단계에 세운다.</summary>
+        private void ArriveAtNickname(string nickname = "잠꾸러기")
+        {
+            Arrive();
+            _responses.Enqueue(Exchanged(AccountA, nickname, newUser: true));
+            Drain(_flow.HandleDeepLink(ReturnLink));
+            Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
+            _sent.Clear(); _bodies.Clear(); _states.Clear();
+        }
+
+        private static ServerApiResult Profile(string nickname) => Ok(new JObject { ["friendCode"] = AccountA, ["nickname"] = nickname });
+
+        [Test]
+        public void Nickname_SendsTheTrimmedNameAndCompletes()
+        {
+            ServerSession.Open(_api);
+            ArriveAtNickname();
+            _responses.Enqueue(Profile("달토끼"));
+
+            Drain(_flow.SubmitNickname("  달토끼 "));
 
             Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
+            CollectionAssert.AreEqual(new[] { "/api/users/me/nickname" }, _sent);
+            Assert.That((string)_bodies[0]["nickname"], Is.EqualTo("달토끼"));
+            Assert.That(_flow.NicknameBusy, Is.False);
+            Assert.That(ServerSession.Account.Nickname, Is.EqualTo("달토끼"), "닉네임의 원본은 세션의 지금 계정이다");
+        }
+
+        [Test]
+        public void Nickname_KeepingTheGivenNameCompletesWithoutARequest()
+        {
+            ArriveAtNickname("잠꾸러기");
+
+            Drain(_flow.SubmitNickname("잠꾸러기"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
+            Assert.That(_sent, Is.Empty);
+        }
+
+        [TestCase("가", NicknameFailure.TooShort)]
+        [TestCase("   ", NicknameFailure.TooShort)]
+        [TestCase(null, NicknameFailure.TooShort)]
+        [TestCase("가나다라마바사아자차카", NicknameFailure.TooLong)]
+        [TestCase("달<b>토끼", NicknameFailure.DisallowedCharacter)]
+        [TestCase("달\n토끼", NicknameFailure.DisallowedCharacter)]
+        public void Nickname_AgainstTheRulesIsNotSent(string nickname, NicknameFailure expected)
+        {
+            ArriveAtNickname();
+
+            Drain(_flow.SubmitNickname(nickname));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(expected));
+            Assert.That(_sent, Is.Empty);
+        }
+
+        [Test]
+        public void Nickname_RejectedByTheServerShowsItsReasonAndCanBeFixed()
+        {
+            ArriveAtNickname();
+            _responses.Enqueue(ServerApiResult.Parse(
+                "{\"success\":false,\"code\":\"C001\",\"message\":\"잘못된 입력입니다.\"," +
+                "\"errors\":[{\"field\":\"nickname\",\"reason\":\"사용할 수 없는 단어가 들어 있습니다.\"}]}", 400));
+
+            Drain(_flow.SubmitNickname("나쁜말"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.Rejected));
+            Assert.That(_flow.NicknameFailureMessage, Is.EqualTo("사용할 수 없는 단어가 들어 있습니다."));
+            Assert.That(_sent.Count, Is.EqualTo(1), "스스로 다시 보내지 않는다");
+
+            _responses.Enqueue(Profile("달토끼"));
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.None));
+        }
+
+        [Test]
+        public void Nickname_RejectedWithoutAFieldReasonFallsBackToTheMessage()
+        {
+            ArriveAtNickname();
+            _responses.Enqueue(new ServerApiResult(false, "C001", "잘못된 입력입니다.", status: 400));
+
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.Rejected));
+            Assert.That(_flow.NicknameFailureMessage, Is.EqualTo("잘못된 입력입니다."));
+        }
+
+        [Test]
+        public void Nickname_WhenTheServerIsDownStaysAndDoesNotRetry()
+        {
+            ArriveAtNickname();
+
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.Unreachable));
+            Assert.That(_sent.Count, Is.EqualTo(1));
+            Assert.That(_api.Authenticated, Is.True, "로그인은 그대로다");
+        }
+
+        [Test]
+        public void Nickname_WhileARequestIsInFlightIgnoresAnotherPress()
+        {
+            ArriveAtNickname();
+            _held.Add("/api/users/me/nickname");
+            IEnumerator first = _flow.SubmitNickname("달토끼");
+            Step(first, 5);
+            Assert.That(_flow.NicknameBusy, Is.True);
+
+            Drain(_flow.SubmitNickname("별토끼"));
+
+            Assert.That(_sent.Count, Is.EqualTo(1));
+            _held.Clear();
+            _responses.Enqueue(Profile("달토끼"));
+            Drain(first);
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
+        }
+
+        [TestCase("A003")]
+        [TestCase("A005")]
+        public void Nickname_WhenTheTokenWasRevokedFailsAndNeedsAFreshLogin(string code)
+        {
+            ArriveAtNickname();
+            _responses.Enqueue(new ServerApiResult(false, code, "유효하지 않은 토큰입니다.", status: 401));
+
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Failed));
+            Assert.That(_flow.Failure, Is.EqualTo(LoginFailure.SessionLost));
+            Assert.That(_api.Authenticated, Is.False);
+            Assert.That(_flow.NicknameBusy, Is.False);
+            Assert.That(_sent.Count, Is.EqualTo(1), "스스로 다시 보내지 않는다");
+        }
+
+        [Test]
+        public void Nickname_ServerErrorStaysSignedInAndASecondPressCompletes()
+        {
+            ArriveAtNickname();
+            _responses.Enqueue(new ServerApiResult(false, "INVALID_RESPONSE", "서버 응답을 읽을 수 없어요.", status: 503));
+
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.NicknameRequired));
+            Assert.That(_flow.NicknameFailure, Is.EqualTo(NicknameFailure.Unreachable));
+            Assert.That(_api.Authenticated, Is.True);
+            Assert.That(_sent.Count, Is.EqualTo(1), "스스로 다시 보내지 않는다");
+
+            _responses.Enqueue(Profile("달토끼"));
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Completed));
+            Assert.That(_sent.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Nickname_OutsideTheNicknameStepDoesNothing()
+        {
+            Drain(_flow.SubmitNickname("달토끼"));
+
+            Assert.That(_flow.State, Is.EqualTo(LoginState.Idle));
+            Assert.That(_sent, Is.Empty);
+        }
+
+        [Test]
+        public void FieldReason_ReadsOnlyTheNamedField()
+        {
+            ServerApiResult result = ServerApiResult.Parse(
+                "{\"success\":false,\"code\":\"C001\",\"message\":\"잘못된 입력입니다.\"," +
+                "\"errors\":[{\"field\":\"other\",\"reason\":\"다른 칸\"},{\"field\":\"nickname\",\"reason\":\"2자 이상이어야 합니다.\"}]}", 400);
+
+            Assert.That(result.FieldReason("nickname"), Is.EqualTo("2자 이상이어야 합니다."));
+            Assert.That(result.FieldReason("missing"), Is.Null);
+            Assert.That(new ServerApiResult(false, "C001", "잘못된 입력입니다.").FieldReason("nickname"), Is.Null);
+        }
+
+        [TestCase("달토끼", NicknameFailure.None, "달토끼")]
+        [TestCase("  가나  ", NicknameFailure.None, "가나")]
+        [TestCase("가나다라마바사아자차", NicknameFailure.None, "가나다라마바사아자차")]
+        [TestCase("😀😀😀😀😀😀😀😀😀😀", NicknameFailure.None, "😀😀😀😀😀😀😀😀😀😀")]
+        [TestCase("😀", NicknameFailure.TooShort, "😀")]
+        [TestCase("😀😀😀😀😀😀😀😀😀😀😀", NicknameFailure.TooLong, "😀😀😀😀😀😀😀😀😀😀😀")]
+        public void NicknameRule_CountsCodePointsAfterTrimming(string value, NicknameFailure expected, string normalized)
+        {
+            Assert.That(NicknameRule.Check(value, out string nickname), Is.EqualTo(expected));
+            Assert.That(nickname, Is.EqualTo(normalized));
         }
 
         [Test]

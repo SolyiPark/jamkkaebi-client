@@ -111,19 +111,68 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         private static Color Hex(byte r, byte g, byte b) => new Color32(r, g, b, 255);
 
-        /// <summary>진행 중 유물마다 슬롯을, 남은 칸에는 누를 수 없는 빈 슬롯을 만드는지 검사합니다.</summary>
+        /// <summary>진행 중 유물마다 슬롯을, 남은 칸에는 빈 슬롯을 만들고, 빈 슬롯을 누르면 뽑기(전시관의 상자)로 가자고 알리는지 검사합니다.</summary>
         [Test]
         public void Render_SlotsAndEmptySlots()
         {
+            int registered = 0;
+            _view.RegisterClicked += () => registered++;
             _view.Render(Data(3));
 
             Assert.IsNotNull(Find("Slot_2").GetComponent<Button>());
             Assert.IsNotNull(Find("Slot_5").GetComponent<Button>());
             Transform empty = Find("EmptySlot_2");
             Assert.IsNotNull(empty, "슬롯 3칸 중 남은 1칸");
-            Assert.IsNull(empty.GetComponent<Button>(), "빈 슬롯은 누르지 않는다(뽑기는 홈에서 한다)");
             Assert.IsNull(Find("EmptySlot_1"));
             Assert.IsNull(Find("Register"));
+
+            empty.GetComponent<Button>().onClick.Invoke();
+            Assert.AreEqual(1, registered, "빈 슬롯을 누르면 뽑기로 가자고 알린다");
+        }
+
+        /// <summary>못 보낸 결과의 안내와 두 버튼을 홈을 그린 뒤에만 만들고, 누르면 알리며, 다시 그리면 사라지는지 검사합니다.</summary>
+        [Test]
+        public void ShowUnsent_AddsResendAndDiscard_UntilTheHomeIsRedrawn()
+        {
+            _view.RenderMessage("불러오는 중");
+            _view.ShowUnsent("안내");
+            Assert.IsNull(_view.ResendButton, "홈을 그리지 않았으면 만들지 않는다");
+
+            int resent = 0, discarded = 0;
+            _view.ResendClicked += () => resent++;
+            _view.DiscardClicked += () => discarded++;
+            _view.Render(Data(3));
+            Assert.IsNull(Find("Unsent"));
+            _view.ShowUnsent(WorkbenchText.UnsentCaption("백제, 향이 스민 산맥"));
+            _view.ShowUnsent("두 번 불러도 하나만 둔다");
+
+            Assert.AreEqual(1, _canvas.GetComponentsInChildren<Transform>(true).Count(t => t.name == "Unsent"));
+            StringAssert.Contains("백제, 향이 스민 산맥", Find("Unsent").Find("Caption").GetComponent<TMP_Text>().text);
+            _view.ResendButton.onClick.Invoke();
+            _view.DiscardButton.onClick.Invoke();
+            Assert.AreEqual(1, resent);
+            Assert.AreEqual(1, discarded);
+
+            _view.Render(Data(3));
+            Assert.IsNull(_view.ResendButton);
+            Assert.IsNull(_view.DiscardButton);
+            Assert.IsNull(Find("Unsent"));
+        }
+
+        /// <summary>못 보낸 결과의 안내 상자가 상단 바 아래, 안내 문구 자리보다 아래에 놓여 둘이 겹치지 않는지 검사합니다.</summary>
+        [Test]
+        public void ShowUnsent_SitsBelowTheStatus()
+        {
+            _view.SetInsets(TopInset, BottomInset);
+            _view.Render(Data(3));
+            _view.ShowStatus("안내");
+            _view.ShowUnsent("못 보낸 결과");
+
+            var status = (RectTransform)Find("Status");
+            var unsent = (RectTransform)Find("Unsent");
+            float statusBottom = status.anchoredPosition.y - status.sizeDelta.y;
+            Assert.LessOrEqual(unsent.anchoredPosition.y, statusBottom, "안내 문구 아래에 둔다");
+            Assert.LessOrEqual(unsent.anchoredPosition.y, -TopInset * CanvasHeight, "상단 바 밑으로 들어가지 않는다");
         }
 
         /// <summary>말풍선에 유물 이름을 적고, 슬롯마다 다른 박자로 떠다니게 하는지 검사합니다.</summary>

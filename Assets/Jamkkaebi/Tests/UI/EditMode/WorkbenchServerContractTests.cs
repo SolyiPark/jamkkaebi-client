@@ -70,12 +70,21 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(0, before.Slots.Count);
             Assert.AreEqual(0, before.Spirits.Count);
 
+            // 상자 상태: 새 계정은 무료 상자를 열 수 있고 작업대가 비어 있다.
+            var boxBefore = new Box<BoxStatus>();
+            yield return Await<BoxStatus>(backend.GetBoxStatus, boxBefore);
+            BoxStatus statusBefore = Ok(boxBefore, "상자 상태 조회");
+            Assert.IsTrue(statusBefore.FreeAvailable, "새 계정의 무료 상자");
+            Assert.IsFalse(statusBefore.WorkbenchFull);
+
             // 같은 requestId로 다시 보내면 다시 뽑지 않고 같은 결과를 돌려준다.
             string requestId = Guid.NewGuid().ToString();
             var opened = new Box<BoxOpenOutcome>();
             yield return Await<BoxOpenOutcome>((done, fail) => backend.OpenBox(BoxSource.Free, requestId, done, fail), opened);
             BoxOpenOutcome outcome = Ok(opened, "상자 열기");
             Assert.AreEqual(AcquireResult.New, outcome.Result);
+            Assert.IsNotNull(outcome.Status, "상자 열기 응답에 연 뒤의 상태가 실려 온다");
+            Assert.IsFalse(outcome.Status.FreeAvailable, "무료 상자는 하루 한 번이다");
 
             var replay = new Box<BoxOpenOutcome>();
             yield return Await<BoxOpenOutcome>((done, fail) => backend.OpenBox(BoxSource.Free, requestId, done, fail), replay);
@@ -107,6 +116,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var settled = new Box<SettlementResult>();
             yield return Await<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, report, done, fail), settled);
             SettlementResult result = Ok(settled, "결과 보고");
+            Assert.IsNotNull(result.Reward, "정산은 이번 판으로 얻은 것을 싣는다");
             Assert.AreEqual(NextAction.NextPhase, result.Next);
             Assert.AreEqual(Phase.Recall, result.NextPlan.Phase);
             Assert.AreEqual(RevealLevel.Form, result.Revealed);

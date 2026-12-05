@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
@@ -335,7 +336,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Logged("대사 요청 relicId=8 입력=Tap"), Is.True, "흐려진 도깨비의 첫 대사는 탭 인사다");
             Assert.That(Logged("대사 표시 relicId=8 입력=Tap"), Is.True);
             Assert.That(_view.BubbleLabel.text, Is.Not.Empty.And.Not.EqualTo(DokkaebiDetailView.WaitingText), "생성기의 기본 대사가 뜬다");
-            Assert.That(Logged("행동"), Is.False, "인사는 서 있는 몸짓이라 따로 재생하지 않는다");
+            Assert.That(Logged("행동"), Is.False, "흐려진 도깨비여도 인사에서는 시무룩하지 않다(관리 부탁 대사에서만)");
+            var held = _housing.FindWanderer(8);
+            Assert.That(held.View, Is.Not.Null, "C2는 리깅 그림으로 그린다");
+            Assert.That(held.View.ShowingBack, Is.False, "상세 화면에서는 얼굴이 보이게 돌려 세운다");
 
             // 배경과 다른 도깨비를 눌러도 아무 일도 없다.
             // 보고 있는 도깨비 자신과 그 옆의 빈 배경을 누른다(둘 다 화면 안이라 셸 입력이 하우징까지 전달한다).
@@ -403,6 +407,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Logged("대사 요청 relicId=9 입력=AskStatus"), Is.True, "재봉인이면 인사 대신 닦아 달라는 부탁을 한다");
             Assert.That(Logged("대사 요청 relicId=9 입력=Tap"), Is.False);
             Assert.That(_view.BubbleVisible, Is.True);
+            Assert.That(Logged("행동 재생 relicId=9 행동=Negative"), Is.True,
+                "닦아 달라는 부탁 대사와 함께 실제 리그 애니메이터에서 시무룩해진다");
             yield return Capture(_home, "5-resealed-open");
         }
 
@@ -442,7 +448,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.SpiritDetail, "작업대의 정령 상세");
             yield return WaitFor(() =>
             {
-                foreach (var text in workbenchRoot.GetComponentsInChildren<Text>(false))
+                // 정령 상세는 TMP 글자로 그린다.
+                foreach (var text in workbenchRoot.GetComponentsInChildren<TMP_Text>(false))
                     if (text.text.Contains(spiritName)) return true;
                 return false;
             }, $"작업대 상세에 '{spiritName}' 표시");

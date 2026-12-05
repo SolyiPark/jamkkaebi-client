@@ -282,6 +282,74 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(100, outcome.JeongseongSpent);
         }
 
+        private const string BoxJson = @"{
+            'free':{'available':false,'nextOpenAt':'2026-12-05T05:00:00'},
+            'gift':{'available':true},
+            'purchase':{'price':50,'todayCount':1,'dailyLimit':3},
+            'workbench':{'inProgress':2,'capacity':3,'full':false},
+            'nextResetAt':'2026-12-05T05:00:00'}";
+
+        /// <summary>상자 상태의 세 경로와 작업대 가득 참, 서버 시각(한국 시간)을 UTC로 읽는지 검사합니다.</summary>
+        [Test]
+        public void BoxStatus_MapsTheThreeRoutes()
+        {
+            BoxStatus status = WorkbenchServerMapper.BoxStatusOf(Data(BoxJson));
+
+            Assert.IsFalse(status.FreeAvailable);
+            Assert.AreEqual(new DateTime(2026, 12, 4, 20, 0, 0, DateTimeKind.Utc), status.FreeNextOpenAt);
+            Assert.IsTrue(status.GiftAvailable);
+            Assert.AreEqual(50, status.PurchasePrice);
+            Assert.AreEqual(1, status.PurchasedToday);
+            Assert.AreEqual(3, status.PurchaseDailyLimit);
+            Assert.IsFalse(status.PurchaseLimitReached);
+            Assert.IsFalse(status.WorkbenchFull);
+            Assert.AreEqual(new DateTime(2026, 12, 4, 20, 0, 0, DateTimeKind.Utc), status.NextResetAt);
+        }
+
+        /// <summary>서버가 null인 값의 키를 빼고 보내도(지금 열 수 있는 무료, 닫힌 구매, 상한 없음) 읽는지 검사합니다.</summary>
+        [Test]
+        public void BoxStatus_ReadsOmittedKeysAsUnknownOrClosed()
+        {
+            BoxStatus status = WorkbenchServerMapper.BoxStatusOf(Data(@"{
+                'free':{'available':true},'gift':{'available':false},'purchase':{'todayCount':0},
+                'workbench':{'inProgress':3,'capacity':3,'full':true}}"));
+
+            Assert.IsTrue(status.FreeAvailable);
+            Assert.IsNull(status.FreeNextOpenAt);
+            Assert.IsNull(status.PurchasePrice, "구매 경로가 닫혀 있다");
+            Assert.IsNull(status.PurchaseDailyLimit);
+            Assert.IsFalse(status.PurchaseLimitReached, "상한이 없으면 다 쓴 것이 아니다");
+            Assert.IsTrue(status.WorkbenchFull);
+            Assert.IsNull(status.NextResetAt);
+        }
+
+        [TestCase("{'gift':{'available':true},'purchase':{'todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':'yes'},'gift':{'available':true},'purchase':{'todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{},'purchase':{'todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{'available':true},'purchase':{'price':'50','todayCount':0},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{'available':true},'purchase':{'todayCount':-1},'workbench':{'full':false}}")]
+        [TestCase("{'free':{'available':true},'gift':{'available':true},'purchase':{'todayCount':0},'workbench':{}}")]
+        public void BoxStatus_BrokenShapeIsAFormatError(string json)
+        {
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.BoxStatusOf(Data(json)));
+        }
+
+        /// <summary>상자 열기 응답의 상태가 결과에 실리고, 그 상태를 읽지 못해도 연 결과는 그대로 받는지 검사합니다.</summary>
+        [Test]
+        public void BoxOutcome_CarriesTheStatusWhenReadable()
+        {
+            BoxOpenOutcome outcome = WorkbenchServerMapper.BoxOutcome(Data(
+                "{'result':'NEW','relic':{'relicId':5},'box':" + BoxJson + "}"));
+            Assert.IsNotNull(outcome.Status);
+            Assert.IsTrue(outcome.Status.GiftAvailable);
+
+            BoxOpenOutcome broken = WorkbenchServerMapper.BoxOutcome(Data("{'result':'NEW','relic':{'relicId':5},'box':{'free':1}}"));
+            Assert.AreEqual(5, broken.RelicId);
+            Assert.IsNull(broken.Status);
+
+            Assert.IsNull(WorkbenchServerMapper.BoxOutcome(Data("{'result':'NEW','relic':{'relicId':5}}")).Status);
+        }
+
         // ---------- 정화 시작 ----------
 
         private const string StartJson = @"{
@@ -349,6 +417,67 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(EntryRoute.First, result.NextPlan.Route);
             CollectionAssert.AreEqual(new[] { Phase.Recall, Phase.Guard }, result.NextPlan.RemainingPhases);
             Assert.IsNull(result.NextPlan.Clarity);
+        }
+
+        /// <summary>
+        /// 정산이 준 것(정성, 완벽 여부, 연속 완벽)을 읽는지 검사합니다. 응답 모양은 로컬 서버(2026-11-29, QA P-59)가
+        /// 준 정산에서 값만 바꾼 것입니다.
+        /// </summary>
+        [Test]
+        public void Settlement_ReadsTheRewardTheServerGave()
+        {
+            SettlementResult care = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'SUCCESS','perfect':true,'perfectStreak':2,'rewards':{'jeongseong':54},
+                'relic':{'relicId':2,'era':'THREE_KINGDOMS','revealLevel':'NAMED','spiritName':'향산이'},
+                'status':'COMPLETED','next':{'action':'DONE'},'careCount':1,'clarity':'CLEAR',
+                'lastPurifiedAt':'2026-11-29T14:16:51.68616','clarityChangesAt':'2026-12-06T14:16:51.68616',
+                'buildingAwarded':{'buildingId':3,'era':'THREE_KINGDOMS','name':'정림사','level':1,'maxLevel':3}}"),
+                CareSession(Phase.Guard, MinigameDifficulty.Easy));
+
+            Assert.AreEqual(54, care.Reward.Jeongseong);
+            Assert.IsTrue(care.Reward.Perfect);
+            Assert.AreEqual(2, care.Reward.PerfectStreak);
+
+            // 실패한 판과 최초 정화: 정성 0, 완벽 아님, 연속 완벽은 세지 않는다.
+            SettlementResult failed = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'FAILURE','perfect':false,'rewards':{'jeongseong':0},'relic':{'relicId':3},
+                'status':'IN_PROGRESS','next':{'action':'RETRY'}}"), FirstSession());
+
+            Assert.AreEqual(0, failed.Reward.Jeongseong);
+            Assert.IsFalse(failed.Reward.Perfect);
+            Assert.IsNull(failed.Reward.PerfectStreak);
+        }
+
+        /// <summary>보상 묶음이 없는 응답은 모르는 값으로 두고, 있는데 형식이 틀리면 형식 오류로 보는지 검사합니다.</summary>
+        [Test]
+        public void Settlement_RewardIsUnknownWhenAbsent_AndRejectedWhenMalformed()
+        {
+            SettlementResult absent = WorkbenchServerMapper.Settlement(Data(@"{
+                'result':'FAILURE','perfect':false,'relic':{'relicId':3},'status':'IN_PROGRESS','next':{'action':'RETRY'}}"),
+                FirstSession());
+            Assert.IsNull(absent.Reward);
+
+            // 완벽 여부: 없거나 null이면 아닌 것으로 두고, 참·거짓이 아닌 값은 받지 않는다.
+            foreach (string perfect in new[] { "", "'perfect':null," })
+                Assert.IsFalse(WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'SUCCESS'," + perfect + @"'rewards':{'jeongseong':10},'relic':{'relicId':3},
+                    'status':'IN_PROGRESS','revealed':'FORM',
+                    'next':{'action':'NEXT_PHASE','phase':'RECALL','remainingPhases':['RECALL','GUARD']}}"), FirstSession()).Reward.Perfect, perfect);
+            foreach (string perfect in new[] { "'true'", "1", "{}" })
+                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'SUCCESS','perfect':" + perfect + @",'rewards':{'jeongseong':10},'relic':{'relicId':3},
+                    'status':'IN_PROGRESS','revealed':'FORM',
+                    'next':{'action':'NEXT_PHASE','phase':'RECALL','remainingPhases':['RECALL','GUARD']}}"), FirstSession()), perfect);
+            foreach (string streak in new[] { "'둘'", "2.5", "-1" })
+                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'SUCCESS','perfect':true,'perfectStreak':" + streak + @",'rewards':{'jeongseong':10},'relic':{'relicId':2},
+                    'status':'COMPLETED','careCount':3,'clarity':'CLEAR','next':{'action':'DONE'}}"),
+                    CareSession(Phase.Guard, MinigameDifficulty.Easy)), streak);
+
+            foreach (string rewards in new[] { "{'jeongseong':'많이'}", "{}", "{'jeongseong':-1}" })
+                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                    'result':'FAILURE','perfect':false,'rewards':" + rewards + @",'relic':{'relicId':3},
+                    'status':'IN_PROGRESS','next':{'action':'RETRY'}}"), FirstSession()), rewards);
         }
 
         [Test]

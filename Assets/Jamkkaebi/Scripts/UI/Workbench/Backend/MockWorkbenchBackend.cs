@@ -104,7 +104,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             try
             {
                 snapshot = new WorkbenchSnapshot(_inventory.WorkbenchCapacity, slots, spirits,
-                    _totalRelics - _inventory.Count);
+                    _totalRelics - _inventory.Count, OwnedBuildings());
             }
             catch (Exception e)
             {
@@ -158,6 +158,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             completed(detail);
         }
 
+        /// <summary>
+        /// 모의 상자는 하루 제한도 선물권도 잔액도 없다. 세 경로를 모두 눌러 볼 수 있게 열어 두고, 작업대가 가득 찼는지만 실제 값이다.
+        /// </summary>
+        public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed)
+        {
+            yield return Delay();
+            completed(CurrentBoxStatus());
+        }
+
+        private BoxStatus CurrentBoxStatus() =>
+            new BoxStatus(true, null, true, PurchasePrice, 0, null, _inventory.IsWorkbenchFull, null);
+
         public IEnumerator OpenBox(BoxSource source, string requestId,
             Action<BoxOpenOutcome> completed, Action<string> failed)
         {
@@ -194,7 +206,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int cGained = result == AcquireResult.Duplicate ? DuplicateCrystal : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
             
-            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent);
+            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);
             
             completed(outcome);
@@ -311,6 +323,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DateTime now = _clock();
             
             SettlementResult settlement = _settlement.Settle(relic, pending.Plan, pending.Difficulty, report.Result, now);
+            // 서버처럼, 한 시대의 마지막 유물을 깨운 판에 그 시대의 건물을 준다.
+            if (settlement.CompletedNow && EraIsComplete(pending.RelicId, out int buildingId))
+                settlement = settlement.WithAwardedBuilding(new AwardedBuilding(buildingId));
             SettledPlay play = new SettledPlay(report, settlement);
             
             _pending.Remove(sessionToken);
@@ -318,6 +333,39 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             if (TryDropResponse(failed)) yield break;
             completed(settlement);
+        }
+
+        /// <summary>
+        /// 유물이 속한 시대의 유물을 모두 깨웠는지. 건물 번호는 카탈로그에 시대가 처음 나오는 순서(1부터)다.
+        /// 건물 이름은 이 카탈로그에 없어 주지 않는다.
+        /// </summary>
+        private bool EraIsComplete(int relicId, out int buildingId)
+        {
+            buildingId = 0;
+            if (!_catalog.TryFind(relicId, out WorkbenchRelicInfo target)) return false;
+            List<string> eras = new List<string>();
+            bool complete = true;
+            for (int id = 1; id <= _catalog.Count; id++)
+            {
+                if (!_catalog.TryFind(id, out WorkbenchRelicInfo info)) continue;
+                if (!eras.Contains(info.EraName)) eras.Add(info.EraName);
+                if (info.EraName != target.EraName) continue;
+                if (!_inventory.TryGet(id, out OwnedRelic owned) || !owned.IsCompleted) complete = false;
+            }
+            buildingId = eras.IndexOf(target.EraName) + 1;
+            return complete;
+        }
+
+        /// <summary>유물을 모두 깨운 시대의 건물들.</summary>
+        private List<AwardedBuilding> OwnedBuildings()
+        {
+            List<AwardedBuilding> buildings = new List<AwardedBuilding>();
+            for (int id = 1; id <= _catalog.Count; id++)
+            {
+                if (!EraIsComplete(id, out int buildingId) || buildings.Any(b => b.BuildingId == buildingId)) continue;
+                buildings.Add(new AwardedBuilding(buildingId));
+            }
+            return buildings;
         }
 
         public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed)

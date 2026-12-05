@@ -30,7 +30,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 buildingIds.TryGetValue(placement.ItemId, out int serverId);
                 objects.Add(new ExhibitionBuildingData(placement.ItemId + "/" + placement.Id, serverId,
-                    true, placement.Cell, placement.BaseSize, placement.QuarterTurns));
+                    true, placement.Cell, placement.BaseSize, placement.QuarterTurns, placement.Flipped));
                 placedKinds.Add(placement.ItemId);
             }
             foreach (var binding in buildingIds)

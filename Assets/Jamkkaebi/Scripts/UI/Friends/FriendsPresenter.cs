@@ -148,12 +148,24 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (_serverBusy) { Notify("이전 요청을 처리 중이에요."); return; }
             StartSocialRequest(ChangeServerRoutine(method, path, body, succeeded));
         }
+        /// <summary>
+        /// 변경 요청의 응답이 정성을 주는 것(방문 보상, 선물의 <c>jeongseongGained</c>)인지 봅니다. 실패한 응답과 그 값이 없는 응답(친구 요청, 차단 등)은 아닙니다.
+        /// </summary>
+        internal static bool GrantsJeongseong(ServerApiResult result) =>
+            result != null && result.Success && result.Data is JObject data && data["jeongseongGained"] != null;
+
         /// <summary>상태 변경 성공 후 목록을 다시 읽고 결과를 알립니다. 실패한 변경은 자동 재시도하지 않습니다.</summary>
         private IEnumerator ChangeServerRoutine(string method, string path, JObject body, Action succeeded)
         {
             int revision = _serverRevision;
             ServerApiResult result = null;
-            yield return _server.Send(method, path, body, value => result = value);
+            yield return _server.Send(method, path, body, value =>
+            {
+                result = value;
+                // 방문 보상과 선물은 정성을 준다. 잔액은 프로필에서만 오므로 받은 양을 더하지 않고 다시 조회하게 한다.
+                // 화면이 그사이 다른 요청으로 넘어갔어도(아래의 세대 검사) 받은 응답이면 알린다.
+                if (GrantsJeongseong(value)) ServerSession.MarkProfileStale(_server);
+            });
             if (revision != _serverRevision) yield break;
             // 재화 요청은 네트워크 실패 시 자동 재시도하지 않습니다. 성공 후 서버 상태를 다시 읽습니다.
             if (result.Success)
@@ -580,7 +592,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 new Vector2(0, 24), new Vector2(0, 300));
             var detail = Box("Object Detail", footer, new Color(.95f, .95f, .93f), 0, 0, Width, 130);
             var selected = scene?.Objects.FirstOrDefault(o => o.Placement.Key == _selectedObject);
-            Label("Selected", detail.transform, selected == null ? "전시 객체를 선택해 보세요" : selected.Placement.Name + (selected.Placement.IsBuilding ? " · Lv." + selected.Placement.Level : !ShowAwakeningStage || string.IsNullOrEmpty(selected.Placement.Stage) ? "" : " · " + StageLabel(selected.Placement.Stage)), 29, Ink, 28, 12, 880, 43);
+            Label("Selected", detail.transform, selected == null ? "전시 객체를 선택해 보세요" : selected.Placement.Name + (selected.Placement.IsBuilding || !ShowAwakeningStage || string.IsNullOrEmpty(selected.Placement.Stage) ? "" : " · " + StageLabel(selected.Placement.Stage)), 29, Ink, 28, 12, 880, 43);
             Label("Description", detail.transform, scene != null && scene.Warnings.Count > 0 ? scene.Warnings[0] : "친구의 저장된 배치 · 방문 중에는 편집할 수 없어요", 24, Muted, 28, 61, 880, 44);
             bool ready = scene != null && !VisitSession.Loading;
             var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,

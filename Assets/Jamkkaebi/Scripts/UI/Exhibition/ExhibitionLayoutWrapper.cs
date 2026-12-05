@@ -25,7 +25,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 보유 목록을 조회한 뒤에 초안을 만들어 저장합니다. 조회 응답(전시관 data)을 보고 홈을 먼저 고친 다음 캡처해야 할 때 씁니다.
-        /// 예: 다른 기기에서 건물이 옮겨져 도깨비와 겹치게 됐으면, 도깨비를 옮긴 뒤의 배치를 보내야 거부되지 않습니다.
+        /// 예: 그 사이 새로 받은 건물이나 도깨비를 관리 대상에 넣은 뒤에 캡처해야, 놓지 않은 것이 회수로 나갑니다.
         /// </summary>
         /// <param name="createDraft">
         /// 조회에 성공했을 때 한 번 불립니다. FormatException·InvalidOperationException·ArgumentException을 던지면

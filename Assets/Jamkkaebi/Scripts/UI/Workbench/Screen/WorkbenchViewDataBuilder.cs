@@ -29,9 +29,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _restore = restore ?? throw new ArgumentNullException(nameof(restore));
         }
 
-        /// <param name="hasPendingBox">결과를 받지 못한 상자 열기 요청이 있는지. 있으면 작업대가 가득 차도 등록 버튼을 남겨
-        /// 같은 요청 번호로 결과를 확인하게 한다(서버는 같은 번호면 가득 참 검사 전에 처음 결과를 돌려준다).</param>
-        public WorkbenchHomeData Home(WorkbenchSnapshot snapshot, bool hasPendingBox = false)
+        /// <summary>
+        /// 작업대 홈. 빈칸이 있으면 전시관의 상자로 가는 안내 칸(<see cref="WorkbenchHomeData.CanRegister"/>)을 보인다.
+        /// 상자는 작업대에서 열지 않는다.
+        /// </summary>
+        public WorkbenchHomeData Home(WorkbenchSnapshot snapshot)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
 
@@ -49,30 +51,37 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     known ? info.EraName : WorkbenchText.UnknownEra, known ? info.SealMedium : (SealMedium?)null);
             }).ToList();
 
-            string guide = hasPendingBox ? WorkbenchText.PendingBox
-                : snapshot.IsFull ? WorkbenchText.WorkbenchFull
+            string guide = snapshot.IsFull ? WorkbenchText.WorkbenchFull
                 : slots.Count > 0 ? WorkbenchText.ChooseRelic
                 : WorkbenchText.RegisterNewRelic;
 
-            return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull || hasPendingBox, guide,
+            return new WorkbenchHomeData(slots.AsReadOnly(), spirits.AsReadOnly(), !snapshot.IsFull, guide,
                 snapshot.LockedCount, snapshot.Capacity);
         }
 
-        /// <summary>
-        /// 상자 결과 한 줄. 새 유물은 정체가 드러나기 전이라 별칭을, 중복은 받은 재화를 보인다.
-        /// </summary>
-        public string BoxResult(BoxOpenOutcome outcome)
+        /// <summary>새로 받은 건물을 알림 창의 문장으로 바꾼다.</summary>
+        /// <param name="fallbackName">백엔드가 이름을 주지 않았을 때 쓸 이름(도감의 건물 이름). 이것도 없으면 "건물"이라고 한다.</param>
+        public BuildingNoticeData BuildingNotice(AwardedBuilding building, string fallbackName = null)
         {
-            if (outcome == null) throw new ArgumentNullException(nameof(outcome));
+            if (building == null) throw new ArgumentNullException(nameof(building));
 
-            string spent = outcome.JeongseongSpent > 0 ? $" · 정성 -{outcome.JeongseongSpent}" : "";
-            if (outcome.Result == AcquireResult.New)
+            string name = building.Name ?? (string.IsNullOrWhiteSpace(fallbackName) ? WorkbenchText.UnknownBuilding : fallbackName);
+            string era = EraOfBuilding(building.BuildingId);
+            List<string> lines = new List<string>
             {
-                string alias = _catalog.TryFind(outcome.RelicId, out WorkbenchRelicInfo info)
-                    ? info.PoeticAlias : WorkbenchText.UnknownRelic;
-                return $"새 유물을 등록했어요 · {alias}{spent}";
-            }
-            return $"이미 가진 유물이 나왔어요 · 정성 +{outcome.JeongseongGained} · 결정 +{outcome.CrystalGained}{spent}";
+                era == null ? "한 시대의 유물을 모두 깨워 건물을 얻었어요." : $"{era}의 유물을 모두 깨워 건물을 얻었어요.",
+                "홈의 빈 곳을 길게 눌러 배치할 수 있어요."
+            };
+            return new BuildingNoticeData(building.BuildingId, WorkbenchText.BuildingAwardedTitle, name, lines.AsReadOnly());
+        }
+
+        /// <summary>건물 번호는 카탈로그에 시대가 처음 나오는 순서(1부터)다. 모르는 번호면 null.</summary>
+        private string EraOfBuilding(int buildingId)
+        {
+            List<string> eras = new List<string>();
+            for (int relicId = 1; relicId <= _catalog.Count; relicId++)
+                if (_catalog.TryFind(relicId, out WorkbenchRelicInfo info) && !eras.Contains(info.EraName)) eras.Add(info.EraName);
+            return buildingId >= 1 && buildingId <= eras.Count ? eras[buildingId - 1] : null;
         }
 
         /// <summary>정산 결과를 결과 화면 문장으로 바꾼다. 다음 페이즈는 정산이 새로 만든 계획을 따른다.</summary>
@@ -112,6 +121,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         lines.Add("정령이 다시 반짝여요.");
                         break;
                 }
+            }
+
+            // 얻은 것은 서버가 알려 준 판에만 적는다. 0이면 줄을 만들지 않는다(실패한 판).
+            SettlementReward reward = result.Reward;
+            if (reward != null)
+            {
+                if (reward.Jeongseong > 0) lines.Add(WorkbenchText.RewardJeongseong(reward.Jeongseong));
+                if (reward.Perfect) lines.Add(WorkbenchText.RewardPerfect);
+                if (reward.Perfect && reward.PerfectStreak >= 2) lines.Add(WorkbenchText.RewardPerfectStreak(reward.PerfectStreak.Value));
             }
 
             return new SettlementData(relicId, succeeded, succeeded ? "정화 성공" : "정화 실패", lines.AsReadOnly(),
@@ -185,7 +203,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         knots.Add(Knots(ClaritySteps(clarity)));
             }
             DokkaebiLook end = after ?? before ?? DokkaebiLook.Color;
-            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly());
+            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly(), RewardLine(result.Reward));
+        }
+
+        /// <summary>성공 화면에 한 줄로 보일, 이번 판으로 얻은 것. 결과 화면 문장(<see cref="Settlement"/>)과 같은 조각을 " · "로 잇는다.</summary>
+        private static string RewardLine(SettlementReward reward)
+        {
+            if (reward == null) return null;
+            var parts = new List<string>();
+            if (reward.Jeongseong > 0) parts.Add(WorkbenchText.RewardJeongseong(reward.Jeongseong));
+            if (reward.Perfect) parts.Add(WorkbenchText.RewardPerfect);
+            if (reward.Perfect && reward.PerfectStreak >= 2) parts.Add(WorkbenchText.RewardPerfectStreak(reward.PerfectStreak.Value));
+            return parts.Count > 0 ? string.Join(" · ", parts) : null;
         }
 
         /// <summary>최초 정화 중인 유물의 상세. 완료한 정령은 SpiritDetail을 쓴다.</summary>

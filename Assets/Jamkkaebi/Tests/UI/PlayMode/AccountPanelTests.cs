@@ -374,17 +374,23 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_bar.streak.color, Is.EqualTo(original));
         }
 
-        /// <summary>프로필 바가 정성을 숫자로 그리고, 음수는 0으로 보이는지 확인한다.</summary>
+        /// <summary>가진 정성을 알면 프로필 바의 정성 칸에 숫자로 그리고(음수는 0), 모르면 그 글자를 끄는지 확인한다.</summary>
         [UnityTest]
-        public IEnumerator ProfileBar_ShowsJeongseong()
+        public IEnumerator ProfileBar_ShowsTheBalanceOnlyWhenKnown()
         {
             yield return OpenShell("달토끼");
+            Assert.That(_bar.jeongseong.gameObject.activeSelf, Is.False, "모르는 동안에는 그리지 않는다");
 
-            _source.SetProfile(new ProfileData { nickname = "달토끼", jeongseong = 128 });
-            Assert.That(_bar.jeongseong.text, Is.EqualTo("128"));
+            _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = 12500 });
+            Assert.That(_bar.jeongseong.gameObject.activeSelf, Is.True);
+            Assert.That(_bar.jeongseong.text, Is.EqualTo("12,500"));
 
-            _source.SetProfile(new ProfileData { nickname = "달토끼", jeongseong = -3 });
+            _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = -3 });
             Assert.That(_bar.jeongseong.text, Is.EqualTo("0"));
+
+            // 로그아웃 등으로 모르게 되면 앞 계정의 잔액을 남기지 않는다.
+            _source.SetProfile(new ProfileData { nickname = "닉네임" });
+            Assert.That(_bar.jeongseong.gameObject.activeSelf, Is.False);
         }
 
         /// <summary>프로필 그림 뒤에 프로필 값의 바탕(고른 도깨비의 매개체 타일)을 깔고, 값에 없으면 씬의 바탕으로 돌아가는지 확인한다.</summary>

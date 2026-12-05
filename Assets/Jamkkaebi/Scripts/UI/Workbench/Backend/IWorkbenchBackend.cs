@@ -17,6 +17,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>GET /api/relics/{relicId}</summary>
         IEnumerator GetRelicDetail(int relicId, Action<RelicDetail> completed, Action<string> failed);
 
+        /// <summary>GET /api/box. 세 경로(무료·선물·구매)를 지금 열 수 있는지와 구매가.</summary>
+        IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed);
+
         /// <summary>POST /api/box/open. requestId가 같으면 서버는 다시 뽑지 않고 같은 결과를 돌려준다.</summary>
         IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed,
             Action<string> failed);

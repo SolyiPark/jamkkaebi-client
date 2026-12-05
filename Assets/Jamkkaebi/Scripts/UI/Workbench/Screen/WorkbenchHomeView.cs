@@ -20,7 +20,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// <item>좌표는 1080×2400 시안 기준이고 왼쪽 위가 원점이다. 시안 영역은 캔버스 아래쪽 가운데에 붙인다.
     /// 화면이 시안보다 짧으면 위쪽(창문)이 잘리고, 길면 위쪽을 벽 색으로 채운다.</item>
     /// <item>그림(<see cref="WorkbenchHomeArt"/>)이 없으면 같은 자리에 단색 상자와 기본 글꼴로 그린다(EditMode 테스트).</item>
-    /// <item>빈 슬롯은 보여 주기만 한다. 새 유물 뽑기는 홈(전시관)에서 한다.</item>
+    /// <item>새 유물 뽑기는 홈(전시관)의 상자에서 한다. 빈 슬롯을 누르면 <see cref="RegisterClicked"/>로 알려 컨트롤러가 그리로 넘긴다.</item>
+    /// <item>보내지 못한 정화 결과가 있으면 안내 문구 아래에 다시 보내기·버리기 상자를 띄운다(<see cref="ShowUnsent"/>).</item>
     /// <item>셸의 바가 덮는 높이(<see cref="SetInsets"/>)만큼 목록 아래를 비우고, 펼칠 때 작업대가 상단 바 밑으로 들어가지 않게 한다.</item>
     /// <item>도깨비 그림은 크기가 저마다 달라도 몸통은 같다. 발 자리(<see cref="WorkbenchHomeArt.Portrait"/>)를 기준으로 몸통 크기와 자리를 맞추고,
     /// 장식은 카드 모양에 잘려도 둔다(<see cref="PortraitRect"/>).</item>
@@ -42,6 +43,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // 무대(책상과 슬롯)를 통째로 내린 거리. 2026-12-05 시안에서 88 내렸다. 무대 안 좌표(책상 1140, 슬롯 783)는 그대로다.
         private const float StageDrop = 88;
+
+        // 보내지 못한 결과의 안내 상자(안내 문구 아래).
+        private const float UnsentWidth = 940;
+        private const float UnsentHeight = 150;
 
         // 슬롯 칸(무대 안 x 34·380·726, y 783부터 말풍선, 801부터 카드).
         private const float SlotTop = 783;
@@ -152,6 +157,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private WorkbenchHomeData _data;
         private TMP_Text _status;
         private RectTransform _statusBox;
+        private RectTransform _unsentBox; // 보내지 못한 결과의 안내 상자. 보이지 않으면 null.
         private RectTransform _stage;
         private RectTransform _sheet;
         private RectTransform _chevron;
@@ -178,6 +184,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>정령 카드를 눌렀다(relicId).</summary>
         public event Action<int> SpiritSelected;
 
+        /// <summary>빈 슬롯을 눌렀다. 새 유물은 전시관의 상자에서 얻는다.</summary>
+        public event Action RegisterClicked;
+
+        /// <summary>보내지 못한 결과의 "다시 보내기"를 눌렀다.</summary>
+        public event Action ResendClicked;
+
+        /// <summary>보내지 못한 결과의 "버리기"를 눌렀다.</summary>
+        public event Action DiscardClicked;
+
+        /// <summary>보내지 못한 결과의 버튼. 안내를 보이지 않으면 null이다.</summary>
+        public Button ResendButton { get; private set; }
+        public Button DiscardButton { get; private set; }
+
         /// <summary>화면을 새로 만들었다. 새 오브젝트에 콘텐츠 레이어를 입히는 데 쓴다.</summary>
         public event Action Rebuilt;
 
@@ -202,6 +221,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             LayoutList();
             ApplyMotion();
             PlaceStatus();
+            PlaceUnsent();
         }
 
         /// <summary>불러오는 중이거나 실패했을 때 배경과 안내 문구만 보인다.</summary>
@@ -248,6 +268,42 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!_status) return;
             _status.text = message;
             _statusBox.gameObject.SetActive(!string.IsNullOrEmpty(message));
+        }
+
+        /// <summary>
+        /// 보내지 못한 정화 결과가 있음을 안내 문구 아래에 알리고 다시 보내기·버리기 버튼을 둔다. 홈을 다시 그리면 사라지므로
+        /// 그릴 때마다 부른다. 홈을 그리지 않은 상태(불러오는 중·실패)에서는 아무것도 하지 않는다. 두 번 불러도 하나만 둔다.
+        /// </summary>
+        public void ShowUnsent(string caption)
+        {
+            if (_data == null || !_statusBox || ResendButton) return;
+            Image box = UIFactory.Image("Unsent", _root, new Color(1, 1, 1, .94f), new Vector2(.5f, 1), new Vector2(.5f, 1));
+            box.sprite = WorkbenchUI.PillSprite;
+            box.type = Image.Type.Sliced;
+            box.raycastTarget = true; // 상자 안을 눌러도 뒤의 작업대로 새지 않는다.
+            _unsentBox = box.rectTransform;
+            _unsentBox.pivot = new Vector2(.5f, 1);
+            _unsentBox.sizeDelta = new Vector2(UnsentWidth, UnsentHeight);
+            TMP_Text text = Label("Caption", _unsentBox, _art ? _art.bubbleFont : null, caption, 28, BubbleInk,
+                TextAlignmentOptions.Left, 40, 0, 500, UnsentHeight);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 20;
+            text.fontSizeMax = 28;
+            ResendButton = UnsentButton("Resend", WorkbenchText.UnsentResend, 560, 200, () => ResendClicked?.Invoke());
+            DiscardButton = UnsentButton("Discard", WorkbenchText.UnsentDiscard, 776, 128, () => DiscardClicked?.Invoke());
+            PlaceUnsent();
+            Rebuilt?.Invoke();
+        }
+
+        private Button UnsentButton(string id, string caption, float x, float width, Action click)
+        {
+            Image image = Fill(id, _unsentBox, WorkbenchUI.PillSprite, TabOnFallback, x, (UnsentHeight - 84) / 2, width, 84);
+            image.type = Image.Type.Sliced;
+            Press(image, click);
+            Label("Caption", image.rectTransform, _art ? _art.bubbleFont : null, caption, 28, Color.white,
+                TextAlignmentOptions.Center, 0, 0, width, 84);
+            return image.GetComponent<Button>();
         }
 
         public void SelectTab(ListTab tab)
@@ -352,12 +408,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
         }
 
-        /// <summary>빈 슬롯. 보여 주기만 하고 누르지 않는다(뽑기는 홈에서 한다).</summary>
+        /// <summary>빈 슬롯. 누르면 <see cref="RegisterClicked"/>로 알린다(뽑기는 홈(전시관)의 상자에서 한다).</summary>
         private void BuildEmptySlot(RectTransform stage, int index, float x, float scale)
         {
             Image card = Fill("EmptySlot_" + index, stage, _art ? _art.slotEmpty : null, new Color(1, 1, 1, .6f),
                 x - 6, SlotTop + 12, 331, 420);
             card.rectTransform.localScale = Vector3.one * scale;
+            Press(card, () => RegisterClicked?.Invoke());
             if (!_art || !_art.slotEmpty)
                 Label("Caption", card.rectTransform, null, "새로운 유물을\n뽑아보세요", 34, BubbleInk,
                     TextAlignmentOptions.Center, 0, 0, 331, 420);
@@ -762,6 +819,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_statusBox) _statusBox.anchoredPosition = new Vector2(0, -(_topInset * CanvasHeight() + 24));
         }
 
+        /// <summary>보내지 못한 결과의 안내 상자를 안내 문구 자리 아래에 둔다. 안내 문구가 떠도 겹치지 않는다.</summary>
+        private void PlaceUnsent()
+        {
+            if (_unsentBox) _unsentBox.anchoredPosition = new Vector2(0, -(_topInset * CanvasHeight() + 24 + 96 + 16));
+        }
+
         // ---------- 공통 ----------
 
         private void Clear()
@@ -770,6 +833,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Scroll = null;
             _status = null;
             _statusBox = null;
+            _unsentBox = null;
+            ResendButton = null;
+            DiscardButton = null;
             _stage = null;
             _sheet = null;
             _chevron = null;

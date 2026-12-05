@@ -564,7 +564,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Tap(ClearCell);
 
-            Assert.That(Logged("행동 요청됨 relicId=2 행동=Positive, 애니메이터에 없어 재생 생략"), Is.True);
+            // 기뻐함은 리그의 감사(Thankful) 트리거로 재생한다. 이 테스트의 도깨비는 애니메이터 없는 더미 그림이다.
+            Assert.That(Logged("행동 요청됨 relicId=2 행동=Thankful, 애니메이터에 없어 재생 생략"), Is.True);
             Assert.That(_log, Has.All.StartsWith(DokkaebiDetailLog.Tag), "같은 꼬리표로 걸러 볼 수 있어야 한다");
         }
 

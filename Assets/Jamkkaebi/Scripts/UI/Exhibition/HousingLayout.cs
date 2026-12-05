@@ -26,7 +26,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool IsWalkable(Vector2Int cell) => _grid.Contains(cell) && At(cell) == null && !_blocked.Contains(cell);
 
         /// <summary>
-        /// 아무것도 놓거나 지나갈 수 없는 칸을 통째로 바꾼다. 홈이 그리지 않지만 서버에 놓여 있는 객체(건물)의 자리를 비워 두는 데 쓴다.
+        /// 아무것도 놓거나 지나갈 수 없는 칸을 통째로 바꾼다. 저장된 건물을 되살릴 때 그 자리의 도깨비를 비켜 세우려고 잠깐 막는 데 쓴다.
         /// 이미 그 칸에 있는 배치물이나 걷는 객체는 건드리지 않는다.
         /// </summary>
         /// <exception cref="System.ArgumentNullException">cells가 null인 경우.</exception>
@@ -84,6 +84,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var rotatedSize = new Vector2Int(placement.Size.y, placement.Size.x);
             if (!CanPlace(placement.Cell, rotatedSize, id)) return false;
             placement.QuarterTurns = (placement.QuarterTurns + 1) % 4;
+            return true;
+        }
+
+        /// <summary>배치물의 좌우를 뒤집는다. 차지하는 칸이 그대로라 자리 검사는 하지 않는다.</summary>
+        /// <returns>그 배치물이 없으면 false.</returns>
+        public bool TryFlip(int id)
+        {
+            var placement = _placements.Find(item => item.Id == id);
+            if (placement == null) return false;
+            placement.Flipped = !placement.Flipped;
             return true;
         }
 

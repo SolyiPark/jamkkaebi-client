@@ -257,14 +257,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         public IReadOnlyList<IReadOnlyList<KnotStep>> KnotStates { get; }
 
+        /// <summary>변화 아래 줄: 이번 판으로 얻은 것(정성, 완벽 정화). 서버가 알려 주지 않았거나 얻은 것이 없으면 null.</summary>
+        public string Reward { get; }
+
         public SuccessShowData(int relicId, DokkaebiLook before, DokkaebiLook after, string line = null,
-            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null)
+            IReadOnlyList<IReadOnlyList<KnotStep>> knotStates = null, string reward = null)
         {
             RelicId = relicId;
             Before = before;
             After = after;
             Line = line;
             KnotStates = knotStates ?? Array.Empty<IReadOnlyList<KnotStep>>();
+            Reward = reward;
         }
     }
 
@@ -284,6 +288,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     }
 
     /// <summary>정화 한 판의 정산 결과 화면.</summary>
+    /// <summary>건물 획득 알림 창에 그릴 값.</summary>
+    public sealed class BuildingNoticeData
+    {
+        public int BuildingId { get; }
+        public string Title { get; }
+
+        /// <summary>건물 이름.</summary>
+        public string Name { get; }
+        public IReadOnlyList<string> Lines { get; }
+
+        public BuildingNoticeData(int buildingId, string title, string name, IReadOnlyList<string> lines)
+        {
+            BuildingId = buildingId;
+            Title = title;
+            Name = name;
+            Lines = lines;
+        }
+    }
+
     public sealed class SettlementData
     {
         public int RelicId { get; }

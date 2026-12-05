@@ -91,7 +91,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             var pending = new Pending(_service.Begin(relicId, input, state));
             _pending[relicId] = pending;
             pending.Response = _service.RequestAsync(pending.Turn, pending.Cancellation.Token, pending);
-            return Wait(pending, completed, thinking);
+            return Wait(pending, state, completed, thinking);
         }
 
         public void Cancel(int relicId)
@@ -110,7 +110,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             pending.Cancellation.Cancel();
         }
 
-        private IEnumerator Wait(Pending pending, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
+        private IEnumerator Wait(Pending pending, SpiritDialogueState state, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
         {
             while (!pending.Response.IsCompleted)
             {

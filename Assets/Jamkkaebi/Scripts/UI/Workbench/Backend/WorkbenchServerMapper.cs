@@ -65,7 +65,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 응답 ----------
 
-        /// <summary>GET /api/workbench. 건물 목록(buildings)은 아직 쓰지 않는다.</summary>
+        /// <summary>
+        /// GET /api/workbench. 건물 목록(buildings)은 번호와 이름만 읽는다(건물 획득 알림용). 레벨은 읽지 않는다.
+        /// 목록이 없는 응답이면 모르는 값(null)으로 둔다.
+        /// </summary>
         public static WorkbenchSnapshot Snapshot(JToken data)
         {
             JObject root = Object(data, "작업대");
@@ -81,7 +84,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 return Build(() => new WorkbenchSpirit(Int(spirit, "relicId"), DisplayName.Clean(String(spirit, "spiritName")),
                     Enum<Clarity>(spirit, "clarity"), Int(spirit, "careCount"), OptionalBool(spirit, "codexUnread")));
             }).ToList();
-            return Build(() => new WorkbenchSnapshot(Int(root, "capacity"), slots, spirits, Int(root, "lockedCount")));
+            JToken owned = root["buildings"];
+            List<AwardedBuilding> buildings = owned == null || owned.Type == JTokenType.Null
+                ? null
+                : Array(root, "buildings").Select(token => Building(Object(token, "건물"))).ToList();
+            return Build(() => new WorkbenchSnapshot(Int(root, "capacity"), slots, spirits, Int(root, "lockedCount"), buildings));
         }
 
         /// <summary>GET /api/relics/{relicId}. 최초 정화 중이면 정령 이름·선명도·시각을 버린다(서버도 아직 공개 전이다).</summary>
@@ -113,10 +120,31 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             JObject relic = Object(root["relic"], "유물 카드");
             JObject reward = OptionalObject(root, "duplicateReward");
             JObject spent = OptionalObject(root, "spent");
+            // 연 뒤의 상자 상태. 덧붙은 값이라 없거나 읽지 못해도 연 결과는 그대로 받는다(상태만 모르는 것으로 둔다).
+            BoxStatus status = null;
+            try { status = root["box"] is JObject box ? BoxStatusOf(box) : null; }
+            catch (FormatException) { }
             return Build(() => new BoxOpenOutcome(Enum<AcquireResult>(root, "result"), Int(relic, "relicId"),
                 reward == null ? 0 : Int(reward, "jeongseong"),
                 reward == null ? 0 : Int(reward, "eraCrystal"),
-                spent == null ? 0 : Int(spent, "jeongseong")));
+                spent == null ? 0 : Int(spent, "jeongseong"),
+                status));
+        }
+
+        /// <summary>
+        /// GET /api/box, 그리고 상자 열기 응답의 <c>box</c>. 서버는 null인 값의 키를 빼고 보낸다
+        /// (무료를 지금 열 수 있으면 <c>nextOpenAt</c>, 구매가 닫혀 있으면 <c>price</c>, 상한이 없으면 <c>dailyLimit</c>).
+        /// </summary>
+        public static BoxStatus BoxStatusOf(JToken data)
+        {
+            JObject root = Object(data, "상자 상태");
+            JObject free = Object(root["free"], "무료 상자");
+            JObject gift = Object(root["gift"], "선물 상자");
+            JObject purchase = Object(root["purchase"], "구매 상자");
+            JObject workbench = Object(root["workbench"], "작업대 상태");
+            return Build(() => new BoxStatus(Bool(free, "available"), Time(free, "nextOpenAt"), Bool(gift, "available"),
+                OptionalInt(purchase, "price"), Int(purchase, "todayCount"), OptionalInt(purchase, "dailyLimit"),
+                Bool(workbench, "full"), Time(root, "nextResetAt")));
         }
 
         /// <summary>POST /api/purifications. 응답에 relicId가 없어 요청한 relicId를 받는다.</summary>
@@ -205,7 +233,35 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 다음 계획을 세우는 데 꼭 필요한 경우(위)에는 없으면 형식 오류로 보고, 여기서는 없으면 모르는 값으로 둔다.
             // 최초 정화 중인 유물은 공개 전이라 서버가 보내도 버린다.
             Clarity? settled = status == RelicStatus.Completed ? OptionalEnum<Clarity>(root, "clarity") : null;
-            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled));
+            SettlementReward reward = Reward(root);
+            // 한 시대의 마지막 유물을 깨운 판에만 있다. 같은 판을 다시 보고해도 그대로 실려 온다.
+            JObject awarded = OptionalObject(root, "buildingAwarded");
+            AwardedBuilding building = awarded == null ? null : Building(awarded);
+            return Build(() => new SettlementResult(result, action, nextPlan, completedNow, revealed, settled, reward, building));
+        }
+
+        /// <summary>서버 BuildingView에서 번호와 이름만 읽는다. 이름이 없으면 모르는 값으로 둔다.</summary>
+        private static AwardedBuilding Building(JObject building)
+        {
+            int buildingId = Int(building, "buildingId");
+            string name = OptionalName(building, "name");
+            return Build(() => new AwardedBuilding(buildingId, name));
+        }
+
+        /// <summary>
+        /// 정산이 준 것(정성, 완벽 여부, 연속 완벽). 보상 묶음이 없는 응답이면 모르는 값(null)으로 둔다.
+        /// 지급된 건물(buildingAwarded)은 여기가 아니라 정산 결과의 AwardedBuilding에 담는다. 결과 화면이 아니라 별도 알림의 몫이다.
+        /// </summary>
+        private static SettlementReward Reward(JObject root)
+        {
+            JObject rewards = OptionalObject(root, "rewards");
+            if (rewards == null) return null;
+            int jeongseong = Int(rewards, "jeongseong");
+            // 없거나 null이면 완벽이 아닌 것으로 둔다. 참·거짓이 아닌 값은 형식 오류다.
+            bool perfect = OptionalBool(root, "perfect") ?? false;
+            JToken streak = root["perfectStreak"];
+            int? perfectStreak = streak == null || streak.Type == JTokenType.Null ? (int?)null : Int(root, "perfectStreak");
+            return Build(() => new SettlementReward(jeongseong, perfect, perfectStreak));
         }
 
         /// <summary>PATCH /api/relics/{relicId}/spirit-name. 서버가 풀어 준 이름(사용자 이름 또는 기본 이름).</summary>
@@ -359,6 +415,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (token == null || token.Type == JTokenType.Null) return null;
             return ParseServerTime(token);
         }
+
+        private static int? OptionalInt(JObject root, string key)
+        {
+            JToken token = root[key];
+            if (token == null || token.Type == JTokenType.Null) return null;
+            return Int(root, key);
+        }
+
+        private static bool Bool(JObject root, string key) =>
+            OptionalBool(root, key) ?? throw new FormatException($"{key} 값이 없습니다.");
 
         /// <summary>없거나 null이면 null. 참·거짓이 아닌 값은 형식 오류다.</summary>
         private static bool? OptionalBool(JObject root, string key)

@@ -119,6 +119,36 @@ namespace Jamkkaebi.Tests.UI
             Assert.AreEqual(expected, ServerExhibitionBackend.ParseSnapshot(parsed).CapturedAt);
         }
 
+        /// <summary>건물의 좌우 방향은 참일 때만 뒤집힘으로 읽고, 값이 없는 옛 스냅샷이나 참·거짓이 아닌 값은 기본 방향입니다.</summary>
+        [TestCase("true", true)]
+        [TestCase("false", false)]
+        [TestCase(null, false)]
+        [TestCase("null", false)]
+        [TestCase("\"true\"", false)]
+        [TestCase("1", false)]
+        public void SnapshotReadsBuildingFlipOnlyFromBooleanTrue(string flippedJson, bool expected)
+        {
+            var payload = SnapshotPayload();
+            if (flippedJson != null) payload["buildings"][0]["flipped"] = JToken.Parse(flippedJson);
+            var snapshot = ServerExhibitionBackend.ParseSnapshot(payload);
+            Assert.AreEqual(0, snapshot.ParseWarnings.Count);
+            Assert.AreEqual(expected, snapshot.Placements.Single(row => row.IsBuilding).Flipped);
+            Assert.IsFalse(snapshot.Placements.Single(row => !row.IsBuilding).Flipped);
+        }
+
+        /// <summary>건물의 레벨은 읽지 않으므로 레벨이 없거나 숫자가 아니어도 그 건물을 그립니다.</summary>
+        [TestCase(null)]
+        [TestCase("\"2\"")]
+        public void SnapshotKeepsBuildingsWithoutUsableLevel(string levelJson)
+        {
+            var payload = SnapshotPayload();
+            if (levelJson == null) ((JObject)payload["buildings"][0]).Remove("level");
+            else payload["buildings"][0]["level"] = JToken.Parse(levelJson);
+            var snapshot = ServerExhibitionBackend.ParseSnapshot(payload);
+            Assert.AreEqual(0, snapshot.ParseWarnings.Count);
+            Assert.AreEqual("석굴암", snapshot.Placements.Single(row => row.IsBuilding).Name);
+        }
+
         /// <summary>서버의 최소 정상 전시 응답을 검사마다 독립적으로 만듭니다.</summary>
         private static JObject SnapshotPayload() => JObject.Parse(@"{
             'owner': {'friendCode': 'H2RX9KTA'},
