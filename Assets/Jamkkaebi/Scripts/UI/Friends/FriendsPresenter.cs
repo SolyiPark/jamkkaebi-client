@@ -222,7 +222,12 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 string code = FriendsPreviewState.NormalizeCode(profile.Code);
                 // 삭제가 확인되면 목록에서 먼저 뺀다. 뒤이은 목록 조회가 실패해도 지운 친구와 그 버튼이 남지 않는다.
                 ChangeServer("DELETE", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code), null,
-                    () => State.Friends.RemoveAll(friend => FriendsPreviewState.NormalizeCode(friend.Code) == code));
+                    () =>
+                    {
+                        State.Friends.RemoveAll(friend => FriendsPreviewState.NormalizeCode(friend.Code) == code);
+                        // 답을 기다리는 사이 그 친구의 전시에 들어가 있었으면 나온다. 친구가 아닌 사람의 방문 화면과 보상·선물 버튼을 남기지 않는다.
+                        if (Page == "Visit" && _visitor != null && FriendsPreviewState.NormalizeCode(_visitor.Code) == code) Show("Friends");
+                    });
                 return;
             }
             bool removed = State.Remove(profile); Render(); Notify(removed ? "친구를 삭제했어요." : "이미 친구가 아니에요.");

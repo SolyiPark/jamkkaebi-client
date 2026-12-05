@@ -32,6 +32,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private FriendsPresenter _presenter;
         private JToken _friends;
         private ServerApiResult _deleteAnswer;
+        // 켜 두면 삭제 요청이 답하지 않는다. 요청이 나가 있는 사이를 흉내 낸다.
+        private bool _holdDelete;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -39,6 +41,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_SERVER_URL")))
                 Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 서버 없이 돕니다.");
             _sent.Clear();
+            _holdDelete = false;
             _deleteAnswer = new ServerApiResult(true, "FRIEND_REMOVED", "친구를 삭제했습니다.", null, 200);
             _friends = Fixture("friends");
             yield return SceneManager.LoadSceneAsync(FriendsScene, LoadSceneMode.Single);
@@ -140,6 +143,27 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator ServerMode_LeavesTheVisitOfAFriendRemovedMeanwhile()
+        {
+            yield return Connect();
+            FriendProfile friend = _presenter.State.Friends[0];
+            _holdDelete = true;
+            ((JArray)_friends["friends"]).RemoveAt(0);
+
+            Press("Remove_" + friend.Code);
+            Press("Confirm");
+            yield return null;
+            // 삭제의 답을 기다리는 사이 그 친구의 전시에 들어간다.
+            _presenter.Visit(friend);
+            yield return null;
+            Assert.That(_presenter.Page, Is.EqualTo("Visit"));
+
+            _holdDelete = false;
+            yield return WaitFor(() => _presenter.Page == "Friends", "방문 화면에서 나옴");
+            Assert.That(_presenter.Buttons.ContainsKey("VisitReward"), Is.False, "친구가 아닌 사람의 보상 버튼을 남기지 않는다");
+        }
+
         // ---------- 도우미 ----------
 
         private IEnumerator Connect()
@@ -167,7 +191,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             _sent.Add(method + " " + path);
             yield return null;
-            if (method == "DELETE") { completed(_deleteAnswer); yield break; }
+            if (method == "DELETE")
+            {
+                while (_holdDelete) yield return null;
+                completed(_deleteAnswer);
+                yield break;
+            }
             JToken data = path == "/api/friends" ? _friends?.DeepClone()
                 : path == "/api/friend-requests?direction=RECEIVED" ? Fixture("received")
                 : path == "/api/friend-requests?direction=SENT" ? Fixture("sent")
