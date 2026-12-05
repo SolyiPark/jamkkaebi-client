@@ -57,6 +57,15 @@ namespace Jamkkaebi.Scripts.UI.Common
         // 프로필 조회를 내보낸 순서와, 세션에 넣은 응답 가운데 가장 나중에 내보낸 조회의 순서. 먼저 내보낸 조회의 응답이 늦게 와도 넣지 않는다.
         private static int _profileRequests;
         private static int _profileApplied;
+        // 내보내고 아직 답을 받지 못한 프로필 조회의 수. 조회를 돌리던 쪽이 답을 받기 전에 사라지면(셸을 다시 부름) 줄지 않고 남는다.
+        // 그때는 바꾸는 요청마다 조회를 한 번 더 하게 될 뿐이다.
+        private static int _profileInFlight;
+
+        /// <summary>
+        /// 내 프로필을 바꾼 횟수(<see cref="ChangeProfile"/>). 다른 응답에 실려 온 닉네임을 세션에 알리는 쪽(<see cref="ObserveNickname"/>)이
+        /// 요청을 보낼 때의 값을 기억했다가 함께 준다. 그사이 바뀌었으면 그 응답의 닉네임은 바꾸기 전의 것일 수 있다.
+        /// </summary>
+        public static int ProfileRevision { get; private set; }
         private static bool _quitting;
 
         /// <summary>
@@ -99,7 +108,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             ServerApiResult result = null;
             int observed = _streakObserved;
             int request = ++_profileRequests;
+            _profileInFlight++;
             yield return api.Send("GET", "/api/users/me", null, value => result = value);
+            _profileInFlight--;
             // 기다리는 사이 세션의 클라이언트가 바뀌었으면 이 응답은 앞 세션의 것이다.
             if (!ReferenceEquals(api, Api)) yield break;
             // 기다리는 사이 정산 응답이 연속 기록을 알렸으면, 이 조회는 그 정산 전에 읽은 값일 수 있다. 연속 기록만 지금 것을 둔다.
@@ -107,6 +118,51 @@ namespace Jamkkaebi.Scripts.UI.Common
                 && ApplyProfile(result.Data, keepStreak: observed != _streakObserved))
                 _profileApplied = request;
             completed?.Invoke(result);
+        }
+
+        /// <summary>
+        /// 내 프로필을 바꾸는 요청(닉네임 <c>PATCH /api/users/me/nickname</c>, 프로필 도깨비 <c>PATCH /api/users/me/avatar</c>)을
+        /// 한 번 보내고, 성공하면 응답의 프로필을 지금 계정에 넣는다. 실패하면 세션을 그대로 두고 다시 보내지 않는다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>성공한 응답을 넣으면 그때까지 내보낸 프로필 조회의 응답은 바꾸기 전의 값일 수 있어 넣지 않는다.</item>
+        /// <item>요청이 나가 있는 사이 프로필 조회가 나갔거나 아직 답을 받지 못한 조회가 있으면, 그 조회가 더 새 값(정성)을 읽었을 수 있다.
+        /// 이 응답을 넣은 뒤 <see cref="ProfileStale"/>로 한 번 더 조회하게 한다.</item>
+        /// <item>기다리는 사이 세션의 클라이언트가 바뀌었거나 응답의 계정이 토큰의 계정과 다르면 넣지 않는다.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="path">요청 경로.</param>
+        /// <param name="body">요청 본문.</param>
+        /// <param name="completed">응답과, 그 프로필을 세션에 넣었는지. 클라이언트가 없으면 응답은 null이다.</param>
+        /// <exception cref="ArgumentNullException">completed가 null인 경우.</exception>
+        public static IEnumerator ChangeProfile(string path, JObject body, Action<ServerApiResult, bool> completed)
+        {
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            JamkkaebiApiClient api = Api;
+            if (api == null)
+            {
+                completed(null, false);
+                yield break;
+            }
+
+            ServerApiResult result = null;
+            int observed = _streakObserved;
+            int issued = _profileRequests;
+            yield return api.Send("PATCH", path, body, value => result = value);
+            bool applied = false;
+            if (ReferenceEquals(api, Api) && result != null && result.Success)
+            {
+                bool queryOverlapped = _profileRequests != issued || _profileInFlight > 0;
+                applied = ApplyProfile(result.Data, keepStreak: observed != _streakObserved);
+                if (applied)
+                {
+                    ProfileRevision++;
+                    _profileApplied = _profileRequests;
+                    if (queryOverlapped) ProfileStale?.Invoke();
+                }
+            }
+            completed(result, applied);
         }
 
         /// <summary>
@@ -189,14 +245,19 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 그 응답의 요청을 보낼 때의 지금 계정(친구 코드). 지금 계정과 다르면 요청을 보낸 뒤 계정이 바뀐 것이라 세션을 건드리지 않는다.
         /// </param>
         /// <param name="nickname">응답의 닉네임(이미 다듬은 값). 없으면 null이고 세션의 닉네임을 지우지 않는다.</param>
+        /// <param name="revision">
+        /// 그 응답의 요청을 보낼 때의 <see cref="ProfileRevision"/>. 지금 값과 다르면 요청을 보낸 뒤 닉네임을 바꿨을 수 있어 세션을 건드리지 않는다.
+        /// null이면 견주지 않는다.
+        /// </param>
         /// <returns>
         /// 세션의 클라이언트가 받은 응답이면 세션의 지금 닉네임(계정이 없으면 null). 앞 계정의 응답이어도 그 닉네임을 돌려주지 않는다.
         /// 세션의 클라이언트가 아니면 받은 값 그대로.
         /// </returns>
-        public static string ObserveNickname(JamkkaebiApiClient source, string friendCode, string nickname)
+        public static string ObserveNickname(JamkkaebiApiClient source, string friendCode, string nickname, int? revision = null)
         {
             if (source == null || !ReferenceEquals(source, Api)) return nickname;
             if (Account == null || !string.Equals(Account.FriendCode, friendCode, StringComparison.Ordinal)) return Account?.Nickname;
+            if (revision.HasValue && revision.Value != ProfileRevision) return Account.Nickname;
             if (!string.IsNullOrWhiteSpace(nickname) && !string.Equals(Account.Nickname, nickname, StringComparison.Ordinal))
                 SetAccount(new AccountIdentity(Account.FriendCode, nickname, Account.SpiritId, Account.SuccessStreak, Account.Jeongseong));
             return Account.Nickname;
@@ -402,6 +463,8 @@ namespace Jamkkaebi.Scripts.UI.Common
             _streakObserved = 0;
             _profileRequests = 0;
             _profileApplied = 0;
+            _profileInFlight = 0;
+            ProfileRevision = 0;
             _quitting = false;
             Application.quitting -= OnQuitting;
             Application.quitting += OnQuitting;

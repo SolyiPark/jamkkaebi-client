@@ -62,3 +62,12 @@
 - Android 빌드는 Unity가 만든 매니페스트의 앱을 여는 activity에 `jamkkaebi://auth`의 intent-filter를 더한다(`Editor/Build/AndroidDeepLinkManifest`, Gradle 프로젝트를 만든 직후). 매니페스트를 통째로 저장소에 두지 않는다(Custom Main Manifest는 꺼 둔다).
 - 빌드가 바라볼 서버 주소는 빌드할 때 넣는다. 빌드하는 쪽의 환경 변수 `JAMKKAEBI_SERVER_URL`을 `Editor/Build/ServerAddressBuildStep`이 `Assets/Jamkkaebi/Resources/JamkkaebiServerAddress.txt`로 썼다가 빌드가 끝나면 지운다(git이 무시하는 자리). `ServerConnection`은 Inspector 주소, 환경 변수 다음에 이것을 읽고, 에디터에서는 읽지 않는다. 환경 변수 없이 빌드하면 모의 모드 빌드다.
 - 확인한 것은 에디터의 테스트뿐이다(전송과 브라우저를 바꿔 끼움). 실제 Android 빌드에 intent-filter와 주소가 들어가는지, 기기에서 브라우저가 앱으로 돌아오는지, 실제 구글·카카오 로그인은 확인하지 않았다.
+
+## 2026-12-05 계정 창의 닉네임·프로필 도깨비 바꾸기
+
+- 계정 창(`AccountPanel`, 런타임 생성, 씬 변경 없음)에 "이름 바꾸기"와 "프로필 도깨비 바꾸기"가 생겼다. 복사와 로그아웃이 둘 다 되는 서버 로그인 상태(`AccountPanelData.CanEdit`)에서만 보이고, 모의 모드·토큰 없는 상태에서는 보이지 않는다. 편집 중에 그 상태를 잃으면 정보 화면으로 거둔다.
+- 요청은 `ProfileEditFlow`가 `ServerSession.ChangeProfile`로 한 번만 보낸다(`PATCH /api/users/me/nickname`, `PATCH /api/users/me/avatar`; 아바타의 `spiritId`가 null이면 기본 그림). 지금 값과 같으면 보내지 않는다. 닉네임은 보내기 전에 `NicknameRule`로 먼저 거른다. 실패하면 다시 보내지 않고 안내만 띄우며(서버가 거절한 것과 닿지 않은 것을 구분), 다시 누르는 것은 사용자다. 보내는 동안에는 창을 닫지 못한다.
+- 고를 수 있는 도깨비는 창을 열 때마다 작업대 조회(`SharedRecords.LoadAvatarChoices`)의 도깨비 목록으로 채우고 맨 앞에 "기본"을 둔다. 조회에 실패하면 모의 목록으로 바꾸지 않고 안내만 띄운다. 창을 닫거나 다시 연 뒤에 온 늦은 목록은 세대 검사로 버린다. 깨우지 않은 도깨비를 서버가 거절하면(U002) 그 안내를 그대로 보여 준다.
+- 닉네임의 원본은 여전히 세션의 지금 계정 하나다. 응답의 프로필은 `ChangeProfile`이 세션에 넣고 `AccountChanged`로 화면에 퍼진다. 바꾸는 요청과 겹친 프로필 조회의 답은 옛 값일 수 있어 버리고 `ProfileStale`로 다시 조회하게 한다. 전시관 조회처럼 내 닉네임이 실려 오는 다른 응답은 요청을 보낼 때의 `ServerSession.ProfileRevision`을 `ObserveNickname`에 함께 주며, 그사이 프로필을 바꿨으면 그 닉네임을 세션에 넣지 않는다.
+- 알려진 한계: 바꾸는 요청의 응답을 잃으면(서버에는 반영됨) 다음 프로필 조회 전까지 화면은 옛 값이다. 프로필 조회를 돌리던 오브젝트가 답을 받기 전에 사라지면 겹침 계수가 남아 그 뒤의 변경마다 조회를 한 번 더 한다.
+- 확인한 것은 에디터 테스트뿐이다(`ProfileEditFlowTests`, `AccountPanelEditTests`; 전송을 바꿔 끼움). 실제 서버의 거절 문구와 기기에서의 입력(한글 키보드, 화면을 가리는 키보드)은 확인하지 않았다.
