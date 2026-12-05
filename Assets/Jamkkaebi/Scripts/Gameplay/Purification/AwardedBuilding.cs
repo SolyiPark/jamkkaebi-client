@@ -4,7 +4,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
 {
     /// <summary>
     /// 건물 한 채. 정산이 지급한 건물이나 작업대 조회의 보유 건물이다. 한 시대의 유물을 모두 깨우면 그 시대의 건물을 받고,
-    /// 그 시대의 결정을 써서 레벨을 올린다.
+    /// 정성을 써서 레벨을 올린다.
     /// </summary>
     public sealed class AwardedBuilding
     {

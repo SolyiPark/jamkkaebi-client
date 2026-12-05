@@ -105,6 +105,15 @@ Tools/serve-workbench-contract.sh ~/path/to/jamkkaebi-server
 - 모의 백엔드도 같은 조건으로 준다(시대의 유물을 모두 깨운 판의 정산과 작업대 조회의 건물 목록. 이름은 주지 않는다). 건물 번호는 유물 목록에 시대가 처음 나오는 순서다.
 - 검증(2026-12-04, 이 PC, Unity 6000.3.23f1 batch): EditMode 1630개 중 1627 통과·3 생략(서버 세션 파일이 필요한 `WorkbenchServerContractTests`), PlayMode 104개 통과. 새 테스트는 `BuildingAwardNoticeTests`(EditMode)와 `SessionExpiryShellFlowTests`의 다섯 흐름(PlayMode: 계정 확인을 기다린 알림이 홈과 상세에서 바로 뜸, 보지 못한 알림이 다시 뜬 셸로 넘어옴, 로그인이 풀린 사이 생긴 건물을 다시 로그인한 뒤 목록으로 알림, 결과를 확인한 뒤 알림이 뜨고 탭이 잠기며 그 뒤 조회로 다시 뜨지 않음, 조회 목록에만 보인 건물을 홈보다 먼저 알림)이다. 실제 서버 HTTP와 기기 화면에서는 확인하지 않았다. 서버 응답은 바꿔 끼운 것이다.
 
+## 시대의 결정 폐지 (2026-12-05)
+
+재화는 정성 하나로 통일했다(사용자 결정). 서버 요청은 "작업대 서버 수정 요청 3차"의 12~14번이고, 클라이언트는 서버 반영과 상관없이 먼저 바꿨다.
+
+- 상자: 중복 보상은 정성만 읽는다. `BoxOpenOutcome`에서 결정 값을 뺐고, 반영 전 서버가 `duplicateReward.eraCrystal`을 보내도 읽지 않는다. 가챠 창 문구는 "정성 +n"뿐이다.
+- 건물 강화: `GET /api/buildings/{id}`의 `balance`와 강화 응답의 `spent`·`balance`·`nextLevel.cost`를 정성으로 읽는다. 필드 이름은 그대로다. 팝업은 "가진 정성 n", "Lv.n 강화에 정성 m 필요"를 보인다.
+- 모의 백엔드: 시대별 결정 대신 계정 정성 하나(`MockWorkbenchBackend.Jeongseong`)를 둔다. 중복 유물로 늘고 상자 구매·건물 강화로 준다. 정화 보상은 더하지 않는다.
+- 서버가 반영하기 전에는 실서버의 `balance`가 아직 그 시대의 결정이라, 화면의 "가진 정성"과 프로필 바의 정성이 다를 수 있다.
+
 ## 남은 일
 
 - 로그인 화면은 2026-12-03에 생겼다(`mobile-ui-scene-contract.md`의 "2026-12-03 로그인 씬" 단락). 빌드할 때 서버 주소를 넣지 않은 빌드는 지금도 모의 모드로 동작한다.

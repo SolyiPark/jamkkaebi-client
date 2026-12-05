@@ -88,7 +88,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private static BoxStatus Status(bool free = true, bool gift = false, bool full = false) =>
             new BoxStatus(free, null, gift, 50, 0, 3, full, null);
 
-        private static BoxOpenOutcome Outcome(BoxStatus status = null) => new BoxOpenOutcome(AcquireResult.New, 4, 0, 0, 0, status);
+        private static BoxOpenOutcome Outcome(BoxStatus status = null) => new BoxOpenOutcome(AcquireResult.New, 4, 0, 0, status);
 
         [Test]
         public void Open_SendsOnceAndKeepsTheResultUntilItIsTaken()

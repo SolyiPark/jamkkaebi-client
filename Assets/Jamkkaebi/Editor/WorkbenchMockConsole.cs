@@ -175,7 +175,7 @@ namespace Jamkkaebi.Editor
             Call<BoxOpenOutcome>($"상자 {source} {Short(requestId)}",
                 (c, f) => _backend.OpenBox(source, requestId, c, f), outcome =>
                 {
-                    Log($"  #{outcome.RelicId} {outcome.Result} · 정성 +{outcome.JeongseongGained} · 결정 +{outcome.CrystalGained} · 정성 -{outcome.JeongseongSpent}");
+                    Log($"  #{outcome.RelicId} {outcome.Result} · 정성 +{outcome.JeongseongGained} · 정성 -{outcome.JeongseongSpent}");
                     _selectedRelicId = outcome.RelicId;
                 });
             if (_autoRefresh) ShowWorkbench();

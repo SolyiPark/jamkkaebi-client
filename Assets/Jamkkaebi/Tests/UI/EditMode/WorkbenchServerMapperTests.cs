@@ -264,13 +264,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(AcquireResult.New, outcome.Result);
             Assert.AreEqual(5, outcome.RelicId);
             Assert.AreEqual(0, outcome.JeongseongGained);
-            Assert.AreEqual(0, outcome.CrystalGained);
             Assert.AreEqual(0, outcome.JeongseongSpent);
         }
 
         [Test]
         public void BoxOutcome_DuplicatePurchase_MapsRewardsAndSpent()
         {
+            // 시대의 결정은 없앴다. 반영 전 서버가 아직 eraCrystal을 보내도 읽지 않고 그대로 받는다.
             BoxOpenOutcome outcome = WorkbenchServerMapper.BoxOutcome(Data(@"{
                 'result':'DUPLICATE','relic':{'relicId':2},
                 'duplicateReward':{'era':'THREE_KINGDOMS','eraCrystal':1,'jeongseong':30},
@@ -278,7 +278,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.AreEqual(AcquireResult.Duplicate, outcome.Result);
             Assert.AreEqual(30, outcome.JeongseongGained);
-            Assert.AreEqual(1, outcome.CrystalGained);
             Assert.AreEqual(100, outcome.JeongseongSpent);
         }
 

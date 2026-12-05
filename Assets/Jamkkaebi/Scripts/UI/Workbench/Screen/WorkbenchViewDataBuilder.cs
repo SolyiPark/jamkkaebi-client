@@ -81,7 +81,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 : next.Cost.HasValue ? WorkbenchText.NextLevelCost(next.Level, next.Cost.Value, detail.Balance)
                 : WorkbenchText.NextCostUndecided;
             return new BuildingLevelUpData(detail.BuildingId, name, era ?? WorkbenchText.UnknownEra,
-                WorkbenchText.BuildingLevel(era, detail.Level, detail.MaxLevel), WorkbenchText.EraCrystal(era, detail.Balance),
+                WorkbenchText.BuildingLevel(era, detail.Level, detail.MaxLevel), WorkbenchText.JeongseongBalance(detail.Balance),
                 nextLine, next != null && next.Affordable, next?.Level);
         }
 

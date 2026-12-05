@@ -17,9 +17,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     {
         // 서버 application.yml 기본값과 같은 임시 수치
         public const int DuplicateJeongseong = 10;
-        public const int DuplicateCrystal = 3;
         public const int PurchasePrice = 50;
-        // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 그 시대의 결정)과 같다.
+        // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 정성)과 같다.
         public const int MaxBuildingLevel = 3;
         private static readonly IReadOnlyDictionary<int, int> LevelUpCosts = new Dictionary<int, int> { [2] = 30, [3] = 60 };
 
@@ -42,21 +41,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private readonly Dictionary<int, string> _customNames = new();
         // buildingId → 지금 레벨. 없으면 1(처음 받은 그대로).
         private readonly Dictionary<int, int> _buildingLevels = new();
-        // buildingId(= 시대) → 가진 그 시대의 결정. 없으면 StartingEraCrystal.
-        private readonly Dictionary<int, int> _eraCrystals = new();
         private int _dropReportResponses;
-        private int _startingEraCrystal = 90;
+        private int _jeongseong = DefaultStartingJeongseong;
+
+        /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(30 + 60).</summary>
+        public const int DefaultStartingJeongseong = 90;
 
         /// <summary>
-        /// 개발용. 아직 결정을 얻거나 쓰지 않은 시대가 가진 결정. 기본 90은 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(30 + 60).
+        /// 개발용. 모의 계정이 가진 정성. 중복 유물로 늘고 상자 구매·건물 강화로 준다.
+        /// 모의 상자는 잔액으로 구매를 막지 않으므로 구매로는 0 아래로 내려가지 않게만 한다.
+        /// 정화 보상은 더하지 않는다(프로필의 정성은 서버 계정 값이라 모의에서는 이 값과 따로다).
         /// </summary>
-        public int StartingEraCrystal
+        public int Jeongseong
         {
-            get => _startingEraCrystal;
+            get => _jeongseong;
             set
             {
                 if (value < 0) throw new ArgumentOutOfRangeException(nameof(value));
-                _startingEraCrystal = value;
+                _jeongseong = value;
             }
         }
         
@@ -224,13 +226,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             AcquireResult result = _inventory.Acquire(acquiredRelicId, now);
             
             int jGained = result == AcquireResult.Duplicate ? DuplicateJeongseong : 0;
-            int cGained = result == AcquireResult.Duplicate ? DuplicateCrystal : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
-            
-            // 서버처럼 중복 유물의 결정은 그 유물의 시대에 쌓인다.
-            if (cGained > 0 && EraIdOf(acquiredRelicId) is int era) _eraCrystals[era] = CrystalOf(era) + cGained;
+            _jeongseong = Math.Max(0, _jeongseong + jGained - jSpent);
 
-            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent, CurrentBoxStatus());
+            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);
             
             completed(outcome);
@@ -408,8 +407,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private int LevelOf(int buildingId) => _buildingLevels.TryGetValue(buildingId, out int level) ? level : 1;
 
-        private int CrystalOf(int eraId) => _eraCrystals.TryGetValue(eraId, out int crystal) ? crystal : StartingEraCrystal;
-
         /// <summary>서버 nextLevelOf와 같다. 최대 레벨이면 null.</summary>
         private BuildingNextLevel NextLevelOf(int level, int balance)
         {
@@ -429,11 +426,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 yield break;
             }
             int level = LevelOf(buildingId);
-            int balance = CrystalOf(buildingId);
+            int balance = _jeongseong;
             completed(new BuildingLevelInfo(buildingId, null, level, MaxBuildingLevel, balance, NextLevelOf(level, balance)));
         }
 
-        /// <summary>서버 levelUp과 같다. 지금 레벨과 같은 목표는 다시 보낸 요청으로 보고 결정을 쓰지 않는다.</summary>
+        /// <summary>서버 levelUp과 같다. 지금 레벨과 같은 목표는 다시 보낸 요청으로 보고 정성을 쓰지 않는다.</summary>
         public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
             Action<string> failed)
         {
@@ -447,7 +444,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             int current = LevelOf(buildingId);
             if (targetLevel == current)
             {
-                int kept = CrystalOf(buildingId);
+                int kept = _jeongseong;
                 completed(new BuildingLevelUpResult(current, 0, kept, NextLevelOf(current, kept)));
                 yield break;
             }
@@ -456,15 +453,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 failed("건물 레벨이 바뀌었습니다. 새로고침 후 다시 시도해주세요.");
                 yield break;
             }
-            int balance = CrystalOf(buildingId);
+            int balance = _jeongseong;
             if (targetLevel > MaxBuildingLevel || !LevelUpCosts.TryGetValue(targetLevel, out int cost) || balance < cost)
             {
-                failed("시대의 결정이 부족합니다.");
+                failed("정성이 부족합니다.");
                 yield break;
             }
 
             balance -= cost;
-            _eraCrystals[buildingId] = balance;
+            _jeongseong = balance;
             _buildingLevels[buildingId] = targetLevel;
             completed(new BuildingLevelUpResult(targetLevel, cost, balance, NextLevelOf(targetLevel, balance)));
         }

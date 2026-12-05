@@ -9,7 +9,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 건물 상세 조회(GET /api/buildings/{buildingId}) 응답에서 건물 상세 화면이 쓰는 부분: 이름, 획득일, 이야기.
     /// </summary>
     /// <remarks>
-    /// 응답의 레벨·최대 레벨·시대의 결정 잔액·다음 레벨 정보는 읽지 않는다. 건물 강화는 기획에서 뺐다.
+    /// 응답의 레벨·최대 레벨·정성 잔액·다음 레벨 정보는 읽지 않는다. 건물 강화는 기획에서 뺐다.
     /// 전시 여부도 읽지 않는다. 이 화면은 놓인 건물을 눌러야 열린다.
     /// </remarks>
     public sealed class BuildingDetail

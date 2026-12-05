@@ -341,7 +341,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(AcquireResult.New, outcome.Result);
             Assert.AreEqual(4, outcome.RelicId);
             Assert.AreEqual(0, outcome.JeongseongGained);
-            Assert.AreEqual(0, outcome.CrystalGained);
             Assert.AreEqual(0, outcome.JeongseongSpent);
             Assert.IsTrue(_inventory.TryGet(4, out OwnedRelic relic));
             Assert.AreEqual(RelicStatus.InProgress, relic.Status);
@@ -378,7 +377,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(0, Open(BoxSource.Gift, "b").Value.JeongseongSpent);
         }
 
-        /// <summary>이미 가진 유물이면 중복으로 정성·결정을 주고 인벤토리는 그대로인지 검사합니다.</summary>
+        /// <summary>이미 가진 유물이면 중복으로 정성을 주고 인벤토리는 그대로인지 검사합니다.</summary>
         [Test]
         public void OpenBox_Duplicate_GivesCurrency()
         {
@@ -390,7 +389,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.AreEqual(AcquireResult.Duplicate, outcome.Result);
             Assert.AreEqual(MockWorkbenchBackend.DuplicateJeongseong, outcome.JeongseongGained);
-            Assert.AreEqual(MockWorkbenchBackend.DuplicateCrystal, outcome.CrystalGained);
             Assert.AreEqual(1, _inventory.Count);
             Assert.AreEqual(RelicStatus.Completed, owned.Status);
         }

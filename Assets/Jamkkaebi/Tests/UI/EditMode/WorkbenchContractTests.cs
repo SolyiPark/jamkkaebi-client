@@ -258,12 +258,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void BoxOutcome_NewFree_AllZero()
         {
-            BoxOpenOutcome outcome = new BoxOpenOutcome(AcquireResult.New, 3, 0, 0, 0);
+            BoxOpenOutcome outcome = new BoxOpenOutcome(AcquireResult.New, 3, 0, 0);
 
             Assert.AreEqual(AcquireResult.New, outcome.Result);
             Assert.AreEqual(3, outcome.RelicId);
             Assert.AreEqual(0, outcome.JeongseongGained);
-            Assert.AreEqual(0, outcome.CrystalGained);
             Assert.AreEqual(0, outcome.JeongseongSpent);
         }
 
@@ -271,39 +270,36 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void BoxOutcome_NewPurchase_OnlySpent()
         {
-            BoxOpenOutcome outcome = new BoxOpenOutcome(AcquireResult.New, 3, 0, 0, 50);
+            BoxOpenOutcome outcome = new BoxOpenOutcome(AcquireResult.New, 3, 0, 50);
 
             Assert.AreEqual(50, outcome.JeongseongSpent);
         }
 
-        /// <summary>중복이면 정성·결정을 받은 결과를 만들 수 있는지 검사합니다.</summary>
+        /// <summary>중복이면 정성을 받은 결과를 만들 수 있는지 검사합니다.</summary>
         [Test]
         public void BoxOutcome_Duplicate_StoresGains()
         {
-            BoxOpenOutcome outcome = new BoxOpenOutcome(AcquireResult.Duplicate, 3, 20, 1, 0);
+            BoxOpenOutcome outcome = new BoxOpenOutcome(AcquireResult.Duplicate, 3, 20, 0);
 
             Assert.AreEqual(AcquireResult.Duplicate, outcome.Result);
             Assert.AreEqual(20, outcome.JeongseongGained);
-            Assert.AreEqual(1, outcome.CrystalGained);
         }
 
         /// <summary>새 유물인데 환전 재화가 있으면 거부하는지 검사합니다.</summary>
         [Test]
         public void BoxOutcome_NewWithGains_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new BoxOpenOutcome(AcquireResult.New, 3, 20, 0, 0));
-            Assert.Throws<ArgumentException>(() => new BoxOpenOutcome(AcquireResult.New, 3, 0, 1, 0));
+            Assert.Throws<ArgumentException>(() => new BoxOpenOutcome(AcquireResult.New, 3, 20, 0));
         }
 
         /// <summary>모양이 잘못된 값(정의되지 않은 결과, relicId 1 미만, 음수 재화)을 거부하는지 검사합니다.</summary>
         [Test]
         public void BoxOutcome_InvalidValues_Throw()
         {
-            Assert.Throws<ArgumentException>(() => new BoxOpenOutcome((AcquireResult)99, 3, 0, 0, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.New, 0, 0, 0, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.Duplicate, 3, -1, 0, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.Duplicate, 3, 0, -1, 0));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.New, 3, 0, 0, -1));
+            Assert.Throws<ArgumentException>(() => new BoxOpenOutcome((AcquireResult)99, 3, 0, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.New, 0, 0, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.Duplicate, 3, -1, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new BoxOpenOutcome(AcquireResult.New, 3, 0, -1));
         }
 
         // ---------- PurificationSession ----------

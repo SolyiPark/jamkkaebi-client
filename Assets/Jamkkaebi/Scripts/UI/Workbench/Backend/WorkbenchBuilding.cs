@@ -8,10 +8,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>올라갈 레벨.</summary>
         public int Level { get; }
 
-        /// <summary>그 레벨로 올리는 데 드는 그 시대의 결정. 비용이 아직 정해지지 않았으면 null이고, 그동안은 올릴 수 없다.</summary>
+        /// <summary>그 레벨로 올리는 데 드는 정성. 비용이 아직 정해지지 않았으면 null이고, 그동안은 올릴 수 없다.</summary>
         public int? Cost { get; }
 
-        /// <summary>지금 가진 결정으로 올릴 수 있는지(서버 판정).</summary>
+        /// <summary>지금 가진 정성으로 올릴 수 있는지(서버 판정).</summary>
         public bool Affordable { get; }
 
         /// <exception cref="ArgumentOutOfRangeException">level이 2보다 작거나 cost가 음수인 경우.</exception>
@@ -36,20 +36,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public int Level { get; }
         public int MaxLevel { get; }
 
-        /// <summary>가진 그 시대의 결정.</summary>
+        /// <summary>가진 정성.</summary>
         public int Balance { get; }
 
         /// <summary>다음 레벨. 최대 레벨이면 null.</summary>
         public BuildingNextLevel Next { get; }
 
-        /// <exception cref="ArgumentOutOfRangeException">번호·레벨이 1보다 작거나, 최대 레벨이 레벨보다 작거나, 결정이 음수이거나,
+        /// <exception cref="ArgumentOutOfRangeException">번호·레벨이 1보다 작거나, 최대 레벨이 레벨보다 작거나, 정성이 음수이거나,
         /// 다음 레벨이 지금 레벨 + 1이 아니거나, 최대 레벨이 아닌데 다음 레벨이 없는 경우.</exception>
         public BuildingLevelInfo(int buildingId, string name, int level, int maxLevel, int balance, BuildingNextLevel next)
         {
             if (buildingId <= 0) throw new ArgumentOutOfRangeException(nameof(buildingId), "buildingId는 1부터 시작합니다.");
             if (level <= 0) throw new ArgumentOutOfRangeException(nameof(level), "level은 1부터 시작합니다.");
             if (maxLevel < level) throw new ArgumentOutOfRangeException(nameof(maxLevel), "maxLevel은 level보다 작을 수 없습니다.");
-            if (balance < 0) throw new ArgumentOutOfRangeException(nameof(balance), "결정은 0 이상입니다.");
+            if (balance < 0) throw new ArgumentOutOfRangeException(nameof(balance), "정성은 0 이상입니다.");
             if (next != null && next.Level != level + 1)
                 throw new ArgumentOutOfRangeException(nameof(next), "다음 레벨은 지금 레벨 + 1이어야 합니다.");
             if ((next == null) != (level >= maxLevel))
@@ -62,7 +62,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Next = next;
         }
 
-        /// <summary>강화 응답을 반영한 상세. 이름·최대 레벨은 그대로 두고 레벨·결정·다음 레벨만 바꾼다.</summary>
+        /// <summary>강화 응답을 반영한 상세. 이름·최대 레벨은 그대로 두고 레벨·정성·다음 레벨만 바꾼다.</summary>
         /// <exception cref="ArgumentNullException">result가 null인 경우.</exception>
         public BuildingLevelInfo With(BuildingLevelUpResult result)
         {
@@ -77,10 +77,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>강화 뒤의 레벨.</summary>
         public int Level { get; }
 
-        /// <summary>이번에 쓴 결정. 같은 목표 레벨로 다시 보낸 요청이면(이미 올랐음) 0이다.</summary>
+        /// <summary>이번에 쓴 정성. 같은 목표 레벨로 다시 보낸 요청이면(이미 올랐음) 0이다.</summary>
         public int Spent { get; }
 
-        /// <summary>강화 뒤에 남은 그 시대의 결정.</summary>
+        /// <summary>강화 뒤에 남은 정성.</summary>
         public int Balance { get; }
 
         /// <summary>다음 레벨. 최대 레벨이면 null.</summary>
@@ -90,8 +90,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public BuildingLevelUpResult(int level, int spent, int balance, BuildingNextLevel next)
         {
             if (level <= 0) throw new ArgumentOutOfRangeException(nameof(level), "level은 1부터 시작합니다.");
-            if (spent < 0) throw new ArgumentOutOfRangeException(nameof(spent), "쓴 결정은 0 이상입니다.");
-            if (balance < 0) throw new ArgumentOutOfRangeException(nameof(balance), "결정은 0 이상입니다.");
+            if (spent < 0) throw new ArgumentOutOfRangeException(nameof(spent), "쓴 정성은 0 이상입니다.");
+            if (balance < 0) throw new ArgumentOutOfRangeException(nameof(balance), "정성은 0 이상입니다.");
             Level = level;
             Spent = spent;
             Balance = balance;

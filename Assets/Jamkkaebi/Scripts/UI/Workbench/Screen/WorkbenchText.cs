@@ -68,14 +68,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public static string BuildingLevel(string eraName, int level, int maxLevel) =>
             $"{eraName ?? UnknownEra} · Lv.{level} / {maxLevel}";
 
-        /// <summary>가진 그 시대의 결정. 예: "고려의 결정 45개". 시대를 모르면 "시대의 결정 45개".</summary>
-        public static string EraCrystal(string eraName, int amount) =>
-            eraName == null ? $"시대의 결정 {amount:N0}개" : $"{eraName}의 결정 {amount:N0}개";
+        /// <summary>가진 정성. 예: "가진 정성 45".</summary>
+        public static string JeongseongBalance(int amount) => $"가진 정성 {amount:N0}";
 
-        /// <summary>다음 레벨 비용. 모자라면 얼마나 모자란지 덧붙인다.</summary>
+        /// <summary>다음 레벨 비용. 모자라면 얼마나 모자란지 덧붙인다. 예: "Lv.2 강화에 정성 50 필요 (5 부족)".</summary>
         public static string NextLevelCost(int level, int cost, int balance) => balance >= cost
-            ? $"Lv.{level}까지 결정 {cost:N0}개가 들어요."
-            : $"Lv.{level}까지 결정 {cost:N0}개가 들어요. ({cost - balance:N0}개 부족)";
+            ? $"Lv.{level} 강화에 정성 {cost:N0} 필요"
+            : $"Lv.{level} 강화에 정성 {cost:N0} 필요 ({cost - balance:N0} 부족)";
 
         /// <summary>강화가 끝났을 때 상태 줄.</summary>
         public static string LeveledUp(int level) => $"Lv.{level}이 되었어요!";

@@ -145,7 +145,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float NoticeLineGap = 50;
         private const float NoticeLineSize = 34;
         private const float NoticeButtonTop = 466;
-        // 건물 강화 팝업: 제목 띠 아래에 건물 그림, 이름, 레벨·결정·다음 비용 세 줄, 상태 줄, 강화 버튼.
+        // 건물 강화 팝업: 제목 띠 아래에 건물 그림, 이름, 레벨·정성·다음 비용 세 줄, 상태 줄, 강화 버튼.
         private const string BuildingPopupName = "BuildingPopup";
         private const float BuildingPictureTop = 180;
         private const float BuildingPictureHeight = 300;
@@ -1487,7 +1487,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>
         /// 건물 강화 팝업. 뒤의 홈 위에 뜬다(바탕을 깔지 않는다). X는 <see cref="BackClicked"/>, 강화하기는 <see cref="LevelUpClicked"/>를 알린다.
-        /// 올릴 수 없으면(최대 레벨·비용 미정·결정 부족) 버튼을 흐리게 끈다. 진행·결과는 <see cref="ShowStatus"/>가 상태 줄에 쓴다.
+        /// 올릴 수 없으면(최대 레벨·비용 미정·정성 부족) 버튼을 흐리게 끈다. 진행·결과는 <see cref="ShowStatus"/>가 상태 줄에 쓴다.
         /// </summary>
         /// <param name="illustration">건물 그림. 없으면 그림 자리를 빼고 그린다.</param>
         public void RenderBuilding(BuildingLevelUpData data, Sprite illustration = null)

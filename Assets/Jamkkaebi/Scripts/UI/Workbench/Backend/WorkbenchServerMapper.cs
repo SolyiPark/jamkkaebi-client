@@ -126,7 +126,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             catch (FormatException) { }
             return Build(() => new BoxOpenOutcome(Enum<AcquireResult>(root, "result"), Int(relic, "relicId"),
                 reward == null ? 0 : Int(reward, "jeongseong"),
-                reward == null ? 0 : Int(reward, "eraCrystal"),
                 spent == null ? 0 : Int(spent, "jeongseong"),
                 status));
         }
@@ -259,7 +258,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return new JObject { ["targetLevel"] = targetLevel };
         }
 
-        /// <summary>GET /api/buildings/{buildingId}. 레벨·그 시대의 결정(balance)·다음 레벨(nextLevel)을 읽는다.</summary>
+        /// <summary>GET /api/buildings/{buildingId}. 레벨·가진 정성(balance)·다음 레벨(nextLevel)을 읽는다.</summary>
         public static BuildingLevelInfo BuildingLevelInfoOf(JToken data)
         {
             JObject root = Object(data, "건물 상세");
@@ -272,7 +271,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return Build(() => new BuildingLevelInfo(buildingId, name, level, maxLevel, balance, next));
         }
 
-        /// <summary>POST /api/buildings/{buildingId}/level-up. 강화 뒤의 레벨·쓴 결정·남은 결정·다음 레벨.</summary>
+        /// <summary>POST /api/buildings/{buildingId}/level-up. 강화 뒤의 레벨·쓴 정성·남은 정성·다음 레벨.</summary>
         public static BuildingLevelUpResult LevelUpResult(JToken data)
         {
             JObject root = Object(data, "건물 강화 결과");

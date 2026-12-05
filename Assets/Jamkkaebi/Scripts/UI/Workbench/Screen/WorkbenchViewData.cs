@@ -165,13 +165,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>레벨 줄. 예: "고려 · Lv.2 / 3".</summary>
         public string LevelLine { get; }
 
-        /// <summary>가진 그 시대의 결정 줄.</summary>
+        /// <summary>가진 정성 줄.</summary>
         public string BalanceLine { get; }
 
         /// <summary>다음 레벨 비용 줄. 최대 레벨이거나 비용이 정해지지 않았으면 그 안내.</summary>
         public string NextLine { get; }
 
-        /// <summary>강화 버튼을 누를 수 있는지. 다음 레벨이 있고, 비용이 정해졌고, 결정이 넉넉할 때만.</summary>
+        /// <summary>강화 버튼을 누를 수 있는지. 다음 레벨이 있고, 비용이 정해졌고, 정성이 넉넉할 때만.</summary>
         public bool CanLevelUp { get; }
 
         /// <summary>강화 요청에 실을 목표 레벨(지금 + 1). 최대 레벨이면 null.</summary>
