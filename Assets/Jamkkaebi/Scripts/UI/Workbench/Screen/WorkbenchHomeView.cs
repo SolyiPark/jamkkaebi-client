@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Collection;
 using Jamkkaebi.Scripts.UI.Common;
@@ -36,14 +37,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float DesignWidth = 1080;
         private const float DesignHeight = 2400;
 
-        // 펼칠 때 무대(책상과 슬롯)가 올라가는 거리. 패널은 WorkbenchSheetMotion.Travel만큼 올라간다.
-        private const float StageTravel = 292;
+        // 창문 그림 윗변(시안 y). 2026-12-05 시안에서 70에서 44 내렸다.
+        private const float WindowTop = 114;
 
-        // 무대에서 가장 위에 있는 것(말풍선)의 시안 y. 펼쳐도 이것이 상단 바 밑으로 들어가지 않게 한다.
-        private const float StageTop = 783;
-        private const float StageTopMargin = 16;
+        // 무대(책상과 슬롯)를 통째로 내린 거리. 2026-12-05 시안에서 88 내렸다. 무대 안 좌표(책상 1140, 슬롯 783)는 그대로다.
+        private const float StageDrop = 88;
 
-        // 슬롯 칸(시안 x 34·380·726, y 783부터 말풍선, 801부터 카드).
+        // 슬롯 칸(무대 안 x 34·380·726, y 783부터 말풍선, 801부터 카드).
         private const float SlotTop = 783;
         private const float SlotWidth = 319;
         private const float SlotHeight = 442;
@@ -55,8 +55,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SlotFeetWidth = 102;
         private const float SlotFeetY = 441;
 
-        // 목록 패널(시트). 시트 맨 위는 선택한 탭의 윗변(시안 y 1440)이다.
-        private const float SheetTop = 1440;
+        // 목록 패널(시트). 시트 맨 위는 선택한 탭의 윗변이다. 무대(책상과 슬롯)는 움직이지 않는다.
+        // 펼치면 패널 윗변이 슬롯 말풍선 위(StageDrop + SlotTop - CoverMargin)까지 올라와 책상과 슬롯 도깨비를 모두 가린다.
+        // 숨김(진행도 0)에서는 패널이 꺾쇠까지만 하단 바 위로 보이게 내려간다(HiddenPeek).
+        private const float CoverMargin = 24; // 말풍선이 떠다니는 폭(6)보다 넉넉히
+        private const float TopBarMargin = 16; // 화면이 짧아도 탭이 상단 바 밑으로 들어가지 않게 남기는 간격
+        private const float HiddenPeek = 160; // 숨김에서 하단 바 위로 보이는 패널 높이(꺾쇠 아래 끝 139 + 여유)
+        // 탭(인덱스): 숨김에서는 TabHide만큼 내려 패널 뒤에 숨기고, 진행도 TabPopStart부터 끝까지 튀어나온다(살짝 넘쳤다 돌아옴).
+        private const float TabHide = 125;
+        private const float TabPopStart = .6f;
+        private const float TabOvershoot = 1.6f;
+        // 목록(카드)은 진행도 0~ListFadeEnd 사이에 나타난다. 숨김에서 하단 바 그라데이션 너머로 비치지 않게 한다.
+        private const float ListFadeEnd = .3f;
         private const float PanelTop = 101; // 시트 위에서 패널까지(시안 y 1541)
         private const float PanelLeft = 15;
         private const float PanelWidth = 1051;
@@ -70,20 +80,31 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float TabLowered = 20;
         private const float TabLabelTop = 20; // 탭 위에서 글자 그림까지
 
-        // 정령 카드(시안 x 107·404·702, y 1737, 278×278, 줄 간격 303).
+        // 정령 카드(시안 x 107·404·702, 278 너비, 줄 간격 25). 세로는 너비의 4/3인 세로로 긴 카드다.
         private const int Columns = 3;
-        private const float CardSize = 278;
+        private const float CardWidth = 278;
+        private const float CardHeight = 370;
         private const float CardPitchX = 297.5f;
-        private const float CardPitchY = 303;
+        private const float CardPitchY = CardHeight + 25;
         private const float CardLeft = 92; // 목록 왼쪽(패널 왼쪽)에서 첫 카드까지
         private const float ListPaddingTop = 16;
 
         private const float ListPaddingBottom = 32;
 
-        // 카드 도깨비: 시안(CardPortraitRef)처럼 0.96배(발 너비 98)로, 발 가운데를 카드 가운데·카드 위에서 258에 둔다.
+        // 카드 아래의 시대 색 이름표: 카드 위에서 BannerTop부터 아래 끝까지 보인다(띠 그림은 아래로 넘쳐 카드 모양에 잘린다).
+        private const float BannerTop = 244;
+        private const float BannerHeight = 160;
+        // 이름표 글자(시안): 정령 이름 45pt·유물 이름 30pt Bold, 둘 다 카드 가로 가운데. 글자 몸의 세로 가운데가 카드 위에서 281·331이다.
+        private const float SpiritNameSize = 45;
+        private const float RelicNameSize = 30;
+        private const float SpiritNameMid = 281;
+        private const float RelicNameMid = 331;
+        private const float NameWidth = 260;
+
+        // 카드 도깨비: 시안(CardPortraitRef)처럼 0.96배(발 너비 98)로, 발 가운데를 카드 가운데·카드 위에서 295에 둔다(발은 이름표에 가린다).
         private const float CardFeetWidth = 98;
 
-        private const float CardFeetY = 258;
+        private const float CardFeetY = 295;
 
         // 도깨비 그림(Art/Characters/Portraits)의 발 너비(px). 발을 재지 않은 그림은 이 너비로 보고 크기를 맞춘다.
         private const float PortraitFeetWidth = 102;
@@ -96,8 +117,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float ClarityChipHeight = 44;
         private const float ClarityChipWidth = 123f * ClarityChipHeight / 50f;
         private const float FadedVignetteAlpha = .6f;
-        private const float ResealedVignetteAlpha = .85f;
-        private static readonly Color ResealedOverlay = new Color(0, 0, 0, .4f);
+        private const float ResealedVignetteAlpha = 1f;
+        private static readonly Color ResealedOverlay = new Color(0, 0, 0, .6f); // 깜깜은 확실히 어둡게
 
         private static readonly Color WallTop = new Color32(213, 207, 203, 255);
         private static readonly Color WallFallback = new Color32(202, 194, 188, 255);
@@ -135,6 +156,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private RectTransform _sheet;
         private RectTransform _chevron;
         private RectTransform _listContent;
+        private CanvasGroup _listGroup; // 목록(카드 또는 건물 안내). 숨김에서 투명하다.
+        private readonly List<(RectTransform Tab, float Top)> _tabs = new List<(RectTransform, float)>();
         private float _topInset;
 
         private float _bottomInset;
@@ -203,10 +226,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             RectTransform design = BuildDesign();
             Fill("Wall", design, _art ? _art.wall : null, WallFallback, 0, 0, DesignWidth, DesignHeight);
-            Fill("Window", design, _art ? _art.window : null, Color.clear, 0, 70, DesignWidth, 990);
+            Fill("Window", design, _art ? _art.window : null, Color.clear, 0, WindowTop, DesignWidth, 990);
 
-            // 무대(책상과 슬롯)만 펼칠 때 올라간다. 그림자는 배경이라 그대로 두어, 올라간 책상 아래가 비어 보이지 않게 한다.
-            _stage = Rect("Stage", design, 0, 0, DesignWidth, DesignHeight);
+            // 무대(책상과 슬롯). 펼쳐도 움직이지 않고 목록 패널이 덮는다.
+            _stage = Rect("Stage", design, 0, StageDrop, DesignWidth, DesignHeight);
             Fill("Desk", _stage, _art ? _art.desk : null, DeskFallback, 0, 1140, DesignWidth, 807);
             BuildSlots(_stage, data);
             Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199);
@@ -378,7 +401,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 시트: 선택한 탭 윗변에서 시안 아래 끝까지. 끌면 위로 올라가며 패널이 늘어난다.
             _sheet = UIFactory.Rect("Sheet", design, Vector2.zero, new Vector2(1, 1));
             _sheet.offsetMin = Vector2.zero;
-            _sheet.offsetMax = new Vector2(0, -SheetTop);
+            _sheet.offsetMax = new Vector2(0, -HiddenSheetTop());
             var handle = _sheet.gameObject.AddComponent<WorkbenchSheetHandle>();
             handle.Initialize(_motion, Advance);
 
@@ -414,13 +437,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 Scroll = null;
                 _listContent = null;
-                Label("ComingSoon", panel.rectTransform, _art ? _art.bodyFont : null, WorkbenchText.BuildingsComingSoon,
-                    34,
-                    MutedInk, TextAlignmentOptions.Center, 0, ListTop + 40, PanelWidth, 90);
+                TMP_Text soon = Label("ComingSoon", panel.rectTransform, _art ? _art.bodyFont : null,
+                    WorkbenchText.BuildingsComingSoon, 34, MutedInk, TextAlignmentOptions.Center, 0, ListTop + 40, PanelWidth, 90);
+                _listGroup = soon.gameObject.AddComponent<CanvasGroup>();
                 return;
             }
 
             _listContent = MakeScroll(panel.rectTransform);
+            _listGroup = Scroll.gameObject.AddComponent<CanvasGroup>();
             if (data.Spirits.Count == 0)
             {
                 Label("Empty", _listContent, _art ? _art.bodyFont : null, "정화를 모두 마친 정령이 여기에 모여요.", 32,
@@ -436,9 +460,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             bool selected = Tab == tab;
             Sprite background = _art ? (selected ? _art.listTabOn : _art.listTabOff) : null;
+            float top = selected ? TabTop : TabTop + TabLowered;
             Image image = Fill(name, sheet, background, selected ? TabOnFallback : TabOffFallback,
-                x, selected ? TabTop : TabTop + TabLowered, TabWidth, TabHeight);
+                x, top, TabWidth, TabHeight);
             Press(image, () => SelectTab(tab));
+            _tabs.Add((image.rectTransform, top));
             if (label)
             {
                 Image picture = Fill("Label", image.rectTransform, label, Color.white,
@@ -458,7 +484,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             int era = EraIndexOf(spirit.EraName);
             Image card = Fill("Spirit_" + spirit.RelicId, content, _art ? _art.cardBase : null, Color.white, x, y,
-                CardSize, CardSize);
+                CardWidth, CardHeight);
+            // 둥근 모서리를 지키며 세로로 늘인다(테두리는 UiArtTextureImporter가 넣는다).
+            if (card.sprite && card.sprite.border != Vector4.zero) card.type = Image.Type.Sliced;
             // 카드 모양으로 안의 그림을 자른다.
             card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             int relicId = spirit.RelicId;
@@ -469,7 +497,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_art && _art.TryGetPortrait(spirit.RelicId, out WorkbenchHomeArt.Portrait portrait))
             {
                 // 몸통을 카드 가운데에 같은 크기로 놓는다. 장식이 카드 밖으로 나가면 카드 모양에 잘린다.
-                Rect at = PortraitRect(portrait, CardSize / 2, CardFeetY, CardFeetWidth);
+                Rect at = PortraitRect(portrait, CardWidth / 2, CardFeetY, CardFeetWidth);
                 Image dokkaebi = Fill("Dokkaebi", card.rectTransform, portrait.sprite, Color.white, at.x, at.y,
                     at.width, at.height);
                 ApplyClarity(dokkaebi, spirit.Clarity);
@@ -487,16 +515,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 tint = banner ? new Color(.6f, .6f, .6f) : era >= 0 ? EraFallback[era] : new Color(.45f, .45f, .45f);
             }
 
-            Fill("Banner", card.rectTransform, banner, tint, -28, 184, 330, 135).color = tint;
+            Fill("Banner", card.rectTransform, banner, tint, -28, BannerTop, 330, BannerHeight).color = tint;
 
-            // 세종학당체 Bold는 33pt에서 줄 높이가 44를 조금 넘는다. 상자가 줄보다 낮으면 TMP가 글자를 모두 줄임표로 지우므로 넉넉히 잡는다.
+            // 세종학당체 Bold는 45pt에서 줄 높이가 60을 조금 넘는다. 상자가 줄보다 낮으면 TMP가 글자를 모두 줄임표로 지우므로 넉넉히 잡는다.
             TMP_Text spiritName = Label("SpiritName", card.rectTransform, _art ? _art.titleFont : null,
-                spirit.SpiritName, 33,
-                Color.white, TextAlignmentOptions.MidlineLeft, 25, 188, 240, 52);
+                spirit.SpiritName, SpiritNameSize, Color.white, TextAlignmentOptions.Midline, (CardWidth - NameWidth) / 2,
+                SpiritNameMid - 32, NameWidth, 64);
             Material outline = _art ? _art.NameOutlineOf(era) : null;
             if (outline) spiritName.fontSharedMaterial = outline;
-            TMP_Text relic = Label("RelicName", card.rectTransform, _art ? _art.bodyFont : null, spirit.RelicName, 21,
-                Color.white, TextAlignmentOptions.MidlineLeft, 25, 236, 240, 28);
+            TMP_Text relic = Label("RelicName", card.rectTransform, _art ? _art.bodyFont : null, spirit.RelicName,
+                RelicNameSize, Color.white, TextAlignmentOptions.Midline, (CardWidth - NameWidth) / 2, RelicNameMid - 20,
+                NameWidth, 40);
             relic.fontWeight = FontWeight.Bold;
 
             BuildChip(card.rectTransform, spirit.Clarity, spirit.ClarityName);
@@ -509,13 +538,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private void BuildBackdrop(RectTransform card, SealMedium? medium, Clarity clarity)
         {
             (Sprite dormant, Sprite awakened) = _art ? _art.BackdropsOf(medium) : (null, null);
-            Image back = Fill("Backdrop", card, dormant, BackdropFallback, 0, 0, CardSize, CardSize);
+            Image back = Fill("Backdrop", card, dormant, BackdropFallback, 0, 0, CardWidth, CardHeight);
             if (!dormant) return;
             (Color tint, float awakening) = _art.BackdropToneOf(clarity);
             back.color = tint;
             Envelope(back, dormant);
             if (!awakened || awakening <= 0) return;
-            Image glow = Fill("AwakenedBackdrop", card, awakened, Color.white, 0, 0, CardSize, CardSize);
+            Image glow = Fill("AwakenedBackdrop", card, awakened, Color.white, 0, 0, CardWidth, CardHeight);
             glow.color = new Color(1, 1, 1, awakening);
             Envelope(glow, awakened);
         }
@@ -563,13 +592,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (clarity == Clarity.Clear) return;
             if (clarity == Clarity.Resealed)
             {
-                Image overlay = Fill("Overlay", card, null, ResealedOverlay, 0, 0, CardSize, CardSize);
+                Image overlay = Fill("Overlay", card, null, ResealedOverlay, 0, 0, CardWidth, CardHeight);
                 overlay.raycastTarget = false;
             }
 
             Sprite vignette = _art ? _art.cardVignette : null;
             if (!vignette) return;
-            Image edge = Fill("Vignette", card, vignette, Color.white, 0, 0, CardSize, CardSize);
+            Image edge = Fill("Vignette", card, vignette, Color.white, 0, 0, CardWidth, CardHeight);
             edge.color = new Color(1, 1, 1, clarity == Clarity.Resealed ? ResealedVignetteAlpha : FadedVignetteAlpha);
             edge.raycastTarget = false;
         }
@@ -638,22 +667,35 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (!_listContent || _data == null) return;
             int rows = (_data.Spirits.Count + Columns - 1) / Columns;
-            float cards = rows > 0 ? (rows - 1) * CardPitchY + CardSize : 120;
+            float cards = rows > 0 ? (rows - 1) * CardPitchY + CardHeight : 120;
             _listContent.sizeDelta =
                 new Vector2(0, ListPaddingTop + cards + ListPaddingBottom + _bottomInset * CanvasHeight());
         }
 
         // ---------- 펼침·접힘 ----------
 
-        /// <summary>진행도에 맞춰 무대와 패널을 올리고 꺾쇠를 뒤집는다. 펼친 채 멈춰 있을 때만 목록을 스크롤한다.</summary>
+        /// <summary>
+        /// 진행도에 맞춰 패널을 숨김 자리에서 펼침 자리로 올리고, 꺾쇠를 뒤집고, 탭을 튀어나오게 하고, 목록을 나타낸다.
+        /// 무대(책상과 슬롯)는 움직이지 않고 패널이 그 위를 덮는다. 펼친 채 멈춰 있을 때만 목록을 스크롤한다.
+        /// </summary>
         private void ApplyMotion()
         {
+            float expandedTop = ExpandedSheetTop();
+            float hiddenTop = HiddenSheetTop();
+            _motion.Travel = hiddenTop - expandedTop;
             float t = _motion.Progress;
             _appliedProgress = t;
             _appliedExpanded = _motion.IsExpanded;
-            if (_stage) _stage.anchoredPosition = new Vector2(_stage.anchoredPosition.x, StageShiftLimit() * t);
-            if (_sheet) _sheet.offsetMax = new Vector2(0, -(SheetTop - WorkbenchSheetMotion.Travel * t));
+
+            float sheetTop = Mathf.Lerp(hiddenTop, expandedTop, t);
+            if (_sheet) _sheet.offsetMax = new Vector2(0, -sheetTop);
             if (_chevron) _chevron.localScale = new Vector3(1, 1 - 2 * t, 1);
+
+            float tabOffset = TabHide * (1 - TabPop(t));
+            foreach ((RectTransform tab, float top) in _tabs)
+                if (tab) tab.anchoredPosition = new Vector2(tab.anchoredPosition.x, -(top + tabOffset));
+            if (_listGroup) _listGroup.alpha = Mathf.SmoothStep(0, 1, t / ListFadeEnd);
+
             if (Scroll)
             {
                 bool scrollable = _motion.IsExpanded;
@@ -666,13 +708,33 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
         }
 
-        /// <summary>펼칠 때 무대가 올라갈 거리. 말풍선이 상단 바 밑으로 들어가지 않을 만큼만 올린다.</summary>
-        private float StageShiftLimit()
+        /// <summary>
+        /// 숨김일 때 시트 맨 위(시안 y). 패널이 꺾쇠까지만 하단 바 위로 보인다. 하단 바 높이는 화면마다 달라 셸이 알려 준 여백으로 센다.
+        /// 펼침 자리보다 위로 가지는 않는다.
+        /// </summary>
+        private float HiddenSheetTop()
+        {
+            float barTop = DesignHeight - _bottomInset * CanvasHeight();
+            return Mathf.Max(ExpandedSheetTop() + 1, barTop - HiddenPeek - PanelTop);
+        }
+
+        /// <summary>
+        /// 펼쳤을 때 시트 맨 위(시안 y). 패널 윗변이 슬롯 말풍선보다 위에 와서 책상과 슬롯을 가린다.
+        /// 화면이 짧으면 탭이 상단 바 밑으로 들어가지 않을 만큼만 올린다.
+        /// </summary>
+        private float ExpandedSheetTop()
         {
             float height = CanvasHeight();
-            float bubbleTop = StageTop - (DesignHeight - height);
-            float room = bubbleTop - _topInset * height - StageTopMargin;
-            return Mathf.Clamp(room, 0, StageTravel);
+            float topBarBottom = DesignHeight - height + _topInset * height; // 시안 y로 센 상단 바 아래 끝
+            return Mathf.Max(StageDrop + SlotTop - CoverMargin - PanelTop, topBarBottom + TopBarMargin);
+        }
+
+        /// <summary>탭이 튀어나온 정도(0 숨김 ~ 1 제자리). 진행도 TabPopStart부터 살짝 넘쳤다가(back ease-out) 제자리에 붙는다.</summary>
+        public static float TabPop(float progress)
+        {
+            float u = Mathf.Clamp01((progress - TabPopStart) / (1 - TabPopStart));
+            float v = u - 1;
+            return 1 + (TabOvershoot + 1) * v * v * v + TabOvershoot * v * v;
         }
 
         // ---------- 안내 문구 ----------
@@ -712,6 +774,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _sheet = null;
             _chevron = null;
             _listContent = null;
+            _listGroup = null;
+            _tabs.Clear();
         }
 
         /// <summary>캔버스 높이. 아직 배치 전이면 시안 높이로 본다.</summary>

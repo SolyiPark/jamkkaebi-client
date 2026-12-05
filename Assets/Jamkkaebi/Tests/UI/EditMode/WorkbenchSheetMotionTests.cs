@@ -46,7 +46,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             _motion.BeginDrag();
 
-            _motion.Drag(WorkbenchSheetMotion.Travel / 2);
+            _motion.Drag(_motion.Travel / 2);
             Assert.AreEqual(0.5f, _motion.Progress, 1e-5f);
 
             _motion.Drag(10000);
@@ -65,7 +65,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Release_Slow_SnapsToNearer(float progress, float target)
         {
             _motion.BeginDrag();
-            _motion.Drag(progress * WorkbenchSheetMotion.Travel);
+            _motion.Drag(progress * _motion.Travel);
 
             _motion.Release(0);
 
@@ -78,13 +78,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Release_Flick_FollowsDirection()
         {
             _motion.BeginDrag();
-            _motion.Drag(0.2f * WorkbenchSheetMotion.Travel);
+            _motion.Drag(0.2f * _motion.Travel);
             _motion.Release(WorkbenchSheetMotion.FlickSpeed);
             Assert.AreEqual(1, _motion.Target, "조금만 올렸어도 위로 튕기면 펼친다");
 
             _motion.SetExpanded(true, true);
             _motion.BeginDrag();
-            _motion.Drag(-0.2f * WorkbenchSheetMotion.Travel);
+            _motion.Drag(-0.2f * _motion.Travel);
             _motion.Release(-WorkbenchSheetMotion.FlickSpeed);
             Assert.AreEqual(0, _motion.Target, "조금만 내렸어도 아래로 튕기면 접는다");
         }
@@ -94,7 +94,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Step_ConvergesAndStops()
         {
             _motion.BeginDrag();
-            _motion.Drag(0.7f * WorkbenchSheetMotion.Travel);
+            _motion.Drag(0.7f * _motion.Travel);
             _motion.Release(0);
 
             Assert.IsTrue(_motion.Step(Frame));
@@ -104,6 +104,59 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, _motion.Progress);
             Assert.IsTrue(_motion.IsExpanded);
             Assert.IsFalse(_motion.Step(Frame), "멈춘 뒤에는 바뀌지 않는다");
+        }
+
+        /// <summary>끝에서 끝까지 붙는 데 FullDuration초가 걸리고, 처음 절반 시간에 거리의 대부분을 가는지(감속) 검사합니다.</summary>
+        [Test]
+        public void Step_FullTravelTakesFullDurationAndDecelerates()
+        {
+            _motion.Toggle();
+
+            _motion.Step(WorkbenchSheetMotion.FullDuration / 2);
+            Assert.AreEqual(WorkbenchSheetMotion.Ease(0.5f), _motion.Progress, 1e-4f);
+            Assert.Greater(_motion.Progress, 0.8f, "서랍처럼 앞쪽에서 대부분 간다");
+
+            _motion.Step(WorkbenchSheetMotion.FullDuration / 2 - 0.01f);
+            Assert.Less(_motion.Progress, 1);
+            _motion.Step(0.02f);
+            Assert.AreEqual(1, _motion.Progress);
+            Assert.IsTrue(_motion.IsExpanded);
+        }
+
+        /// <summary>짧은 거리는 더 빨리(그래도 MinDuration 이상 걸려) 붙는지 검사합니다.</summary>
+        [Test]
+        public void Step_ShortTravelIsQuicker()
+        {
+            _motion.BeginDrag();
+            _motion.Drag(0.9f * _motion.Travel);
+            _motion.Release(0);
+
+            _motion.Step(WorkbenchSheetMotion.MinDuration - 0.01f);
+            Assert.Less(_motion.Progress, 1);
+            _motion.Step(WorkbenchSheetMotion.FullDuration - WorkbenchSheetMotion.MinDuration);
+            Assert.AreEqual(1, _motion.Progress, "남은 거리 10%면 FullDuration보다 일찍 닿는다");
+        }
+
+        /// <summary>감속 곡선이 0에서 시작해 1에 닿고, 끝에서 기울기가 0(부드럽게 도착)인지 검사합니다.</summary>
+        [Test]
+        public void Ease_StartsFastArrivesSoftly()
+        {
+            Assert.AreEqual(0, WorkbenchSheetMotion.Ease(0), 1e-6f);
+            Assert.AreEqual(1, WorkbenchSheetMotion.Ease(1), 1e-6f);
+            Assert.Greater(WorkbenchSheetMotion.Ease(0.1f), 0.25f, "출발은 빠르다");
+            Assert.Less(1 - WorkbenchSheetMotion.Ease(0.99f), 1e-5f, "도착 직전에는 거의 멈춘다");
+            for (float u = 0; u < 1; u += 0.05f)
+                Assert.LessOrEqual(WorkbenchSheetMotion.Ease(u), WorkbenchSheetMotion.Ease(u + 0.05f), "되돌아가지 않는다");
+        }
+
+        /// <summary>올라가는 거리는 1보다 작게 정할 수 없는지 검사합니다.</summary>
+        [Test]
+        public void Travel_AtLeastOne()
+        {
+            _motion.Travel = 0;
+            Assert.AreEqual(1, _motion.Travel);
+            _motion.Travel = 600;
+            Assert.AreEqual(600, _motion.Travel);
         }
 
         /// <summary>끄는 중이거나 시간이 0이면 움직이지 않는지 검사합니다.</summary>

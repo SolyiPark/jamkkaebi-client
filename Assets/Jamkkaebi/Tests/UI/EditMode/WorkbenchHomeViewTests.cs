@@ -173,14 +173,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
             RectTransform first = (RectTransform)Find("Spirit_1");
             RectTransform fourth = (RectTransform)Find("Spirit_4");
             Assert.AreEqual(first.anchoredPosition.x, fourth.anchoredPosition.x, 0.01f);
-            Assert.AreEqual(first.anchoredPosition.y - 303, fourth.anchoredPosition.y, 0.01f);
+            Assert.AreEqual(first.anchoredPosition.y - 395, fourth.anchoredPosition.y, 0.01f);
             Assert.IsNotNull(_view.Scroll);
-            // 위 여백 16 + 두 줄(303 + 278) + 아래 여백 32
-            Assert.AreEqual(629, _view.Scroll.content.sizeDelta.y, 0.01f);
+            // 위 여백 16 + 두 줄(395 + 370) + 아래 여백 32
+            Assert.AreEqual(813, _view.Scroll.content.sizeDelta.y, 0.01f);
 
             _view.SetInsets(TopInset, BottomInset);
 
-            Assert.AreEqual(629 + 264, _view.Scroll.content.sizeDelta.y, 0.01f, "마지막 줄이 하단 탭 줄에 가리지 않게 늘린다");
+            Assert.AreEqual(813 + 264, _view.Scroll.content.sizeDelta.y, 0.01f, "마지막 줄이 하단 탭 줄에 가리지 않게 늘린다");
         }
 
         /// <summary>정령이 없으면 목록에 안내 문구를 보이는지 검사합니다.</summary>
@@ -209,6 +209,28 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.ClarityName(Clarity.Faded), label.text);
             Assert.AreEqual(Hex(51, 51, 51), label.color, "노란 칩은 어두운 글자");
             Assert.AreEqual(Hex(80, 144, 147), FindIn(card, "Banner").GetComponent<Image>().color, "그림이 없으면 고려 띠 색");
+        }
+
+        /// <summary>
+        /// 이름표 글자가 시안대로 카드 가로 가운데에 놓이고(정령 이름 45pt·유물 이름 30pt),
+        /// 글자 가운데선이 카드 위에서 281·331인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Render_SpiritCardNamesCentered()
+        {
+            _view.Render(Data(3, 1));
+            Transform card = Find("Spirit_1");
+            RectTransform spiritName = (RectTransform)FindIn(card, "SpiritName");
+            RectTransform relicName = (RectTransform)FindIn(card, "RelicName");
+
+            Assert.AreEqual(281, -spiritName.anchoredPosition.y + spiritName.sizeDelta.y / 2, 0.01f);
+            Assert.AreEqual(331, -relicName.anchoredPosition.y + relicName.sizeDelta.y / 2, 0.01f);
+            Assert.AreEqual(139, spiritName.anchoredPosition.x + spiritName.sizeDelta.x / 2, 0.01f, "카드 가로 가운데");
+            Assert.AreEqual(139, relicName.anchoredPosition.x + relicName.sizeDelta.x / 2, 0.01f);
+            TMP_Text name = spiritName.GetComponent<TMP_Text>();
+            Assert.AreEqual(45, name.fontSize);
+            Assert.AreEqual(TextAlignmentOptions.Midline, name.alignment);
+            Assert.AreEqual(30, relicName.GetComponent<TMP_Text>().fontSize);
         }
 
         /// <summary>
@@ -264,13 +286,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
             RectTransform sheet = (RectTransform)Find("Sheet");
 
             Assert.IsFalse(_view.Scroll.enabled, "접혀 있으면 스크롤하지 않는다");
-            Assert.AreEqual(-1440, sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-(2400 - 160 - 101), sheet.offsetMax.y, 0.01f, "하단 바가 없으면 화면 아래에서 꺾쇠까지만 보인다");
 
             _view.Sheet.SetExpanded(true, true);
             _view.Advance(0);
 
             Assert.IsTrue(_view.Scroll.enabled);
-            Assert.AreEqual(-(1440 - WorkbenchSheetMotion.Travel), sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-(88 + 783 - 24 - 101), sheet.offsetMax.y, 0.01f, "패널 윗변이 말풍선 위로 와 책상과 슬롯을 가린다");
             Assert.AreEqual(-1, Find("Chevron").localScale.y, 0.001f, "펼치면 꺾쇠가 아래를 가리킨다");
 
             _view.Scroll.content.anchoredPosition = new Vector2(0, 300);
@@ -281,26 +303,77 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(Vector2.zero, _view.Scroll.content.anchoredPosition, "접으면 첫 줄로 돌아간다");
         }
 
-        /// <summary>펼칠 때 작업대가 올라가되, 화면이 짧으면 말풍선이 상단 바 밑으로 들어가지 않을 만큼만 올라가는지 검사합니다.</summary>
+        /// <summary>
+        /// 펼쳐도 무대(책상과 슬롯)는 움직이지 않고, 패널이 말풍선 위까지 올라와 가리는지 검사합니다.
+        /// 화면이 짧으면 탭이 상단 바 밑으로 들어가지 않을 만큼만 올라가는지도 봅니다.
+        /// </summary>
         [Test]
-        public void Sheet_StageRisesBelowTopBar()
+        public void Sheet_CoversStageWithoutMovingIt()
         {
             _view.SetInsets(TopInset, BottomInset);
             _view.Render(Data(3));
             _view.Sheet.SetExpanded(true, true);
             _view.Advance(0);
 
-            Assert.AreEqual(292, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f, "시안 높이에서는 시안만큼 올린다");
-            Assert.AreEqual(Find("Stage"), Find("Desk").parent, "책상은 올라간다");
-            Assert.AreEqual(Find("Design"), Find("Shade").parent, "그림자는 배경이라 따라 올라가지 않는다(올라간 책상 아래가 비지 않는다)");
+            Assert.AreEqual(-88, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f, "책상은 시안 자리(88 내림)에서 움직이지 않는다");
+            Assert.AreEqual(Find("Stage"), Find("Desk").parent);
             Assert.AreEqual(-1201, ((RectTransform)Find("Shade")).anchoredPosition.y, 0.01f);
             Assert.Greater(Find("Shade").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "그림자는 책상 위에 덮인다");
+            Assert.Greater(Find("Sheet").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "패널이 책상 위에 덮인다");
+            Assert.AreEqual(-746, ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
 
-            // 화면이 2000이면 말풍선 윗변은 783 - 400 = 383. 상단 바 250과 여백 16을 빼면 117만 올라갈 수 있다.
+            // 화면이 2000이면 시안 위 400이 잘린다. 상단 바가 400이면 시안 y 800이 상단 바 아래 끝이고, 여백 16을 둔다.
             ((RectTransform)_canvas.transform).sizeDelta = new Vector2(1080, 2000);
-            _view.SetInsets(250 / 2000f, 264 / 2000f);
+            _view.SetInsets(400 / 2000f, 264 / 2000f);
 
-            Assert.AreEqual(117, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f);
+            Assert.AreEqual(-816, ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
+            Assert.AreEqual(-88, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f);
+        }
+
+        /// <summary>
+        /// 숨김에서는 패널이 하단 바 위로 꺾쇠까지만 보이고, 탭은 패널 뒤로 내려가고, 목록은 투명한지 검사합니다.
+        /// 펼치는 동안에도 책상은 제자리이고, 펼치면 탭·목록이 제자리로 오는지도 봅니다.
+        /// </summary>
+        [Test]
+        public void Sheet_HiddenTucksTabsAndKeepsDesk()
+        {
+            _view.SetInsets(TopInset, BottomInset);
+            _view.Render(Data(3, 1, 2));
+            RectTransform sheet = (RectTransform)Find("Sheet");
+            RectTransform stage = (RectTransform)Find("Stage");
+            RectTransform tab = (RectTransform)Find("Tab_Spirits");
+            CanvasGroup list = _view.Scroll.GetComponent<CanvasGroup>();
+            float tabTop = -tab.anchoredPosition.y - 125;
+
+            // 하단 바 윗변 2400 - 264 = 2136에서 꺾쇠까지 160만큼 보이고, 시트 위는 패널보다 101 위다.
+            Assert.AreEqual(-(2136 - 160 - 101), sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-88, stage.anchoredPosition.y, 0.01f, "숨김에서는 책상이 그대로다");
+            Assert.AreEqual(0, list.alpha, 1e-4f);
+
+            // 끄는 중(1600)에도 책상은 움직이지 않는다.
+            _view.Sheet.BeginDrag();
+            _view.Sheet.Drag(1875 - 1600);
+            _view.Advance(0);
+            Assert.AreEqual(-1600, sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-88, stage.anchoredPosition.y, 0.01f, "끄는 중에도 책상은 그대로다");
+            Assert.Greater(list.alpha, 0.5f, "목록은 앞쪽에서 먼저 나타난다");
+            Assert.AreEqual(-(tabTop + 125), tab.anchoredPosition.y, 0.01f, "탭은 끝 무렵에야 튀어나온다");
+
+            _view.Sheet.SetExpanded(true, true);
+            _view.Advance(0);
+            Assert.AreEqual(-746, sheet.offsetMax.y, 0.01f);
+            Assert.AreEqual(-88, stage.anchoredPosition.y, 0.01f, "펼쳐도 책상은 그대로다");
+            Assert.AreEqual(-tabTop, tab.anchoredPosition.y, 0.01f);
+        }
+
+        /// <summary>탭이 진행도 끝 무렵부터 튀어나와 살짝 넘쳤다가 제자리에 붙는지 검사합니다.</summary>
+        [Test]
+        public void TabPop_HiddenThenOvershootsThenSettles()
+        {
+            Assert.AreEqual(0, WorkbenchHomeView.TabPop(0), 1e-5f);
+            Assert.AreEqual(0, WorkbenchHomeView.TabPop(0.6f), 1e-5f);
+            Assert.Greater(WorkbenchHomeView.TabPop(0.9f), 1, "넘쳤다가 돌아온다");
+            Assert.AreEqual(1, WorkbenchHomeView.TabPop(1), 1e-5f);
         }
 
         /// <summary>꺾쇠를 누르면 패널이 펼쳐지고, 시간이 지나면 끝까지 펼쳐지는지 검사합니다.</summary>
@@ -330,7 +403,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNotNull(Find("ComingSoon"));
             Assert.IsNull(_view.Scroll);
             Assert.IsTrue(_view.Sheet.IsExpanded, "탭을 바꿔도 패널은 펼친 채로 둔다");
-            Assert.AreEqual(-(1440 - WorkbenchSheetMotion.Travel), ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
+            Assert.AreEqual(-746, ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
         }
 
         /// <summary>슬롯·정령 카드를 누르면 해당 이벤트가 relicId와 함께 오는지 검사합니다.</summary>
@@ -394,7 +467,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
-        /// 그림 크기가 달라도 발 너비를 98로 맞춰 몸통을 같은 크기로 그리고, 발 가운데를 카드 가로 가운데·위에서 258에 두는지 검사합니다.
+        /// 그림 크기가 달라도 발 너비를 98로 맞춰 몸통을 같은 크기로 그리고, 발 가운데를 카드 가로 가운데·위에서 295에 두는지 검사합니다.
         /// 큰 장식은 카드 밖으로 나가 카드 모양(Mask)에 잘린다.
         /// </summary>
         [Test]
@@ -413,7 +486,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 (Vector2 feet, float feetWidth) = FeetOf(dokkaebi, portrait);
                 Assert.AreEqual(98, feetWidth, 0.01f, $"{id}번 몸통 크기");
                 Assert.AreEqual(139, feet.x, 0.01f, $"{id}번은 카드 가로 가운데");
-                Assert.AreEqual(258, feet.y, 0.01f, $"{id}번 발 바닥");
+                Assert.AreEqual(295, feet.y, 0.01f, $"{id}번 발 바닥");
             }
 
             Assert.IsNotNull(Find("Spirit_2").GetComponent<Mask>(), "카드 밖으로 나간 장식은 카드 모양에 잘린다");
@@ -521,12 +594,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Transform resealedCard = Find("Spirit_9");
             Image overlay = FindIn(resealedCard, "Overlay").GetComponent<Image>();
             Image resealed = FindIn(resealedCard, "Vignette").GetComponent<Image>();
-            Assert.AreEqual(new Color(0, 0, 0, .4f), overlay.color, "검은 반투명");
+            Assert.AreEqual(new Color(0, 0, 0, .6f), overlay.color, "검은 반투명");
             Assert.IsNull(overlay.sprite);
             Assert.IsFalse(overlay.raycastTarget);
-            Assert.AreEqual(.85f, resealed.color.a, 1e-4f, "재봉인은 흐려짐보다 진한 비네트");
-            Assert.AreEqual(new Vector2(278, 278), overlay.rectTransform.rect.size, "카드 전체를 덮는다");
-            Assert.AreEqual(new Vector2(278, 278), resealed.rectTransform.rect.size);
+            Assert.AreEqual(1f, resealed.color.a, 1e-4f, "재봉인은 흐려짐보다 진한 비네트");
+            Assert.AreEqual(new Vector2(278, 370), overlay.rectTransform.rect.size, "카드 전체를 덮는다");
+            Assert.AreEqual(new Vector2(278, 370), resealed.rectTransform.rect.size);
 
             int dokkaebi = FindIn(resealedCard, "Dokkaebi").GetSiblingIndex();
             Assert.Less(dokkaebi, overlay.transform.GetSiblingIndex(), "도깨비 위");
