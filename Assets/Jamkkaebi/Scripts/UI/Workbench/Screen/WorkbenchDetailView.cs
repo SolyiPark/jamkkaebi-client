@@ -1256,7 +1256,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 // 안내를 알약 아래로 내린다. 기준선만 바꾸므로 안내 글자 상자를 그만큼 옮긴다.
                 hintRect.anchoredPosition += new Vector2(0, -(pillBottom + SkipHintBelowJeongseong - SkipHintBaseline));
             }
-            SetSuccessTime(0);
+            // 도장 연출도 없고 도깨비 모습도 그대로인 판(선명할 때의 관리 플레이)은 보일 변화가 없으므로
+            // 글이 다 나타난 모습에서 시작한다. 가진 정성을 세어 올리는 연출은 그대로 이어진다.
+            SetSuccessTime(_knotsEnd <= 0 && data.Before == data.After ? _successInfoEnd : 0);
             End();
         }
 

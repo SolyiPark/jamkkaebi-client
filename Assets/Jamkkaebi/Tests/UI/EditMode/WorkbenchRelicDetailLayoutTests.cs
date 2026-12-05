@@ -371,6 +371,30 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
+        /// 선명할 때의 관리 플레이처럼 도장 연출도 없고 도깨비 모습도 그대로면 글이 다 나타난 모습에서 시작해 가진 정성만 세어 올리고,
+        /// 모습이 바뀌면 처음부터 연출하는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_NothingChanges_StartsAtTheEnd()
+        {
+            WorkbenchDetailView view = View(Art());
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Color, DokkaebiLook.Color, "도깨비가 다시 반짝여요",
+                reward: "정성 +3", jeongseong: (40, 43)));
+            TMP_Text amount = Find("SuccessJeongseong").Find("Amount").GetComponent<TMP_Text>();
+            Assert.AreEqual(1, Find("SuccessInfo").GetComponent<CanvasGroup>().alpha, 1e-4f, "글은 처음부터 다 보인다");
+            Assert.AreEqual("40", amount.text, "정성은 처음 값에서 센다");
+            Assert.IsFalse(view.SuccessDone, "정성을 세는 동안은 끝이 아니다");
+            view.Tick(System.DateTime.UtcNow, 2f);
+            Assert.AreEqual("43", amount.text);
+            Assert.IsTrue(view.SuccessDone);
+            Assert.AreEqual(WorkbenchText.TapHint, Find("SuccessSkipHint").GetComponent<TMP_Text>().text);
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Faded, DokkaebiLook.Color, "도깨비가 다시 반짝여요"));
+            Assert.IsFalse(view.SuccessDone, "모습이 바뀌면 처음부터");
+        }
+
+        /// <summary>
         /// 봉인 해제 성공의 도장 연출: 따로 그린 매듭 줄이 나타나 봉인 해제 매듭을 화면 가운데로 1.8배 확대하고,
         /// 도장을 내려찍어 끝난 매듭으로 바꾼 뒤 기억 회복 매듭으로 옮겨 가 진행 중 크기로 키우고 진행 중 그림으로 바꾸고,
         /// 줄이 사라진 다음에야 도깨비가 나타나는지 검사합니다.
