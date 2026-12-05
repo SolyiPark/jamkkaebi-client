@@ -15,6 +15,44 @@ namespace Jamkkaebi.Tests.UI
                 ExhibitionCameraController.CalculateOrthographicSize(aspect, zoom), .00001f);
         }
 
+        // 시안(1080×2400)은 높이에 맞추고 좌우를 자르고, 그림과 같은 9:16은 꼭 맞고, 태블릿은 너비에 맞추고 위아래를 자른다.
+        [TestCase(1080f / 2400, 3.84f)]
+        [TestCase(9f / 16, 3.84f)]
+        [TestCase(768f / 1024, 2.16f / (768f / 1024))]
+        public void CoverFramingKeepsTheArtworkOverTheWholeScreen(float aspect, float expected)
+        {
+            float size = ExhibitionCameraController.CalculateCoverOrthographicSize(aspect, 1);
+
+            Assert.AreEqual(expected, size, .0001f);
+            Assert.LessOrEqual(size * 2, ExhibitionCameraController.ArtworkHalfHeight * 2 + .0001f, "화면 높이가 그림 안에 든다");
+            Assert.LessOrEqual(size * 2 * aspect, ExhibitionCameraController.ArtworkHalfWidth * 2 + .0001f, "화면 너비가 그림 안에 든다");
+        }
+
+        [Test]
+        public void CoverArtworkChangesOnlyTheDefaultView()
+        {
+            var root = new GameObject("Camera root"); var target = new GameObject("Target");
+            try
+            {
+                var camera = root.AddComponent<Camera>(); camera.orthographic = true; camera.aspect = 1080f / 2400;
+                var controller = root.AddComponent<ExhibitionCameraController>(); controller.Configure(camera);
+                JsonUtility.FromJsonOverwrite("{\"_transitionSeconds\":0}", controller);
+
+                controller.Apply();
+                Assert.AreEqual(ExhibitionCameraController.CalculateOrthographicSize(camera.aspect, 1), camera.orthographicSize, .0001f,
+                    "기본값은 상판 너비에 여유를 둔 기존 시점이다(친구 방문)");
+
+                controller.SetCoverArtwork(true); controller.Apply();
+                Assert.That(controller.CoverArtwork, Is.True);
+                Assert.AreEqual(ExhibitionCameraController.CalculateCoverOrthographicSize(camera.aspect, 1), camera.orthographicSize, .0001f);
+
+                controller.SetFocus(target.transform, 5, new Vector2(.5f, .5f)); controller.Apply();
+                Assert.AreEqual(ExhibitionCameraController.CalculateFocusOrthographicSize(camera.aspect, 5), camera.orthographicSize, .0001f,
+                    "배율을 지정한 포커스(상세 화면)는 덮기와 상관없다");
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
+        }
+
         [Test]
         public void FocusTracksWorldContactAndClearingRestoresBaseline()
         {

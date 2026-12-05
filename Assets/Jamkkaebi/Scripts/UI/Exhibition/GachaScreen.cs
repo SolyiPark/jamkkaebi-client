@@ -45,8 +45,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public GachaView View => _view;
 
         /// <summary>하우징이 화면을 만들 때 한 번 부른다.</summary>
+        /// <param name="canvas">창을 그릴 곳.</param>
+        /// <param name="iconSlot">아이콘 자리. 없으면 canvas의 오른쪽 위에 그린다(<see cref="GachaView"/>).</param>
         /// <exception cref="ArgumentNullException">housing이나 canvas가 null인 경우.</exception>
-        public void Configure(ExhibitionHousing housing, RectTransform canvas, Font font)
+        public void Configure(ExhibitionHousing housing, RectTransform canvas, Font font, RectTransform iconSlot = null)
         {
             if (!housing) throw new ArgumentNullException(nameof(housing));
             if (!canvas) throw new ArgumentNullException(nameof(canvas));
@@ -55,7 +57,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _root = housing.GetComponent<MirrorSceneRoot>();
             _intro = housing.GetComponent<ExhibitionIntro>();
             _catalog = WorkbenchRelicSeed.Instance;
-            _view = new GachaView(canvas, font);
+            _view = new GachaView(canvas, font, iconSlot);
             _view.IconClicked += OnIconClicked;
             _view.CloseClicked += Close;
             _view.OptionClicked += OnOptionClicked;

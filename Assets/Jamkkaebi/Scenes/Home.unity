@@ -148,6 +148,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 844830174}
   - {fileID: 1422910621}
   - {fileID: 776471379}
   - {fileID: 450762018}
@@ -203,13 +204,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0
   _introDelay: 0.81000006
   _opacity: 0.075
   _coverBackground: 0
   _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &179763378
 SpriteRenderer:
   serializedVersion: 2
@@ -348,7 +350,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
@@ -440,13 +442,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
-  _parallax: 0.025
-  _introDelay: 0.18
+  _parallax: 0.015
+  _introDelay: 0
   _opacity: 1
   _coverBackground: 0
   _fillSceneryWidth: 0
+  _skipIntro: 1
 --- !u!212 &450762020
 SpriteRenderer:
   serializedVersion: 2
@@ -494,7 +497,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 20
+  m_SortingOrder: 5
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: d7bbaf0f16a19b44d9e6f0be4c5ea3c9, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -549,13 +552,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.36
   _introDelay: 0.63
   _opacity: 1
   _coverBackground: 0
-  _fillSceneryWidth: 1
+  _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &520202512
 SpriteRenderer:
   serializedVersion: 2
@@ -658,13 +662,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.055
   _introDelay: 0.09
   _opacity: 1
   _coverBackground: 0
-  _fillSceneryWidth: 1
+  _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &776471381
 SpriteRenderer:
   serializedVersion: 2
@@ -720,6 +725,116 @@ SpriteRenderer:
   m_FlipY: 0
   m_DrawMode: 0
   m_Size: {x: 4.3199997, y: 7.6799994}
+  m_AdaptiveModeThreshold: 0.5
+  m_SpriteTileMode: 0
+  m_WasSpriteAssigned: 1
+  m_SpriteSortPoint: 0
+--- !u!1 &844830173
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 844830174}
+  - component: {fileID: 844830176}
+  - component: {fileID: 844830175}
+  m_Layer: 8
+  m_Name: Artwork 00
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &844830174
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 844830173}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 21082214}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &844830175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 844830173}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
+  _parallax: 0
+  _introDelay: 0
+  _opacity: 1
+  _coverBackground: 1
+  _fillSceneryWidth: 0
+  _skipIntro: 0
+--- !u!212 &844830176
+SpriteRenderer:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 844830173}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 1564d74242bfcee45a13b964d47e96ad, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: -10
+  m_MaskInteraction: 0
+  m_Sprite: {fileID: 21300000, guid: b034870f56a9f49b09b19c4f5eee8350, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 0.09, y: 0.16}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -798,13 +913,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.32
   _introDelay: 0.54
   _opacity: 1
   _coverBackground: 0
-  _fillSceneryWidth: 1
+  _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &1180224931
 SpriteRenderer:
   serializedVersion: 2
@@ -896,7 +1012,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: db0845969efcfc341b16f3fa7919be34, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionView
   _camera: {fileID: 339322683}
   _cameraController: {fileID: 1191466253}
@@ -913,7 +1029,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: af55932940d53c34588bd328ac955160, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionIntro
   _playOnSessionStart: 1
   _duration: 1.65
@@ -927,29 +1043,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e6af1510803bf26409cb08fa2e7c8313, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.MirrorSceneRoot
   sceneCamera: {fileID: 339322683}
   uiRaycasters: []
---- !u!114 &1191466252
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1191466247}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b4b77135840048de9cc7f1cacb5af204, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionHousing
-  _policy: {fileID: 11400000, guid: 4eda5f9294d14fbcb765ba311e028401, type: 2}
-  _selectionController: {fileID: 1191466254}
-  _surface: {fileID: 1350913802}
-  _content: {fileID: 1113513872}
-  _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
-  _material: {fileID: 2100000, guid: 1564d74242bfcee45a13b964d47e96ad, type: 2}
-  _visualCatalog: {fileID: 11400000, guid: c8a058334fa0aac4faf6e01520c82dc3, type: 2}
 --- !u!4 &1191466251
 Transform:
   m_ObjectHideFlags: 0
@@ -967,6 +1064,57 @@ Transform:
   - {fileID: 21082214}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1191466252
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191466247}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4b77135840048de9cc7f1cacb5af204, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionHousing
+  _surface: {fileID: 1350913802}
+  _content: {fileID: 1113513872}
+  _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
+  _material: {fileID: 2100000, guid: 1564d74242bfcee45a13b964d47e96ad, type: 2}
+  _policy: {fileID: 11400000, guid: 4eda5f9294d14fbcb765ba311e028401, type: 2}
+  _selectionController: {fileID: 1191466254}
+  _visualCatalog: {fileID: 11400000, guid: c8a058334fa0aac4faf6e01520c82dc3, type: 2}
+  _hudArt: {fileID: 11400000, guid: bbf314c1c95ce4322b5d670b334780cc, type: 2}
+--- !u!114 &1191466253
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191466247}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e6724b8fa904f9aaf106e5190bb9841, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionCameraController
+  _camera: {fileID: 339322683}
+  _coverArtwork: 1
+  _focusZoom: 1.5
+  _transitionSeconds: 0.15
+--- !u!114 &1191466254
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191466247}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6a5de2793f84c2eb553a1d9ae199204, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionSelectionController
+  _policy: {fileID: 11400000, guid: 4eda5f9294d14fbcb765ba311e028401, type: 2}
+  _cameraController: {fileID: 1191466253}
+  _selectedOpacity: 0.75
 --- !u!1 &1350913800
 GameObject:
   m_ObjectHideFlags: 0
@@ -1012,7 +1160,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c5868c0c4fdaf0049bdd7d2cd3e70a38, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionSurface
   _grid: {fileID: 11400000, guid: 300bc83a9a97f5f41adeb607421115b9, type: 2}
   _showEditorGrid: 0
@@ -1026,13 +1174,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.18
   _introDelay: 0.36
   _opacity: 1
   _coverBackground: 0
   _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &1350913804
 SpriteRenderer:
   serializedVersion: 2
@@ -1135,13 +1284,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.11
   _introDelay: 0.27
   _opacity: 1
   _coverBackground: 0
-  _fillSceneryWidth: 1
+  _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &1353760120
 SpriteRenderer:
   serializedVersion: 2
@@ -1244,13 +1394,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.015
   _introDelay: 0
   _opacity: 1
-  _coverBackground: 1
+  _coverBackground: 0
   _fillSceneryWidth: 0
+  _skipIntro: 1
 --- !u!212 &1422910623
 SpriteRenderer:
   serializedVersion: 2
@@ -1353,13 +1504,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.01
   _introDelay: 0.72
   _opacity: 0.22
   _coverBackground: 0
   _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &2059958081
 SpriteRenderer:
   serializedVersion: 2
@@ -1462,13 +1614,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
   _parallax: 0.27
   _introDelay: 0.45000002
   _opacity: 1
   _coverBackground: 0
-  _fillSceneryWidth: 1
+  _fillSceneryWidth: 0
+  _skipIntro: 0
 --- !u!212 &2073437767
 SpriteRenderer:
   serializedVersion: 2
@@ -1528,36 +1681,6 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
---- !u!114 &1191466253
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1191466247}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e6724b8fa904f9aaf106e5190bb9841, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionCameraController
-  _camera: {fileID: 339322683}
-  _focusZoom: 1.5
-  _transitionSeconds: 0.15
---- !u!114 &1191466254
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1191466247}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c6a5de2793f84c2eb553a1d9ae199204, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionSelectionController
-  _policy: {fileID: 11400000, guid: 4eda5f9294d14fbcb765ba311e028401, type: 2}
-  _cameraController: {fileID: 1191466253}
-  _selectedOpacity: 0.75
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

@@ -186,6 +186,10 @@
 - 최초 정화 상세와 정령 상세 모두 「유물 정화하기」 아래에 「돌아가기」 버튼(버튼 이름 `Close`, `WorkbenchHomeArt.closeButton` 그림 261×92, (409, 1899))을 다시 둔다. 글자는 세종학당체 41.67pt 흰색, 자간 -3.3, 가운데 x 540.7·기준선 1957.8이다(`WorkbenchText.BackButton`). 누르면 `BackClicked`를 알린다.
 - 난이도 선택 팝업은 X로만 닫힌다(`WorkbenchPopup.Open`의 `closeOnDim: false`). 어두운 바깥은 누르기만 막는다. 이름 바꾸기 팝업(제목 「새 별명 짓기」)도 2026-12-05부터 X로만 닫히고, 취소 버튼은 X와 같은 일이라 없애 저장 버튼 하나만 가운데에 둔다.
 
+## 2026-12-06 홈 탭의 바 겹치기
+
+홈 탭에도 `overlayBars`를 켰다. 위 "셸 바 시안과 작업대 홈"의 "지금은 작업대만 켜져 있고, 홈·도감·친구는 바가 커진 만큼 화면이 줄었다"는 이제 작업대·홈이 켜져 있고 도감·친구만 줄어든다. 홈은 바가 덮지 않는 영역(`ExhibitionHousing.SafeArea`)에 배치 목록·상세 화면·가챠 창을 만들고, 아이콘과 배경은 화면 전체에 그린다. 자세한 내용은 `exhibition-design.md`의 "홈 화면 시안: 바 겹치기, 아이콘, 배경 (2026-12-06)"에 있다.
+
 ## 2026-12-03 로그인 씬
 
 - 빌드 씬은 8개가 됐다: `Loading`, `Login`, `UIPrototype`(셸), 탭 넷, `Minigame`. 순서는 `PrototypeSetup.SyncBuildScenes`가 맞춘다.

@@ -17,7 +17,7 @@ MonoBehaviour:
     title: "\uD648"
     scenePath: Assets/Jamkkaebi/Scenes/Home.unity
     showProfile: 1
-    overlayBars: 0
+    overlayBars: 1
     toolbarGradient: 0
     icon: {fileID: 21300000, guid: bd1b6dc56bc1b446f8ce2646f2394e7b, type: 3}
     background: {fileID: 0}

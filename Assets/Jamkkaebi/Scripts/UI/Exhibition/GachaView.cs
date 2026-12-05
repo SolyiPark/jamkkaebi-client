@@ -54,14 +54,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public event Action<int> OptionClicked;
         public event Action FooterClicked;
 
+        /// <param name="canvas">창을 그릴 곳. 홈에서는 셸의 바가 덮지 않는 안전 영역이다.</param>
+        /// <param name="iconSlot">아이콘을 채워 그릴 자리(홈 화면 버튼의 <see cref="HomeHudView.GachaSlot"/>).
+        /// 없으면 canvas의 오른쪽 위 모서리에 그린다.</param>
         /// <exception cref="ArgumentNullException">canvas가 null인 경우.</exception>
-        public GachaView(RectTransform canvas, Font font)
+        public GachaView(RectTransform canvas, Font font, RectTransform iconSlot = null)
         {
             if (!canvas) throw new ArgumentNullException(nameof(canvas));
 
             // 아이콘: 오른쪽 위 모서리. 상판(화면 가운데)과 겹치지 않는 자리다.
-            IconButton = AddButton(canvas, "Gacha Icon", "상자", 20, new Vector2(.81f, .83f), new Vector2(.96f, .915f),
-                IconColor, font, out _, out _, () => IconClicked?.Invoke());
+            IconButton = iconSlot
+                ? AddButton(iconSlot, "Gacha Icon", "상자", 20, Vector2.zero, Vector2.one,
+                    IconColor, font, out _, out _, () => IconClicked?.Invoke())
+                : AddButton(canvas, "Gacha Icon", "상자", 20, new Vector2(.81f, .83f), new Vector2(.96f, .915f),
+                    IconColor, font, out _, out _, () => IconClicked?.Invoke());
             var dot = UIFactory.Image("Dot", IconButton.transform, DotColor, new Vector2(.72f, .72f), new Vector2(1.02f, 1.02f));
             Dot = dot.gameObject;
             Dot.SetActive(false);
