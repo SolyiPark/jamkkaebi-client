@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -264,6 +265,123 @@ namespace Jamkkaebi.Tests.UI.EditMode
             BuildingLevelInfo after = Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(1, c, f)).Value;
             Assert.AreEqual(1, after.Level);
             Assert.AreEqual(10, after.Balance);
+        }
+
+        // ---------- 레벨 효과 ----------
+
+        /// <summary>"가" 시대(1~3)를 모두 깨우고 "나" 시대 유물 4도 가진 모의 백엔드. 모두 같은 때 정화를 마쳤다.</summary>
+        private static MockWorkbenchBackend BackendWithOtherEra(Func<DateTime> clock)
+        {
+            OwnedRelic[] relics = Enumerable.Range(1, 4)
+                .Select(id => new OwnedRelic(id, BaseTime, RelicStatus.Completed, Phase.Guard, BaseTime, BaseTime, 0))
+                .ToArray();
+            var inventory = new RelicInventory(ClarityPolicy.Default, 3, relics);
+            var planner = new PlayPlanner(ClarityPolicy.Default, RestorePolicy.Default, MinigameDifficulty.Normal);
+            return new MockWorkbenchBackend(inventory, planner, 6, new TwoEraCatalog(), new System.Random(1), clock, 0f);
+        }
+
+        private static void LevelUpTo(MockWorkbenchBackend backend, int buildingId, int level)
+        {
+            for (int target = 2; target <= level; target++)
+                Assert.IsTrue(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(buildingId, target, c, f)).Succeeded);
+        }
+
+        /// <summary>효과 표: 1레벨은 없고, 2레벨부터 돋보기 +1, 3레벨부터 선명 유지 +1일이 쌓이는지 검사합니다.</summary>
+        [Test]
+        public void Effects_StackByLevel()
+        {
+            Assert.AreEqual(0, BuildingLevelEffects.ScoutBonusAt(0));
+            Assert.AreEqual(0, BuildingLevelEffects.ScoutBonusAt(1));
+            Assert.AreEqual(1, BuildingLevelEffects.ScoutBonusAt(2));
+            Assert.AreEqual(1, BuildingLevelEffects.ScoutBonusAt(3));
+            Assert.AreEqual(TimeSpan.Zero, BuildingLevelEffects.ClarityBonusAt(2));
+            Assert.AreEqual(TimeSpan.FromDays(1), BuildingLevelEffects.ClarityBonusAt(3));
+        }
+
+        /// <summary>선명 유지 정책은 흐려짐·재봉인을 함께 미루고, 0이면 같은 정책을 돌려주며, 음수는 거절하는지 검사합니다.</summary>
+        [Test]
+        public void ClarityPolicy_Extended_DelaysBothBoundaries()
+        {
+            ClarityPolicy extended = ClarityPolicy.Default.Extended(TimeSpan.FromDays(1));
+            Assert.AreEqual(TimeSpan.FromDays(8), extended.FadedAfter);
+            Assert.AreEqual(TimeSpan.FromDays(15), extended.ResealedAfter);
+            Assert.AreSame(ClarityPolicy.Default, ClarityPolicy.Default.Extended(TimeSpan.Zero));
+            Assert.Throws<ArgumentOutOfRangeException>(() => ClarityPolicy.Default.Extended(TimeSpan.FromDays(-1)));
+        }
+
+        /// <summary>돋보기 수만 바꾼 보드 설정이 다른 값을 그대로 두는지 검사합니다.</summary>
+        [Test]
+        public void BoardConfig_WithScoutToolLimit_KeepsOtherValues()
+        {
+            var board = new MinigameBoardConfig(8, 9, 3, 12, 4, 2, 1, 2, 3, 20, 3, 2);
+            MinigameBoardConfig more = board.WithScoutToolLimit(4);
+            Assert.AreEqual(4, more.ScoutToolLimit);
+            Assert.AreEqual(board.Width, more.Width);
+            Assert.AreEqual(board.Height, more.Height);
+            Assert.AreEqual(board.ShapeCount, more.ShapeCount);
+            Assert.AreEqual(board.ShapeCellTotal, more.ShapeCellTotal);
+            Assert.AreEqual(board.ThreatTileCount, more.ThreatTileCount);
+            Assert.AreEqual(board.HelperTileCount, more.HelperTileCount);
+            Assert.AreEqual(board.BonusTileCount, more.BonusTileCount);
+            Assert.AreEqual(board.ReinforcedOnShapeCount, more.ReinforcedOnShapeCount);
+            Assert.AreEqual(board.ReinforcedOnFieldCount, more.ReinforcedOnFieldCount);
+            Assert.AreEqual(board.DestructiveToolLimit, more.DestructiveToolLimit);
+            Assert.AreEqual(board.AllowedThreatHits, more.AllowedThreatHits);
+        }
+
+        /// <summary>
+        /// 2레벨 건물이 있으면 그 시대 유물의 관리 플레이에만 돋보기 +1을 실어 보내고(세션 → 미니게임 시작 값),
+        /// 1레벨이거나 다른 시대 유물이면 0인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Mock_Level2_AddsScoutToCarePlaysOfThatEra()
+        {
+            MockWorkbenchBackend backend = BackendWithOtherEra(() => BaseTime + TimeSpan.FromDays(1));
+
+            Assert.AreEqual(0, StartCare(backend, 1).ScoutBonus, "1레벨은 효과가 없다");
+
+            LevelUpTo(backend, 1, 2);
+            PurificationSession boosted = StartCare(backend, 1);
+            Assert.AreEqual(EntryRoute.Care, boosted.Route);
+            Assert.AreEqual(1, boosted.ScoutBonus);
+            Assert.AreEqual(1, boosted.ToSetup().ScoutBonus, "미니게임 시작 값까지 넘어간다");
+            Assert.AreEqual(0, StartCare(backend, 4).ScoutBonus, "다른 시대 유물에는 붙지 않는다");
+        }
+
+        private static PurificationSession StartCare(MockWorkbenchBackend backend, int relicId)
+        {
+            RelicDetail detail = Run<RelicDetail>((c, f) => backend.GetRelicDetail(relicId, c, f)).Value;
+            MinigameDifficulty difficulty = detail.NextPlay.AllowedDifficulties[0];
+            return Run<PurificationSession>((c, f) => backend.StartPurification(relicId, difficulty, c, f)).Value;
+        }
+
+        /// <summary>
+        /// 3레벨 건물이 있으면 그 시대 유물의 선명이 하루 더 가서(흐려짐 8일) 7.5일째에도 선명이고, 다음 변화 시각도 하루 늦으며,
+        /// 작업대 목록의 선명도도 같고, 다른 시대 유물은 그대로인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Mock_Level3_ExtendsClarityOfThatEraOnly()
+        {
+            DateTime now = BaseTime + TimeSpan.FromDays(7.5);
+            MockWorkbenchBackend backend = BackendWithOtherEra(() => now);
+
+            RelicDetail before = Run<RelicDetail>((c, f) => backend.GetRelicDetail(1, c, f)).Value;
+            Assert.AreEqual(Clarity.Faded, before.Clarity);
+
+            LevelUpTo(backend, 1, 2);
+            Assert.AreEqual(Clarity.Faded, Run<RelicDetail>((c, f) => backend.GetRelicDetail(1, c, f)).Value.Clarity,
+                "2레벨에는 선명 유지 효과가 없다");
+
+            LevelUpTo(backend, 1, 3);
+            RelicDetail after = Run<RelicDetail>((c, f) => backend.GetRelicDetail(1, c, f)).Value;
+            Assert.AreEqual(Clarity.Clear, after.Clarity);
+            Assert.AreEqual(BaseTime + TimeSpan.FromDays(8), after.ClarityChangesAt);
+            Assert.AreEqual(Clarity.Clear,
+                Run<WorkbenchSnapshot>(backend.GetWorkbench).Value.Spirits.Single(s => s.RelicId == 1).Clarity);
+
+            RelicDetail other = Run<RelicDetail>((c, f) => backend.GetRelicDetail(4, c, f)).Value;
+            Assert.AreEqual(Clarity.Faded, other.Clarity, "다른 시대 유물은 그대로다");
+            Assert.AreEqual(BaseTime + TimeSpan.FromDays(14), other.ClarityChangesAt);
         }
 
         // ---------- 화면 값 ----------

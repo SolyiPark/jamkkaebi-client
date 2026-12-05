@@ -25,6 +25,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private readonly RelicInventory _inventory;
         private readonly PlayPlanner _planner;
         private readonly PurificationSettlement _settlement;
+        // 3레벨 건물이 있는 시대의 유물은 선명이 하루 더 간다(BuildingLevelEffects). 그 유물의 계획·정산·선명도는 이 쌍으로 계산한다.
+        // 정령 목록 정렬(인벤토리)은 기본 정책 그대로라 경계 근처의 순서는 서버와 조금 다를 수 있다.
+        private readonly PlayPlanner _boostedPlanner;
+        private readonly PurificationSettlement _boostedSettlement;
         private readonly int _totalRelics;
         private readonly IWorkbenchRelicCatalog _catalog;
         private readonly System.Random _random;
@@ -102,6 +106,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _inventory = inventory;
             _planner = planner;
             _settlement = new PurificationSettlement(planner);
+            _boostedPlanner = planner.WithClarityPolicy(planner.ClarityPolicy.Extended(BuildingLevelEffects.ClarityBonus));
+            _boostedSettlement = new PurificationSettlement(_boostedPlanner);
             _totalRelics = totalRelics;
             _catalog = catalog;
             _random  = random;
@@ -120,7 +126,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             IEnumerable<WorkbenchSlot> slots =
                 slotRelics.Select(r => new WorkbenchSlot(r.RelicId, r.RevealLevel, r.CurrentPhase));
             IEnumerable<WorkbenchSpirit> spirits = ownedSpirits.Select(s =>
-                new WorkbenchSpirit(s.RelicId, SpiritNameOf(s.RelicId), _planner.ClarityPolicy.ClarityOf(s, now),
+                new WorkbenchSpirit(s.RelicId, SpiritNameOf(s.RelicId), PlannerFor(s.RelicId).ClarityPolicy.ClarityOf(s, now),
                     s.CareCount));
 
             WorkbenchSnapshot snapshot;
@@ -153,12 +159,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             
             // 선명도와 다음 변화 시각은 최초 정화를 모두 마친 도깨비에게만 있다.
             // 계획·목록과 같은 계산(기기 시각 역행 처리 포함)을 쓴다.
+            // 다음 변화 시각은 서버처럼 건물의 선명 유지 효과를 넣어 계산한다.
+            PlayPlanner planner = PlannerFor(relic.RelicId);
             Clarity? clarity = null;
             DateTime? changesAt = null;
             if (relic.IsCompleted)
             {
-                clarity = _planner.ClarityPolicy.ClarityOf(relic, now);
-                changesAt = _planner.ClarityPolicy.NextChangeAt(relic, now);
+                clarity = planner.ClarityPolicy.ClarityOf(relic, now);
+                changesAt = planner.ClarityPolicy.NextChangeAt(relic, now);
             }
 
             // 정령 이름은 최초 정화를 마친 뒤에만 공개한다(서버 RelicCard와 같음).
@@ -168,7 +176,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             try
             {
                 detail = new RelicDetail(relic.RelicId, relic.Status, spiritName, clarity, relic.LastPurifiedAt,
-                    changesAt, relic.CareCount, _planner.PlanFor(relic, now),
+                    changesAt, relic.CareCount, planner.PlanFor(relic, now),
                     relic.IsCompleted && _catalog.TryFind(relic.RelicId, out WorkbenchRelicInfo info) ? info.DefaultSpiritName : null);
             }
             catch (Exception e)
@@ -247,7 +255,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             
             DateTime now = _clock();
-            PlayPlan plan = _planner.PlanFor(relic, now);
+            PlayPlan plan = PlannerFor(relicId).PlanFor(relic, now);
             MinigameDifficulty chosen;
 
             if (!_catalog.TryFind(relicId, out WorkbenchRelicInfo info))
@@ -298,7 +306,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             long seed = _random.Next();
 
-            completed(new PurificationSession(token, relicId, plan.Route, plan.Phase, chosen, medium, seed));
+            // 서버는 건물의 돋보기 효과를 보드에 넣어 보낸다. 모의는 보드가 없어 미니게임이 난이도 표 보드에 더하게 넘긴다.
+            int scoutBonus = plan.Route == EntryRoute.Care ? BuildingLevelEffects.ScoutBonusAt(BuildingLevelOfRelic(relicId)) : 0;
+            completed(new PurificationSession(token, relicId, plan.Route, plan.Phase, chosen, medium, seed, null, scoutBonus));
         }
 
         public IEnumerator ReportPurification(string sessionToken, PlayReport report,
@@ -345,7 +355,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             DateTime now = _clock();
             
-            SettlementResult settlement = _settlement.Settle(relic, pending.Plan, pending.Difficulty, report.Result, now);
+            SettlementResult settlement = SettlementFor(pending.RelicId)
+                .Settle(relic, pending.Plan, pending.Difficulty, report.Result, now);
             // 서버처럼, 한 시대의 마지막 유물을 깨운 판에 그 시대의 건물을 준다.
             if (settlement.CompletedNow && EraIsComplete(pending.RelicId, out int buildingId))
                 settlement = settlement.WithAwardedBuilding(new AwardedBuilding(buildingId));
@@ -406,6 +417,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private bool OwnsBuilding(int buildingId) => OwnedBuildings().Any(b => b.BuildingId == buildingId);
 
         private int LevelOf(int buildingId) => _buildingLevels.TryGetValue(buildingId, out int level) ? level : 1;
+
+        /// <summary>유물 시대의 건물 레벨. 그 시대 건물을 아직 받지 않았으면 0.</summary>
+        private int BuildingLevelOfRelic(int relicId) =>
+            EraIdOf(relicId) is int era && OwnsBuilding(era) ? LevelOf(era) : 0;
+
+        /// <summary>유물의 계획기. 그 시대 건물에 선명 유지 효과가 있으면 선명이 더 오래가는 계획기다.</summary>
+        private PlayPlanner PlannerFor(int relicId) =>
+            BuildingLevelEffects.ClarityBonusAt(BuildingLevelOfRelic(relicId)) > TimeSpan.Zero ? _boostedPlanner : _planner;
+
+        private PurificationSettlement SettlementFor(int relicId) =>
+            ReferenceEquals(PlannerFor(relicId), _boostedPlanner) ? _boostedSettlement : _settlement;
 
         /// <summary>서버 nextLevelOf와 같다. 최대 레벨이면 null.</summary>
         private BuildingNextLevel NextLevelOf(int level, int balance)

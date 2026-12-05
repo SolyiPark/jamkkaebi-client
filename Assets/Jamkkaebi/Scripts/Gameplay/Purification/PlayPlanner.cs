@@ -34,6 +34,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             _firstRouteDifficulty = firstRouteDifficulty;
         }
 
+        /// <summary>선명도 정책만 바꾼 계획기. 복구 정책과 최초 정화 난이도는 그대로다(건물의 선명 유지 효과를 받는 유물에 쓴다).</summary>
+        public PlayPlanner WithClarityPolicy(ClarityPolicy clarityPolicy) =>
+            new PlayPlanner(clarityPolicy, _restorePolicy, _firstRouteDifficulty);
+
         public PlayPlan PlanFor(OwnedRelic relic, DateTime now)
         {
             if (relic == null) throw new ArgumentNullException(nameof(relic));

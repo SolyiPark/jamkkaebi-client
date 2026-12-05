@@ -40,6 +40,16 @@ namespace Jamkkaebi.Scripts.Gameplay.Relic
             ResealedAfter = resealedAfter;
         }
 
+        /// <summary>
+        /// 선명이 extra만큼 더 오래가는 정책(건물 레벨 효과). 흐려짐 → 재봉인 간격은 그대로라 재봉인도 extra만큼 늦다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">extra가 음수인 경우.</exception>
+        public ClarityPolicy Extended(TimeSpan extra)
+        {
+            if (extra < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(extra), "0 이상이어야 합니다.");
+            return extra == TimeSpan.Zero ? this : new ClarityPolicy(FadedAfter + extra, ResealedAfter + extra);
+        }
+
         /// <summary>기준 시각만으로 계산한 선명도. 지금이 기준 시각보다 이르면(경과가 음수) 선명이다.</summary>
         /// <remarks>정령의 선명도는 기기 시각 역행을 막는 <see cref="ClarityOf(OwnedRelic, DateTime)"/>을 쓴다.</remarks>
         public Clarity ClarityOf(DateTime clarityAnchorAt, DateTime now)

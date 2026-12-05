@@ -39,5 +39,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
             ScoutToolLimit = scoutToolLimit;
             AllowedThreatHits = allowedThreatHits;
         }
+
+        /// <summary>돋보기 수만 바꾼 설정. 돋보기 수는 보드 생성에 쓰이지 않아 같은 시드면 같은 보드가 나온다.</summary>
+        public MinigameBoardConfig WithScoutToolLimit(int scoutToolLimit) =>
+            new MinigameBoardConfig(Width, Height, ShapeCount, ShapeCellTotal, ThreatTileCount, HelperTileCount,
+                BonusTileCount, ReinforcedOnShapeCount, ReinforcedOnFieldCount, DestructiveToolLimit, scoutToolLimit,
+                AllowedThreatHits);
     }
 }

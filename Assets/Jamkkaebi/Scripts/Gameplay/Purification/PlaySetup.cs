@@ -25,8 +25,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
         /// </summary>
         public MinigameBoardConfig? Board { get; }
 
+        /// <summary>
+        /// 보드가 없을 때(모의 백엔드) 난이도 표에서 고른 보드에 더할 돋보기 수. 건물 레벨 효과를 흉내 낸다.
+        /// 서버 보드에는 서버가 이미 더해 보내므로 <see cref="Board"/>가 있으면 쓰지 않는다.
+        /// </summary>
+        public int ScoutBonus { get; }
+
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작거나 scoutBonus가 음수인 경우.</exception>
         public PlaySetup(int relicId, Phase phase, MinigameDifficulty difficulty, SealMedium sealMedium, long seed,
-            MinigameBoardConfig? board = null)
+            MinigameBoardConfig? board = null, int scoutBonus = 0)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (!Enum.IsDefined(typeof(Phase), phase))
@@ -35,6 +42,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
                 throw new ArgumentException($"MinigameDifficulty {difficulty}는 정의되지 않았습니다.", nameof(difficulty));
             if (!Enum.IsDefined(typeof(SealMedium), sealMedium))
                 throw new ArgumentException($"SealMedium {sealMedium}은 정의되지 않았습니다.", nameof(sealMedium));
+            if (scoutBonus < 0) throw new ArgumentOutOfRangeException(nameof(scoutBonus), "돋보기 보너스는 0 이상입니다.");
             
             RelicId = relicId;
             Phase = phase;
@@ -42,6 +50,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             SealMedium = sealMedium;
             Seed = seed;
             Board = board;
+            ScoutBonus = scoutBonus;
         }
     }
 }
