@@ -102,14 +102,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         break;
                     case NextAction.ContinueRestore:
                         // 관리 계획에는 선명도가 있다. 이번 판으로 오른 선명도다.
-                        lines.Add($"{WorkbenchText.ClarityName(result.NextPlan.Clarity.Value)}까지 회복했어요.");
+                        lines.Add($"{WorkbenchText.ClarityName(result.NextPlan.Clarity.Value)} 상태까지 회복했어요.");
                         lines.Add($"남은 복구 · {WorkbenchText.PhaseName(result.NextPlan.Phase)}");
                         break;
                     case NextAction.Retry:
                         lines.Add($"다시 도전하세요 · {WorkbenchText.PhaseName(result.NextPlan.Phase)}");
                         break;
                     case NextAction.Done:
-                        lines.Add("정령이 다시 선명해졌어요.");
+                        lines.Add("정령이 다시 반짝여요.");
                         break;
                 }
             }
@@ -214,8 +214,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _catalog.TryFind(detail.RelicId, out WorkbenchRelicInfo info);
             PlayPlan plan = detail.NextPlay;
 
-            // 완료한 정령은 RelicDetail 생성자가 선명도와 마지막 정화 시각을 보장한다.
-            int days = DaysBetween(detail.LastPurifiedAt.Value, now);
+            // 완료한 정령은 RelicDetail 생성자가 선명도를 보장한다.
             Clarity clarity = detail.Clarity.Value;
 
             // 난이도 버튼은 늘 셋 다 보이고, 계획이 허용하지 않는 것은 회색으로 둔다. 효과를 모르는 난이도는 뺀다.
@@ -226,7 +225,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             return new SpiritDetailData(detail.RelicId, detail.SpiritName, info?.RealName ?? WorkbenchText.UnknownRelic,
                 info?.EraName ?? WorkbenchText.UnknownEra, clarity, _intimacy.GaugeOf(detail.CareCount),
-                ClaritySteps(clarity), ClarityNotice(clarity, detail.ClarityChangesAt, now), WorkbenchText.DaysSincePurified(days),
+                ClaritySteps(clarity), ClarityNotice(clarity, detail.ClarityChangesAt, now),
                 WorkbenchText.PurifyButton, difficulties.AsReadOnly(), detail.ClarityChangesAt);
         }
 
@@ -257,6 +256,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 .ToList().AsReadOnly();
         }
 
+        /// <summary>이 효과로 정화에 성공하면 될 선명도. 시간만 초기화하면 그대로, 한 단계 복구면 한 칸 위, 전체 복구면 선명이다.</summary>
+        public static Clarity ClarityAfter(Clarity clarity, RestoreEffect effect) => effect switch
+        {
+            RestoreEffect.OneStep => clarity.StepUp(),
+            RestoreEffect.Full => Clarity.Clear,
+            _ => clarity
+        };
+
         /// <summary>
         /// 선명까지 남은 단계와 다음 변화 안내. 재봉인은 더 떨어지지 않으므로 남은 단계만 알린다.
         /// 남은 날은 24시간 단위 올림이다(방금 오른 정령은 7일 - 몇 초가 남아도 "7일 뒤"). 하루가 안 남았으면 "하루 안에"라고 쓴다.
@@ -269,13 +276,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             double days = (changesAt.Value - now).TotalDays;
             string change = WorkbenchText.ClarityChangeIn(days < 1 ? 0 : (int)Math.Ceiling(days), clarity.StepDown());
             return remaining == null ? change : $"{remaining} · {change}";
-        }
-
-        /// <summary>마지막 정화부터 지난 날수(24시간 단위, 내림). 기기 시각이 앞서 있으면 0.</summary>
-        public static int DaysBetween(DateTime lastPurifiedAt, DateTime now)
-        {
-            double days = (now - lastPurifiedAt).TotalDays;
-            return days <= 0 ? 0 : (int)Math.Floor(days);
         }
 
         private static string TitleOf(WorkbenchRelicInfo info, RevealLevel reveal)

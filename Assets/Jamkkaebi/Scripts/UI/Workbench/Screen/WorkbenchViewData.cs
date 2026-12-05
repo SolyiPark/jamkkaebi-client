@@ -130,6 +130,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     {
         public MinigameDifficulty Difficulty { get; }
         public string Name { get; }
+        public RestoreEffect Effect { get; }
         public string EffectText { get; }
 
         /// <summary>이번 판에 고를 수 있는지(계획이 허용하는지).</summary>
@@ -142,6 +143,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             Difficulty = difficulty;
             Name = WorkbenchText.DifficultyName(difficulty);
+            Effect = effect;
             EffectText = WorkbenchText.RestoreEffectText(effect);
             Enabled = enabled;
             DisabledReason = enabled ? null : WorkbenchText.DifficultyLocked(difficulty, effect);
@@ -192,13 +194,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>복구 진행. 선명도 세 칸(재봉인 → 흐려짐 → 선명) 중 지금 선명도가 현재.</summary>
         public IReadOnlyList<ClarityStep> ClaritySteps { get; }
 
-        /// <summary>선명까지 남은 단계와 다음에 선명도가 바뀌는 때. 예: "선명까지 한 단계 남았어요 · 7일 뒤 재봉인 상태가 돼요".</summary>
+        /// <summary>반짝(선명)까지 남은 단계와 다음에 선명도가 바뀌는 때. 예: "반짝 상태까지 한 단계 남았어요 · 7일 뒤 깜깜해져요".</summary>
         public string ClarityNotice { get; }
 
         /// <summary>선명도가 한 단계 떨어지는 때(UTC). 화면이 남은 시간을 1초마다 센다. 재봉인이거나 모르면 null.</summary>
         public DateTime? ClarityChangesAt { get; }
 
-        public string DaysSincePurified { get; }
         public string PurifyButton { get; }
 
         /// <summary>난이도 버튼(쉬운 순). 고를 수 없는 난이도는 <see cref="DifficultyOption.Enabled"/>가 false다.</summary>
@@ -209,7 +210,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public SpiritDetailData(int relicId, string spiritName, string relicName, string eraName, Clarity clarity,
             IntimacyGauge intimacy, IReadOnlyList<ClarityStep> claritySteps, string clarityNotice,
-            string daysSincePurified, string purifyButton, IReadOnlyList<DifficultyOption> difficulties,
+            string purifyButton, IReadOnlyList<DifficultyOption> difficulties,
             DateTime? clarityChangesAt = null)
         {
             RelicId = relicId;
@@ -221,7 +222,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Intimacy = intimacy;
             ClaritySteps = claritySteps;
             ClarityNotice = clarityNotice;
-            DaysSincePurified = daysSincePurified;
             PurifyButton = purifyButton;
             Difficulties = difficulties;
             ClarityChangesAt = clarity == Clarity.Resealed ? null : clarityChangesAt;
@@ -241,7 +241,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         Resealed = 4    // 재봉인: 흑백 반투명
     }
 
-    /// <summary>성공 화면: 어둡게 가린 화면에서 도깨비가 이전 모습에서 성공 후 모습으로 서서히 바뀌고, 제목·문장·확인 버튼이 나타난다.</summary>
+    /// <summary>성공 화면: 어둡게 가린 화면에서 도깨비가 이전 모습에서 성공 후 모습으로 서서히 바뀌고, 제목·문장이 나타난다. 끝 모습에서 화면을 누르면 닫힌다.</summary>
     public sealed class SuccessShowData
     {
         public int RelicId { get; }

@@ -58,7 +58,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             DokkaebiDetailData data = DokkaebiDetailDataBuilder.Build(2, "목록 이름", detail, Today);
 
             Assert.That(data.Name, Is.EqualTo(detail.SpiritName), "상세가 오면 상세의 이름을 쓴다");
-            Assert.That(data.ClarityLabel, Is.EqualTo("선명"));
+            Assert.That(data.ClarityLabel, Is.EqualTo("반짝"));
             Assert.That(data.ShowAskStatus && data.ShowListenStory, Is.True);
             Assert.That(data.EmphasizeWorkbench, Is.False);
         }
@@ -71,7 +71,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             DokkaebiDetailData data = DokkaebiDetailDataBuilder.Build(8, null, detail, Today);
 
-            Assert.That(data.ClarityLabel, Is.EqualTo("흐려짐"));
+            Assert.That(data.ClarityLabel, Is.EqualTo("흐릿"));
             Assert.That(data.ShowAskStatus && data.ShowListenStory, Is.True);
             Assert.That(data.EmphasizeWorkbench, Is.True);
         }
@@ -84,7 +84,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             DokkaebiDetailData data = DokkaebiDetailDataBuilder.Build(9, null, detail, Today);
 
-            Assert.That(data.ClarityLabel, Is.EqualTo("재봉인"));
+            Assert.That(data.ClarityLabel, Is.EqualTo("깜깜"));
             Assert.That(data.ShowAskStatus, Is.False);
             Assert.That(data.ShowListenStory, Is.False);
             Assert.That(data.EmphasizeWorkbench, Is.True);

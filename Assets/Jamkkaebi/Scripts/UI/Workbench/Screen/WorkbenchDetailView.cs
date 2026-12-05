@@ -34,9 +34,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float StepCenterY = 707.5f;
         // 매듭 사이 선(46×11)의 왼쪽 위. 시안 그대로 둔다.
         private static readonly Vector2[] LinePositions = { new Vector2(437, 702), new Vector2(596, 701) };
+        private const float LineWidth = 46;
+        private static readonly Vector2 CurrentKnotSize = new Vector2(134, 134);
+        private const float LineHeight = 11;
         // 단계 이름의 기준선. 이번 단계는 33.3pt로 더 아래, 나머지는 25pt.
         private const float StepNameBaseline = 793.4f;
         private const float CurrentNameBaseline = 814.4f;
+        private const float StepNameSize = 25;
+        private const float CurrentNameSize = 33.33f;
         // 마친 단계 매듭 위의 도장(매듭 왼쪽 위에서 5,5, 65×65).
         private const float StampInset = 5;
         private const float StampSize = 65;
@@ -63,7 +68,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 도깨비: 시안의 거북이(발 너비 0.432)가 432×455로 (324, 1048)에 있다 → 발 너비 186.7, 발 가운데 (540, 1501).
         private const float SpiritFeetY = 1501;
         private const float SpiritFeetWidth = 186.7f;
+        // 남은 시간 줄의 기준선. 정화 버튼(위 1685) 바로 위에 붙인다(글자 아래와 버튼 위 사이 약 29).
+        private const float CountdownBaseline = 1656;
+        // 돌아가기 버튼: 정화 버튼(아래 끝 1839) 아래 60, 가운데. 글자는 세종학당체 41.67pt, 자간 -3.3(시안 그대로).
+        private const float BackButtonLeft = 409;
+        private const float BackButtonTop = 1899;
+        private const float BackButtonWidth = 261;
+        private const float BackButtonHeight = 92;
+        private const float BackCaptionX = 540.7f;
+        private const float BackCaptionBaseline = 1957.8f;
+        private const float BackCaptionSize = 41.67f;
+        private const float BackCaptionSpacing = -3.3f;
         private const float FadedAlpha = .6f;
+        private static readonly int SaturationId = Shader.PropertyToID("_Saturation");
 
         // ---------- 성공 연출 ----------
         // 방 위를 검은 반투명으로 가리고, 도깨비를 상세 화면보다 크게 가운데에 둔다(발 가운데 (540, 1560), 발 너비 260).
@@ -74,7 +91,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SuccessFadeIn = .4f;
         private const float SuccessHold = .6f;
         private const float SuccessMorph = 1.6f;
-        // 다 바뀐 뒤 제목·문장·확인 버튼이 나타나는 시간(초).
+        // 다 바뀐 뒤 제목·문장이 나타나는 시간(초).
         private const float SuccessInfoFade = .4f;
         // 도장 연출: 도깨비보다 먼저, 상세의 매듭 줄을 따로 새로 그려 보이는 화면 가운데에서 크게 확대하고
         // 지금 매듭에 도장을 찍은 뒤 다음 매듭으로 옮겨 가 그 매듭을 진행 중 그림으로 바꾼다. 매듭 줄이 사라지면 도깨비가 나타난다.
@@ -86,55 +103,82 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float StampPunch = .04f; // 찍힐 때 줄이 살짝 커졌다 돌아오는 비율
         private const float StampHold = .35f; // 찍고 멈추는 시간
         private const float KnotPan = .5f; // 다음 매듭으로 옮겨 가는 시간
-        private const float KnotSwap = .25f; // 다음 매듭이 진행 중 그림으로 바뀌는 시간
+        private const float KnotGrow = .2f; // 다음 매듭(잠긴 그림)이 진행 중 매듭 크기만큼 커지는 시간
+        private const float KnotSwap = .25f; // 커진 다음 매듭이 진행 중 그림으로 바뀌는 시간
         private const float KnotSwapHold = .4f; // 바꾸고 멈추는 시간
         private const float KnotsOut = .4f; // 매듭 줄이 사라지는 시간
-        // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선),
-        // 확인 버튼(상세의 닫기 그림).
+        // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
         private const float SuccessTitleBaseline = 1675;
         private const float SuccessLineBaseline = 1752;
-        private const float SuccessConfirmTop = 1850;
         // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
-        // Pretendard Medium 36pt 흰색, 글자 가운데 높이 1700(기준선 1713), 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
-        private const float SkipHintBaseline = 1713;
+        // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
+        // 확인 버튼이 있던 자리(409, 1850, 261×92)의 가운데 높이 1896(기준선 1909)에 두고, 끝 모습에서도 계속 깜빡인다.
+        private const float SkipHintBaseline = 1909;
         private const float SkipHintSize = 36;
         private const float SkipHintAppear = .2f;
         private const float SkipHintPeriod = 1.2f;
         private const float SkipHintMinAlpha = .4f;
-        // 난이도 버튼 157×82(쉬움·보통·어려움). 시안 그림의 바깥 흰 띠 2px를 지운 그림이라 시안보다 사방 2px 작다.
-        // 이웃 버튼의 어두운 테두리(4px)를 겹쳐 사이 선이 바깥 테두리와 같은 굵기가 되게 한다.
-        // 글자 기준선은 시안(1697.6)보다 8 위다(난이도 묶음 전체를 8 올렸다). 글자의 가운데 x는 버튼 묶음 가운데(540.5)에서 좌우 148.5씩으로 맞췄다
-        // (양 끝 버튼의 둥근 쪽을 피해 안쪽으로 모은다).
-        private static readonly float[] DifficultyLefts = { 309, 462, 615 };
-        private static readonly float[] DifficultyLabelX = { 392, 540.5f, 689 };
-        private const float DifficultyTop = 1639;
-        private const float DifficultyWidth = 157;
-        private const float DifficultyHeight = 82;
-        private const float DifficultyBaseline = 1689.6f;
-        // 세 버튼 뒤의 흰 캡슐(사방 2px 크다). 버튼 밝기와 상관없이 흰 바깥 테두리가 일정하게 보인다.
-        private const float DifficultyFrameLeft = 307;
-        private const float DifficultyFrameTop = 1637;
-        private const float DifficultyFrameWidth = 467;
-        private const float DifficultyFrameHeight = 86;
-        // 고를 수 있지만 고르지 않은 난이도는 어둡게, 고를 수 없는 난이도는 흑백 재질로 회색이면서 훨씬 어둡게 한다.
-        private static readonly Color UnselectedTint = new Color(.7f, .7f, .7f, 1);
-        private static readonly Color UnselectedLabel = new Color(.85f, .85f, .85f, 1);
-        private static readonly Color DisabledTint = new Color(.42f, .42f, .42f, 1);
-        private static readonly Color DisabledLabel = new Color(.6f, .6f, .6f, 1);
+        // 난이도 선택 팝업(틀 984×960, 틀 왼쪽 위 원점). 제목 띠(150) 아래에 선명도 매듭, 그 아래에 카드 셋이 있다.
+        private const float PopupHeight = 960;
+        // 매듭 줄은 정령 상세의 매듭(가운데 x 391.5·540·690, 가운데 y 707.5)을 그대로 옮긴다: 틀 왼쪽(48)만큼 왼쪽, 가운데 y 260.
+        private const float PopupKnotLeft = -48;
+        private const float PopupKnotCenterY = 260;
+        // 카드 272×452, 사이 24. 첫 카드 왼쪽 60, 위 430.
+        private const float CardLeft = 60;
+        private const float CardGap = 24;
+        private const float CardsTop = 430;
+
+        // ---------- 이름 바꾸기 팝업(틀 984×700, 틀 왼쪽 위 원점) ----------
+        // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 취소·저장 버튼이 차례로 있다.
+        private const string RenamePopupName = "RenamePopup";
+        private const float RenamePopupHeight = 700;
+        private const float RenameSideMargin = 72;
+        private const float RenameHintBaseline = 240;
+        private const float RenameHintSize = 36;
+        // 정령 상세의 이름 띠 430×68을 같은 비율(약 1.77배)로 키운다.
+        private const float RenameFieldWidth = 760;
+        private const float RenameFieldHeight = 120;
+        private const float RenameFieldTop = 280;
+        private const float RenameFieldPadding = 48;
+        // 상세 이름 33.3pt를 띠와 같은 비율로 키운 크기.
+        private const float RenameFieldTextSize = 56;
+        private const float RenameErrorBaseline = 470;
+        private const float RenameErrorSize = 32;
+        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114). 두 버튼 사이 40, 글자는 SemiBold 56pt.
+        private const float RenameButtonTop = 520;
+        private const float RenameButtonWidth = 325;
+        private const float RenameButtonHeight = 114;
+        private const float RenameButtonGap = 40;
+        private const float RenameButtonTextSize = 56;
+        private const float RenameButtonBaseline = 77;
+        private const float RenameDisabledAlpha = .35f;
+        private static readonly Color RenameHintInk = new Color32(112, 105, 105, 255);       // #706969(팝업 띠와 같은 색)
+        private static readonly Color RenamePlaceholderInk = new Color32(188, 188, 188, 255); // #bcbcbc(연필과 같은 색)
+        private static readonly Color RenameErrorInk = new Color32(184, 46, 53, 255);        // #b82e35
+        private static readonly Color RenameSaveInk = new Color32(43, 128, 110, 255);        // #2b806e(결과 팝업 '다음 단계')
+        private static readonly Color RenameCancelInk = new Color32(184, 46, 53, 255);       // #b82e35(결과 팝업 '나가기')
+        private const float CardWidth = 272;
+        private const float CardHeight = 452;
+        // 카드 안: 난이도 이름(윗부분 무늬 위), 흰 판 위의 효과·나눔선·선명도 변화. 기준선은 카드 위에서 잰다.
+        private const float CardNameBaseline = 100;
+        private const float CardNameSize = 54;
+        private const float CardEffectBaseline = 262;
+        private const float CardEffectSize = 36;
+        private const float CardDividerTop = 296;
+        private const float CardDividerWidth = 180;
+        private const float CardResultBaseline = 352;
+        private const float CardResultSize = 30;
+        private const float CardLockedBaseline = 290;
+        private const float CardLockedSize = 28;
+        // 고를 수 없는 카드는 흑백 재질에 어둡게 칠하고 이름도 회색으로 둔다.
+        private static readonly Color CardDisabledTint = new Color(.62f, .62f, .62f, 1);
+        private static readonly Color CardDisabledName = new Color(.8f, .8f, .8f, 1);
         private static readonly Color DisabledFallback = new Color32(170, 170, 170, 255);
-        // 고른 난이도의 효과("한 단계 복구")를 버튼 아래에 쓴다. 남은 시간 줄과 같은 글꼴·외곽선이다.
-        private const float EffectBaseline = 1756;
-        private const float EffectSize = 25;
-        // 돌아가기 버튼은 유물 상세보다 69 아래(시안 그대로)다. 정화 버튼은 효과 글자 자리만큼 더 내려 97 아래다.
-        private const float SpiritPurifyOffset = 97;
-        private const float SpiritCloseOffset = 69;
-        // 요청 결과 알약: 돌아가기(아래 끝 2060)와 하단 바(위 끝 2136) 사이에 들어가게 낮게 둔다.
+        // 요청 결과 알약: 돌아가기 버튼 아래(2064)와 하단 바(위 끝 2136) 사이에 낮게 둔다.
         private const float SpiritStatusTop = 2064;
         private const float SpiritStatusHeight = 70;
-        // 고를 수 없는 난이도를 눌렀을 때 버튼 위에 뜨는 안내(미니게임의 "이미 열린 칸이에요"와 같은 움직임).
-        private const float NoticeGap = 10;
+        // 화면 가운데에 잠깐 뜨는 안내(정화 실패 등). 미니게임의 "이미 열린 칸이에요"와 같은 시간에 사라진다.
         private const float NoticeHeight = 96;
-        private const float NoticeRise = 90;
         private const float NoticeDuration = 1.2f;
         private const float NoticeHoldRatio = .5f;
 
@@ -174,12 +218,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private RectTransform _card;
         private float _cardTop = CardTop;
         private float _topInset;
-        // 정령 상세의 남은 시간(1초마다 Tick이 고친다)과 난이도 안내 말풍선.
+        // 정령 상세의 남은 시간(1초마다 Tick이 고친다)과 화면 가운데 안내.
         private TMP_Text _countdown;
         private Clarity _countdownNext;
         private DateTime _countdownAt;
         private RectTransform _design;
         private RectTransform _notice;
+        private WorkbenchPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
+        private WorkbenchPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
+        private TMP_Text _renameMessage; // 이름 바꾸기 팝업의 이유·진행 줄.
         private CanvasGroup _noticeGroup;
         private Vector2 _noticeStart;
         private float _noticeElapsed;
@@ -191,10 +238,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Image _successBefore;
         private Image _successAfter;
         private float _successAfterAlpha;
+        // 같은 그림끼리 바뀌면(흑백↔원래 색, 반투명↔불투명) 두 장을 겹치지 않고 한 장의 채도·투명도만 바꾼다.
+        // 겹치면 반투명끼리 더해져 중간에 진해졌다가 끝에서 다시 옅어진다.
+        private Material _successBlend;
+        private Vector2 _successSaturation; // (이전, 이후) 채도 0~1
+        private Vector2 _successAlpha; // (이전, 이후) 투명도
         private float _successElapsed;
         private float _successTotal;
         private CanvasGroup _successInfo;
         private TMP_Text _successHint;
+        private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
         // 도장 연출: 매듭 줄 층, 확대·이동하는 줄 묶음, 도장 차례, 매듭 줄이 사라지는 시각(도깨비가 나타나기 시작하는 시각)
         private CanvasGroup _knotLayer;
         private RectTransform _knotRig;
@@ -212,6 +265,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             public CanvasGroup Stamped;
             public CanvasGroup To;
             public Image Flying;
+            public RectTransform LineFill;
+            public RectTransform Grow;
+            public Vector2 GrowScale;
+            public TMP_Text GrowName;
+            public Vector2 GrowNameFrom;
         }
 
         public IReadOnlyDictionary<string, Button> Buttons => _buttons;
@@ -225,7 +283,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public event Action RenameCancelled;
         public event Action Rebuilt;
 
-        /// <summary>성공 화면의 확인을 누르면 알린다(연출이 끝난 뒤에만 누를 수 있다).</summary>
+        /// <summary>성공 화면이 끝 모습일 때 화면을 누르면 알린다(연출 중에 누르면 끝 모습으로 건너뛸 뿐이다).</summary>
         public event Action SuccessFinished;
 
         /// <summary>성공 연출이 바뀌는 중이거나 끝 모습에서 누르기를 기다리는지.</summary>
@@ -234,11 +292,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>성공 연출이 끝 모습까지 갔는지.</summary>
         public bool SuccessDone => _successDim && _successElapsed >= _successTotal;
 
-        /// <summary>고를 수 없는 난이도를 눌러 띄운 안내 문장. 떠 있지 않으면 null.</summary>
-        public string DifficultyNotice => _notice ? _notice.GetComponentInChildren<TMP_Text>(true).text : null;
+        /// <summary>화면 가운데에 잠깐 띄운 안내 문장(<see cref="ShowCenterNotice"/>). 떠 있지 않으면 null.</summary>
+        public string Notice => _notice ? _notice.GetComponentInChildren<TMP_Text>(true).text : null;
+
+        /// <summary>난이도 선택 팝업이 떠 있는지.</summary>
+        public bool DifficultyPopupShowing => _difficultyPopup != null && _difficultyPopup.Root;
 
         /// <summary>이름 바꾸기 입력칸. 열려 있을 때만 값이 있다.</summary>
-        public InputField RenameInput { get; private set; }
+        public TMP_InputField RenameInput { get; private set; }
+
+        /// <summary>이름 바꾸기 팝업이 떠 있는지.</summary>
+        public bool RenamePopupShowing => _renamePopup != null && _renamePopup.Root;
 
         /// <param name="root">바가 덮지 않는 자리. 정령 상세·정화 중·결과·재전송 화면을 그린다.</param>
         /// <param name="font">root에 그리는 화면의 글꼴.</param>
@@ -271,11 +335,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>
         /// 최초 정화 중인 유물 상세(시안 WorkbenchDetail_intergrated.psd). 위에서부터 시대 칩·제목 띠·세 단계 매듭·안내가 든 패널,
-        /// 책상 위의 도깨비, 정화 버튼과 닫기 버튼이 있다.
+        /// 책상 위의 도깨비와 정화 버튼이 있다.
         /// </summary>
         /// <remarks>
         /// 도깨비는 봉인을 풀기 전에는 검은 실루엣에 흰 빛을 두르고, 봉인을 풀면 흑백, 기억을 되찾으면 원래 색이다.
-        /// 닫기는 <see cref="BackClicked"/>를 알린다.
+        /// 정화 버튼 아래의 돌아가기 버튼이 <see cref="BackClicked"/>를 알린다. 빈 곳을 눌러서는 돌아가지 않는다.
         /// </remarks>
         public void RenderRelic(RelicDetailData data)
         {
@@ -297,13 +361,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             caption.fontSizeMax = 62.5f;
             if (_art && _art.purifyOutline) caption.fontSharedMaterial = _art.purifyOutline;
 
-            Image close = Fill("Close", design, _art ? _art.closeButton : null, CloseFallback, 409, 1899, 261, 92);
-            WorkbenchHomeView.Press(close, () => BackClicked?.Invoke());
-            Register("Close", close.GetComponent<Button>());
-            TMP_Text closeCaption = DesignText("CloseCaption", design, _art ? _art.titleFont : null, "닫기", 41.67f, Color.white,
-                540.7f, 1957.8f, 240);
-            closeCaption.characterSpacing = -3.3f;
-
+            BuildBackButton(design);
             BuildRelicStatus(design, 2004);
             PlaceCard();
             End();
@@ -312,10 +370,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>벽·창문·책상과 책상 아래쪽을 어둡게 하는 그라데이션. 유물 상세와 정령 상세가 같다.</summary>
         private void BuildRoom(RectTransform design)
         {
-            Fill("Wall", design, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight);
-            Fill("Window", design, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052);
-            Fill("Desk", design, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050);
-            Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199);
+            // 방 그림은 누르기를 받지 않는다(누를 것은 버튼뿐이다).
+            Fill("Wall", design, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight).raycastTarget = false;
+            Fill("Window", design, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052).raycastTarget = false;
+            Fill("Desk", design, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050).raycastTarget = false;
+            Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199).raycastTarget = false;
+        }
+
+        /// <summary>정화 버튼 아래의 돌아가기 버튼(상세의 닫기 그림 261×92). 누르면 <see cref="BackClicked"/>를 알린다.</summary>
+        private void BuildBackButton(RectTransform design)
+        {
+            Image close = Fill("Close", design, _art ? _art.closeButton : null, CloseFallback, BackButtonLeft, BackButtonTop,
+                BackButtonWidth, BackButtonHeight);
+            WorkbenchHomeView.Press(close, () => BackClicked?.Invoke());
+            Register("Close", close.GetComponent<Button>());
+            TMP_Text caption = DesignText("CloseCaption", design, _art ? _art.titleFont : null, WorkbenchText.BackButton,
+                BackCaptionSize, Color.white, BackCaptionX, BackCaptionBaseline, BackButtonWidth - 21);
+            caption.characterSpacing = BackCaptionSpacing;
         }
 
         /// <summary>책상 위의 도깨비. 발을 기준으로 시안과 같은 크기·자리에 놓고 공개 단계에 맞춰 칠한다.</summary>
@@ -417,7 +488,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 Vector2 at = LinePositions[i - 1];
                 Fill("Line_" + i, card, null, steps[i].State == PhaseStepState.Locked ? LineLocked : LineReached,
-                    at.x, at.y + offsetY, 46, 11);
+                    at.x, at.y + offsetY, LineWidth, LineHeight);
             }
 
             for (int i = 0; i < count; i++)
@@ -426,7 +497,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 (Sprite sprite, Vector2 size, Color fallback) = step.State switch
                 {
                     PhaseStepState.Done => (_art ? _art.stepDone : null, new Vector2(113, 111), new Color32(232, 224, 224, 255)),
-                    PhaseStepState.Current => (_art ? _art.stepCurrent : null, new Vector2(134, 134), new Color32(248, 248, 248, 255)),
+                    PhaseStepState.Current => (_art ? _art.stepCurrent : null, CurrentKnotSize, new Color32(248, 248, 248, 255)),
                     _ => (_art ? _art.stepLocked : null, new Vector2(112, 111), new Color32(216, 216, 216, 255))
                 };
                 float left = StepCenters[i] - size.x / 2;
@@ -438,7 +509,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
                 bool current = step.State == PhaseStepState.Current;
                 TMP_Text name = DesignText("Name_" + step.Id, card, _art ? _art.titleFont : null, step.Name,
-                    current ? 33.33f : 25, current ? CurrentInk : StepInk, StepCenters[i],
+                    current ? CurrentNameSize : StepNameSize, current ? CurrentInk : StepInk, StepCenters[i],
                     (current ? CurrentNameBaseline : StepNameBaseline) + offsetY, 180);
                 if (_art && _art.stepOutline) name.fontSharedMaterial = _art.stepOutline;
             }
@@ -505,7 +576,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 한 줄 TMP 글자를 시안의 기준선에 맞춰 놓는다. (x, baseline)은 시안 글자의 가운데 정렬 기준점이다.
         /// 상자 높이는 글자 크기의 3배로 넉넉히 잡아(기준선이 상자 가운데) 줄 높이 때문에 글자가 지워지지 않게 한다.
         /// </summary>
-        private static TMP_Text DesignText(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
+        internal static TMP_Text DesignText(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
             Color color, float x, float baseline, float width)
         {
             float height = size * 3;
@@ -524,17 +595,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>
         /// 최초 정화를 마친 정령의 상세(시안 WorkbenchRelicDetail_integrated.psd). 위에서부터 시대 칩·이름 띠(누르면 이름 바꾸기)·
-        /// "○○의 도깨비"·친밀도 게이지·선명도 매듭이 든 패널, 책상 위의 도깨비, 다음 선명도까지 남은 시간과 경과일,
-        /// 난이도 버튼 셋, 정화 버튼과 돌아가기 버튼이 있다.
+        /// "○○의 도깨비"·친밀도 게이지·선명도 매듭이 든 패널, 책상 위의 도깨비, 다음 선명도까지 남은 시간과 정화 버튼이 있다.
         /// </summary>
         /// <remarks>
-        /// 난이도 버튼은 늘 셋 다 보인다. 고른 것은 원래 색, 고르지 않은 것은 어둡게, 고를 수 없는 것은 회색이다.
-        /// 회색 버튼을 누르면 <see cref="DifficultySelected"/> 대신 버튼 위에 이유를 띄운다.
-        /// 도깨비는 선명이면 원래 색, 흐려짐이면 반투명, 재봉인이면 흑백 반투명이다. 돌아가기는 <see cref="BackClicked"/>를 알린다.
+        /// 난이도는 정화 버튼을 누른 뒤 뜨는 난이도 선택 팝업(<see cref="ShowDifficultyPopup"/>)에서 고른다.
+        /// 도깨비는 선명이면 원래 색, 흐려짐이면 반투명, 재봉인이면 흑백 반투명이다. 정화 버튼 아래의 돌아가기 버튼이 <see cref="BackClicked"/>를 알린다.
         /// </remarks>
-        /// <param name="selected">지금 고른 난이도. 고를 수 없는 난이도면 아무것도 고르지 않은 것으로 그린다.</param>
         /// <param name="now">남은 시간을 셀 지금 시각(UTC). 생략하면 기기 시각. 그 뒤로는 <see cref="Tick"/>이 고친다.</param>
-        public void RenderSpirit(SpiritDetailData data, MinigameDifficulty selected, DateTime? now = null)
+        public void RenderSpirit(SpiritDetailData data, DateTime? now = null)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
@@ -544,34 +612,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             BuildSpiritDokkaebi(design, data);
             BuildSpiritCard(design, data);
             BuildClarityLines(design, data, now ?? DateTime.UtcNow);
-            BuildDifficulties(design, data, selected);
 
-            Image purify = Fill("Purify", design, _art ? _art.purifyButton : null, PurifyFallback, 167,
-                1685 + SpiritPurifyOffset, 747, 154);
+            Image purify = Fill("Purify", design, _art ? _art.purifyButton : null, PurifyFallback, 167, 1685, 747, 154);
             WorkbenchHomeView.Press(purify, () => PurifyClicked?.Invoke());
             Register("Purify", purify.GetComponent<Button>());
             TMP_Text caption = DesignText("PurifyCaption", design, _art ? _art.titleFont : null, data.PurifyButton, 62.5f,
-                Color.white, 543.2f, 1780.5f + SpiritPurifyOffset, 700);
+                Color.white, 543.2f, 1780.5f, 700);
             caption.enableAutoSizing = true;
             caption.fontSizeMin = 40;
             caption.fontSizeMax = 62.5f;
             if (_art && _art.purifyOutline) caption.fontSharedMaterial = _art.purifyOutline;
 
-            Image close = Fill("Close", design, _art ? _art.closeButton : null, CloseFallback, 409, 1899 + SpiritCloseOffset,
-                261, 92);
-            WorkbenchHomeView.Press(close, () => BackClicked?.Invoke());
-            Register("Close", close.GetComponent<Button>());
-            TMP_Text closeCaption = DesignText("CloseCaption", design, _art ? _art.titleFont : null, "돌아가기", 41.67f,
-                Color.white, 540.7f, 1957.8f + SpiritCloseOffset, 240);
-            closeCaption.characterSpacing = -3.3f;
-
+            BuildBackButton(design);
             BuildRelicStatus(design, SpiritStatusTop, SpiritStatusHeight);
             PlaceCard();
             End();
         }
 
         /// <summary>
-        /// 남은 시간과 난이도 안내 말풍선을 움직인다. 컨트롤러가 매 프레임 부른다.
+        /// 남은 시간과 화면 가운데 안내를 움직인다. 컨트롤러가 매 프레임 부른다.
         /// 남은 시간은 글자가 바뀔 때(1초마다)만 고친다.
         /// </summary>
         /// <param name="now">지금 시각(UTC).</param>
@@ -584,7 +643,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (_countdown.text != text) _countdown.text = text;
             }
             AnimateNotice(deltaTime);
-            if (_successDim && _successElapsed < _successTotal) SetSuccessTime(_successElapsed + deltaTime);
+            if (_successDim)
+            {
+                _successHintTime += deltaTime;
+                SetSuccessTime(_successElapsed + deltaTime);
+            }
         }
 
         /// <summary>책상 위의 도깨비. 선명도에 따라 원래 색·반투명·흑백 반투명으로 칠한다.</summary>
@@ -675,7 +738,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 책상 앞의 두 줄: 다음 선명도까지 남은 시간(붉은 글자, 재봉인이면 감춘다)과 마지막 정화로부터 지난 날.
+        /// 책상 앞의 한 줄: 다음 선명도까지 남은 시간(붉은 글자). 재봉인(깜깜)이면 더 떨어지지 않아 아무것도 쓰지 않는다.
         /// </summary>
         private void BuildClarityLines(RectTransform design, SpiritDetailData data, DateTime now)
         {
@@ -687,85 +750,103 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _countdownNext = data.Clarity.StepDown();
                 _countdownAt = data.ClarityChangesAt.Value;
                 _countdown = DesignText("Countdown", design, font,
-                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 33.33f, CountdownInk, 540.3f, 1570.2f,
+                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 33.33f, CountdownInk, 540.3f, CountdownBaseline,
                     900);
                 if (outline) _countdown.fontSharedMaterial = outline;
             }
-
-            TMP_Text days = DesignText("Days", design, font, data.DaysSincePurified, 33.33f, Color.white, 540.3f, 1613.2f, 900);
-            if (outline) days.fontSharedMaterial = outline;
         }
 
-        /// <summary>난이도 버튼 셋. 고른 것은 원래 색, 고르지 않은 것은 어둡게, 고를 수 없는 것은 회색이다.</summary>
-        private void BuildDifficulties(RectTransform design, SpiritDetailData data, MinigameDifficulty selected)
+        /// <summary>
+        /// 정령 상세 위에 난이도 선택 팝업을 띄운다. 제목 띠 아래에 선명도 매듭(지금 단계를 보고 난이도를 고르도록),
+        /// 그 아래에 난이도 카드 셋이 있다. 카드에는 난이도 이름, 효과, 정화에 성공하면 바뀌는 선명도("흐릿 → 반짝")를 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// 고를 수 있는 카드를 누르면 <see cref="DifficultySelected"/>를 알린다(받는 쪽이 바로 정화를 시작한다).
+        /// 고를 수 없는 카드는 흑백으로 어둡고 이유를 카드에 쓰며, 눌러도 아무 일이 없다.
+        /// X나 팝업 바깥을 누르면 팝업만 닫는다. 이미 떠 있으면 새로 그린다.
+        /// </remarks>
+        public void ShowDifficultyPopup(SpiritDetailData data)
         {
-            if (data.Difficulties.Count == 0) return;
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            HideDifficultyPopup();
 
-            // 알약 그림(반지름 31)을 높이 86의 반원(반지름 43)으로 늘인다.
-            Image frame = Fill("DifficultyFrame", design, WorkbenchUI.PillSprite, Color.white, DifficultyFrameLeft,
-                DifficultyFrameTop, DifficultyFrameWidth, DifficultyFrameHeight);
-            frame.type = Image.Type.Sliced;
-            frame.pixelsPerUnitMultiplier = 31f / (DifficultyFrameHeight / 2);
-            frame.raycastTarget = false;
+            _difficultyPopup = WorkbenchPopup.Open(_fullRoot, _art, "DifficultyPopup", WorkbenchText.DifficultyPopupTitle,
+                PopupHeight, HideDifficultyPopup, closeOnDim: false); // 고르다 바깥을 잘못 눌러 닫히지 않게 X로만 닫는다
+            RectTransform panel = _difficultyPopup.Panel;
+            Register("PopupClose", _difficultyPopup.CloseButton);
+            Register("PopupDim", _difficultyPopup.DimButton);
+
+            RectTransform knots = WorkbenchHomeView.Rect("Knots", panel, PopupKnotLeft, PopupKnotCenterY - StepCenterY,
+                DesignWidth, StepCenterY * 2);
+            BuildSteps(knots, data.ClaritySteps.Select(step => (step.Clarity.ToString(), step.Name, step.State)).ToList(), 0);
 
             foreach (DifficultyOption option in data.Difficulties)
             {
                 int index = (int)option.Difficulty - (int)MinigameDifficulty.Easy;
-                if (index < 0 || index >= DifficultyLefts.Length) continue;
-
-                float left = DifficultyLefts[index];
-                Image button = Fill("Difficulty_" + option.Difficulty, design,
-                    _art ? _art.DifficultyButtonOf(option.Difficulty) : null, DifficultyFallback[index], left, DifficultyTop,
-                    DifficultyWidth, DifficultyHeight);
-                TMP_Text label = DesignText("Label", button.rectTransform, _art ? _art.titleFont : null, option.Name, 33.33f,
-                    Color.white, DifficultyLabelX[index] - left, DifficultyBaseline - DifficultyTop, DifficultyWidth);
-
-                if (!option.Enabled)
-                {
-                    if (_art && _art.grayscale && button.sprite) button.material = _art.grayscale;
-                    else button.color = DisabledFallback;
-                    if (_art && _art.difficultyDisabledOutline) label.fontSharedMaterial = _art.difficultyDisabledOutline;
-                }
-                else if (_art && _art.DifficultyOutlineOf(option.Difficulty))
-                {
-                    label.fontSharedMaterial = _art.DifficultyOutlineOf(option.Difficulty);
-                }
-
-                // 고른 난이도만 밝다. 고를 수 없는 회색 버튼은 고르지 않은 버튼보다 더 어둡게 해 가장 뒤로 물린다.
-                if (!option.Enabled)
-                {
-                    button.color *= DisabledTint;
-                    label.color = DisabledLabel;
-                }
-                else if (option.Difficulty != selected)
-                {
-                    button.color *= UnselectedTint;
-                    label.color = UnselectedLabel;
-                }
-
-                DifficultyOption chosen = option;
-                float centerX = left + DifficultyWidth / 2;
-                WorkbenchHomeView.Press(button, () =>
-                {
-                    if (chosen.Enabled) DifficultySelected?.Invoke(chosen.Difficulty);
-                    else ShowNotice(chosen.DisabledReason, centerX, DifficultyFrameTop - NoticeGap);
-                });
-                Register("Difficulty_" + option.Difficulty, button.GetComponent<Button>());
+                if (index < 0 || index >= DifficultyFallback.Length) continue;
+                BuildDifficultyCard(panel, option, data.Clarity, CardLeft + index * (CardWidth + CardGap));
             }
 
-            // 고른(고를 수 있는) 난이도가 없으면 효과 글자도 없다.
-            if (!data.Difficulties.Any(option => option.Enabled && option.Difficulty == selected)) return;
-            DifficultyOption selectedOption = data.Difficulties.First(option => option.Difficulty == selected);
-            TMP_Text effect = DesignText("DifficultyEffect", design, _art ? _art.boldFont : null, selectedOption.EffectText,
-                EffectSize, Color.white, 540.3f, EffectBaseline, 900);
-            if (_art && _art.noticeOutline) effect.fontSharedMaterial = _art.noticeOutline;
+            // 화면을 다 그린 뒤에 생기므로 콘텐츠 카메라가 비추는 레이어를 맞춘다.
+            End();
+        }
+
+        /// <summary>난이도 선택 팝업을 닫는다. 떠 있지 않으면 아무 일도 없다.</summary>
+        public void HideDifficultyPopup()
+        {
+            if (_difficultyPopup == null) return;
+            _difficultyPopup.Destroy();
+            _difficultyPopup = null;
+            foreach (string id in _buttons.Keys.Where(id => id.StartsWith("Popup") || id.StartsWith("DifficultyCard_")).ToList())
+                _buttons.Remove(id);
+        }
+
+        /// <summary>난이도 카드 하나. 버튼 이름은 DifficultyCard_{난이도}다.</summary>
+        private void BuildDifficultyCard(RectTransform panel, DifficultyOption option, Clarity clarity, float left)
+        {
+            int index = (int)option.Difficulty - (int)MinigameDifficulty.Easy;
+            Image card = Fill("DifficultyCard_" + option.Difficulty, panel, _art ? _art.DifficultyCardOf(option.Difficulty) : null,
+                DifficultyFallback[index], left, CardsTop, CardWidth, CardHeight);
+            RectTransform rect = card.rectTransform;
+            float center = CardWidth / 2;
+
+            TMP_Text name = DesignText("Name", rect, _art ? _art.titleFont : null, option.Name, CardNameSize, Color.white, center,
+                CardNameBaseline, CardWidth - 32);
+
+            if (!option.Enabled)
+            {
+                if (_art && _art.grayscale && card.sprite) card.material = _art.grayscale;
+                else card.color = DisabledFallback;
+                card.color *= CardDisabledTint;
+                name.color = CardDisabledName;
+                if (_art && _art.difficultyDisabledOutline) name.fontSharedMaterial = _art.difficultyDisabledOutline;
+
+                TMP_Text locked = DesignText("Locked", rect, _art ? _art.bodyFont : null, WorkbenchText.CardLocked(option.Effect),
+                    CardLockedSize, TextInk, center, CardLockedBaseline, CardWidth - 40);
+                locked.alignment = TextAlignmentOptions.Center;
+                locked.fontWeight = FontWeight.Regular;
+                return;
+            }
+
+            if (_art && _art.DifficultyOutlineOf(option.Difficulty)) name.fontSharedMaterial = _art.DifficultyOutlineOf(option.Difficulty);
+            DesignText("Effect", rect, _art ? _art.titleFont : null, WorkbenchText.CardEffectText(option.Effect), CardEffectSize,
+                TextInk, center, CardEffectBaseline, CardWidth - 36);
+            Image divider = Fill("Divider", rect, null, LineLocked, center - CardDividerWidth / 2, CardDividerTop,
+                CardDividerWidth, 3);
+            divider.raycastTarget = false;
+            Clarity after = WorkbenchViewDataBuilder.ClarityAfter(clarity, option.Effect);
+            TMP_Text result = DesignText("Result", rect, _art ? _art.bodyFont : null,
+                $"{WorkbenchText.ClarityName(clarity)} → <color=#a16060><b>{WorkbenchText.ClarityName(after)}</b></color>",
+                CardResultSize, TextInk, center, CardResultBaseline, CardWidth - 40);
+            result.fontWeight = FontWeight.Regular;
+
+            MinigameDifficulty difficulty = option.Difficulty;
+            WorkbenchHomeView.Press(card, () => DifficultySelected?.Invoke(difficulty));
+            Register("DifficultyCard_" + option.Difficulty, card.GetComponent<Button>());
         }
 
         /// <summary>
-        /// (x, bottom) 위에 반투명한 흰 알약 안내를 띄운다. 위로 떠오르며 사라지고, 연달아 누르면 이전 것을 지우고 새로 띄운다.
-        /// </summary>
-        /// <summary>
-        /// 화면 가운데(보이는 높이의 가운데)에 반투명 흰 캡슐을 잠깐 띄운다. 난이도 안내 말풍선과 같은 시간에 사라지지만
+        /// 화면 가운데(보이는 높이의 가운데)에 반투명 흰 캡슐을 잠깐 띄운다. 미니게임 안내와 같은 시간에 사라지지만
         /// 떠오르지 않고 그 자리에서 투명해진다. 상세를 그린 뒤에 부른다(정화 실패 등).
         /// </summary>
         public void ShowCenterNotice(string message)
@@ -775,7 +856,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ShowNotice(message, DesignWidth / 2, center + NoticeHeight / 2, "CenterNotice", 0);
         }
 
-        private void ShowNotice(string message, float x, float bottom, string name = "DifficultyNotice", float rise = NoticeRise)
+        /// <summary>
+        /// (x, bottom) 위에 반투명한 흰 알약 안내를 띄운다. rise만큼 떠오르며 사라지고, 다시 부르면 이전 것을 지우고 새로 띄운다.
+        /// </summary>
+        private void ShowNotice(string message, float x, float bottom, string name, float rise)
         {
             if (!_design || string.IsNullOrEmpty(message)) return;
             RemoveNotice();
@@ -845,68 +929,128 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _noticeGroup = null;
         }
 
-        /// <summary>이름 바꾸기 입력창을 지금 화면 위에 띄운다. 비워 두면 기본 이름으로 되돌린다.</summary>
+        /// <summary>이름 바꾸기 팝업을 지금 화면 위에 띄운다. 비워 두면 기본 이름으로 되돌린다.</summary>
+        /// <remarks>
+        /// 범용 팝업 틀 안에 안내 한 줄, 정령 상세의 흰 이름 띠를 키운 입력칸, 규칙에 어긋날 때의 이유, 취소·저장(공용 버튼)이 있다.
+        /// X·바깥·취소는 모두 <see cref="RenameCancelled"/>를 알린다. 떠 있는 동안 <see cref="ShowStatus"/>는 팝업의 이유 줄에 쓴다.
+        /// </remarks>
         /// <param name="current">지금 이름. 입력칸의 처음 값.</param>
         /// <param name="defaultName">기본 이름. 입력칸을 비우면 흐리게 보여 "비우고 저장하면 이 이름"임을 알린다.</param>
         public void ShowRenameSheet(string current, string defaultName)
         {
-            // 정령 상세는 캔버스 전체(fullRoot)에 그려져 root보다 위에 보이므로, 창도 fullRoot의 맨 위에 띄운다.
-            RectTransform shade = UIFactory.Image("Rename Shade", _fullRoot, new Color(0, 0, 0, .4f), Vector2.zero, Vector2.one).rectTransform;
-            shade.GetComponent<Image>().raycastTarget = true;
-            Image sheet = WorkbenchUI.Box("Rename Sheet", shade, WorkbenchUI.Panel, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
-                new Vector2(0, 120), new Vector2(940, 520));
-            WorkbenchUI.Label("Title", sheet.transform, _font, "정령 이름 바꾸기", 36, WorkbenchUI.Ink, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -36), new Vector2(880, 56)).fontStyle = FontStyle.Bold;
-            WorkbenchUI.Label("Hint", sheet.transform, _font,
-                $"{SpiritNameRule.MinLength}~{SpiritNameRule.MaxLength}자. 비워 두면 기본 이름으로 돌아가요.", 24,
-                WorkbenchUI.Muted, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -100), new Vector2(880, 40));
+            HideRenameSheet();
 
-            Image field = WorkbenchUI.Box("Name Input", sheet.transform, WorkbenchUI.Backdrop, new Vector2(.5f, 1),
-                new Vector2(.5f, 1), new Vector2(0, -160), new Vector2(800, 96));
+            // 정령 상세는 캔버스 전체(fullRoot)에 그려져 root보다 위에 보이므로, 팝업도 fullRoot의 맨 위에 띄운다.
+            _renamePopup = WorkbenchPopup.Open(_fullRoot, _art, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
+                () => RenameCancelled?.Invoke());
+            RectTransform panel = _renamePopup.Panel;
+            Register("RenameClose", _renamePopup.CloseButton);
+            Register("RenameDim", _renamePopup.DimButton);
+
+            TMP_Text hint = DesignText("Hint", panel, _art ? _art.bodyFont : null,
+                $"{SpiritNameRule.MinLength}~{SpiritNameRule.MaxLength}자. 비워 두면 기본 이름으로 돌아가요.", RenameHintSize,
+                RenameHintInk, WorkbenchPopup.Width / 2, RenameHintBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+            hint.fontWeight = FontWeight.SemiBold;
+
+            // 입력칸: 정령 상세의 흰 이름 띠(430×68)를 같은 비율로 키운다. 글자는 상세의 정령 이름처럼 세종학당체로 가운데에 쓴다.
+            Image field = Fill("Name Input", panel, _art ? _art.spiritNameBar : null, Color.white,
+                (WorkbenchPopup.Width - RenameFieldWidth) / 2, RenameFieldTop, RenameFieldWidth, RenameFieldHeight);
             field.raycastTarget = true;
-            RenameInput = field.gameObject.AddComponent<InputField>();
-            Text inputText = WorkbenchUI.Fill("Input Text", field.transform, _font, "", 34, WorkbenchUI.Ink, TextAnchor.MiddleLeft, 20);
-            inputText.supportRichText = false;
-            RenameInput.textComponent = inputText;
-            RenameInput.placeholder = WorkbenchUI.Fill("Placeholder", field.transform, _font, defaultName, 34, WorkbenchUI.Muted,
-                TextAnchor.MiddleLeft, 20);
-            RenameInput.lineType = InputField.LineType.SingleLine;
+            // 입력칸은 꺼 둔 채로 글자 칸을 다 연결한 뒤 켠다. 켜질 때(OnEnable) 글자 칸이 있어야
+            // 입력칸이 커서·선택 표시를 만들고 글자 변화를 듣는다. 켠 채로 붙이면 커서가 없어 눌러도 입력 중인지 보이지 않는다.
+            field.gameObject.SetActive(false);
+            RectTransform area = UIFactory.Rect("Text Area", field.rectTransform, Vector2.zero, Vector2.one);
+            area.offsetMin = new Vector2(RenameFieldPadding, 0);
+            area.offsetMax = new Vector2(-RenameFieldPadding, 0);
+            area.gameObject.AddComponent<RectMask2D>();
+            TMP_Text placeholder = FieldText("Placeholder", area, defaultName, RenamePlaceholderInk);
+            TMP_Text inputText = FieldText("Text", area, "", TextInk);
+            inputText.richText = false;
+
+            TMP_InputField input = field.gameObject.AddComponent<TMP_InputField>();
+            input.textViewport = area;
+            input.textComponent = inputText;
+            input.placeholder = placeholder;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.richText = false;
             // 이모지는 UTF-16 두 칸이라 넉넉히 받고, 실제 길이 검사는 SpiritNameRule이 코드포인트로 한다.
-            RenameInput.characterLimit = SpiritNameRule.MaxLength * 2;
-            RenameInput.text = current;
+            input.characterLimit = SpiritNameRule.MaxLength * 2;
+            input.navigation = new Navigation { mode = Navigation.Mode.None };
+            input.transition = Selectable.Transition.None;
+            input.text = current;
+            field.gameObject.SetActive(true);
+            RenameInput = input;
 
-            Text error = WorkbenchUI.Label("Error", sheet.transform, _font, "", 24, new Color32(200, 60, 60, 255),
-                new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -268), new Vector2(880, 40));
-            RenameInput.onValueChanged.AddListener(value =>
+            _renameMessage = DesignText("Error", panel, _art ? _art.bodyFont : null, "", RenameErrorSize, RenameErrorInk,
+                WorkbenchPopup.Width / 2, RenameErrorBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+            _renameMessage.fontWeight = FontWeight.SemiBold;
+
+            float left = WorkbenchPopup.Width / 2 - RenameButtonGap / 2 - RenameButtonWidth;
+            Button cancel = RenameButton(panel, "RenameCancel", WorkbenchText.RenameCancel, RenameCancelInk, left,
+                () => RenameCancelled?.Invoke());
+            Button save = RenameButton(panel, "RenameSave", WorkbenchText.RenameSave, RenameSaveInk,
+                left + RenameButtonWidth + RenameButtonGap, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
+
+            input.onValueChanged.AddListener(value =>
             {
-                error.text = SpiritNameRule.TryNormalize(value, out _, out string message) ? "" : message;
-                if (_buttons.TryGetValue("RenameSave", out Button save)) save.interactable = message == null;
+                bool valid = SpiritNameRule.TryNormalize(value, out _, out string message);
+                if (_renameMessage) _renameMessage.text = valid ? "" : message;
+                SetRenameSaveEnabled(save, valid);
             });
+            SetRenameSaveEnabled(save, SpiritNameRule.TryNormalize(current, out _, out _));
 
-            Image cancel = WorkbenchUI.Box("RenameCancel", sheet.transform, WorkbenchUI.Card, new Vector2(.5f, 0),
-                new Vector2(1, 0), new Vector2(-12, 36), new Vector2(300, 96));
-            Register("RenameCancel", WorkbenchUI.Button(cancel, () => RenameCancelled?.Invoke()));
-            WorkbenchUI.Fill("Caption", cancel.transform, _font, "취소", 30, WorkbenchUI.Ink);
-            Image save = WorkbenchUI.Box("RenameSave", sheet.transform, WorkbenchUI.Ink, new Vector2(.5f, 0),
-                new Vector2(0, 0), new Vector2(12, 36), new Vector2(300, 96));
-            Register("RenameSave", WorkbenchUI.Button(save, () => RenameSubmitted?.Invoke(RenameInput.text)));
-            WorkbenchUI.Fill("Caption", save.transform, _font, "저장", 30, Color.white);
-            _status = error;
+            // 화면을 다 그린 뒤에 생기므로 콘텐츠 카메라가 비추는 레이어를 맞춘다.
             End();
         }
 
+        /// <summary>이름 바꾸기 팝업을 닫는다. 떠 있지 않으면 아무 일도 없다.</summary>
         public void HideRenameSheet()
         {
-            Transform shade = _fullRoot.Find("Rename Shade");
-            if (shade)
-            {
-                shade.gameObject.SetActive(false);
-                if (Application.isPlaying) UnityEngine.Object.Destroy(shade.gameObject);
-                else UnityEngine.Object.DestroyImmediate(shade.gameObject);
-            }
-            _buttons.Remove("RenameSave");
-            _buttons.Remove("RenameCancel");
+            _renamePopup?.Destroy();
+            _renamePopup = null;
+            _renameMessage = null;
+            foreach (string id in _buttons.Keys.Where(id => id.StartsWith("Rename") && id != "Rename").ToList())
+                _buttons.Remove(id);
             RenameInput = null;
+        }
+
+        /// <summary>입력칸 안의 한 줄 글자(입력한 이름·기본 이름). 입력칸 가운데에 맞춘다.</summary>
+        private TMP_Text FieldText(string name, RectTransform area, string text, Color color)
+        {
+            RectTransform rect = UIFactory.Rect(name, area, Vector2.zero, Vector2.one);
+            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (_art && _art.titleFont) label.font = _art.titleFont;
+            label.text = text;
+            label.fontSize = RenameFieldTextSize;
+            label.color = color;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        /// <summary>공용 버튼(흰 캡슐) 하나. 글자는 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold다.</summary>
+        private Button RenameButton(RectTransform panel, string id, string caption, Color ink, float left, Action click)
+        {
+            Image image = Fill(id, panel, _art ? _art.commonButton : null, Color.white, left, RenameButtonTop, RenameButtonWidth,
+                RenameButtonHeight);
+            Button button = WorkbenchUI.Button(image, click);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            Register(id, button);
+            TMP_Text label = DesignText("Caption", image.rectTransform, _art ? _art.bodyFont : null, caption, RenameButtonTextSize,
+                ink, RenameButtonWidth / 2, RenameButtonBaseline, RenameButtonWidth);
+            label.fontWeight = FontWeight.SemiBold;
+            return button;
+        }
+
+        /// <summary>저장 버튼을 켜고 끈다. 꺼지면 글자도 함께 흐려진다.</summary>
+        private static void SetRenameSaveEnabled(Button save, bool enabled)
+        {
+            if (!save) return;
+            save.interactable = enabled;
+            TMP_Text caption = save.GetComponentInChildren<TMP_Text>(true);
+            if (caption) caption.alpha = enabled ? 1 : RenameDisabledAlpha;
         }
 
         /// <summary>정화 중. 미니게임이 셸을 가리는 동안에는 보이지 않고, 미니게임이 내려간 뒤 보고 응답을 기다리는 동안 보인다.</summary>
@@ -925,8 +1069,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>
         /// 성공 화면(성공한 판의 결과. 실패하면 컨트롤러가 바로 상세로 돌아간다). 작업대 방을 검은 반투명으로 가리고, 가운데의 도깨비가 이전 모습에서
-        /// 성공 후 모습으로 서서히 바뀐 뒤, 도깨비 아래에 제목·정산 문장·확인 버튼이 나타난다. <see cref="Tick"/>이 시간을 흘리고,
-        /// 연출 중에 화면을 누르면 끝 모습으로 건너뛴다. 확인을 누르면 <see cref="SuccessFinished"/>를 알린다.
+        /// 성공 후 모습으로 서서히 바뀐 뒤, 도깨비 아래에 제목·정산 문장이 나타난다. <see cref="Tick"/>이 시간을 흘리고,
+        /// 연출 중에 화면을 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 <see cref="SuccessFinished"/>를 알린다.
         /// </summary>
         /// <exception cref="ArgumentNullException">data가 null인 경우.</exception>
         public void RenderSuccess(SuccessShowData data)
@@ -964,11 +1108,21 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ApplyLook(_successBefore, data.Before);
             ApplyLook(_successAfter, data.After);
             _successAfterAlpha = _successAfter.color.a;
+            if (_art && _art.grayscale && _successBefore.sprite && _successBefore.sprite == _successAfter.sprite
+                && _art.grayscale.HasProperty(SaturationId))
+            {
+                _successSaturation = new Vector2(_successBefore.material == _art.grayscale ? 0 : 1,
+                    _successAfter.material == _art.grayscale ? 0 : 1);
+                _successAlpha = new Vector2(_successBefore.color.a, _successAfter.color.a);
+                _successBlend = new Material(_art.grayscale) { name = "SuccessBlend", hideFlags = HideFlags.DontSave };
+                _successBefore.material = _successBlend;
+                _successAfter.gameObject.SetActive(false);
+            }
 
             _successHint = DesignText("SuccessSkipHint", DesignLayer("SuccessHint"), _art ? _art.bodyFont : null,
                 WorkbenchText.SkipHint, SkipHintSize, Color.white, DesignWidth / 2, SkipHintBaseline, 900);
 
-            // 연출 중 화면 어디를 눌러도 받는 투명한 판. 확인 버튼은 이 판보다 위에 둔다.
+            // 화면 어디를 눌러도 받는 투명한 판. 연출 중에는 끝 모습으로 건너뛰고, 끝 모습에서는 상세로 돌아간다.
             Image tap = UIFactory.Image("SuccessTap", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
             tap.raycastTarget = true;
             Register("SuccessTap", WorkbenchUI.Button(tap, OnSuccessTap));
@@ -983,13 +1137,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static Sprite SpriteOf(WorkbenchHomeArt.Portrait portrait, DokkaebiLook look) =>
             portrait.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named);
 
-        /// <summary>도깨비 아래의 제목·정산 문장·확인 버튼. 연출이 끝날 때 나타나고, 그 전에는 누를 수 없다.</summary>
+        /// <summary>도깨비 아래의 제목·정산 문장. 연출이 끝날 때 나타난다.</summary>
         private void BuildSuccessInfo(string message)
         {
             RectTransform info = DesignLayer("SuccessInfo");
             _successInfo = info.gameObject.AddComponent<CanvasGroup>();
+            _successInfo.blocksRaycasts = false; // 글자만 있다. 누르기는 아래의 투명한 판이 받는다.
 
-            TMP_Text title = DesignText("SuccessTitle", info, _art ? _art.titleFont : null, WorkbenchText.SuccessTitle, 62.5f,
+            TMP_FontAsset titleFont = _art ? (_art.successTitleFont ? _art.successTitleFont : _art.titleFont) : null;
+            TMP_Text title = DesignText("SuccessTitle", info, titleFont, WorkbenchText.SuccessTitle, 62.5f,
                 Color.white, 540, SuccessTitleBaseline, 900);
             if (_art && _art.successTitleOutline) title.fontSharedMaterial = _art.successTitleOutline;
 
@@ -999,18 +1155,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     SuccessLineBaseline, 1000);
                 if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
             }
-
-            Image confirm = Fill("SuccessConfirm", info, _art ? _art.closeButton : null, CloseFallback, 409, SuccessConfirmTop, 261, 92);
-            WorkbenchHomeView.Press(confirm, () => SuccessFinished?.Invoke());
-            Register("SuccessConfirm", confirm.GetComponent<Button>());
-            TMP_Text caption = DesignText("SuccessConfirmCaption", info, _art ? _art.titleFont : null, "확인", 41.67f, Color.white,
-                540.7f, SuccessConfirmTop + 58.8f, 240);
-            caption.characterSpacing = -3.3f;
         }
 
         private void OnSuccessTap()
         {
-            if (_successDim && _successElapsed < _successTotal) SetSuccessTime(_successTotal);
+            if (!_successDim) return;
+            if (_successElapsed < _successTotal) SetSuccessTime(_successTotal);
+            else SuccessFinished?.Invoke();
         }
 
         /// <summary>
@@ -1029,25 +1180,30 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _successDim.color = new Color(0, 0, 0, SuccessDimAlpha * dim);
             _successGroup.alpha = fade;
             if (_successGlow) _successGlow.color = new Color(1, 1, 1, GlowAlpha * (1 - morph));
-            Color after = _successAfter.color;
-            _successAfter.color = new Color(after.r, after.g, after.b, _successAfterAlpha * morph);
-            _successBefore.gameObject.SetActive(morph < 1);
-            SetKnotTime(_successElapsed);
-            float info = Mathf.SmoothStep(0, 1, (_successElapsed - _successTotal + SuccessInfoFade) / SuccessInfoFade);
-            if (_successInfo)
+            if (_successBlend)
             {
-                _successInfo.alpha = info;
-                _successInfo.blocksRaycasts = _successElapsed >= _successTotal;
-                _successInfo.interactable = _successInfo.blocksRaycasts;
+                // 한 장의 채도와 투명도만 바꾼다. 흐려짐(반투명)까지 오르면 투명도는 그대로 두고 색만 돌아온다.
+                _successBlend.SetFloat(SaturationId, Mathf.Lerp(_successSaturation.x, _successSaturation.y, morph));
+                _successBefore.color = new Color(1, 1, 1, Mathf.Lerp(_successAlpha.x, _successAlpha.y, morph));
             }
+            else
+            {
+                Color after = _successAfter.color;
+                _successAfter.color = new Color(after.r, after.g, after.b, _successAfterAlpha * morph);
+                _successBefore.gameObject.SetActive(morph < 1);
+            }
+            SetKnotTime(_successElapsed);
+            if (_successInfo)
+                _successInfo.alpha = Mathf.SmoothStep(0, 1, (_successElapsed - _successTotal + SuccessInfoFade) / SuccessInfoFade);
             if (_successHint)
             {
-                // 코사인은 1에서 시작하므로 또렷한 상태에서 흐려지기 시작한다. 글자·버튼이 나타나는 동안 같이 사라진다.
+                // 코사인은 1에서 시작하므로 또렷한 상태에서 흐려지기 시작한다. 끝 모습에서도 계속 깜빡인다.
                 float pulse = Mathf.Lerp(SkipHintMinAlpha, 1,
-                    .5f + .5f * Mathf.Cos(_successElapsed * Mathf.PI * 2 / SkipHintPeriod));
-                float alpha = Mathf.Clamp01(_successElapsed / SkipHintAppear) * pulse * (1 - info);
-                _successHint.color = new Color(1, 1, 1, alpha);
-                _successHint.gameObject.SetActive(_successElapsed < _successTotal);
+                    .5f + .5f * Mathf.Cos(_successHintTime * Mathf.PI * 2 / SkipHintPeriod));
+                _successHint.color = new Color(1, 1, 1, Mathf.Clamp01(_successHintTime / SkipHintAppear) * pulse);
+                // 연출 중에는 건너뛰기, 끝 모습에서는 닫기를 알린다.
+                string hint = _successElapsed >= _successTotal ? WorkbenchText.TapHint : WorkbenchText.SkipHint;
+                if (_successHint.text != hint) _successHint.text = hint;
             }
         }
 
@@ -1075,12 +1231,49 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
                 // 찍은 뒤 줄: 찍기 전 줄에서 찍은 매듭만 끝난 매듭. 다음 매듭이 없으면 성공 후 줄과 같다.
                 CanvasGroup stamped = null;
+                RectTransform lineFill = null;
+                RectTransform grow = null;
+                Vector2 growScale = Vector2.one;
+                TMP_Text growName = null;
+                Vector2 growNameFrom = Vector2.zero;
                 if (next >= 0)
+                {
                     stamped = KnotRow($"Knots_{i}_Stamped", states[i]
                         .Select((step, index) => index == stamp
                             ? new KnotStep(step.Id, step.Name, PhaseStepState.Done)
                             : step)
                         .ToList());
+                    // 다음 매듭으로 옮겨 가는 동안 두 매듭 사이 줄이 왼쪽부터 게이지처럼 차오른다.
+                    // 매듭보다 아래에 그려야 하므로 찍은 뒤 줄 안에서 그 사이 줄 바로 위에 둔다.
+                    Transform line = stamped.transform.Find("Line_" + next);
+                    if (line && next - 1 < LinePositions.Length)
+                    {
+                        Vector2 at = LinePositions[next - 1];
+                        lineFill = Fill("LineFill_" + next, (RectTransform)stamped.transform, null, LineReached, at.x,
+                            at.y, 0, LineHeight).rectTransform;
+                        lineFill.SetSiblingIndex(line.GetSiblingIndex() + 1);
+                    }
+
+                    // 다음 매듭은 진행 중 그림으로 바꾸기 전에 그 크기만큼 먼저 커진다. 가운데를 기준으로 키운다.
+                    grow = (RectTransform)stamped.transform.Find("Step_" + states[i][next].Id);
+                    if (grow)
+                    {
+                        Vector2 size = grow.sizeDelta;
+                        grow.pivot = new Vector2(.5f, .5f);
+                        grow.anchoredPosition += new Vector2(size.x / 2, -size.y / 2);
+                        growScale = new Vector2(CurrentKnotSize.x / size.x, CurrentKnotSize.y / size.y);
+                    }
+                    // 이름도 같이 진행 중 이름의 크기·색·기준선으로 바뀐다(글자 상자의 가운데가 기준선이라 가운데 기준으로 키운다).
+                    growName = stamped.transform.Find("Name_" + states[i][next].Id)?.GetComponent<TMP_Text>();
+                    if (growName)
+                    {
+                        RectTransform rect = growName.rectTransform;
+                        Vector2 size = rect.sizeDelta;
+                        rect.pivot = new Vector2(.5f, .5f);
+                        rect.anchoredPosition += new Vector2(size.x / 2, -size.y / 2);
+                        growNameFrom = rect.anchoredPosition;
+                    }
+                }
                 CanvasGroup to = KnotRow($"Knots_{i + 1}", states[i + 1]);
 
                 // 내려찍는 도장: 끝난 매듭 그림의 도장 자리(가운데 기준)에 놓고 크기를 바꾼다.
@@ -1098,9 +1291,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _knotBeats.Add(new KnotBeat
                 {
                     Start = start, Stamp = stamp, Next = next, From = from, Stamped = stamped ?? to, To = to,
-                    Flying = flying
+                    Flying = flying, LineFill = lineFill, Grow = grow, GrowScale = growScale,
+                    GrowName = growName, GrowNameFrom = growNameFrom
                 });
-                start += StampDrop + StampSettle + StampHold + (next >= 0 ? KnotPan + KnotSwap + KnotSwapHold : 0);
+                start += StampDrop + StampSettle + StampHold
+                    + (next >= 0 ? KnotPan + KnotGrow + KnotSwap + KnotSwapHold : 0);
                 from = to;
             }
             _knotsEnd = _knotBeats.Count > 0 ? start + KnotsOut : 0;
@@ -1140,7 +1335,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _knotLayer.gameObject.SetActive(leave < 1);
 
             foreach (CanvasGroup row in _knotRows) row.alpha = 0;
-            foreach (KnotBeat beat in _knotBeats) beat.Flying.gameObject.SetActive(false);
+            foreach (KnotBeat beat in _knotBeats)
+            {
+                beat.Flying.gameObject.SetActive(false);
+                if (beat.LineFill) beat.LineFill.sizeDelta = new Vector2(0, LineHeight);
+                if (beat.Grow) beat.Grow.localScale = Vector3.one;
+                SetGrowName(beat, 0);
+            }
 
             float zoom = Mathf.SmoothStep(0, 1, (time - SuccessFadeIn) / KnotZoomIn);
             float focus = Mathf.Lerp(StepCenters[1], KnotCenter(_knotBeats[0].Stamp), zoom);
@@ -1170,7 +1371,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 float panStart = beat.Start + StampDrop + StampSettle + StampHold;
                 float pan = Mathf.SmoothStep(0, 1, (time - panStart) / KnotPan);
                 focus = Mathf.Lerp(KnotCenter(beat.Stamp), KnotCenter(beat.Next), pan);
-                float swap = Mathf.Clamp01((time - panStart - KnotPan) / KnotSwap);
+                if (beat.LineFill) beat.LineFill.sizeDelta = new Vector2(LineWidth * pan, LineHeight);
+                float grow = Mathf.SmoothStep(0, 1, (time - panStart - KnotPan) / KnotGrow);
+                if (beat.Grow)
+                {
+                    Vector2 scale = Vector2.Lerp(Vector2.one, beat.GrowScale, grow);
+                    beat.Grow.localScale = new Vector3(scale.x, scale.y, 1);
+                }
+                SetGrowName(beat, grow);
+                float swap = Mathf.Clamp01((time - panStart - KnotPan - KnotGrow) / KnotSwap);
                 if (swap <= 0) break;
                 shown.alpha = 1 - swap;
                 beat.To.alpha = swap;
@@ -1184,6 +1393,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float screenCenter = DesignHeight - height / 2;
             _knotRig.localScale = new Vector3(size, size, 1);
             _knotRig.anchoredPosition = new Vector2(DesignWidth / 2 - size * focus, -screenCenter + size * StepCenterY);
+        }
+
+        /// <summary>다음 매듭 이름을 잠긴 이름(25pt, 회색, 기준선 793.4)에서 진행 중 이름(33.3pt, 붉은색, 기준선 814.4)으로 옮긴다.</summary>
+        private static void SetGrowName(KnotBeat beat, float t)
+        {
+            if (!beat.GrowName) return;
+            float scale = Mathf.Lerp(1, CurrentNameSize / StepNameSize, t);
+            RectTransform rect = beat.GrowName.rectTransform;
+            rect.localScale = new Vector3(scale, scale, 1);
+            rect.anchoredPosition = beat.GrowNameFrom + new Vector2(0, -(CurrentNameBaseline - StepNameBaseline) * t);
+            beat.GrowName.color = Color.Lerp(StepInk, CurrentInk, t);
         }
 
         private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
@@ -1202,6 +1422,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public void ShowStatus(string message)
         {
+            // 이름 바꾸기 팝업이 떠 있으면 팝업 안에 알린다(뒤의 상세 안내는 팝업에 가려 보이지 않는다).
+            if (_renameMessage)
+            {
+                _renameMessage.text = message;
+                return;
+            }
             if (_status) _status.text = message;
             if (_relicStatus)
             {
@@ -1224,6 +1450,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _design = null;
             _notice = null;
             _noticeGroup = null;
+            _difficultyPopup = null; // 위에서 캔버스를 비울 때 함께 지워졌다
+            _renamePopup = null;
+            _renameMessage = null;
             _successDim = null;
             _successGroup = null;
             _successGlow = null;
@@ -1231,6 +1460,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _successAfter = null;
             _successInfo = null;
             _successHint = null;
+            if (_successBlend)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(_successBlend);
+                else UnityEngine.Object.DestroyImmediate(_successBlend);
+            }
+            _successBlend = null;
+            _successHintTime = 0;
             _successElapsed = 0;
             _successTotal = 0;
             _knotLayer = null;

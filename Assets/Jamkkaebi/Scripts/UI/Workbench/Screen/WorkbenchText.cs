@@ -21,6 +21,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>성공 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출의 안내와 같은 문장이다.</summary>
         public const string SkipHint = "화면을 터치하면 넘어가요";
 
+        /// <summary>성공 연출이 끝 모습까지 간 뒤 같은 자리에 깜빡이는 안내. 이제 누르면 넘어가지 않고 화면을 닫는다.</summary>
+        public const string TapHint = "화면을 터치하세요";
+
         /// <summary>정화에 실패해 상세로 돌아왔을 때 화면 가운데에 잠깐 띄우는 문장.</summary>
         public const string PurifyFailed = "정화에 실패했어요. 다시 도전해 보세요";
         public const string BuildingsComingSoon = "건물은 준비 중이에요.";
@@ -59,16 +62,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public static string ClarityRestored(Clarity clarity) => clarity switch
         {
             Clarity.Faded => "도깨비의 색이 돌아왔어요",
-            Clarity.Clear => "도깨비가 다시 선명해졌어요",
+            Clarity.Clear => "도깨비가 다시 반짝여요",
             _ => null
         };
 
+        /// <summary>선명도 칩·매듭 이름. 빛에 빗대 반짝(선명) → 흐릿(흐려짐) → 깜깜(재봉인)으로 어두워진다.</summary>
         public static string ClarityName(Clarity clarity) => clarity switch
         {
-            Clarity.Clear => "선명",
-            Clarity.Faded => "흐려짐",
-            Clarity.Resealed => "재봉인",
+            Clarity.Clear => "반짝",
+            Clarity.Faded => "흐릿",
+            Clarity.Resealed => "깜깜",
             _ => clarity.ToString()
+        };
+
+        /// <summary>그 선명도가 되는 것을 말하는 동사. "3일 뒤 흐릿해져요"처럼 문장에 쓴다.</summary>
+        private static string Becomes(Clarity clarity) => clarity switch
+        {
+            Clarity.Clear => "반짝여요",
+            Clarity.Faded => "흐릿해져요",
+            Clarity.Resealed => "깜깜해져요",
+            _ => $"{clarity} 상태가 돼요"
         };
 
         public static string DifficultyName(MinigameDifficulty difficulty) => difficulty switch
@@ -81,15 +94,30 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public static string RestoreEffectText(RestoreEffect effect) => effect switch
         {
-            RestoreEffect.RefreshOnly => "흐려짐까지 시간 초기화",
+            RestoreEffect.RefreshOnly => "흐릿해질 때까지 시간 초기화",
             RestoreEffect.OneStep => "한 단계 복구",
             RestoreEffect.Full => "전체 복구",
             _ => effect.ToString()
         };
 
-        /// <summary>"마지막 정화로부터 n일이 지났어요". 같은 날(24시간 안)이면 "오늘 정화했어요".</summary>
-        public static string DaysSincePurified(int days) =>
-            days <= 0 ? "오늘 정화했어요" : $"마지막 정화로부터 {days}일이 지났어요";
+        /// <summary>난이도 선택 카드의 효과. 카드가 좁아 "시간 초기화"처럼 짧게 쓴다.</summary>
+        public static string CardEffectText(RestoreEffect effect) =>
+            effect == RestoreEffect.RefreshOnly ? "시간 초기화" : RestoreEffectText(effect);
+
+        /// <summary>고를 수 없는 난이도 카드에 쓰는 이유(두 줄). 선명도만 회복하는 난이도는 복구 중(흐릿·깜깜)에 고를 수 없다.</summary>
+        public static string CardLocked(RestoreEffect effect) =>
+            effect == RestoreEffect.RefreshOnly ? "복구 중에는\n고를 수 없어요" : "지금은\n고를 수 없어요";
+
+        /// <summary>팝업 제목.</summary>
+        public const string DifficultyPopupTitle = "난이도 선택";
+
+        /// <summary>유물·정령 상세의 정화 버튼 아래 버튼.</summary>
+        public const string BackButton = "돌아가기";
+
+        /// <summary>이름 바꾸기 팝업의 제목과 버튼.</summary>
+        public const string RenamePopupTitle = "이름 바꾸기";
+        public const string RenameSave = "저장";
+        public const string RenameCancel = "취소";
 
         /// <summary>
         /// 고를 수 없는 난이도를 눌렀을 때의 이유. 선명도만 회복하는 난이도(쉬움)는 복구 중(흐려짐·재봉인)에 고를 수 없다.
@@ -99,8 +127,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 ? $"복구 중에는 {DifficultyName(difficulty)}을 고를 수 없어요"
                 : "지금은 이 난이도를 고를 수 없어요";
 
-        /// <summary>"재봉인까지 3일 04:12"처럼 다음 선명도까지 남은 시간.</summary>
-        public static string ClarityCountdown(Clarity next, TimeSpan remaining) => $"{ClarityName(next)}까지 {Countdown(remaining)}";
+        /// <summary>"깜깜 상태까지 3일 04:12"처럼 다음 선명도까지 남은 시간.</summary>
+        public static string ClarityCountdown(Clarity next, TimeSpan remaining) => $"{ClarityName(next)} 상태까지 {Countdown(remaining)}";
 
         /// <summary>
         /// 남은 시간. 하루 이상이면 "N일 HH:MM", 하루 안이면 "HH:MM:SS". 초는 올림이라 0이 되는 순간에만 "00:00:00"이다.
@@ -115,16 +143,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return days > 0 ? $"{days}일 {hours:00}:{minutes:00}" : $"{hours:00}:{minutes:00}:{seconds % 60:00}";
         }
 
-        /// <summary>선명까지 남은 복구 단계(보통 난이도로 한 판씩). 선명이면 null.</summary>
+        /// <summary>한 단계 위 선명도까지 남았다는 안내. 깜깜이면 흐릿, 흐릿이면 반짝까지다. 반짝이면 null.</summary>
         public static string StepsToClear(Clarity clarity) => clarity switch
         {
-            Clarity.Resealed => "선명까지 두 단계 남았어요",
-            Clarity.Faded => "선명까지 한 단계 남았어요",
+            Clarity.Resealed => "흐릿 상태까지 한 단계 남았어요",
+            Clarity.Faded => "반짝 상태까지 한 단계 남았어요",
             _ => null
         };
 
-        /// <summary>"n일 뒤 흐려짐 상태가 돼요". 하루가 안 남았으면(0) "하루 안에".</summary>
+        /// <summary>"n일 뒤 흐릿해져요". 하루가 안 남았으면(0) "하루 안에".</summary>
         public static string ClarityChangeIn(int days, Clarity next) =>
-            days <= 0 ? $"하루 안에 {ClarityName(next)} 상태가 돼요" : $"{days}일 뒤 {ClarityName(next)} 상태가 돼요";
+            days <= 0 ? $"하루 안에 {Becomes(next)}" : $"{days}일 뒤 {Becomes(next)}";
     }
 }

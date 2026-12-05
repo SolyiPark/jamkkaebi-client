@@ -15,7 +15,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 {
     /// <summary>
     /// 최초 정화를 마친 정령의 상세가 시안(WorkbenchRelicDetail_integrated.psd)의 자리·색·글자 크기와
-    /// 난이도 버튼 상태(고름·어둡게·회색), 선명도별 도깨비 모습대로 그려지는지 검사합니다.
+    /// 선명도별 도깨비 모습대로 그려지는지, 난이도 선택 팝업의 자리와 카드 상태(고를 수 있음·회색)를 검사합니다.
     /// </summary>
     public sealed class WorkbenchSpiritDetailLayoutTests
     {
@@ -51,8 +51,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         private WorkbenchDetailView View(WorkbenchHomeArt art = null) => new WorkbenchDetailView(_root, _font, _root, art);
 
-        private RectTransform Find(string name) =>
-            (RectTransform)_root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+        private RectTransform Find(string name) => FindIn(_root, name);
+
+        private static RectTransform FindIn(Transform root, string name) =>
+            (RectTransform)root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
 
         /// <summary>조선의 정령(relicId 2). 보통·어려움만 고를 수 있다. 다음 선명도까지 하루 넘게 남았다.</summary>
         private static SpiritDetailData Spirit(Clarity clarity, IntimacyGauge? gauge = null)
@@ -64,7 +66,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 .Select(d => new DifficultyOption(d, RestorePolicy.Default.EffectOf(d), enabled.Contains(d)))
                 .ToList();
             return new SpiritDetailData(2, "거북이", "거북이 모양 연적", "조선", clarity, gauge ?? new IntimacyGauge(2, 1, 4),
-                WorkbenchViewDataBuilder.ClaritySteps(clarity), null, "마지막 정화로부터 4일이 지났어요", WorkbenchText.PurifyButton,
+                WorkbenchViewDataBuilder.ClaritySteps(clarity), null, WorkbenchText.PurifyButton,
                 options, Now + TimeSpan.FromDays(3));
         }
 
@@ -87,11 +89,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(expected.height, at.height, .05f, name + " 높이");
         }
 
-        /// <summary>패널·시대 칩·이름 띠·연필·게이지·난이도 버튼·정화·돌아가기·결과 알약이 시안 자리에 있는지 검사합니다.</summary>
+        /// <summary>패널·시대 칩·이름 띠·연필·게이지·정화·결과 알약이 시안 자리에 있고, 난이도 버튼은 상세에 없는지 검사합니다.</summary>
         [Test]
         public void RenderSpirit_PartsAtDesignPositions()
         {
-            View().RenderSpirit(Spirit(Clarity.Faded), MinigameDifficulty.Normal, Now);
+            View().RenderSpirit(Spirit(Clarity.Faded), Now);
 
             AssertRect(new Rect(86, 329, 909, 642), Find("Panel"), "Panel");
             AssertRect(new Rect(478.5f, 421.5f, 123, 50), Find("Era"), "Era");
@@ -100,14 +102,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             AssertRect(new Rect(141, 625, 798, 44), Find("IntimacyFrame"), "게이지 테두리");
             // 1/4 → 792의 1/4
             AssertRect(new Rect(144, 628, 198, 39), Find("IntimacyFill"), "게이지 채움");
-            AssertRect(new Rect(307, 1637, 467, 86), Find("DifficultyFrame"), "흰 캡슐");
-            AssertRect(new Rect(309, 1639, 157, 82), Find("Difficulty_Easy"), "쉬움");
-            AssertRect(new Rect(462, 1639, 157, 82), Find("Difficulty_Normal"), "보통");
-            AssertRect(new Rect(615, 1639, 157, 82), Find("Difficulty_Hard"), "어려움");
-            Assert.AreEqual(Color.white, Find("DifficultyFrame").GetComponent<Image>().color, "캡슐은 버튼 밝기와 상관없이 흰색");
-            Assert.Less(Find("DifficultyFrame").GetSiblingIndex(), Find("Difficulty_Easy").GetSiblingIndex(), "캡슐은 버튼 뒤");
-            AssertRect(new Rect(167, 1782, 747, 154), Find("Purify"), "Purify");
-            AssertRect(new Rect(409, 1968, 261, 92), Find("Close"), "Close");
+            Assert.IsNull(Find("DifficultyFrame"), "난이도는 팝업에서 고른다");
+            Assert.IsNull(Find("Difficulty_Normal"));
+            Assert.IsNull(Find("DifficultyPopup"), "팝업은 정화 버튼을 눌러야 뜬다");
+            AssertRect(new Rect(167, 1685, 747, 154), Find("Purify"), "Purify는 유물 상세와 같은 자리");
+            AssertRect(new Rect(409, 1899, 261, 92), Find("Close"), "돌아가기는 유물 상세와 같은 자리");
             AssertRect(new Rect(70, 2064, 940, 70), Find("Status"), "Status는 하단 바(2136) 위");
             Assert.IsFalse(Find("Pencil").GetComponent<Image>().raycastTarget, "연필은 이름 띠의 누름을 가로채지 않는다");
         }
@@ -116,7 +115,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void RenderSpirit_TextsOnDesignBaselines()
         {
-            View().RenderSpirit(Spirit(Clarity.Faded), MinigameDifficulty.Normal, Now);
+            View().RenderSpirit(Spirit(Clarity.Faded), Now);
 
             AssertText("Title", 33.33f, TextInk, 539.2f, 527.9f);
             AssertText("EraName", 29.17f, Color.white, 539.2f, 456.8f);
@@ -125,12 +124,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
             AssertText("CareLabel", 25, GaugeInk, 852.5f, 617.9f);
             AssertText("Name_Resealed", 25, new Color32(112, 105, 105, 255), 391.5f, 837.4f);
             AssertText("Name_Faded", 33.33f, new Color32(161, 96, 96, 255), 540, 858.4f);
-            AssertText("Countdown", 33.33f, new Color32(201, 65, 65, 255), 540.3f, 1570.2f);
-            AssertText("Days", 33.33f, Color.white, 540.3f, 1613.2f);
-            AssertText("PurifyCaption", 62.5f, Color.white, 543.2f, 1877.5f);
-            AssertText("DifficultyEffect", 25, Color.white, 540.3f, 1756);
-            Assert.AreEqual("한 단계 복구", Find("DifficultyEffect").GetComponent<TMP_Text>().text, "고른 보통의 효과");
-            AssertText("CloseCaption", 41.67f, Color.white, 540.7f, 2026.8f);
+            AssertText("Countdown", 33.33f, new Color32(201, 65, 65, 255), 540.3f, 1656);
+            Assert.IsNull(Find("Days"), "마지막 정화로부터 지난 날은 쓰지 않는다");
+            AssertText("PurifyCaption", 62.5f, Color.white, 543.2f, 1780.5f);
+            Assert.IsNull(Find("DifficultyEffect"), "효과는 팝업 카드에 쓴다");
 
             Rect level = DesignRect(Find("IntimacyLevel"));
             Assert.AreEqual(162, level.x, .05f, "단계는 왼쪽 162에서 시작");
@@ -139,15 +136,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Rect count = DesignRect(Find("IntimacyCount"));
             Assert.AreEqual(916, count.x + count.width, .05f, "횟수는 오른쪽 916에서 끝");
             Assert.AreEqual(TextAlignmentOptions.BaselineRight, Find("IntimacyCount").GetComponent<TMP_Text>().alignment);
-
-            RectTransform hard = Find("Difficulty_Hard");
-            var label = hard.Find("Label").GetComponent<TMP_Text>();
-            Assert.AreEqual("어려움", label.text);
-            Rect at = DesignRect((RectTransform)label.transform);
-            Assert.AreEqual(689 - 615, at.x + at.width / 2, .05f, "어려움 글자 가운데");
-            Rect easyAt = DesignRect((RectTransform)Find("Difficulty_Easy").Find("Label"));
-            Assert.AreEqual(392 - 309, easyAt.x + easyAt.width / 2, .05f, "쉬움 글자 가운데");
-            Assert.AreEqual(1689.6f - 1639, at.y + at.height / 2, .05f, "어려움 글자 기준선");
         }
 
         private void AssertText(string name, float size, Color color, float x, float baseline)
@@ -166,7 +154,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void RenderSpirit_ClarityKnots()
         {
-            View().RenderSpirit(Spirit(Clarity.Faded), MinigameDifficulty.Normal, Now);
+            View().RenderSpirit(Spirit(Clarity.Faded), Now);
 
             AssertRect(new Rect(335, 696, 113, 111), Find("Step_Resealed"), "지나온 재봉인");
             AssertRect(new Rect(473, 684.5f, 134, 134), Find("Step_Faded"), "지금 흐려짐");
@@ -178,51 +166,102 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
-        /// 그림 묶음이 있으면 고른 난이도는 원래 색, 고르지 않은 것은 어둡게, 고를 수 없는 것은 흑백 재질과 회색 외곽선에
-        /// 고르지 않은 것보다 더 어두운지 검사합니다.
+        /// 난이도 선택 팝업: 화면 전체를 어둡게 가리고, 틀(984×960)이 가운데에 있고, 제목 띠·제목·닫기(X)가 위쪽에,
+        /// 선명도 매듭이 정령 상세와 같은 간격으로 띠 아래에, 카드 셋이 그 아래에 있는지 검사합니다.
         /// </summary>
         [Test]
-        public void RenderSpirit_DifficultyStates()
+        public void DifficultyPopup_PartsAtDesignPositions()
         {
-            WorkbenchHomeArt art = Art();
-            View(art).RenderSpirit(Spirit(Clarity.Faded), MinigameDifficulty.Normal, Now);
+            WorkbenchDetailView view = View();
+            view.RenderSpirit(Spirit(Clarity.Faded), Now);
+            view.ShowDifficultyPopup(Spirit(Clarity.Faded));
 
-            Image easy = Find("Difficulty_Easy").GetComponent<Image>();
-            Image normal = Find("Difficulty_Normal").GetComponent<Image>();
-            Image hard = Find("Difficulty_Hard").GetComponent<Image>();
-            Assert.AreSame(art.difficultyButtons[0], easy.sprite);
-            Assert.AreSame(art.difficultyButtons[1], normal.sprite);
-            Assert.AreSame(art.difficultyButtons[2], hard.sprite);
+            RectTransform popup = Find("DifficultyPopup");
+            Assert.IsNotNull(popup);
+            Assert.AreEqual(_root.childCount - 1, popup.GetSiblingIndex(), "상세 화면 맨 위");
+            Assert.IsTrue(view.DifficultyPopupShowing);
+            RectTransform dim = FindIn(popup, "Dim");
+            Assert.AreEqual(Vector2.zero, dim.anchorMin);
+            Assert.AreEqual(Vector2.one, dim.anchorMax);
+            RectTransform frame = FindIn(popup, "Frame");
+            Assert.AreEqual(new Vector2(984, 960), frame.sizeDelta);
+            Assert.AreEqual(Vector2.zero, frame.anchoredPosition, "화면 가운데");
+            Assert.AreNotSame(dim, frame.parent, "틀은 바탕의 자식이 아니다(틀을 눌러도 닫히지 않게)");
 
-            Assert.AreSame(art.grayscale, easy.material, "고를 수 없으면 회색");
-            Assert.AreSame(art.difficultyDisabledOutline, LabelOf(easy).fontSharedMaterial);
-            Assert.Less(easy.color.r, hard.color.r, "고를 수 없는 버튼은 고르지 않은 버튼보다 더 어둡다");
-            Assert.Less(LabelOf(easy).color.r, LabelOf(hard).color.r);
+            AssertRect(new Rect(0, 0, 984, 150), FindIn(frame, "Header"), "제목 띠");
+            AssertRect(new Rect(846, 13, 124, 124), FindIn(frame, "Close"), "닫기 누르는 자리");
+            AssertRect(new Rect(26, 26, 72, 72), FindIn(frame, "X"), "X 그림");
+            TMP_Text title = FindIn(frame, "Title").GetComponent<TMP_Text>();
+            Assert.AreEqual("난이도 선택", title.text);
+            Assert.AreEqual(62.5f, title.fontSize, .01f);
+            Assert.AreEqual(Color.white, title.color);
+            Rect titleAt = DesignRect((RectTransform)title.transform);
+            Assert.AreEqual(492, titleAt.x + titleAt.width / 2, .05f, "제목 가운데");
+            Assert.AreEqual(107.5f, titleAt.y + titleAt.height / 2, .05f, "제목 기준선");
 
-            Assert.AreEqual(Color.white, normal.color, "고른 난이도는 원래 색");
-            Assert.AreNotSame(art.grayscale, normal.material);
-            Assert.AreSame(art.difficultyOutlines[1], LabelOf(normal).fontSharedMaterial);
-            Assert.AreEqual(Color.white, LabelOf(normal).color);
+            // 매듭 층은 정령 상세의 매듭 가운데(540, 707.5)를 틀의 (492, 260)으로 옮긴다.
+            AssertRect(new Rect(-48, 260 - 707.5f, 1080, 1415), FindIn(frame, "Knots"), "매듭 층");
+            AssertRect(new Rect(473, 640.5f, 134, 134), FindIn(frame, "Step_Faded"), "지금 흐릿");
+            Assert.IsNull(FindIn(frame, "Notice"), "남은 단계 안내는 쓰지 않는다");
 
-            Assert.Less(hard.color.r, 1, "고르지 않은 난이도는 어둡게");
-            Assert.AreEqual(1, hard.color.a);
-            Assert.AreSame(art.difficultyOutlines[2], LabelOf(hard).fontSharedMaterial);
-            Assert.Less(LabelOf(hard).color.r, 1);
+            AssertRect(new Rect(60, 430, 272, 452), FindIn(frame, "DifficultyCard_Easy"), "쉬움 카드");
+            AssertRect(new Rect(356, 430, 272, 452), FindIn(frame, "DifficultyCard_Normal"), "보통 카드");
+            AssertRect(new Rect(652, 430, 272, 452), FindIn(frame, "DifficultyCard_Hard"), "어려움 카드");
         }
 
-        private static TMP_Text LabelOf(Image button) => button.transform.Find("Label").GetComponent<TMP_Text>();
-
-        /// <summary>선명하면 쉬움도 고를 수 있어 회색 버튼이 없는지 검사합니다.</summary>
+        /// <summary>
+        /// 흐릿일 때: 쉬움(시간 초기화)은 고를 수 없어 흑백 재질·회색 이름·이유를 쓰고, 보통·어려움은 원래 색에
+        /// 효과와 바뀔 선명도("흐릿 → 반짝")를 쓰는지 검사합니다.
+        /// </summary>
         [Test]
-        public void RenderSpirit_Clear_AllDifficultiesEnabled()
+        public void DifficultyPopup_CardStates()
         {
             WorkbenchHomeArt art = Art();
-            View(art).RenderSpirit(Spirit(Clarity.Clear), MinigameDifficulty.Easy, Now);
+            WorkbenchDetailView view = View(art);
+            view.RenderSpirit(Spirit(Clarity.Faded), Now);
+            view.ShowDifficultyPopup(Spirit(Clarity.Faded));
 
-            foreach (string name in new[] { "Difficulty_Easy", "Difficulty_Normal", "Difficulty_Hard" })
+            Image easy = Find("DifficultyCard_Easy").GetComponent<Image>();
+            Image normal = Find("DifficultyCard_Normal").GetComponent<Image>();
+            Image hard = Find("DifficultyCard_Hard").GetComponent<Image>();
+            Assert.AreSame(art.difficultyCards[0], easy.sprite);
+            Assert.AreSame(art.difficultyCards[1], normal.sprite);
+            Assert.AreSame(art.difficultyCards[2], hard.sprite);
+
+            Assert.AreSame(art.grayscale, easy.material, "고를 수 없으면 흑백");
+            Assert.Less(easy.color.r, 1, "고를 수 없으면 어둡게");
+            Assert.AreSame(art.difficultyDisabledOutline, Text(easy, "Name").fontSharedMaterial);
+            Assert.AreEqual("복구 중에는\n고를 수 없어요", Text(easy, "Locked").text);
+            Assert.IsNull(easy.transform.Find("Effect"));
+            Assert.IsNull(easy.GetComponent<Button>(), "고를 수 없는 카드는 버튼이 아니다");
+
+            Assert.AreEqual(Color.white, normal.color);
+            Assert.AreNotSame(art.grayscale, normal.material);
+            Assert.AreSame(art.difficultyOutlines[1], Text(normal, "Name").fontSharedMaterial);
+            Assert.AreEqual("보통", Text(normal, "Name").text);
+            Assert.AreEqual("한 단계 복구", Text(normal, "Effect").text);
+            Assert.AreEqual("흐릿 → <color=#a16060><b>반짝</b></color>", Text(normal, "Result").text);
+            Assert.AreEqual("전체 복구", Text(hard, "Effect").text);
+            Assert.AreSame(art.difficultyOutlines[2], Text(hard, "Name").fontSharedMaterial);
+        }
+
+        private static TMP_Text Text(Image card, string name) => card.transform.Find(name).GetComponent<TMP_Text>();
+
+        /// <summary>반짝이면 쉬움도 고를 수 있어 회색 카드가 없고, 쉬움은 "시간 초기화"·"반짝 → 반짝"인지 검사합니다.</summary>
+        [Test]
+        public void DifficultyPopup_Clear_AllCardsEnabled()
+        {
+            WorkbenchHomeArt art = Art();
+            WorkbenchDetailView view = View(art);
+            view.RenderSpirit(Spirit(Clarity.Clear), Now);
+            view.ShowDifficultyPopup(Spirit(Clarity.Clear));
+
+            foreach (string name in new[] { "DifficultyCard_Easy", "DifficultyCard_Normal", "DifficultyCard_Hard" })
                 Assert.AreNotSame(art.grayscale, Find(name).GetComponent<Image>().material, name);
-            Assert.AreEqual(Color.white, Find("Difficulty_Easy").GetComponent<Image>().color);
-            Assert.AreEqual("흐려짐까지 3일 00:00", Find("Countdown").GetComponent<TMP_Text>().text);
+            Image easy = Find("DifficultyCard_Easy").GetComponent<Image>();
+            Assert.AreEqual("시간 초기화", Text(easy, "Effect").text);
+            Assert.AreEqual("반짝 → <color=#a16060><b>반짝</b></color>", Text(easy, "Result").text);
+            Assert.AreEqual("흐릿 상태까지 3일 00:00", Find("Countdown").GetComponent<TMP_Text>().text);
         }
 
         /// <summary>
@@ -235,7 +274,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             WorkbenchHomeArt art = Art();
             WorkbenchDetailView view = View(art);
 
-            view.RenderSpirit(Spirit(Clarity.Clear), MinigameDifficulty.Normal, Now);
+            view.RenderSpirit(Spirit(Clarity.Clear), Now);
             Image dokkaebi = Find("Dokkaebi").GetComponent<Image>();
             // 그림 200×100, 발 너비 0.5(100px) → 1.867배
             AssertRect(new Rect(540 - 186.7f, 1501 - 186.7f, 373.4f, 186.7f), dokkaebi.rectTransform, "도깨비");
@@ -243,17 +282,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(Color.white, dokkaebi.color);
             Assert.IsNull(Find("Glow"), "정령에는 빛이 없다");
 
-            view.RenderSpirit(Spirit(Clarity.Faded), MinigameDifficulty.Normal, Now);
+            view.RenderSpirit(Spirit(Clarity.Faded), Now);
             dokkaebi = Find("Dokkaebi").GetComponent<Image>();
             Assert.AreEqual(.6f, dokkaebi.color.a, 1e-4f);
             Assert.AreNotSame(art.grayscale, dokkaebi.material);
 
-            view.RenderSpirit(Spirit(Clarity.Resealed), MinigameDifficulty.Normal, Now);
+            view.RenderSpirit(Spirit(Clarity.Resealed), Now);
             dokkaebi = Find("Dokkaebi").GetComponent<Image>();
             Assert.AreSame(art.grayscale, dokkaebi.material);
             Assert.AreEqual(.6f, dokkaebi.color.a, 1e-4f);
             Assert.IsNull(Find("Countdown"), "재봉인은 더 떨어지지 않아 남은 시간이 없다");
-            Assert.IsNotNull(Find("Days"));
+            Assert.IsNull(Find("Days"), "깜깜이면 책상 앞에 아무 글자도 없다");
         }
 
         /// <summary>친밀도가 0이면 채움이 없고 단계 글자가 녹색이며, 최고 단계면 가득 채우고 "최고"라고 쓰는지 검사합니다.</summary>
@@ -262,12 +301,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             WorkbenchDetailView view = View();
 
-            view.RenderSpirit(Spirit(Clarity.Faded, new IntimacyGauge(1, 0, 3)), MinigameDifficulty.Normal, Now);
+            view.RenderSpirit(Spirit(Clarity.Faded, new IntimacyGauge(1, 0, 3)), Now);
             Assert.IsNull(Find("IntimacyFill"));
             Assert.AreEqual((Color32)GaugeInk, (Color32)Find("IntimacyLevel").GetComponent<TMP_Text>().color);
             Assert.AreEqual("0/3", Find("IntimacyCount").GetComponent<TMP_Text>().text);
 
-            view.RenderSpirit(Spirit(Clarity.Faded, new IntimacyGauge(5, 0, 0)), MinigameDifficulty.Normal, Now);
+            view.RenderSpirit(Spirit(Clarity.Faded, new IntimacyGauge(5, 0, 0)), Now);
             AssertRect(new Rect(144, 628, 792, 39), Find("IntimacyFill"), "최고 단계");
             Assert.AreEqual("최고", Find("IntimacyCount").GetComponent<TMP_Text>().text);
             Assert.AreEqual("5단계", Find("IntimacyLevel").GetComponent<TMP_Text>().text);
@@ -278,7 +317,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void SetInsets_ShortScreen_KeepsPanelBelowTopBar()
         {
             WorkbenchDetailView view = View();
-            view.RenderSpirit(Spirit(Clarity.Faded), MinigameDifficulty.Normal, Now);
+            view.RenderSpirit(Spirit(Clarity.Faded), Now);
 
             view.SetInsets(250f / 2400, 264f / 2400);
             Assert.AreEqual(0, Find("Card").anchoredPosition.y, .01f, "시안 높이");
@@ -292,7 +331,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private WorkbenchHomeArt Art()
         {
             var art = Track(ScriptableObject.CreateInstance<WorkbenchHomeArt>());
-            art.difficultyButtons = new[] { NewSprite(), NewSprite(), NewSprite() };
+            art.difficultyCards = new[] { NewSprite(), NewSprite(), NewSprite() };
             art.difficultyOutlines = new[] { NewMaterial(), NewMaterial(), NewMaterial() };
             art.difficultyDisabledOutline = NewMaterial();
             art.grayscale = NewMaterial();

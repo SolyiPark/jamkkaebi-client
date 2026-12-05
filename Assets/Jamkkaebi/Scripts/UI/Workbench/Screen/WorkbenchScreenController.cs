@@ -128,7 +128,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _detail = new WorkbenchDetailView(_pageRoot, font, _relicRoot, homeArt);
             _detail.Rebuilt += ApplyLayer;
             _detail.BackClicked += OnBack;
-            _detail.PurifyClicked += StartPurification;
+            _detail.PurifyClicked += OnPurifyClicked;
             _detail.SuccessFinished += ReturnFromResult;
             _detail.RetryClicked += RetryReport;
             _detail.DifficultySelected += SelectDifficulty;
@@ -181,7 +181,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 _detail.Rebuilt -= ApplyLayer;
                 _detail.BackClicked -= OnBack;
-                _detail.PurifyClicked -= StartPurification;
+                _detail.PurifyClicked -= OnPurifyClicked;
                 _detail.SuccessFinished -= ReturnFromResult;
                 _detail.RetryClicked -= RetryReport;
                 _detail.DifficultySelected -= SelectDifficulty;
@@ -270,7 +270,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _difficulty = ChooseDifficulty(_spirit, _difficulty);
                         SetPage(Page.SpiritDetail, keepSequence: true);
                         _shownLook = WorkbenchViewDataBuilder.LookOf(_spirit.Clarity);
-                        _detail.RenderSpirit(_spirit, _difficulty, _clock());
+                        _detail.RenderSpirit(_spirit, _clock());
                     }
                     if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
                     _pendingDetailStatus = null;
@@ -284,6 +284,21 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _pendingDetailNotice = null; // 상세를 열지 못했으면 띄울 곳이 없다
                     ShowHome();
                 });
+        }
+
+        /// <summary>
+        /// 정화 버튼. 정령 상세에서 난이도를 고를 수 있으면 난이도 선택 팝업을 띄우고(카드를 누르면 <see cref="SelectDifficulty"/>가 시작한다),
+        /// 최초 정화나 난이도가 하나뿐이면 바로 시작한다.
+        /// </summary>
+        private void OnPurifyClicked()
+        {
+            if (Busy) return;
+            if (CurrentPage == Page.SpiritDetail && _spirit != null && _spirit.DifficultySelectable)
+            {
+                _detail.ShowDifficultyPopup(_spirit);
+                return;
+            }
+            StartPurification();
         }
 
         private void StartPurification()
@@ -454,14 +469,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 정령 상세 ----------
 
+        /// <summary>난이도 선택 팝업에서 카드를 골랐다. 팝업을 닫고 그 난이도로 바로 정화를 시작한다.</summary>
         private void SelectDifficulty(MinigameDifficulty difficulty)
         {
-            if (_spirit == null || CurrentPage != Page.SpiritDetail) return;
+            if (_spirit == null || CurrentPage != Page.SpiritDetail || Busy) return;
             _difficulty = difficulty;
-            _detail.RenderSpirit(_spirit, _difficulty, _clock());
+            _detail.HideDifficultyPopup();
+            StartPurification();
         }
 
-        /// <summary>고를 수 있는(회색이 아닌) 난이도 중 이전에 고른 것을, 없으면 보통을, 그것도 없으면 첫 번째를 고른다.</summary>
+        /// <summary>
+        /// 고를 수 있는(회색이 아닌) 난이도 중 이전에 고른 것을, 없으면 보통을, 그것도 없으면 첫 번째를 고른다.
+        /// 상세를 열 때 정해 두는 기본값이며, 팝업에서 카드를 고르면 그 난이도로 바뀐다.
+        /// </summary>
         public static MinigameDifficulty ChooseDifficulty(SpiritDetailData spirit, MinigameDifficulty previous)
         {
             List<DifficultyOption> enabled = spirit.Difficulties.Where(option => option.Enabled).ToList();

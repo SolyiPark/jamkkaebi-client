@@ -74,7 +74,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             AssertRect(new Rect(478, 471, 123, 50), Find("Era"), "Era");
             AssertRect(new Rect(273, 545, 535, 66), Find("TitleBar"), "TitleBar");
             AssertRect(new Rect(167, 1685, 747, 154), Find("Purify"), "Purify");
-            AssertRect(new Rect(409, 1899, 261, 92), Find("Close"), "Close");
+            AssertRect(new Rect(409, 1899, 261, 92), Find("Close"), "돌아가기는 정화 버튼 아래");
+            AssertText("CloseCaption", 41.67f, Color.white, 540.7f, 1957.8f);
             AssertRect(new Rect(0, 122, 1080, 1052), Find("Window"), "Window");
             AssertRect(new Rect(0, 1350, 1080, 1050), Find("Desk"), "Desk");
             AssertRect(new Rect(0, 1201, 1080, 1199), Find("Shade"), "Shade");
@@ -96,7 +97,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             AssertText("Name_Recall", 33.33f, new Color32(161, 96, 96, 255), 540, 814.4f);
             AssertText("Name_Guard", 25, new Color32(112, 105, 105, 255), 690, 793.4f);
             AssertText("PurifyCaption", 62.5f, Color.white, 543.2f, 1780.5f);
-            AssertText("CloseCaption", 41.67f, Color.white, 540.7f, 1957.8f);
             Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", Find("Notice").GetComponent<TMP_Text>().text);
         }
 
@@ -163,7 +163,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreSame(art.stepStamp, Find("Stamp").GetComponent<Image>().sprite);
             Assert.AreSame(art.eraChips[1], Find("Era").GetComponent<Image>().sprite, "고려 칩");
             Assert.AreSame(art.purifyButton, Find("Purify").GetComponent<Image>().sprite);
-            Assert.AreSame(art.closeButton, Find("Close").GetComponent<Image>().sprite);
 
             foreach (string name in new[] { "Name_Unseal", "Name_Recall", "Name_Guard" })
                 Assert.AreSame(art.stepOutline, Find(name).GetComponent<TMP_Text>().fontSharedMaterial, name);
@@ -214,29 +213,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         /// <summary>
         /// 성공 화면은 방을 검은 반투명으로 가리고, 가운데 도깨비가 실루엣(빛 포함)에서 흑백으로 서서히 바뀐 뒤
-        /// 제목(닉네임과 같은 외곽선)·변화 문장·확인 버튼이 나타나는지, 연출 중에 누르면 끝 모습으로 건너뛰고 확인을 누르면
-        /// <see cref="WorkbenchDetailView.SuccessFinished"/>를 알리는지 검사합니다.
+        /// 제목(박물관체, 닉네임과 같은 색의 외곽선)·변화 문장이 나타나는지, 확인 버튼 자리의 건너뛰기 안내가 끝 모습에서도 깜빡이는지,
+        /// 연출 중에 누르면 끝 모습으로 건너뛰고 끝 모습에서 누르면 <see cref="WorkbenchDetailView.SuccessFinished"/>를 알리는지 검사합니다.
         /// </summary>
         [Test]
         public void RenderSuccess_MorphsBeforeToAfter()
         {
             WorkbenchHomeArt art = Art();
             art.successTitleOutline = Track(new Material(Shader.Find("UI/Default")));
+            // 「정화 성공」은 박물관체로 쓴다. 글꼴 에셋이 없는 클론이면 글꼴만 건너뛴다.
+            art.successTitleFont = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                "Assets/Jamkkaebi/Fonts/TMP/MuseumCulturalFoundationClassic-Bold SDF.asset");
             WorkbenchDetailView view = View(art);
             int finished = 0;
             view.SuccessFinished += () => finished++;
 
             view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, "도깨비의 모습이 나타났어요"));
             CanvasGroup info = Find("SuccessInfo").GetComponent<CanvasGroup>();
-            Assert.AreEqual(0, info.alpha, 1e-4f, "글자·버튼은 연출이 끝나야 나타난다");
-            Assert.IsFalse(info.blocksRaycasts);
+            Assert.AreEqual(0, info.alpha, 1e-4f, "글자는 연출이 끝나야 나타난다");
+            Assert.IsFalse(info.blocksRaycasts, "누르기는 화면 전체의 판이 받는다");
             AssertText("SuccessTitle", 62.5f, Color.white, 540, 1675);
             Assert.AreEqual("정화 성공", Find("SuccessTitle").GetComponent<TMP_Text>().text);
             Assert.AreSame(art.successTitleOutline, Find("SuccessTitle").GetComponent<TMP_Text>().fontSharedMaterial);
+            if (art.successTitleFont)
+                Assert.AreSame(art.successTitleFont, Find("SuccessTitle").GetComponent<TMP_Text>().font, "제목은 박물관체");
             AssertText("SuccessLine", 33.33f, Color.white, 540, 1752);
             Assert.AreEqual("도깨비의 모습이 나타났어요", Find("SuccessLine").GetComponent<TMP_Text>().text);
-            AssertRect(new Rect(409, 1850, 261, 92), Find("SuccessConfirm"), "확인");
-            Assert.AreEqual("확인", Find("SuccessConfirmCaption").GetComponent<TMP_Text>().text);
+            Assert.IsNull(Find("SuccessConfirm"), "확인 버튼이 없다");
             Image dim = Find("SuccessDim").GetComponent<Image>();
             Image before = Find("SuccessBefore").GetComponent<Image>();
             Image after = Find("SuccessAfter").GetComponent<Image>();
@@ -246,7 +249,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(0, dim.color.a, 1e-4f, "처음에는 가리지 않음");
             TMP_Text hint = Find("SuccessSkipHint").GetComponent<TMP_Text>();
             Assert.AreEqual("화면을 터치하면 넘어가요", hint.text);
-            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1713);
+            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1909); // 확인 버튼이 있던 자리
             Assert.AreSame(art.portraits[0].silhouette, before.sprite);
             Assert.AreEqual(Color.black, before.color);
             Assert.AreSame(art.portraits[0].sprite, after.sprite);
@@ -260,6 +263,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(.72f, dim.color.a, 1e-4f);
             // 1.2초 주기의 코사인: 1초 지점은 0.4 + 0.6 × (0.5 + 0.5 cos(5π/3)) = 0.85
             Assert.AreEqual(.85f, hint.color.a, 1e-3f, "연출 중에는 건너뛰기 안내가 깜빡인다");
+            Assert.AreEqual("화면을 터치하면 넘어가요", hint.text, "연출 중에는 건너뛰기를 알린다");
             Assert.AreEqual(0, after.color.a, 1e-4f);
             Assert.IsFalse(view.SuccessDone);
 
@@ -269,23 +273,61 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             view.Buttons["SuccessTap"].onClick.Invoke();
             Assert.IsTrue(view.SuccessDone, "바뀌는 중에 누르면 끝 모습");
-            Assert.IsFalse(hint.gameObject.activeSelf, "끝 모습에서는 안내가 없다");
+            Assert.IsTrue(hint.gameObject.activeSelf, "끝 모습에서도 안내가 남는다");
+            Assert.AreEqual("화면을 터치하세요", hint.text, "끝 모습에서는 닫기를 알린다");
             Assert.AreEqual(1, after.color.a, 1e-4f);
             Assert.AreEqual(0, glow.color.a, 1e-4f);
             Assert.IsFalse(before.gameObject.activeSelf);
             Assert.AreEqual(1, info.alpha, 1e-4f);
-            Assert.IsTrue(info.blocksRaycasts);
-            Assert.AreEqual(0, finished);
+            Assert.AreEqual(0, finished, "건너뛰는 누르기는 닫지 않는다");
+
+            view.Tick(System.DateTime.UtcNow, .3f); // 끝 모습에서도 깜빡임은 이어진다(2.1초: 0.4 + 0.6 × (0.5 + 0.5 cos(7π/2)) = 0.7)
+            Assert.AreEqual(.7f, hint.color.a, 1e-3f);
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.AreEqual(1, finished, "끝 모습에서 화면을 누르면 알린다");
+        }
+
+        /// <summary>
+        /// 재봉인(흑백 반투명)에서 흐려짐(반투명)으로 오르면 두 장을 겹치지 않고 한 장의 채도만 흑백에서 원래 색으로 바꾸며
+        /// 투명도는 0.6을 그대로 지키는지, 흐려짐에서 선명으로 오르면 채도는 그대로 두고 투명도만 오르는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_SameSpriteBlendsSaturationAndKeepsAlpha()
+        {
+            WorkbenchHomeArt art = Art();
+            Shader shader = Shader.Find("Jamkkaebi/UI/Grayscale");
+            Assert.IsNotNull(shader, "흑백 셰이더");
+            art.grayscale = Track(new Material(shader));
+            WorkbenchDetailView view = View(art);
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Resealed, DokkaebiLook.Faded));
+            Image before = Find("SuccessBefore").GetComponent<Image>();
+            Assert.IsFalse(Find("SuccessAfter").gameObject.activeSelf, "겹치는 두 번째 그림을 쓰지 않는다");
+            Assert.AreNotSame(art.grayscale, before.material, "공용 재질을 바꾸지 않도록 따로 만든 재질");
+            Assert.AreEqual(0, before.material.GetFloat("_Saturation"), 1e-4f);
+            Assert.AreEqual(.6f, before.color.a, 1e-4f);
+
+            view.Tick(System.DateTime.UtcNow, 1f);
+            view.Tick(System.DateTime.UtcNow, .8f); // 바뀌는 중간
+            Assert.AreEqual(.5f, before.material.GetFloat("_Saturation"), 1e-3f);
+            Assert.AreEqual(.6f, before.color.a, 1e-4f, "흐려짐까지는 투명도가 그대로");
 
             view.Buttons["SuccessTap"].onClick.Invoke();
-            Assert.AreEqual(0, finished, "끝난 뒤 빈 곳을 눌러도 닫지 않는다");
-            view.Buttons["SuccessConfirm"].onClick.Invoke();
-            Assert.AreEqual(1, finished, "확인을 누르면 알린다");
+            Assert.AreEqual(1, before.material.GetFloat("_Saturation"), 1e-4f);
+            Assert.AreEqual(.6f, before.color.a, 1e-4f);
+            Assert.IsTrue(before.gameObject.activeSelf);
+            Assert.AreEqual(0, art.grayscale.GetFloat("_Saturation"), 1e-4f, "공용 재질은 흑백 그대로");
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Faded, DokkaebiLook.Color));
+            before = Find("SuccessBefore").GetComponent<Image>();
+            view.Tick(System.DateTime.UtcNow, 1.8f);
+            Assert.AreEqual(1, before.material.GetFloat("_Saturation"), 1e-4f, "색은 그대로");
+            Assert.AreEqual(.8f, before.color.a, 1e-3f, "투명도만 0.6에서 1로");
         }
 
         /// <summary>
         /// 봉인 해제 성공의 도장 연출: 따로 그린 매듭 줄이 나타나 봉인 해제 매듭을 화면 가운데로 1.8배 확대하고,
-        /// 도장을 내려찍어 끝난 매듭으로 바꾼 뒤 기억 회복 매듭으로 옮겨 가 진행 중 그림으로 바꾸고,
+        /// 도장을 내려찍어 끝난 매듭으로 바꾼 뒤 기억 회복 매듭으로 옮겨 가 진행 중 크기로 키우고 진행 중 그림으로 바꾸고,
         /// 줄이 사라진 다음에야 도깨비가 나타나는지 검사합니다.
         /// </summary>
         [Test]
@@ -294,7 +336,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             WorkbenchHomeArt art = Art();
             WorkbenchDetailView view = View(art);
             SuccessShowData data = WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Silhouette,
-                new SettlementResult(PlayResult.Success, NextAction.NextPhase, null, false, RevealLevel.Form));
+                new SettlementResult(PlayResult.Success, NextAction.NextPhase,
+                    new PlayPlan(EntryRoute.First, new[] { Phase.Recall, Phase.Guard }, new[] { MinigameDifficulty.Normal }, null),
+                    false, RevealLevel.Form));
             view.RenderSuccess(data);
 
             RectTransform rig = Find("KnotRig");
@@ -333,23 +377,46 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNotNull(stamped.transform.Find("Step_Unseal/Stamp"));
             Assert.AreSame(art.stepLocked, stamped.transform.Find("Step_Recall").GetComponent<Image>().sprite,
                 "옮겨 가기 전에는 다음 매듭이 그대로");
+            RectTransform lineFill = (RectTransform)stamped.transform.Find("LineFill_1");
+            Assert.AreEqual(0, lineFill.sizeDelta.x, 1e-3f, "옮겨 가기 전에는 사이 줄이 비어 있다");
+            Assert.AreEqual(stamped.transform.Find("Line_1").GetSiblingIndex() + 1, lineFill.GetSiblingIndex(),
+                "차오르는 줄은 매듭보다 아래, 사이 줄 바로 위");
+            AssertRect(new Rect(437, 702, 0, 11), lineFill, "차오르는 줄");
 
             view.Tick(System.DateTime.UtcNow, .5f); // 다음 매듭으로 옮겨 가는 중간(1.85초)
             Assert.AreEqual(540 - 1.8f * (391.5f + 540) / 2, rig.anchoredPosition.x, .5f);
+            Assert.AreEqual(23, lineFill.sizeDelta.x, .1f, "옮겨 가는 만큼 왼쪽부터 차오른다");
+            Assert.AreEqual(437, DesignRect(lineFill).x, .01f, "왼쪽 끝은 그대로");
             Assert.AreEqual(1, stamped.alpha, 1e-4f);
 
-            view.Tick(System.DateTime.UtcNow, .55f); // 바꾸고 멈춤(2.4초)
+            RectTransform grow = (RectTransform)stamped.transform.Find("Step_Recall");
+            Assert.AreEqual(Vector3.one, grow.localScale, "옮겨 가는 동안에는 잠긴 크기");
+            view.Tick(System.DateTime.UtcNow, .35f); // 다음 매듭이 커지는 중간(2.2초)
             Assert.AreEqual(540 - 1.8f * 540, rig.anchoredPosition.x, .1f, "기억 회복 매듭이 가운데");
+            Assert.AreEqual((1 + 134f / 112) / 2, grow.localScale.x, 1e-3f, "가운데를 기준으로 진행 중 크기로 커진다");
+            Assert.AreEqual((1 + 134f / 111) / 2, grow.localScale.y, 1e-3f);
+            Assert.AreEqual(new Vector2(.5f, .5f), grow.pivot);
+            TMP_Text growName = stamped.transform.Find("Name_Recall").GetComponent<TMP_Text>();
+            Assert.AreEqual((1 + 33.33f / 25) / 2, growName.rectTransform.localScale.x, 1e-3f, "이름도 같이 커진다");
+            Assert.AreEqual((112 + 161) / 2f / 255, growName.color.r, 2e-3f, "회색에서 진행 중 붉은색으로");
+            Assert.AreEqual((793.4f + 814.4f) / 2, DesignRect(growName.rectTransform).y, .05f, "기준선이 진행 중 이름 쪽으로 내려간다");
+            Assert.AreEqual(1, stamped.alpha, 1e-4f, "다 커지기 전에는 바꾸지 않는다");
+            Assert.AreEqual(0, last.alpha, 1e-4f);
+
+            view.Tick(System.DateTime.UtcNow, .4f); // 바꾸고 멈춤(2.6초)
+            Assert.AreEqual(134f / 112, grow.localScale.x, 1e-3f);
+            Assert.AreEqual(33.33f / 25, growName.rectTransform.localScale.x, 1e-3f);
+            Assert.AreEqual(814.4f, DesignRect(growName.rectTransform).y, .05f);
             Assert.AreEqual(0, stamped.alpha, 1e-4f);
             Assert.AreEqual(1, last.alpha, 1e-4f);
             Assert.AreSame(art.stepCurrent, last.transform.Find("Step_Recall").GetComponent<Image>().sprite);
             Assert.AreEqual(0, dokkaebi.alpha, 1e-4f, "매듭 줄이 있는 동안 도깨비는 없다");
 
-            view.Tick(System.DateTime.UtcNow, .55f); // 줄이 사라지는 중간(2.95초)
+            view.Tick(System.DateTime.UtcNow, .55f); // 줄이 사라지는 중간(3.15초)
             Assert.AreEqual(.5f, layer.alpha, 1e-2f);
             Assert.AreEqual(0, dokkaebi.alpha, 1e-4f);
 
-            view.Tick(System.DateTime.UtcNow, .4f); // 줄이 사라지고 도깨비가 나타나는 중(3.35초)
+            view.Tick(System.DateTime.UtcNow, .4f); // 줄이 사라지고 도깨비가 나타나는 중(3.55초)
             Assert.IsFalse(layer.gameObject.activeSelf);
             Assert.Greater(dokkaebi.alpha, 0);
             Assert.IsFalse(view.SuccessDone);
