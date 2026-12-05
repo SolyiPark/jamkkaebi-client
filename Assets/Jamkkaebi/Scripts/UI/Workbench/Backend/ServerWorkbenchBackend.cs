@@ -140,9 +140,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
             Action<string> failed)
         {
-            // 같은 목표 레벨로 다시 보내도 서버는 한 번만 결정을 쓴다. 그래도 실패를 이유로 스스로 다시 보내지 않는다.
+            // 같은 목표 레벨로 다시 보내도 서버는 한 번만 정성을 쓴다. 그래도 실패를 이유로 스스로 다시 보내지 않는다.
+            // 정성을 썼으니 성공하면 프로필(가진 정성)을 다시 받게 한다.
             return Call("POST", BuildingPath(buildingId) + "/level-up", WorkbenchServerMapper.LevelUpBody(targetLevel),
-                WorkbenchServerMapper.LevelUpResult, completed, failed);
+                WorkbenchServerMapper.LevelUpResult, completed, failed,
+                result => { if (result.Success) ServerSession.MarkProfileStale(_client); });
         }
 
         private IEnumerator Report(string sessionToken, PlayReport report, Action<SettlementResult> completed,

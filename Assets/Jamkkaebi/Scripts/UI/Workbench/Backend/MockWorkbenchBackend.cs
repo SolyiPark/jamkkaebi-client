@@ -54,7 +54,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>
         /// 개발용. 모의 계정이 가진 정성. 중복 유물로 늘고 상자 구매·건물 강화로 준다.
         /// 모의 상자는 잔액으로 구매를 막지 않으므로 구매로는 0 아래로 내려가지 않게만 한다.
-        /// 정화 보상은 더하지 않는다(프로필의 정성은 서버 계정 값이라 모의에서는 이 값과 따로다).
+        /// 모의 정산은 보상을 계산하지 않아 정화로는 늘지 않는다. 바뀌면 <see cref="JeongseongChanged"/>로 알린다.
         /// </summary>
         public int Jeongseong
         {
@@ -62,9 +62,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             set
             {
                 if (value < 0) throw new ArgumentOutOfRangeException(nameof(value));
+                if (value == _jeongseong) return;
                 _jeongseong = value;
+                JeongseongChanged?.Invoke(value);
             }
         }
+
+        /// <summary>개발용. 모의 정성이 바뀌면 새 잔액을 알린다. 모의 모드의 셸이 듣고 프로필 바에 그린다.</summary>
+        public event Action<int> JeongseongChanged;
         
         /// <summary>
         /// 개발용. 0보다 크면 보고를 정산한 뒤 응답만 실패로 돌려준다(응답 유실 흉내). 한 번 흉내 낼 때마다 1 줄어든다.
@@ -235,7 +240,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             
             int jGained = result == AcquireResult.Duplicate ? DuplicateJeongseong : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
-            _jeongseong = Math.Max(0, _jeongseong + jGained - jSpent);
+            Jeongseong = Math.Max(0, _jeongseong + jGained - jSpent);
 
             BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);
@@ -487,8 +492,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
 
             balance -= cost;
-            _jeongseong = balance;
             _buildingLevels[buildingId] = targetLevel;
+            Jeongseong = balance;
             completed(new BuildingLevelUpResult(targetLevel, cost, balance, NextLevelOf(targetLevel, balance)));
         }
 

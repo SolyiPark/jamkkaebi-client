@@ -161,7 +161,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
-        /// 정성이 바뀌는 응답(상자 열기, 정산)을 받으면 프로필이 묵었다고 알리고, 실패한 요청과 정성과 무관한 요청은 알리지 않는지 검사합니다.
+        /// 정성이 바뀌는 응답(상자 열기, 정산, 건물 강화)을 받으면 프로필이 묵었다고 알리고, 실패한 요청과 정성과 무관한 요청은 알리지 않는지 검사합니다.
         /// </summary>
         [Test]
         public void BoxAndSettlement_MarkTheProfileStale()
@@ -199,6 +199,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 RespondError("P002", "만료된 정화 세션입니다.", 409);
                 Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
                 Assert.That(stale, Is.EqualTo(2));
+
+                RespondError("BD002", "정성이 부족합니다.", 409);
+                Run<BuildingLevelUpResult>((done, fail) => backend.LevelUpBuilding(1, 2, done, fail));
+                Assert.That(stale, Is.EqualTo(2), "실패한 강화는 정성을 바꾸지 않는다");
+
+                Respond("{}");
+                Run<BuildingLevelUpResult>((done, fail) => backend.LevelUpBuilding(1, 2, done, fail));
+                Assert.That(stale, Is.EqualTo(3), "강화는 정성을 쓴다");
             }
             finally
             {

@@ -12,7 +12,7 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <remarks>
     /// 바는 탭 화면 위에 겹쳐 그릴 수 있다. 바의 바탕이 누르기를 받아 바 아래의 탭 화면으로 입력이 가지 않는다.
     /// 연속 일수는 오늘 정화에 성공했으면 씬에 넣어 둔 글자색 그대로, 아직이면 흐리게 그린다.
-    /// 가진 정성은 씬의 정성 칸(<see cref="jeongseong"/>)에 숫자만 그린다. 값을 모르면(모의 모드, 프로필을 아직 받지 못함) 그 글자를 끈다.
+    /// 가진 정성은 씬의 정성 칸(<see cref="jeongseong"/>)에 숫자만 그린다. 값을 모르면(프로필을 아직 받지 못함) 그 글자를 끈다. 모의 모드는 셸이 모의 백엔드의 잔액을 넣는다.
     /// </remarks>
     public class ProfileBar : MonoBehaviour
     {

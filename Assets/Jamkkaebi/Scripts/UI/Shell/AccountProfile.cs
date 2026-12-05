@@ -42,6 +42,28 @@ namespace Jamkkaebi.Scripts.UI.Shell
             };
         }
 
+        /// <summary>
+        /// 기본 프로필을 건드리지 않고, 가진 정성만 아는 값으로 바꾼 새 프로필을 만든다. 모의 모드가 모의 백엔드의 잔액을 그릴 때 쓴다.
+        /// </summary>
+        /// <param name="defaults">씬에 넣어 둔 기본값. null이면 빈 기본값에서 시작한다.</param>
+        /// <param name="jeongseong">가진 정성(0 이상).</param>
+        /// <exception cref="ArgumentOutOfRangeException">jeongseong이 음수인 경우.</exception>
+        public static ProfileData WithJeongseong(ProfileData defaults, int jeongseong)
+        {
+            if (jeongseong < 0) throw new ArgumentOutOfRangeException(nameof(jeongseong), "정성은 0 이상이어야 합니다.");
+            defaults ??= new ProfileData();
+            return new ProfileData
+            {
+                nickname = defaults.nickname,
+                consecutiveDays = defaults.consecutiveDays,
+                succeededToday = defaults.succeededToday,
+                avatar = defaults.avatar,
+                avatarBackdrop = defaults.avatarBackdrop,
+                JeongseongKnown = true,
+                Jeongseong = jeongseong
+            };
+        }
+
         /// <summary>프로필 그림으로 고른 도깨비의 그림을 도감 카탈로그에서 찾는다.</summary>
         /// <returns>도깨비 그림. 고르지 않았거나, 모르는 번호이거나, 카탈로그에 그 도깨비의 그림이 없으면 null.</returns>
         public static Sprite FindAvatar(int? spiritId, CollectionCatalog catalog, IWorkbenchRelicCatalog relics)
