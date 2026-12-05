@@ -66,7 +66,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
     /// <summary>
     /// 상자를 연 뒤 「도깨비 발견!」 화면(<see cref="GachaReveal"/>)이 그리는 값. 새 도깨비는 정화하기 전이라 정체 모를 실루엣·별칭과
-    /// 「유물 정화하러 가기」를, 이미 가진 도깨비는 초상·이름과 가진 정성(바꿔 받은 만큼 세어 올린다)을 보인다(시안 HomeGacha.psd).
+    /// 「유물 정화하러 가기」를, 이미 가진 도깨비는 작업대에서 보이는 모습·이름과 가진 정성(바꿔 받은 만큼 세어 올린다)을 보인다
+    /// (시안 HomeGacha.psd).
     /// </summary>
     public sealed class GachaRevealData
     {
@@ -86,10 +87,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 가진 정성을 세어 올릴 처음 값(받기 전)과 끝 값(지금 가진 정성). 새 도깨비이거나 가진 정성을 모르면 null이고 정성 칩을 그리지 않는다.
         /// </summary>
         public (int From, int To)? Balance { get; }
+        /// <summary>
+        /// 도깨비를 그릴 모습. 새 도깨비는 늘 실루엣이다(작업대에 막 올라 봉인 해제 전). 이미 가진 도깨비는 작업대의 지금 모습을 따른다:
+        /// 최초 정화 중이면 공개 단계의 모습, 최초 정화를 마쳤으면 원래 색(선명도와 상관없이)이다(<see cref="GachaDataBuilder.DuplicateLook"/>).
+        /// </summary>
+        public DokkaebiLook Look { get; }
 
+        /// <param name="look">이미 가진 도깨비의 모습. 새 도깨비면 무시하고 실루엣으로 둔다. 모르면 기본값(실루엣)이라 정체를 미리 드러내지 않는다.</param>
         /// <exception cref="ArgumentOutOfRangeException">gained가 음수이거나, balance의 처음 값이 음수이거나 끝 값이 처음 값보다 작은 경우.</exception>
         public GachaRevealData(int relicId, bool known, bool duplicate, string eraName, string name, int gained = 0,
-            (int From, int To)? balance = null)
+            (int From, int To)? balance = null, DokkaebiLook look = DokkaebiLook.Silhouette)
         {
             if (gained < 0) throw new ArgumentOutOfRangeException(nameof(gained));
             if (balance is { } range && (range.From < 0 || range.To < range.From))
@@ -101,6 +108,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Name = name ?? "";
             Gained = gained;
             Balance = balance;
+            Look = duplicate ? look : DokkaebiLook.Silhouette;
         }
 
         /// <summary>떠오르는 받은 정성("+5"). 받은 것이 없으면 빈 글.</summary>
@@ -279,8 +287,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <param name="outcome">상자를 연 결과.</param>
         /// <param name="catalog">유물 고정 정보. 없거나 그 유물을 모르면 이름을 "알 수 없는 유물/도깨비"로 둔다.</param>
         /// <param name="balance">결과를 반영한 지금 가진 정성. 모르면 null이고 정성 칩을 그리지 않는다.</param>
+        /// <param name="look">이미 가진 도깨비의 작업대 모습(<see cref="DuplicateLook"/>). 모르면 null이고 실루엣으로 그린다.</param>
         /// <exception cref="ArgumentNullException">outcome이 null인 경우.</exception>
-        public static GachaRevealData Reveal(BoxOpenOutcome outcome, IWorkbenchRelicCatalog catalog, int? balance = null)
+        public static GachaRevealData Reveal(BoxOpenOutcome outcome, IWorkbenchRelicCatalog catalog, int? balance = null,
+            DokkaebiLook? look = null)
         {
             if (outcome == null) throw new ArgumentNullException(nameof(outcome));
             bool duplicate = outcome.Result == AcquireResult.Duplicate;
@@ -292,7 +302,28 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             string name = duplicate
                 ? (known && !string.IsNullOrWhiteSpace(info.DefaultSpiritName) ? info.DefaultSpiritName.Trim() : UnknownSpirit)
                 : (known && !string.IsNullOrWhiteSpace(info.PoeticAlias) ? info.PoeticAlias.Trim() : WorkbenchText.UnknownRelic);
-            return new GachaRevealData(outcome.RelicId, known, duplicate, known ? info.EraName : "", name, gained, range);
+            return new GachaRevealData(outcome.RelicId, known, duplicate, known ? info.EraName : "", name, gained, range,
+                look ?? DokkaebiLook.Silhouette);
+        }
+
+        /// <summary>
+        /// 이미 가진 도깨비를 결과 화면에 그릴 모습. 작업대에서 보이는 것과 같게 그려 정화로 아직 드러나지 않은 모습을 미리 보이지 않는다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>최초 정화 중(작업대 슬롯)이면 공개 단계의 모습이다. 봉인 중은 실루엣, 봉인을 풀면 흑백, 기억을 되찾으면 원래 색.</item>
+        /// <item>최초 정화를 마친 정령이면 원래 색으로 고정한다. 선명도(흐려짐·재봉인)는 관리 상태라 따르지 않는다.</item>
+        /// </list>
+        /// </remarks>
+        /// <returns>작업대에 그 유물이 없거나 작업대를 모르면 null.</returns>
+        public static DokkaebiLook? DuplicateLook(WorkbenchSnapshot snapshot, int relicId)
+        {
+            if (snapshot == null) return null;
+            foreach (WorkbenchSlot slot in snapshot.Slots)
+                if (slot.RelicId == relicId) return WorkbenchViewDataBuilder.LookOf(slot.RevealLevel);
+            foreach (WorkbenchSpirit spirit in snapshot.Spirits)
+                if (spirit.RelicId == relicId) return DokkaebiLook.Color;
+            return null;
         }
 
         /// <summary>

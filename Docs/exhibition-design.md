@@ -641,7 +641,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 열림(1.15초): 위아래 조각이 벌어지며 빛과 빛 조각이 터지고 정체 모를 도깨비 실루엣(공통 그림)이 떠오른다. 번쩍임이 가장 밝을 때 결과로 넘어간다. 누르면 바로 결과로 간다(「터치하면 바로 넘어가요」).
 - 결과(「도깨비 발견!」): 실루엣 자리에서 도깨비가 튀어 올라 시안 자리에 앉고, 시대 칩(작업대 칩 그대로)·이름·버튼이 차례로 떠오른다. 결과 화면을 누르면 남은 등장을 끝내고, 닫기와 정화하러 가기만 화면을 닫는다.
   - 새 도깨비: 정화하기 전이라 뽑은 직후 작업대에서 보이는 모습 그대로다. 작업대가 만든 틈을 메운 실루엣(`WorkbenchHomeArt.Portrait.silhouette`)을 검게 칠하고 뒤에 같은 흰 빛(`glow`, 투명도 `WorkbenchDetailView.GlowAlpha` 0.6, 원본보다 사방 `GlowMargin`만큼 큰 그림을 같은 배율로)을 깐다. 틀은 초상과 같은 442×440, 가운데 (540,1080)이다. 작업대 그림이 없는 도깨비만 공통 실루엣(414×440)을 쓴다. 왼쪽 위에 빨간 N 딱지(85×85)가 실루엣이 앉은 뒤 기울어진 채 튀어나오고, 자리는 그림이 들어간 크기에 대한 비율(공통 실루엣의 (98.5, 93.5))로 정한다. 이름은 도깨비 별칭(`PoeticAlias`)이고 정성 칩·안내 대신 「유물 정화하러 가기」(작업대 「유물 정화」 버튼을 640×135로)를 둔다. 누르면 화면을 닫고 작업대 탭의 그 유물 상세를 연다(`ShellNavigator.OpenWorkbenchDetail`).
-  - 이미 가진 도깨비: 초상과 이름(`DefaultSpiritName`), 가진 정성 칩, 「중복 도깨비는 정성으로 전환돼요」, 닫기다. 가진 정성은 작업대 정화 성공의 알약처럼 0.75초부터 0.9초 동안 상자를 열기 전 값에서 지금 값까지 세어 올린 뒤 0.25초 동안 1.12배로 튀고, 받은 만큼 "+N"이 칩 오른쪽에서 떠올라 사라진다(`JeongseongGainFloat`). 열기 전 값은 상자를 요청할 때 기록하고(`GachaDataBuilder.BalanceAfter`), 모르면 칩을 그리지 않되 "+N"은 띄운다.
+  - 이미 가진 도깨비: 작업대에서 보이는 모습(아래 「이미 가진 도깨비의 모습」)과 이름(`DefaultSpiritName`), 가진 정성 칩, 「중복 도깨비는 정성으로 전환돼요」, 닫기다. 가진 정성은 작업대 정화 성공의 알약처럼 0.75초부터 0.9초 동안 상자를 열기 전 값에서 지금 값까지 세어 올린 뒤 0.25초 동안 1.12배로 튀고, 받은 만큼 "+N"이 칩 오른쪽에서 떠올라 사라진다(`JeongseongGainFloat`). 열기 전 값은 상자를 요청할 때 기록하고(`GachaDataBuilder.BalanceAfter`), 모르면 칩을 그리지 않되 "+N"은 띄운다.
 - 떠오르는 "+N"(`Scripts/UI/Common/JeongseongGainFloat.cs`)은 작업대 정화 성공 화면과 같이 쓴다(`mobile-ui-scene-contract.md`의 성공 화면 "가진 정성"). 흰 Pretendard Bold 40pt에 작업대 안내 문장과 같은 외곽선, 1.1초 동안 50px 떠오르며 처음 0.15초에 나타나고 마지막 0.45초에 사라진다.
 
 ### 확인 (2026-12-06, 이 PC, Unity 6000.3.23f1 에디터)
@@ -651,3 +651,20 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 새 테스트 `GachaRevealTests`(단계 넘김·흔들림·조각 벌어짐·결과 글·닫기·틀 배율·막 투명도·누르는 자리, 새 도깨비의 N 딱지·별칭·정화하러 가기, 새 도깨비의 작업대 실루엣·흰 빛·딱지 자리, 가진 정성 세기·튐·"+N", 가진 정성을 모를 때), `GachaDataBuilderTests.Reveal_NewSpiritShowsTheAliasAndDuplicateCountsTheBalance`·`BalanceAfter_CountsFromTheValueBeforeTheRequest`, `HomeHudTests`의 170×194 아이콘 자리. `GachaShellTests`는 모든 여는 길이 연출을 거치게 다시 썼고, 셸의 바가 막과 같은 세기로 어두워지고 탭 줄이 보이며 누르기를 넘기는지, 닫으면 색과 누르기가 돌아오는지 본다. 모의 상자가 뽑을 유물을 고정해(리플렉션) 새 도깨비의 「유물 정화하러 가기」가 작업대 탭의 그 유물 상세를 여는지(`NewSpiritLeadsToItsWorkbenchDetail`), 중복이 연 직전 값에서 지금 값까지 세고 "+5"가 뜨는지(`DuplicateCountsUpTheAccountJeongseong`) 본다.
 - `Logs/Gacha/shots/`의 홈 아이콘(0), 기다림·열림·결과(새 도깨비 3b: 검은 작업대 실루엣과 흰 빛, 세는 중 3c, 다 센 뒤 3d) 화면과 연출 영상(`Logs/Gacha/gacha-reveal.mp4`, 흔들림을 줄이기 전)을 눈으로 확인했다. 이 그림은 홈 카메라 화면만 담아 셸의 바는 없다(바의 어둡기는 테스트의 색 값으로만 확인). 흰 번쩍임은 셸의 바를 덮지 않는다.
 - **확인하지 않은 것:** 사람이 직접 누르는 에디터 Play(연출의 속도감·손맛, 줄인 흔들림의 느낌), 서버 모드의 가진 정성(프로필 값과 셈이 서버와 맞는지), 실제 서버 응답이 늦을 때의 떨림, 셸의 바가 어두워진 모습을 눈으로 보기, 다른 화면 비율, 기기 화면.
+
+### 이미 가진 도깨비의 모습 (2026-12-06 고침)
+
+최초 정화 중인 유물이 상자에서 다시 나오면 완성된 초상(원래 색)으로 보여 정화로 드러날 모습을 미리 보였다. 이제 이미 가진 도깨비는 작업대에서 보이는 모습 그대로 그린다.
+
+- 최초 정화 중(작업대 슬롯)이면 그 공개 단계를 따른다. 봉인 중은 작업대 실루엣을 검게 칠하고 흰 빛을 깔며(새 도깨비와 같다), 봉인을 풀었으면 원본을 작업대의 흑백 재질로(재질이 없으면 같은 회색), 기억을 되찾았으면 원래 색이다.
+- 최초 정화를 마친 정령은 원래 색의 기본 초상으로 고정한다. 선명도(흐려짐의 반투명, 재봉인의 흑백 반투명)는 관리 상태라 따르지 않는다.
+- 이미 가진 도깨비가 나오면 `GachaScreen`이 작업대를 한 번 조회해(`IWorkbenchBackend.GetWorkbench`) `GachaDataBuilder.DuplicateLook`으로 모습을 정한 뒤 결과를 연출에 넣는다. 그동안 상자는 결과를 기다리는 채로 흔들린다(먼저 누르면 조회가 끝나는 대로 열린다). 조회가 실패하거나 작업대에 그 유물이 없으면 정체를 드러내지 않는 실루엣으로 그린다. 연출을 닫거나 새로 띄우면 요청 번호를 올려 늦은 응답을 버린다.
+- 모습은 `GachaRevealData.Look`(`DokkaebiLook`)에 담고 `GachaReveal`이 작업대 상세와 같은 방식으로 칠한다. 새 도깨비는 늘 실루엣이다. 자리(442×440)와 N 딱지·정성 칩 규칙은 그대로다.
+- 이름은 바꾸지 않았다. 최초 정화 중인 유물도 결과 화면의 이름은 정령 기본 이름(`DefaultSpiritName`)이다(작업대 말풍선은 이름을 되찾기 전까지 별칭).
+
+확인 (2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다):
+
+- 컴파일 오류 없음. EditMode 1888개 중 1885 통과·3 생략(앞과 같은 `WorkbenchServerContractTests`), PlayMode 127개 모두 통과.
+- 새 테스트: `GachaDataBuilderTests.DuplicateLook_FollowsTheWorkbench`(슬롯의 공개 단계별 모습, 선명·흐려짐·재봉인 정령은 원래 색, 작업대에 없거나 모르면 null), `GachaRevealTests.DuplicateFollowsTheWorkbenchLook`(실루엣·흰 빛, 흑백 재질과 재질이 없을 때의 회색, 원래 색, 흐려짐·재봉인을 받아도 원래 색, 모르면 실루엣), `GachaShellTests.DuplicateInFirstPurificationKeepsItsWorkbenchLook`(모의 계정의 봉인 해제 전 유물 4가 검은 실루엣과 흰 빛으로 나온다). `DuplicateCountsUpTheAccountJeongseong`은 재봉인된 정령 9를 뽑아 원래 색·흑백 재질 없음을 함께 보고, `ResultThatArrivesWhileClosedIsShownOnTheNextOpen`은 중복이면 조회 뒤에 결과가 드는 것을 기다린다.
+- `Logs/Gacha/shots/3e-reveal-duplicate-in-purification.png`(유물 4: 검은 실루엣과 흰 빛)와 `3d-reveal-duplicate.png`(재봉인된 정령 9: 원래 색 초상)를 눈으로 확인했다.
+- **확인하지 않은 것:** 서버 모드에서 작업대 조회가 늦거나 실패할 때의 기다림, 봉인을 푼(흑백) 유물이 실제로 중복으로 나오는 화면(모의 계정에 그 상태의 유물이 없어 EditMode 테스트로만 봤다), 기기 화면.

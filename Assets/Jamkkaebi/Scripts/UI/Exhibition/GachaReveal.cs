@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -20,8 +21,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 번쩍이면 결과로 넘어간다. 누르면 바로 결과로 넘어간다(「터치하면 바로 넘어가요」).</item>
     /// <item><see cref="Stage.Result"/>: 실루엣 자리에서 도깨비가 튀어 올라 시안 자리에 앉고 글자와 버튼이 차례로 떠오른다.
     /// 새 도깨비는 정화하기 전이라 뽑은 직후 작업대에서 보이는 모습(검은 실루엣과 뒤의 흰 빛)에 N 딱지가 붙고
-    /// 시대·별칭·「유물 정화하러 가기」·닫기를, 이미 가진 도깨비는 초상과
-    /// 시대·이름·가진 정성·안내·닫기를 보인다. 가진 정성은 작업대 정화 성공의 알약처럼 받기 전 값에서 세어 올린 뒤 한 번 튀고,
+    /// 시대·별칭·「유물 정화하러 가기」·닫기를, 이미 가진 도깨비는 작업대에서 보이는 모습(최초 정화 중이면 그 공개 단계의 모습,
+    /// 마쳤으면 선명도와 상관없이 원래 색의 초상)과 시대·이름·가진 정성·안내·닫기를 보인다. 가진 정성은 작업대 정화 성공의 알약처럼 받기 전 값에서 세어 올린 뒤 한 번 튀고,
     /// 받은 만큼 "+N"이 옆에서 떠올라 사라진다. 누르면 남은 등장을 끝낸다. 닫기와 정화하러 가기만 화면을 닫는다.</item>
     /// <item>시안(1080×2400) px로 짓고, 화면 비율이 달라도 시안 전체가 들어오게 줄여 가운데에 둔다. 어두운 막은 화면 전체를 덮는다.</item>
     /// <item>각 단계의 모습은 그 단계에 들어온 뒤 흐른 시간만으로 정한다. 빛 조각만 따로 움직인다.</item>
@@ -103,6 +104,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private static readonly Color AmountInk = new Color32(56, 56, 56, 255);         // #383838
         private static readonly Color CrystalFallback = new Color(.78f, .86f, 1f, .95f);
         private static readonly Color SilhouetteFallback = new Color32(28, 39, 110, 255);
+        private static readonly Color FormFallback = new Color(.6f, .6f, .6f);   // 흑백 재질이 없을 때(작업대와 같은 회색)
         private static readonly Color ChipFallback = new Color(1, 1, 1, .6f);
         private static readonly Color CloseFallback = new Color32(146, 146, 146, 255);
         private static readonly Color PurifyFallback = new Color32(115, 173, 176, 255);   // 작업대 정화 버튼과 같은 대신할 색
@@ -453,14 +455,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void Show(GachaRevealData data)
         {
             WorkbenchHomeArt.Portrait relic = default;
-            // 새 도깨비는 정화하기 전이라, 뽑은 직후 작업대에서 보이는 모습(틈을 메운 검은 실루엣과 뒤의 흰 빛) 그대로 보인다.
-            // 이미 가진 도깨비는 초상이다. 작업대 그림이 없는 도깨비는 공통 실루엣으로 둔다.
+            // 작업대에서 보이는 모습 그대로 그린다(작업대 상세와 같은 칠하기). 새 도깨비는 정화하기 전이라 틈을 메운 검은 실루엣과
+            // 뒤의 흰 빛이다. 이미 가진 도깨비도 최초 정화 중이면 그 공개 단계의 모습(실루엣·흑백·원래 색)이고, 최초 정화를 마쳤으면
+            // 원래 색이다(data.Look). 작업대 그림이 없는 도깨비는 공통 실루엣으로 둔다.
             bool fresh = !data.Duplicate;
             bool drawn = _art && _art.TryGetPortrait(data.RelicId, out relic);
-            Sprite portrait = !drawn ? null : fresh ? (relic.silhouette ? relic.silhouette : relic.sprite) : relic.sprite;
-            if (!portrait && _art) portrait = _art.Silhouette;
+            DokkaebiLook look = drawn ? data.Look : DokkaebiLook.Color;
+            Sprite portrait = drawn ? relic.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named)
+                : _art ? _art.Silhouette : null;
+            Material grayscale = _art ? _art.Grayscale : null;
             Portrait.sprite = portrait;
-            Portrait.color = !portrait ? SilhouetteFallback : fresh && drawn ? Color.black : Color.white;
+            Portrait.material = portrait && look == DokkaebiLook.Form ? grayscale : null;
+            Portrait.color = !portrait ? SilhouetteFallback
+                : look == DokkaebiLook.Silhouette ? Color.black
+                : look == DokkaebiLook.Form && !grayscale ? FormFallback
+                : Color.white;
             Rect portraitRect = !fresh ? PortraitRect : drawn ? NewPortraitRect : NewSilhouetteRect;
             _portraitPivot.sizeDelta = portraitRect.size;
             _portraitTarget = portraitRect.center;
@@ -473,7 +482,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 scale = Mathf.Min(shown.x / portrait.rect.width, shown.y / portrait.rect.height);
                 shown = portrait.rect.size * scale;
             }
-            bool glow = fresh && drawn && relic.glow;
+            bool glow = look == DokkaebiLook.Silhouette && relic.glow;
             PortraitGlow.gameObject.SetActive(glow);
             if (glow)
             {

@@ -58,12 +58,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public TMP_FontAsset NoticeFont => _workbench ? _workbench.boldFont : null;
         public Material NoticeOutline => _workbench ? _workbench.noticeOutline : null;
 
+        /// <summary>봉인을 푼 도깨비를 흑백으로 그리는 작업대의 재질. 없으면 null이고 회색으로 칠한다.</summary>
+        public Material Grayscale => _workbench ? _workbench.grayscale : null;
+
         /// <summary>유물 번호의 도깨비 초상. 없으면 null.</summary>
         public Sprite PortraitOf(int relicId) => _workbench ? _workbench.PortraitOf(relicId) : null;
 
         /// <summary>
         /// 유물 번호의 작업대 도깨비 그림 묶음(원본·틈을 메운 검은 실루엣·뒤에 깔 흰 빛). 새 도깨비는 작업대에서 봉인 해제 전에
-        /// 보이는 모습(검은 실루엣과 흰 빛) 그대로 보인다. 없으면 false.
+        /// 보이는 모습(검은 실루엣과 흰 빛) 그대로, 이미 가진 도깨비는 작업대의 지금 모습대로 보인다. 없으면 false.
         /// </summary>
         public bool TryGetPortrait(int relicId, out WorkbenchHomeArt.Portrait portrait)
         {
