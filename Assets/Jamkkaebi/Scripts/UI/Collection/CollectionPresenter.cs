@@ -109,7 +109,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             if (_visibility != null) _visibility.Changed += RequestRefresh;
             // 탭이 숨겨진 사이에 기록이 달라졌을 수 있으므로, 다시 보일 때는 최신 복사본을 만들게 합니다.
             _refreshRequested = true;
-            // 유물 상세를 보던 채로 돌아왔으면 숨김 여부도 다시 읽습니다(다른 기기에서 바꿨을 수 있습니다).
+            // 꺼졌다 켜진 경우에도 유물 상세를 보던 채면 숨김 여부를 다시 읽습니다. 탭 전환은 NotifyVisible이 맡습니다.
             LoadVisibility();
         }
 
@@ -133,6 +133,12 @@ namespace Jamkkaebi.Scripts.UI.Collection
             LoadVisibility();
             RequestRefresh();
         }
+
+        /// <summary>
+        /// 도감이 활성 탭이 되었음을 알립니다. 도감은 숨어 있어도 꺼지지 않으므로(ContinueRunning) 셸이 탭을 보일 때마다 부릅니다.
+        /// 유물 상세를 보던 채로 돌아왔으면 숨김 여부를 다시 읽습니다(다른 기기에서 바꿨을 수 있습니다).
+        /// </summary>
+        public void NotifyVisible() => LoadVisibility();
 
         /// <summary>유물 상세를 보고 있으면 그 도깨비의 숨김 여부를 서버에서 읽게 합니다.</summary>
         private void LoadVisibility()

@@ -103,12 +103,26 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.LastData.SpiritVisibility.HasValue, Is.True);
             Assert.That(_view.LastData.SpiritVisibility.Value.Hidden, Is.True);
 
+            // 탭이 다시 보이면 숨김 여부를 다시 읽는다(도감은 숨어 있어도 꺼지지 않아 OnEnable이 불리지 않는다).
+            var reads = new System.Collections.Generic.List<System.Collections.IEnumerator>();
+            var server = new SpiritVisibilityDesk(new Jamkkaebi.Scripts.UI.Common.JamkkaebiApiClient("https://example.invalid", "token",
+                (method, path, body, authenticated, completed) => null), reads.Add);
+            _presenter.BindVisibility(server);
+            Assert.That(reads.Count, Is.EqualTo(1), "붙일 때 한 번");
+            server.Reset();
+            _presenter.NotifyVisible();
+            Assert.That(reads.Count, Is.EqualTo(2), "다시 보일 때 한 번 더");
+            _presenter.BindVisibility(desk);
+
             // 유물 상세를 떠나면 안내지에 싣지 않고, 그 유물의 요청도 받지 않는다.
             _view.Back();
             Assert.That(_view.LastData.SpiritVisibility, Is.Null);
             _view.ChangeVisibility("samguk-frog-figurine", false);
             _view.CheckVisibility("samguk-frog-figurine");
             Assert.That(desk.Get(relicId).Hidden, Is.True);
+            _presenter.BindVisibility(server);
+            _presenter.NotifyVisible();
+            Assert.That(reads.Count, Is.EqualTo(2), "유물 상세가 아니면 읽지 않는다");
         }
 
         /// <summary>디자인에 ScrollRect가 없다는 이유로 기록이나 외형 갱신이 중단되지 않는지 확인합니다.</summary>

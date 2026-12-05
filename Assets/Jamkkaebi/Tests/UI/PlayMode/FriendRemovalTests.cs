@@ -87,7 +87,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Press("Remove_" + friend.Code);
             Assert.That(_sent, Is.Empty, "확인하기 전에는 보내지 않는다");
             Press("Confirm");
-            yield return WaitFor(() => !_presenter.State.Friends.Any(other => FriendsPreviewState.NormalizeCode(other.Code) == code), "목록 갱신");
+            yield return WaitFor(() => _sent.Contains("GET /api/blocks") && _presenter.State.Friends.Count == 2
+                && !_presenter.Buttons.ContainsKey("Remove_" + friend.Code), "목록 갱신");
+            Assert.That(_presenter.State.Friends.Any(other => FriendsPreviewState.NormalizeCode(other.Code) == code), Is.False);
 
             Assert.That(_sent.Count(request => request.StartsWith("DELETE ")), Is.EqualTo(1));
             Assert.That(_sent[0], Is.EqualTo("DELETE /api/friends/" + code));
@@ -114,6 +116,28 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_presenter.State.Friends.Count, Is.EqualTo(friends));
             Assert.That(Confirmation(), Is.Null);
             Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ServerMode_RemovedFriendIsGoneEvenWhenTheListCannotBeReadAgain()
+        {
+            yield return Connect();
+            FriendProfile friend = _presenter.State.Friends[0];
+            string code = FriendsPreviewState.NormalizeCode(friend.Code);
+            _sent.Clear();
+            // 삭제는 됐지만 뒤이은 목록 조회가 실패한다.
+            _friends = null;
+
+            Press("Remove_" + friend.Code);
+            Press("Confirm");
+            yield return WaitFor(() => _sent.Contains("GET /api/friends"), "목록 재조회");
+            for (int i = 0; i < 5; i++) yield return null;
+
+            Assert.That(_sent.Count(request => request.StartsWith("DELETE ")), Is.EqualTo(1));
+            Assert.That(_presenter.State.Friends.Any(other => FriendsPreviewState.NormalizeCode(other.Code) == code), Is.False,
+                "서버가 지웠다고 답한 친구를 남기지 않는다");
+            Assert.That(_presenter.State.Friends.Count, Is.EqualTo(2));
+            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
         }
 
         // ---------- 도우미 ----------
@@ -144,7 +168,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _sent.Add(method + " " + path);
             yield return null;
             if (method == "DELETE") { completed(_deleteAnswer); yield break; }
-            JToken data = path == "/api/friends" ? _friends.DeepClone()
+            JToken data = path == "/api/friends" ? _friends?.DeepClone()
                 : path == "/api/friend-requests?direction=RECEIVED" ? Fixture("received")
                 : path == "/api/friend-requests?direction=SENT" ? Fixture("sent")
                 : path == "/api/friends/recommendations" ? Fixture("recommendations")

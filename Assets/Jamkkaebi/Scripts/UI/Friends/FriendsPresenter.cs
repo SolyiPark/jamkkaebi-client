@@ -217,7 +217,14 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// </summary>
         private void RemoveFriend(FriendProfile profile)
         {
-            if (UsesServer) { ChangeServer("DELETE", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code)); return; }
+            if (UsesServer)
+            {
+                string code = FriendsPreviewState.NormalizeCode(profile.Code);
+                // 삭제가 확인되면 목록에서 먼저 뺀다. 뒤이은 목록 조회가 실패해도 지운 친구와 그 버튼이 남지 않는다.
+                ChangeServer("DELETE", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code), null,
+                    () => State.Friends.RemoveAll(friend => FriendsPreviewState.NormalizeCode(friend.Code) == code));
+                return;
+            }
             bool removed = State.Remove(profile); Render(); Notify(removed ? "친구를 삭제했어요." : "이미 친구가 아니에요.");
         }
         /// <summary>친구 삭제를 한 번 더 묻는 문구입니다.</summary>
