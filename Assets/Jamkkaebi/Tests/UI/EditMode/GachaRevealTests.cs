@@ -23,7 +23,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         private static readonly GachaRevealData Fresh = new GachaRevealData(9, true, false, "조선", "조선, 참새를 올려다보는 눈");
         private static readonly GachaRevealData Duplicate =
-            new GachaRevealData(2, true, true, "삼국", "향산이", 1000, (200, 1200));
+            new GachaRevealData(2, true, true, "삼국", "향산이", 1000, (200, 1200), DokkaebiLook.Color);
 
         [SetUp]
         public void SetUp()
@@ -330,6 +330,88 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(reveal.Portrait.sprite, Is.SameAs(generic), "작업대 그림이 없으면 공통 실루엣");
                 Assert.That(Shown(reveal.PortraitGlow), Is.False);
                 Assert.That(Shown(reveal.NewBadge), Is.True);
+            }
+            finally
+            {
+                foreach (Object item in created) Object.DestroyImmediate(item);
+            }
+        }
+
+        /// <summary>
+        /// 이미 가진 도깨비는 작업대의 지금 모습대로 그리는지 검사합니다. 봉인 중이면 작업대 실루엣을 검게 칠하고 흰 빛을 깔며,
+        /// 봉인을 풀었으면 원본을 흑백 재질로(재질이 없으면 작업대처럼 회색), 기억을 되찾았거나 최초 정화를 마쳤으면 원래 색이고
+        /// 선명도의 모습(흐려짐·재봉인)이 와도 원래 색입니다. 모습을 모르면 실루엣이라 완성된 초상을 미리 보이지 않습니다.
+        /// </summary>
+        [Test]
+        public void DuplicateFollowsTheWorkbenchLook()
+        {
+            var created = new List<Object>();
+            Sprite NewSprite(int width, int height)
+            {
+                var texture = new Texture2D(width, height);
+                Sprite sprite = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(.5f, .5f));
+                created.Add(texture);
+                created.Add(sprite);
+                return sprite;
+            }
+
+            try
+            {
+                var workbench = ScriptableObject.CreateInstance<WorkbenchHomeArt>();
+                created.Add(workbench);
+                Sprite original = NewSprite(200, 400), silhouette = NewSprite(200, 400),
+                    glow = NewSprite(200 + WorkbenchHomeArt.GlowMargin * 2, 400 + WorkbenchHomeArt.GlowMargin * 2);
+                workbench.portraits.Add(new WorkbenchHomeArt.Portrait
+                    { relicId = 4, sprite = original, silhouette = silhouette, glow = glow });
+                var grayscale = new Material(Shader.Find("UI/Default"));
+                created.Add(grayscale);
+                workbench.grayscale = grayscale;
+                var art = ScriptableObject.CreateInstance<GachaRevealArt>();
+                created.Add(art);
+                art.ConfigureResult(null, null, null, workbench);
+                var reveal = new GachaReveal(_parent, art, null);
+                GachaRevealData Owned(DokkaebiLook look) => new GachaRevealData(4, true, true, "고려", "석류동이", 5, (0, 5), look);
+
+                reveal.Begin(Owned(DokkaebiLook.Silhouette));
+                reveal.Tap();
+                reveal.Tap();
+                Assert.That(reveal.Portrait.sprite, Is.SameAs(silhouette), "봉인 중이면 작업대가 만든 실루엣");
+                Assert.That((Color32)reveal.Portrait.color, Is.EqualTo((Color32)Color.black));
+                Assert.That(Shown(reveal.PortraitGlow), Is.True, "작업대처럼 흰 빛");
+                Assert.That(reveal.PortraitGlow.sprite, Is.SameAs(glow));
+                // 200×400을 중복 자리(442×440)에 비율을 지켜 넣으면 1.1배. 빛은 사방 30px도 1.1배로 키운다.
+                Assert.That(reveal.PortraitGlow.rectTransform.sizeDelta.x, Is.EqualTo(286).Within(.01f));
+                Assert.That(Shown(reveal.NewBadge), Is.False, "N 딱지는 새 도깨비만");
+                Assert.That(Shown(reveal.JeongseongChip), Is.True, "정성으로 바뀐 것은 그대로");
+
+                reveal.SetOutcome(Owned(DokkaebiLook.Form));
+                Assert.That(reveal.Portrait.sprite, Is.SameAs(original), "봉인을 풀면 원본을");
+                Assert.That(reveal.Portrait.material, Is.SameAs(grayscale), "작업대의 흑백 재질로 그린다");
+                Assert.That((Color32)reveal.Portrait.color, Is.EqualTo((Color32)Color.white));
+                Assert.That(Shown(reveal.PortraitGlow), Is.False);
+
+                reveal.SetOutcome(Owned(DokkaebiLook.Color));
+                Assert.That(reveal.Portrait.sprite, Is.SameAs(original));
+                Assert.That(reveal.Portrait.material, Is.SameAs(reveal.Portrait.defaultMaterial), "원래 색은 흑백 재질을 걷는다");
+                Assert.That((Color32)reveal.Portrait.color, Is.EqualTo((Color32)Color.white));
+
+                foreach (DokkaebiLook clarity in new[] { DokkaebiLook.Faded, DokkaebiLook.Resealed })
+                {
+                    reveal.SetOutcome(Owned(clarity));
+                    Assert.That(reveal.Portrait.sprite, Is.SameAs(original), clarity + "도 기본 초상");
+                    Assert.That(reveal.Portrait.material, Is.SameAs(reveal.Portrait.defaultMaterial));
+                    Assert.That((Color32)reveal.Portrait.color, Is.EqualTo((Color32)Color.white), "반투명으로 흐리지 않는다");
+                }
+
+                reveal.SetOutcome(new GachaRevealData(4, true, true, "고려", "석류동이", 5));
+                Assert.That(reveal.Data.Look, Is.EqualTo(DokkaebiLook.Silhouette), "모습을 모르면 실루엣");
+                Assert.That(reveal.Portrait.sprite, Is.SameAs(silhouette));
+                Assert.That((Color32)reveal.Portrait.color, Is.EqualTo((Color32)Color.black));
+
+                workbench.grayscale = null;
+                reveal.SetOutcome(Owned(DokkaebiLook.Form));
+                Assert.That(reveal.Portrait.material, Is.SameAs(reveal.Portrait.defaultMaterial));
+                Assert.That(reveal.Portrait.color.r, Is.EqualTo(.6f).Within(.001f), "흑백 재질이 없으면 작업대처럼 회색");
             }
             finally
             {

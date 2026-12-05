@@ -259,12 +259,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNull(fresh.Balance, "새 도깨비는 정성 칩이 없다");
             Assert.AreEqual(0, fresh.Gained);
             Assert.AreEqual("", fresh.GainedText);
+            Assert.AreEqual(DokkaebiLook.Silhouette, fresh.Look, "새 도깨비는 봉인 해제 전의 실루엣");
+            Assert.AreEqual(DokkaebiLook.Silhouette,
+                GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.New, 9, 0, 0), catalog, null, DokkaebiLook.Color).Look,
+                "새 도깨비는 모습을 받아도 실루엣");
 
             GachaRevealData duplicate = GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 20), catalog, 1200);
             Assert.IsTrue(duplicate.Duplicate);
             Assert.AreEqual(info.DefaultSpiritName, duplicate.Name);
             Assert.AreEqual((1195, 1200), duplicate.Balance, "받기 전 값에서 지금 가진 정성까지 센다");
             Assert.AreEqual("+5", duplicate.GainedText);
+            Assert.AreEqual(DokkaebiLook.Silhouette, duplicate.Look, "작업대 모습을 모르면 정체를 드러내지 않는 실루엣");
+            Assert.AreEqual(DokkaebiLook.Form,
+                GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog, null, DokkaebiLook.Form).Look);
             Assert.AreEqual((0, 3), GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog, 3).Balance,
                 "받은 것보다 적게 가졌으면(묵은 값) 0부터 센다");
             Assert.IsNull(GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog).Balance,
@@ -289,6 +296,38 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.Throws<ArgumentNullException>(() => GachaDataBuilder.Reveal(null, catalog));
             Assert.Throws<ArgumentOutOfRangeException>(() => new GachaRevealData(1, true, true, "조선", "묘작이", -1));
             Assert.Throws<ArgumentOutOfRangeException>(() => new GachaRevealData(1, true, true, "조선", "묘작이", 5, (10, 5)));
+        }
+
+        /// <summary>
+        /// 이미 가진 도깨비의 모습은 작업대를 따르는지 검사합니다. 최초 정화 중이면 공개 단계의 모습(실루엣·흑백·원래 색)이고,
+        /// 최초 정화를 마친 정령은 선명도(흐려짐·재봉인)와 상관없이 원래 색이며, 작업대에 없거나 작업대를 모르면 null입니다.
+        /// </summary>
+        [Test]
+        public void DuplicateLook_FollowsTheWorkbench()
+        {
+            var snapshot = new WorkbenchSnapshot(3,
+                new[]
+                {
+                    new WorkbenchSlot(4, RevealLevel.Silhouette, Phase.Unseal),
+                    new WorkbenchSlot(5, RevealLevel.Form, Phase.Recall),
+                    new WorkbenchSlot(6, RevealLevel.Named, Phase.Guard)
+                },
+                new[]
+                {
+                    new WorkbenchSpirit(2, "향산이", Clarity.Clear, 0),
+                    new WorkbenchSpirit(8, "흐린 도깨비", Clarity.Faded, 0),
+                    new WorkbenchSpirit(9, "다시 잠든 도깨비", Clarity.Resealed, 0)
+                },
+                0);
+
+            Assert.AreEqual(DokkaebiLook.Silhouette, GachaDataBuilder.DuplicateLook(snapshot, 4), "봉인 중");
+            Assert.AreEqual(DokkaebiLook.Form, GachaDataBuilder.DuplicateLook(snapshot, 5), "봉인을 풀었다");
+            Assert.AreEqual(DokkaebiLook.Color, GachaDataBuilder.DuplicateLook(snapshot, 6), "기억을 되찾았다");
+            Assert.AreEqual(DokkaebiLook.Color, GachaDataBuilder.DuplicateLook(snapshot, 2));
+            Assert.AreEqual(DokkaebiLook.Color, GachaDataBuilder.DuplicateLook(snapshot, 8), "흐려져도 기본 초상");
+            Assert.AreEqual(DokkaebiLook.Color, GachaDataBuilder.DuplicateLook(snapshot, 9), "재봉인돼도 기본 초상");
+            Assert.IsNull(GachaDataBuilder.DuplicateLook(snapshot, 1), "작업대에 없는 유물");
+            Assert.IsNull(GachaDataBuilder.DuplicateLook(null, 4), "작업대를 모른다");
         }
 
         /// <summary>

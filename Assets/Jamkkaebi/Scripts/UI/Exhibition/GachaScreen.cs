@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -25,6 +26,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>상자 요청은 셸의 상자 창구(<see cref="BoxDesk"/>)가 보낸다. 팝업을 닫거나 탭이 꺼져도 요청은 끝까지 가고,
     /// 그때 온 결과는 다음에 아이콘을 누를 때 먼저 보인다. 이 화면은 요청 번호를 들지 않는다.</item>
     /// <item>구매는 재화를 쓰므로 한 번 더 묻는다. 정성이 모자란지는 여기서 막지 않고 서버의 거절을 그대로 보인다.</item>
+    /// <item>이미 가진 도깨비가 나오면 작업대를 한 번 조회해 작업대에서 보이는 모습으로 그린다(<see cref="GachaDataBuilder.DuplicateLook"/>).
+    /// 조회가 끝날 때까지 상자는 결과를 기다리는 채로 흔들린다. 조회가 실패하거나 작업대에 없으면 실루엣으로 그린다.</item>
     /// </list>
     /// </remarks>
     public sealed class GachaScreen : MonoBehaviour
@@ -52,6 +55,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _openRequested;
         private bool _dimmedShell;       // 셸의 바를 어둡게 걸어 두었는지. 건 것만 푼다.
         private int? _balanceBefore;     // 연출이 보낸 열기 요청 직전의 가진 정성. 모르거나 다시 보낸 요청이면 null.
+        private int _lookRequest;        // 이미 가진 도깨비의 작업대 모습을 묻는 요청 번호. 연출을 새로 띄우거나 닫으면 올려 늦은 응답을 버린다.
 
         public bool IsOpen { get; private set; }
         public GachaView View => _view;
@@ -126,7 +130,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (unseen != null)
             {
                 // 닫혀 있던 사이에 온 결과는 이미 잔액에 들어 있다.
-                ShowReveal(GachaDataBuilder.Reveal(unseen, _catalog, CurrentJeongseong(desk)));
+                ShowReveal();
+                Present(desk, unseen, CurrentJeongseong(desk));
                 desk.Refresh();
                 return true;
             }
@@ -164,7 +169,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <returns>요청을 내보냈으면 true. 여는 중이라 창구가 받지 않았으면 연출을 거두고 false.</returns>
         private bool StartOpening(BoxDesk desk, BoxSource source)
         {
-            ShowReveal(null);
+            ShowReveal();
             // 다시 보내는 요청은 서버가 앞서 이미 뽑고 정성을 셈했을 수 있어 요청 직전 값으로 셈하지 않는다.
             _balanceBefore = desk.HasPending ? null : CurrentJeongseong(desk);
             if (desk.Open(source)) return true;
@@ -173,14 +178,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return false;
         }
 
-        /// <summary>팝업을 거두고 연출을 처음부터 띄운다.</summary>
-        /// <param name="data">이미 받은 결과. 아직 없으면 null이고 응답이 오면 넣는다.</param>
-        private void ShowReveal(GachaRevealData data)
+        /// <summary>팝업을 거두고 연출을 처음부터 띄운다. 결과는 오는 대로 <see cref="Present"/>가 넣는다.</summary>
+        private void ShowReveal()
         {
             _mode = Mode.Reveal;
             _error = null;
+            _lookRequest++;
             _view.HideWindow();
-            _view.Reveal.Begin(data);
+            _view.Reveal.Begin();
             // 누른 그 프레임에 셸이 탭 줄을 숨기지 않도록 바로 알린다(잠금과 어둡게 하기가 같은 프레임에 걸린다).
             SyncShellDim();
         }
@@ -200,6 +205,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             _dimmedShell = false;
             _balanceBefore = null;
+            _lookRequest++;
             _view?.HideWindow();
             _view?.Reveal.Hide();
         }
@@ -315,10 +321,35 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             int? before = _mode == Mode.Reveal && shown == outcome ? _balanceBefore : null;
             _balanceBefore = null;
             int? balance = GachaDataBuilder.BalanceAfter(shown, before, CurrentJeongseong(desk));
-            GachaRevealData data = GachaDataBuilder.Reveal(shown, _catalog, balance);
             // 연출 중이면 흔들리는 상자에 결과를 넣는다. 앞서 보낸 요청의 응답이 팝업을 보는 사이에 왔으면 연출을 새로 띄운다.
-            if (_mode == Mode.Reveal) _view.Reveal.SetOutcome(data);
-            else ShowReveal(data);
+            if (_mode != Mode.Reveal) ShowReveal();
+            Present(desk, shown, balance);
+        }
+
+        /// <summary>
+        /// 결과를 띄운 연출에 넣는다. 새 도깨비는 바로 넣고, 이미 가진 도깨비는 작업대를 조회해 그 모습을 정한 뒤에 넣는다.
+        /// </summary>
+        /// <param name="balance">결과를 반영한 가진 정성. 조회 전에 셈해 둔다(조회하는 사이에 바뀌지 않는다).</param>
+        private void Present(BoxDesk desk, BoxOpenOutcome outcome, int? balance)
+        {
+            int request = ++_lookRequest;
+            if (outcome.Result != AcquireResult.Duplicate || desk.Backend == null)
+            {
+                Deliver(request, outcome, balance, null);
+                return;
+            }
+            // 최초 정화 중인 도깨비가 완성된 초상으로 나오면 정화로 드러날 모습을 미리 보이게 된다. 그래서 작업대의 지금 모습을 따른다.
+            // 응답은 같은 프레임에 올 수도 있다(모의 백엔드). 실패하면 정체를 드러내지 않는 실루엣으로 둔다.
+            StartCoroutine(desk.Backend.GetWorkbench(
+                snapshot => Deliver(request, outcome, balance, GachaDataBuilder.DuplicateLook(snapshot, outcome.RelicId)),
+                _ => Deliver(request, outcome, balance, null)));
+        }
+
+        private void Deliver(int request, BoxOpenOutcome outcome, int? balance, DokkaebiLook? look)
+        {
+            // 연출을 닫았거나 새로 띄웠으면 늦은 조회 응답을 버린다.
+            if (request != _lookRequest || !IsOpen || _mode != Mode.Reveal || _view == null) return;
+            _view.Reveal.SetOutcome(GachaDataBuilder.Reveal(outcome, _catalog, balance, look));
         }
 
         /// <summary>새 도깨비의 「유물 정화하러 가기」. 창을 닫아 탭 잠금을 푼 뒤 작업대의 그 유물 상세로 간다.</summary>
