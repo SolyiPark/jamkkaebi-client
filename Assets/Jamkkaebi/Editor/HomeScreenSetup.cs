@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,7 +10,8 @@ using UnityEngine.SceneManagement;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>홈 아이콘 그림 묶음(<see cref="HomeHudArt"/>)을 만들어 Art/Home의 아이콘을 넣고 하우징에 잇는다.</item>
+/// <item>홈 아이콘 그림 묶음(<see cref="HomeHudArt"/>)을 만들어 Art/Home의 아이콘(상자 아이콘 포함)과 남은 시간 글꼴·외곽선,
+/// 공용 팝업 그림(<see cref="CommonPopupArtSetup"/>)을 넣고 하우징에 잇는다.</item>
 /// <item>배경에 흰 바탕(Artwork 00)이 없으면 만들고, 0~10번을 원본 합성대로 맞춘다(<see cref="ExhibitionArtworkSetup.ConfigureHome"/>).</item>
 /// <item>홈 카메라가 배경 그림으로 화면을 덮게 한다(<see cref="ExhibitionCameraController.CoverArtwork"/>).</item>
 /// <item>여러 번 실행해도 결과가 같다. 친구 방문 스테이지와 로딩 화면은 건드리지 않는다.</item>
@@ -23,6 +25,11 @@ public static class HomeScreenSetup
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Home";
     private const string BasePath = "Assets/Jamkkaebi/Art/Exhibition/Artwork00.png";
     private const string MaterialPath = "Assets/Jamkkaebi/Materials/SpriteUnlit.mat";
+    private const string TimerFontPath = "Assets/Jamkkaebi/Fonts/TMP/Pretendard-SemiBold SDF.asset";
+    // 상자 아이콘 아래 남은 시간(시안 「24:00」): Pretendard SemiBold 33.9pt 흰 글자에 #182547 바깥 4px 획.
+    // 아틀라스가 32pt·여백 4라 4px은 4 × 32 / 33.9 = 3.78텍셀, 두께와 키움은 각각 3.78 / 8 = 0.472다.
+    private static readonly Color TimerOutlineColor = new Color32(24, 37, 71, 255);
+    private const float TimerOutline = .472f;
 
     [MenuItem("Jamkkaebi/Home/Apply Home Design")]
     public static void ApplyMenu()
@@ -68,6 +75,12 @@ public static class HomeScreenSetup
         }
         Undo.RecordObject(art, "Apply Home Design");
         art.Configure(LoadIcon("HomeIconDokkaebi"), LoadIcon("HomeIconPlacement"), LoadIcon("HomeIconScreenshot"));
+        var timerFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TimerFontPath);
+        if (!timerFont) Debug.LogWarning($"[HomeScreenSetup] 남은 시간 글꼴을 찾지 못했습니다: {TimerFontPath}");
+        art.ConfigureGacha(LoadIcon("HomeIconGacha"), timerFont,
+            TmpOutlineMaterials.GetOrCreateFullPadding(timerFont, "Outline Timer", TimerOutlineColor, TimerOutline));
+        art.ConfigurePopup(CommonPopupArtSetup.Build());
+        art.ConfigureReveal(GachaRevealArtSetup.Build());
         EditorUtility.SetDirty(art);
         AssetDatabase.SaveAssetIfDirty(art);
         return art;

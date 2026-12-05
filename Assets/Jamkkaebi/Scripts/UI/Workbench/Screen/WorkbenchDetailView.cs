@@ -51,7 +51,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float DokkaebiFeetY = 1541;
         private const float DokkaebiFeetWidth = 178;
         // 실루엣 뒤 흰 빛의 불투명도(시안 drop-shadow의 60%).
-        private const float GlowAlpha = .6f;
+        internal const float GlowAlpha = .6f;   // 실루엣 뒤 흰 빛의 투명도. 상자 결과의 새 도깨비도 같은 값을 쓴다.
 
         // ---------- 정령 상세(시안 WorkbenchRelicDetail_integrated.psd, 같은 좌표계) ----------
         // 패널은 유물 상세보다 40 위(329)에 있다. 선명도 매듭·선·이름은 유물 상세의 단계 매듭과 같은 그림·간격이고 44 아래에 있다.
@@ -285,8 +285,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             new Color32(146, 172, 125, 255), new Color32(113, 152, 184, 255), new Color32(183, 113, 113, 255)
         };
-        // 시대 칩 색(그림이 없을 때). 삼국·고려·조선 띠의 옅은 색.
-        private static readonly Color[] EraChipFallback =
+        // 시대 칩 색(그림이 없을 때). 삼국·고려·조선 띠의 옅은 색. 상자 연출의 결과 화면도 같은 칩을 쓴다(GachaReveal).
+        internal static readonly Color[] EraChipFallback =
         {
             new Color32(191, 162, 87, 255), new Color32(115, 173, 176, 255), new Color32(108, 131, 182, 255)
         };

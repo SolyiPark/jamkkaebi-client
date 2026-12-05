@@ -6,24 +6,23 @@ using Jamkkaebi.Scripts.UI.Workbench;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
-    /// <summary>가챠 창의 맨 아래 버튼이 하는 일.</summary>
+    /// <summary>상자 팝업의 선택지 말고 따로 놓는 버튼이 하는 일.</summary>
     public enum GachaFooter
     {
         None = 0,
-        /// <summary>구매 확인을 그만두고 목록으로 돌아간다.</summary>
+        /// <summary>구매 확인을 그만두고 선택지로 돌아간다.</summary>
         Back = 1,
-        /// <summary>창을 닫고 작업대 탭으로 간다.</summary>
+        /// <summary>팝업을 닫고 작업대 탭으로 간다.</summary>
         GoToWorkbench = 2,
         /// <summary>결과를 받지 못한 요청을 잊는다.</summary>
-        ForgetPending = 3,
-        /// <summary>결과를 다 보고 목록으로 돌아간다.</summary>
-        Dismiss = 4
+        ForgetPending = 3
     }
 
-    /// <summary>가챠 창의 한 줄(상자 경로 하나).</summary>
+    /// <summary>상자 팝업의 선택지 하나(상자 경로 하나).</summary>
     public sealed class GachaOption
     {
         public BoxSource Source { get; }
+        /// <summary>버튼 위에 쓰는 이름. 없으면 빈 글.</summary>
         public string Title { get; }
         /// <summary>열 수 없는 이유나 가격 같은 덧붙임. 없으면 빈 글.</summary>
         public string Caption { get; }
@@ -43,17 +42,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
     }
 
-    /// <summary>가챠 창이 그리는 값. 문장까지 정해져 있고 창은 그대로 그린다.</summary>
+    /// <summary>상자 팝업이 그리는 값. 문장까지 정해져 있고 팝업은 그대로 그린다.</summary>
     public sealed class GachaData
     {
-        /// <summary>줄 위의 안내. 없으면 빈 글.</summary>
+        /// <summary>제목 띠의 글.</summary>
+        public string Title { get; }
+        /// <summary>안내 문장. 여러 줄일 수 있다. 없으면 빈 글.</summary>
         public string Notice { get; }
         public IReadOnlyList<GachaOption> Options { get; }
         public GachaFooter Footer { get; }
         public string FooterLabel { get; }
 
-        public GachaData(string notice, IReadOnlyList<GachaOption> options, GachaFooter footer = GachaFooter.None, string footerLabel = null)
+        public GachaData(string title, string notice, IReadOnlyList<GachaOption> options, GachaFooter footer = GachaFooter.None,
+            string footerLabel = null)
         {
+            Title = title ?? "";
             Notice = notice ?? "";
             Options = options ?? Array.Empty<GachaOption>();
             Footer = footer;
@@ -62,31 +65,100 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     }
 
     /// <summary>
-    /// 상자 창구의 상태를 가챠 창의 문장으로 바꾼다. 열 수 있는지는 서버가 준 상태만 보고, 가진 정성으로 구매를 막지 않는다.
+    /// 상자를 연 뒤 「도깨비 발견!」 화면(<see cref="GachaReveal"/>)이 그리는 값. 새 도깨비는 정화하기 전이라 정체 모를 실루엣·별칭과
+    /// 「유물 정화하러 가기」를, 이미 가진 도깨비는 초상·이름과 가진 정성(바꿔 받은 만큼 세어 올린다)을 보인다(시안 HomeGacha.psd).
     /// </summary>
+    public sealed class GachaRevealData
+    {
+        /// <summary>뽑은 유물 번호. 도깨비 그림을 찾고 정화하러 갈 때 쓴다.</summary>
+        public int RelicId { get; }
+        /// <summary>유물 카탈로그에서 찾았는지. 모르면 시대 칩을 그리지 않는다.</summary>
+        public bool Known { get; }
+        /// <summary>이미 가진 도깨비라 정성으로 바뀌었는지. false면 새 도깨비다.</summary>
+        public bool Duplicate { get; }
+        /// <summary>시대 칩의 글. 모르면 빈 글.</summary>
+        public string EraName { get; }
+        /// <summary>새 도깨비는 유물 별칭("조선, 참새를 올려다보는 눈"), 이미 가진 도깨비는 카탈로그의 기본 이름.</summary>
+        public string Name { get; }
+        /// <summary>바꿔 받은 정성("+N"으로 떠오른다). 새 도깨비면 0.</summary>
+        public int Gained { get; }
+        /// <summary>
+        /// 가진 정성을 세어 올릴 처음 값(받기 전)과 끝 값(지금 가진 정성). 새 도깨비이거나 가진 정성을 모르면 null이고 정성 칩을 그리지 않는다.
+        /// </summary>
+        public (int From, int To)? Balance { get; }
+
+        /// <exception cref="ArgumentOutOfRangeException">gained가 음수이거나, balance의 처음 값이 음수이거나 끝 값이 처음 값보다 작은 경우.</exception>
+        public GachaRevealData(int relicId, bool known, bool duplicate, string eraName, string name, int gained = 0,
+            (int From, int To)? balance = null)
+        {
+            if (gained < 0) throw new ArgumentOutOfRangeException(nameof(gained));
+            if (balance is { } range && (range.From < 0 || range.To < range.From))
+                throw new ArgumentOutOfRangeException(nameof(balance), "가진 정성은 0 이상이고 줄지 않아야 합니다.");
+            RelicId = relicId;
+            Known = known;
+            Duplicate = duplicate;
+            EraName = eraName ?? "";
+            Name = name ?? "";
+            Gained = gained;
+            Balance = balance;
+        }
+
+        /// <summary>떠오르는 받은 정성("+5"). 받은 것이 없으면 빈 글.</summary>
+        public string GainedText => Gained > 0 ? "+" + GachaDataBuilder.Amount(Gained) : "";
+    }
+
+    /// <summary>
+    /// 상자 창구의 상태를 홈 상자 아이콘과 상자 팝업의 문장으로 바꾼다. 열 수 있는지는 서버가 준 상태만 보고, 가진 정성으로 구매를 막지 않는다.
+    /// </summary>
+    /// <remarks>
+    /// 무료 상자가 있으면 아이콘을 누르자마자 연다(<see cref="OpensFreeDirectly"/>). 그래서 팝업의 선택지는 선물 상자와 상자 구매 두 가지다.
+    /// 무료 상자가 없으면 아이콘 아래에 다음 무료 상자까지 남은 시간을 띄운다(<see cref="FreeRemaining"/>).
+    /// </remarks>
     public static class GachaDataBuilder
     {
         public const string Title = "오늘의 상자";
         public const string FreeTitle = "무료 상자";
         public const string GiftTitle = "선물 상자";
-        public const string PurchaseTitle = "구매 상자";
+        public const string PurchaseTitle = "상자 구매";
         public const string OpenLabel = "열기";
+        public const string BuyLabel = "구매";
         public const string CheckLabel = "결과 확인";
         public const string Loading = "상자를 살펴보는 중…";
         public const string Opening = "상자를 여는 중…";
-        public const string Unknown = "상자 상태를 불러오지 못했어요. 무료·선물 상자는 눌러서 열어 볼 수 있어요.";
+        public const string Unknown = "상자 상태를 불러오지 못했어요.\n선물 상자는 눌러서 열어 볼 수 있어요.";
         public const string PriceUnknown = "가격을 확인하지 못했어요";
-        public const string WorkbenchFull = "작업대가 가득 찼어요. 정화를 먼저 마쳐 주세요.";
-        public const string Pending = "결과를 받지 못한 상자가 있어요. 같은 상자의 결과를 다시 확인해요.";
-        public const string FreeUsed = "오늘은 이미 열었어요";
+        public const string WorkbenchFull = "작업대가 가득 찼어요.\n정화를 먼저 마쳐 주세요.";
+        public const string Pending = "결과를 받지 못한 상자가 있어요.\n같은 상자의 결과를 다시 확인해요.";
+        public const string FreeUsed = "오늘의 무료 상자는 이미 열었어요.";
+        public const string FreeReady = "무료 상자가 생겼어요.\n창을 닫고 상자 아이콘을 눌러 열어요.";
+        public const string GiftReady = "받은 선물이 있어요";
         public const string GiftNone = "받은 선물이 없어요";
         public const string PurchaseClosed = "지금은 살 수 없어요";
-        public const string GoToWorkbenchLabel = "작업대로 가기";
-        public const string ForgetLabel = "결과 없이 넘기기";
+        public const string GoToWorkbenchLabel = "작업대로";
+        public const string ForgetLabel = "넘기기";
         public const string BackLabel = "그만두기";
-        public const string DismissLabel = "확인";
+        // 「도깨비 발견!」 화면(시안 HomeGacha.psd).
+        public const string RevealTitle = "도깨비 발견!";
+        public const string RevealHint = "터치하면 바로 넘어가요";
+        public const string RevealNote = "중복 도깨비는 정성으로 전환돼요";
+        public const string CloseLabel = "닫기";
+        public const string PurifyLabel = "유물 정화하러 가기";
+        public const string UnknownSpirit = "알 수 없는 도깨비";
 
-        /// <summary>세 경로의 목록. 결과를 받지 못한 요청이 있으면 그 요청을 다시 확인하는 한 줄만 낸다.</summary>
+        /// <summary>
+        /// 아이콘을 눌렀을 때 팝업 없이 무료 상자를 바로 열지. 상태를 알고(묻는 중이 아니고), 무료 상자가 있고,
+        /// 작업대에 자리가 있고, 여는 중이거나 결과를 받지 못한 요청이 없을 때만 연다.
+        /// </summary>
+        /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
+        /// <param name="loading">상태를 묻는 중인지.</param>
+        /// <param name="opening">상자를 여는 중인지.</param>
+        /// <param name="hasPending">결과를 받지 못한 요청이 있는지(있으면 그 요청을 먼저 확인해야 한다).</param>
+        public static bool OpensFreeDirectly(BoxStatus status, bool loading, bool opening, bool hasPending) =>
+            status != null && !loading && !opening && !hasPending && status.FreeAvailable && !status.WorkbenchFull;
+
+        /// <summary>
+        /// 팝업의 선택지(선물 상자·상자 구매). 결과를 받지 못한 요청이 있으면 그 요청을 다시 확인하는 버튼만 낸다.
+        /// </summary>
         /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
         /// <param name="loading">상태를 묻는 중인지.</param>
         /// <param name="opening">상자를 여는 중인지.</param>
@@ -99,24 +171,22 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (hasPending)
             {
-                string notice = opening ? Opening : string.IsNullOrEmpty(error) ? Pending : error + "\n" + Pending;
-                var pending = new[] { new GachaOption(pendingSource, TitleOf(pendingSource), "", CheckLabel, !opening) };
-                return opening
-                    ? new GachaData(notice, pending)
-                    : new GachaData(notice, pending, GachaFooter.ForgetPending, ForgetLabel);
+                // 여는 중이면 그 상자 이름을 띠에 두고 기다린다. 무료 상자를 바로 열었을 때도 이 모습이다.
+                if (opening) return new GachaData(TitleOf(pendingSource), Opening, Array.Empty<GachaOption>());
+                var check = new[] { new GachaOption(pendingSource, "", "", CheckLabel, true) };
+                return new GachaData(TitleOf(pendingSource), Join(error, Pending), check, GachaFooter.ForgetPending, ForgetLabel);
             }
 
             if (status == null)
             {
-                // 모르는 동안에도 무료·선물은 서버가 정하게 눌러 볼 수 있게 둔다. 묻는 중과 여는 중에만 잠근다.
+                // 모르는 동안에도 선물은 서버가 정하게 눌러 볼 수 있게 둔다. 묻는 중과 여는 중에만 잠근다.
                 // 구매는 재화를 쓰므로 가격을 알기 전에는 열지 않는다.
                 bool enabled = !loading && !opening;
                 string notice = opening ? Opening : loading ? Loading : Join(error, Unknown);
-                return new GachaData(notice, new[]
+                return new GachaData(Title, notice, new[]
                 {
-                    new GachaOption(BoxSource.Free, FreeTitle, "", OpenLabel, enabled),
                     new GachaOption(BoxSource.Gift, GiftTitle, "", OpenLabel, enabled),
-                    new GachaOption(BoxSource.Purchase, PurchaseTitle, loading ? "" : PriceUnknown, OpenLabel, false, true)
+                    new GachaOption(BoxSource.Purchase, PurchaseTitle, loading ? "" : PriceUnknown, BuyLabel, false, true)
                 });
             }
 
@@ -124,18 +194,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             bool open = !loading && !opening && !status.WorkbenchFull;
             var options = new[]
             {
-                new GachaOption(BoxSource.Free, FreeTitle, status.FreeAvailable ? "" : FreeCaption(status, nowUtc), OpenLabel,
-                    open && status.FreeAvailable),
-                new GachaOption(BoxSource.Gift, GiftTitle, status.GiftAvailable ? "" : GiftNone, OpenLabel,
+                new GachaOption(BoxSource.Gift, GiftTitle, status.GiftAvailable ? GiftReady : GiftNone, OpenLabel,
                     open && status.GiftAvailable),
-                new GachaOption(BoxSource.Purchase, PurchaseTitle, PurchaseCaption(status), OpenLabel,
+                new GachaOption(BoxSource.Purchase, PurchaseTitle, PurchaseCaption(status), BuyLabel,
                     open && status.PurchasePrice.HasValue && !status.PurchaseLimitReached, true)
             };
-            if (opening) return new GachaData(Opening, options);
-            return status.WorkbenchFull
-                ? new GachaData(Join(error, WorkbenchFull), options, GachaFooter.GoToWorkbench, GoToWorkbenchLabel)
-                : new GachaData(error, options);
+            if (opening) return new GachaData(Title, Opening, options);
+            if (status.WorkbenchFull)
+                return new GachaData(Title, Join(error, WorkbenchFull), options, GachaFooter.GoToWorkbench, GoToWorkbenchLabel);
+            if (!string.IsNullOrEmpty(error)) return new GachaData(Title, error, options);
+            return new GachaData(Title, status.FreeAvailable ? FreeReady : NextFreeNotice(status, nowUtc), options);
         }
+
+        /// <summary>아이콘을 누른 뒤 상자 상태를 아직 몰라 무엇을 보일지 기다리는 동안의 모습.</summary>
+        public static GachaData Checking() => new GachaData(Title, Loading, Array.Empty<GachaOption>());
 
         /// <summary>
         /// 서버가 알린 다음 초기화 시각이 지나 상태를 다시 물어야 하는지. 같은 초기화 시각으로는 한 번만 묻는다
@@ -150,7 +222,43 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return reset.HasValue && nowUtc >= reset.Value && reset != askedFor;
         }
 
-        /// <summary>구매 확인. 가격을 적어 묻는다. 가격을 모르거나 상태를 다시 묻는 중이면 열기를 잠근다.</summary>
+        /// <summary>
+        /// 다음 무료 상자 시각이 지나 상태를 다시 물어야 하는지. <see cref="ResetPassed"/>처럼 같은 시각으로는 한 번만 묻는다.
+        /// </summary>
+        /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
+        /// <param name="nowUtc">지금(UTC).</param>
+        /// <param name="askedFor">이미 다시 물은 무료 상자 시각. 없으면 null.</param>
+        public static bool FreeTimePassed(BoxStatus status, DateTime nowUtc, DateTime? askedFor)
+        {
+            if (status == null || status.FreeAvailable) return false;
+            DateTime? next = status.FreeNextOpenAt;
+            return next.HasValue && nowUtc >= next.Value && next != askedFor;
+        }
+
+        /// <summary>
+        /// 다음 무료 상자까지 남은 시간. 무료 상자가 있거나, 상태나 다음 시각을 모르거나, 그 시각이 이미 지났으면 null이다.
+        /// </summary>
+        /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
+        /// <param name="nowUtc">지금(UTC).</param>
+        public static TimeSpan? FreeRemaining(BoxStatus status, DateTime nowUtc)
+        {
+            if (status == null || status.FreeAvailable || !status.FreeNextOpenAt.HasValue) return null;
+            TimeSpan remaining = status.FreeNextOpenAt.Value - nowUtc;
+            return remaining > TimeSpan.Zero ? remaining : (TimeSpan?)null;
+        }
+
+        /// <summary>남은 시간을 분으로 올림한다. 1초가 남아도 1분이라 0:00이 보이지 않는다.</summary>
+        public static int CountdownMinutes(TimeSpan remaining) =>
+            remaining <= TimeSpan.Zero ? 0 : (int)Math.Ceiling(remaining.TotalMinutes);
+
+        /// <summary>아이콘 아래의 남은 시간 글자. 시안 「24:00」처럼 시:분이다.</summary>
+        public static string FormatCountdown(int minutes)
+        {
+            minutes = Math.Max(0, minutes);
+            return $"{minutes / 60:00}:{minutes % 60:00}";
+        }
+
+        /// <summary>구매 확인. 가격을 적어 묻는다. 가격을 모르거나 상태를 다시 묻는 중이면 구매를 잠근다.</summary>
         /// <param name="status">가장 최근에 안 상자 상태. 모르면 null.</param>
         /// <param name="loading">상태를 묻는 중인지.</param>
         public static GachaData Confirm(BoxStatus status, bool loading = false)
@@ -160,28 +268,42 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 : known ? $"정성 {Amount(status.PurchasePrice.Value)}을 써서 상자를 열까요?"
                 : PriceUnknown;
             bool enabled = known && !loading && !status.WorkbenchFull && !status.PurchaseLimitReached;
-            return new GachaData(notice, new[] { new GachaOption(BoxSource.Purchase, PurchaseTitle, "", OpenLabel, enabled) },
+            return new GachaData(PurchaseTitle, notice, new[] { new GachaOption(BoxSource.Purchase, "", "", BuyLabel, enabled) },
                 GachaFooter.Back, BackLabel);
         }
 
-        /// <summary>상자를 연 결과. 새 유물은 정체가 드러나기 전이라 별칭만, 중복은 받은 재화를 적는다.</summary>
+        /// <summary>
+        /// 상자를 연 결과를 「도깨비 발견!」 화면의 값으로 바꾼다. 새 도깨비는 별칭과 정화하러 가기를, 이미 가진 도깨비는 기본 이름과
+        /// 가진 정성을 보인다. 구매로 쓴 정성은 적지 않는다(상단 바의 정성이 따라 바뀐다).
+        /// </summary>
+        /// <param name="outcome">상자를 연 결과.</param>
+        /// <param name="catalog">유물 고정 정보. 없거나 그 유물을 모르면 이름을 "알 수 없는 유물/도깨비"로 둔다.</param>
+        /// <param name="balance">결과를 반영한 지금 가진 정성. 모르면 null이고 정성 칩을 그리지 않는다.</param>
         /// <exception cref="ArgumentNullException">outcome이 null인 경우.</exception>
-        public static GachaData Result(BoxOpenOutcome outcome, IWorkbenchRelicCatalog catalog)
+        public static GachaRevealData Reveal(BoxOpenOutcome outcome, IWorkbenchRelicCatalog catalog, int? balance = null)
         {
             if (outcome == null) throw new ArgumentNullException(nameof(outcome));
-            string text;
-            if (outcome.Result == AcquireResult.New)
-            {
-                string alias = catalog != null && catalog.TryFind(outcome.RelicId, out WorkbenchRelicInfo info)
-                    ? info.PoeticAlias : WorkbenchText.UnknownRelic;
-                text = $"새 유물을 얻었어요\n{alias}\n작업대에 올려 두었어요.";
-            }
-            else
-            {
-                text = $"이미 가진 유물이 나왔어요\n정성 +{Amount(outcome.JeongseongGained)}";
-            }
-            if (outcome.JeongseongSpent > 0) text += $"\n정성 -{Amount(outcome.JeongseongSpent)}";
-            return new GachaData(text, Array.Empty<GachaOption>(), GachaFooter.Dismiss, DismissLabel);
+            bool duplicate = outcome.Result == AcquireResult.Duplicate;
+            int gained = outcome.JeongseongGained;
+            // 받기 전 값이 음수가 되면(잔액이 받은 양보다 적게 보임: 다른 곳에서 쓴 뒤의 묵은 값) 0부터 센다.
+            (int, int)? range = duplicate && balance is int to && to >= 0 ? (Math.Max(0, to - gained), to) : ((int, int)?)null;
+            WorkbenchRelicInfo info = null;
+            bool known = catalog != null && catalog.TryFind(outcome.RelicId, out info) && info != null;
+            string name = duplicate
+                ? (known && !string.IsNullOrWhiteSpace(info.DefaultSpiritName) ? info.DefaultSpiritName.Trim() : UnknownSpirit)
+                : (known && !string.IsNullOrWhiteSpace(info.PoeticAlias) ? info.PoeticAlias.Trim() : WorkbenchText.UnknownRelic);
+            return new GachaRevealData(outcome.RelicId, known, duplicate, known ? info.EraName : "", name, gained, range);
+        }
+
+        /// <summary>
+        /// 연출 뒤의 가진 정성. 요청을 보낼 때의 잔액을 알면 쓴 것·받은 것을 셈해 정하고(서버 모드의 프로필은 응답 뒤에 다시 조회해 아직 묵었다),
+        /// 모르면 지금 잔액을 그대로 쓴다(닫혀 있던 사이에 온 결과는 이미 반영돼 있다). 둘 다 모르면 null.
+        /// </summary>
+        public static int? BalanceAfter(BoxOpenOutcome outcome, int? before, int? now)
+        {
+            if (outcome == null) throw new ArgumentNullException(nameof(outcome));
+            if (before is int start) return Math.Max(0, start - outcome.JeongseongSpent + outcome.JeongseongGained);
+            return now;
         }
 
         /// <summary>아이콘에 "지금 볼 것이 있다"는 점을 붙일지. 상태를 모르면 붙이지 않는다.</summary>
@@ -194,13 +316,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static string TitleOf(BoxSource source) =>
             source == BoxSource.Gift ? GiftTitle : source == BoxSource.Purchase ? PurchaseTitle : FreeTitle;
 
-        private static string FreeCaption(BoxStatus status, DateTime nowUtc)
+        private static string NextFreeNotice(BoxStatus status, DateTime nowUtc)
         {
             if (!status.FreeNextOpenAt.HasValue) return FreeUsed;
             DateTime next = GameClock.ToKorea(status.FreeNextOpenAt.Value);
             DateTime now = GameClock.ToKorea(nowUtc);
             string day = next.Date == now.Date ? "오늘" : next.Date == now.Date.AddDays(1) ? "내일" : $"{next.Month}월 {next.Day}일";
-            return $"다음 상자: {day} {next.Hour:00}:{next.Minute:00}";
+            return $"다음 무료 상자: {day} {next.Hour:00}:{next.Minute:00}";
         }
 
         private static string PurchaseCaption(BoxStatus status)
@@ -212,7 +334,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return status.PurchaseLimitReached ? $"오늘은 다 샀어요 ({count})" : $"{price} · {count}";
         }
 
-        private static string Amount(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        internal static string Amount(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
         private static string Join(string error, string notice) => string.IsNullOrEmpty(error) ? notice : error + "\n" + notice;
     }

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -16,6 +18,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
     {
         private const string ScenePath = "Assets/Jamkkaebi/Scenes/Home.unity";
         private const string TabsPath = "Assets/Jamkkaebi/Configuration/MainTabs.asset";
+        private const string PopupArtPath = "Assets/Jamkkaebi/Configuration/CommonPopupArt.asset";
+        private const string WorkbenchArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
+        private const string HudArtPath = "Assets/Jamkkaebi/Configuration/HomeHudArt.asset";
         private const int Sky = 1, Moon = 3, BackHills = 2;
 
         private Scene _scene;
@@ -104,6 +109,40 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(art.DokkaebiPlacement, Is.Not.Null);
             Assert.That(art.BuildingPlacement, Is.Not.Null);
             Assert.That(art.Screenshot, Is.Not.Null);
+            Assert.That(art.Gacha, Is.Not.Null, "상자 아이콘(시안 레이어 23)");
+            Assert.That(art.Gacha.rect.size, Is.EqualTo(new Vector2(GachaView.IconWidth, GachaView.IconHeight)), "시안 크기 그대로");
+            Assert.That(art.TimerFont, Is.Not.Null, "남은 시간 글꼴");
+            Assert.That(art.TimerOutline, Is.Not.Null, "남은 시간 외곽선");
+            Assert.That(art.Popup, Is.Not.Null, "상자 팝업은 공용 팝업 그림을 쓴다");
+        }
+
+        /// <summary>
+        /// 공용 팝업 그림 묶음이 Art/Common의 그림(9-slice 테두리 포함)과 글꼴로 채워져 있고,
+        /// 작업대와 홈이 같은 자산을 쓰는지 확인한다. 메뉴 Jamkkaebi/UI/Build Common Popup Art의 결과다.
+        /// </summary>
+        [Test]
+        public void WorkbenchAndHomeShareTheCommonPopupArt()
+        {
+            var art = AssetDatabase.LoadAssetAtPath<CommonPopupArt>(PopupArtPath);
+            Assert.That(art, Is.Not.Null);
+            foreach (Sprite sprite in new[] { art.Frame, art.Header, art.Close, art.Button })
+            {
+                Assert.That(sprite, Is.Not.Null);
+                StringAssert.StartsWith("Assets/Jamkkaebi/Art/Common/", AssetDatabase.GetAssetPath(sprite), "공용 그림은 Common에 둔다");
+            }
+            Assert.That(art.Frame.border, Is.EqualTo(new Vector4(72, 72, 72, 72)), "틀은 9-slice로 늘인다");
+            Assert.That(art.Header.border, Is.EqualTo(new Vector4(72, 0, 72, 72)), "제목 띠는 아래 테두리가 없다");
+            Assert.That(art.TitleFont, Is.Not.Null);
+            Assert.That(art.TitleOutline, Is.Not.Null);
+            Assert.That(art.NameFont, Is.Not.Null);
+            Assert.That(art.BodyFont, Is.Not.Null);
+
+            var workbench = AssetDatabase.LoadAssetAtPath<WorkbenchHomeArt>(WorkbenchArtPath);
+            Assert.That(workbench, Is.Not.Null);
+            Assert.That(workbench.popup, Is.SameAs(art), "작업대 팝업도 같은 그림");
+            var home = AssetDatabase.LoadAssetAtPath<HomeHudArt>(HudArtPath);
+            Assert.That(home, Is.Not.Null);
+            Assert.That(home.Popup, Is.SameAs(art), "홈 상자 팝업도 같은 그림");
         }
 
         [Test]

@@ -18,6 +18,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 2026-12-05 재화 기획값. 중복 유물은 한 판, 상자 구매는 보통 4판 값이다(MockSettlementRewards).
         public const int DuplicateJeongseong = 5;
         public const int PurchasePrice = 20;
+        /// <summary>무료 상자는 연 때부터 이만큼 지나야 다시 생긴다.</summary>
+        public static readonly TimeSpan FreeBoxInterval = TimeSpan.FromHours(24);
         // 서버 BuildingMaster.MAX_LEVEL과 같다. 강화 비용은 BuildingLevelCosts의 기획값을 쓴다.
         public const int MaxBuildingLevel = BuildingLevelCosts.MaxLevel;
 
@@ -45,6 +47,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // buildingId → 지금 레벨. 없으면 1(처음 받은 그대로).
         private readonly Dictionary<int, int> _buildingLevels = new();
         private int _dropReportResponses;
+        // 마지막으로 무료 상자를 연 때. 연 적이 없으면 null(바로 열 수 있다).
+        private DateTime? _freeOpenedAt;
         private int _jeongseong = DefaultStartingJeongseong;
 
         /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(20 + 30).</summary>
@@ -194,7 +198,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 모의 상자는 하루 제한도 선물권도 잔액도 없다. 세 경로를 모두 눌러 볼 수 있게 열어 두고, 작업대가 가득 찼는지만 실제 값이다.
+        /// 모의 상자는 하루 구매 제한도 선물권도 잔액도 없다. 선물·구매는 늘 눌러 볼 수 있게 열어 두고,
+        /// 무료 상자는 서버처럼 연 뒤 <see cref="FreeBoxInterval"/>이 지나야 다시 생긴다. 작업대가 가득 찼는지는 실제 값이다.
         /// </summary>
         public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed)
         {
@@ -202,8 +207,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             completed(CurrentBoxStatus());
         }
 
-        private BoxStatus CurrentBoxStatus() =>
-            new BoxStatus(true, null, true, PurchasePrice, 0, null, _inventory.IsWorkbenchFull, null);
+        private BoxStatus CurrentBoxStatus()
+        {
+            DateTime? next = _freeOpenedAt + FreeBoxInterval;
+            bool free = !next.HasValue || _clock() >= next.Value;
+            return new BoxStatus(free, free ? null : next, true, PurchasePrice, 0, null, _inventory.IsWorkbenchFull, null);
+        }
 
         public IEnumerator OpenBox(BoxSource source, string requestId,
             Action<BoxOpenOutcome> completed, Action<string> failed)
@@ -234,12 +243,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
 
             DateTime now = _clock();
+            if (source == BoxSource.Free && _freeOpenedAt.HasValue && now < _freeOpenedAt.Value + FreeBoxInterval)
+            {
+                failed("무료 상자는 아직 열 수 없어요.");
+                yield break;
+            }
             int acquiredRelicId = _random.Next(1, _totalRelics + 1);
             AcquireResult result = _inventory.Acquire(acquiredRelicId, now);
             
             int jGained = result == AcquireResult.Duplicate ? DuplicateJeongseong : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
             Jeongseong = Math.Max(0, _jeongseong + jGained - jSpent);
+            if (source == BoxSource.Free) _freeOpenedAt = now;
 
             BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);

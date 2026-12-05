@@ -347,7 +347,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(_now, relic.AcquiredAt);
         }
 
-        /// <summary>모의 상자 상태는 세 경로를 모두 열어 두고 작업대가 가득 찼는지만 실제 값으로 주는지 검사합니다.</summary>
+        /// <summary>모의 상자 상태는 처음에 세 경로를 모두 열어 두고 작업대가 가득 찼는지는 실제 값으로 주는지 검사합니다.</summary>
         [Test]
         public void GetBoxStatus_OpensEveryRouteAndTellsWhenFull()
         {
@@ -364,6 +364,34 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsTrue(opened.Status.WorkbenchFull, "연 뒤의 상태가 결과에 실린다");
             Drain(_backend.GetBoxStatus(value => status = value, error => Assert.Fail(error)));
             Assert.IsTrue(status.WorkbenchFull);
+        }
+
+        /// <summary>
+        /// 무료 상자는 연 때부터 24시간 뒤에 다시 생기고, 그 전에는 상태가 다음 시각을 알리며 열기를 거절하는지 검사합니다.
+        /// 거절해도 뽑지 않고, 선물·구매는 그대로 열립니다.
+        /// </summary>
+        [Test]
+        public void OpenBox_FreeComesBackADayAfterItWasOpened()
+        {
+            CreateBackend(5, 10);
+            _random.Enqueue(1, 2, 3);
+            Assert.IsTrue(Open(BoxSource.Free, "a").Succeeded);
+
+            BoxStatus status = null;
+            Drain(_backend.GetBoxStatus(value => status = value, error => Assert.Fail(error)));
+            Assert.IsFalse(status.FreeAvailable);
+            Assert.AreEqual(_now + MockWorkbenchBackend.FreeBoxInterval, status.FreeNextOpenAt);
+            Assert.IsTrue(status.GiftAvailable);
+
+            Assert.AreEqual(1, Open(BoxSource.Free, "b").FailedCount, "하루가 지나기 전에는 열 수 없다");
+            Assert.AreEqual(1, _random.Calls, "거절하면 뽑지 않는다");
+            Assert.IsTrue(Open(BoxSource.Gift, "c").Succeeded);
+
+            _now += MockWorkbenchBackend.FreeBoxInterval;
+            Drain(_backend.GetBoxStatus(value => status = value, error => Assert.Fail(error)));
+            Assert.IsTrue(status.FreeAvailable);
+            Assert.IsNull(status.FreeNextOpenAt);
+            Assert.IsTrue(Open(BoxSource.Free, "d").Succeeded);
         }
 
         /// <summary>구매면 정성을 쓰고, 선물이면 쓰지 않는지 검사합니다.</summary>

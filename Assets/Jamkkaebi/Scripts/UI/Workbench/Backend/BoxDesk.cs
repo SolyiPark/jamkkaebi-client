@@ -27,6 +27,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 상태 조회를 내보낸 순서와 열기가 상태를 알려 준 횟수. 열기 응답보다 먼저 나간 조회의 늦은 응답은 묵은 값이다.
         private int _statusStamp;
 
+        /// <summary>상자 요청을 보내는 백엔드. 화면이 가진 정성을 읽을 때 쓴다.</summary>
+        public IWorkbenchBackend Backend => _backend;
         /// <summary>가장 최근에 안 상자 상태. 아직 모르거나 조회가 실패했으면 null.</summary>
         public BoxStatus Status { get; private set; }
         /// <summary>상태 조회가 나가 있는지.</summary>

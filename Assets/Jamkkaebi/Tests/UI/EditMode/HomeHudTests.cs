@@ -90,7 +90,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
                 Assert.That(view.GachaSlot.anchorMin, Is.EqualTo(Vector2.one));
                 Assert.That(view.GachaSlot.pivot, Is.EqualTo(Vector2.one));
-                Assert.That(Vector2.Distance(view.GachaSlot.anchoredPosition, new Vector2(1027 - 1080, -232) * .5f), Is.LessThan(.001f),
+                Assert.That(Vector2.Distance(view.GachaSlot.anchoredPosition, new Vector2(1035 - 1080, -224) * .5f), Is.LessThan(.001f),
                     "보물상자 자리는 오른쪽 위에서 잰다. 상단 프로필 바(250) 바로 아래다");
             }
             finally { Object.DestroyImmediate(canvas.gameObject); }

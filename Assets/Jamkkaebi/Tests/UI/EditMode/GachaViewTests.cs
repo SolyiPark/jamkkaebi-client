@@ -1,0 +1,183 @@
+using System;
+using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Workbench;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Jamkkaebi.Tests.UI.EditMode
+{
+    /// <summary>
+    /// 홈 상자 아이콘과 상자 팝업(공용 팝업)이 <see cref="GachaData"/>를 시안 배치로 그리는지 검사합니다.
+    /// 그림 묶음 없이(단색·기본 글꼴) 그리므로 모양은 보지 않고 자리·크기·보이기만 봅니다.
+    /// </summary>
+    public sealed class GachaViewTests
+    {
+        // 홈 캔버스처럼 시안(1080)의 절반 너비로 그려지는 곳.
+        private const float CanvasWidth = 540;
+        private const float CanvasHeight = 1200;
+        private static readonly DateTime Now = new DateTime(2026, 12, 4, 10, 0, 0, DateTimeKind.Utc);
+
+        private GameObject _root;
+        private RectTransform _slot;
+        private GachaView _view;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = new GameObject("Gacha Canvas", typeof(RectTransform), typeof(Canvas));
+            _root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var canvas = (RectTransform)_root.transform;
+            canvas.sizeDelta = new Vector2(CanvasWidth, CanvasHeight);
+            _slot = UIFactory.Rect("Gacha Slot", canvas, Vector2.one, Vector2.one);
+            _slot.sizeDelta = new Vector2(GachaView.IconWidth, GachaView.IconHeight) / 2;
+            _view = new GachaView(canvas, null, _slot);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_root) Object.DestroyImmediate(_root);
+        }
+
+        private static BoxStatus Status(bool free = false, bool gift = true, bool full = false) =>
+            new BoxStatus(free, Now.AddHours(5), gift, 50, 0, 3, full, null);
+
+        private static GachaData List(BoxStatus status) =>
+            GachaDataBuilder.List(status, false, false, false, BoxSource.Free, Now);
+
+        private static RectTransform RectOf(Component component) => (RectTransform)component.transform;
+
+        // 틀 왼쪽 위 기준 시안 좌표의 왼쪽·위.
+        private static Vector2 TopLeft(Component component)
+        {
+            RectTransform rect = RectOf(component);
+            return new Vector2(rect.anchoredPosition.x, -rect.anchoredPosition.y);
+        }
+
+        [Test]
+        public void ChoicesSitSideBySideAndTheFrameFitsTheCanvasWidth()
+        {
+            _view.Render(List(Status()));
+
+            Assert.That(_view.WindowVisible, Is.True);
+            Assert.That(_view.TitleLabel.text, Is.EqualTo(GachaDataBuilder.Title));
+            Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.GiftTitle));
+            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseTitle));
+            Assert.That(_view.FooterButton, Is.Null);
+            Vector2 gift = TopLeft(_view.OptionButtons[0]), buy = TopLeft(_view.OptionButtons[1]);
+            Assert.That(gift.y, Is.EqualTo(buy.y), "한 줄에 나란히");
+            Assert.That(gift.x, Is.LessThan(buy.x), "선물이 왼쪽");
+            Assert.That((gift.x + buy.x + CommonPopup.ButtonWidth) / 2, Is.EqualTo(CommonPopup.Width / 2).Within(.01f), "줄이 틀 가운데");
+            Assert.That(gift.x, Is.GreaterThanOrEqualTo(CommonPopup.SideMargin), "틀의 테두리 안");
+            Assert.That(buy.x + CommonPopup.ButtonWidth, Is.LessThanOrEqualTo(CommonPopup.Width - CommonPopup.SideMargin));
+            Assert.That(gift.y + CommonPopup.ButtonHeight, Is.LessThan(_view.Panel.sizeDelta.y), "버튼이 틀 안에 든다");
+            Assert.That(_view.Panel.sizeDelta.x, Is.EqualTo(CommonPopup.Width));
+            Assert.That(_view.Panel.localScale.x, Is.EqualTo(CanvasWidth / 1080).Within(.0001f), "시안 px로 짓고 캔버스 너비에 맞춰 줄인다");
+        }
+
+        [Test]
+        public void AThirdButtonGoesToItsOwnRowUnderTheChoices()
+        {
+            _view.Render(List(Status(full: true)));
+
+            Assert.That(_view.FooterButton, Is.Not.Null);
+            Vector2 footer = TopLeft(_view.FooterButton), gift = TopLeft(_view.OptionButtons[0]);
+            Assert.That(footer.y, Is.GreaterThan(gift.y + CommonPopup.ButtonHeight), "아래 줄");
+            Assert.That(footer.x + CommonPopup.ButtonWidth / 2, Is.EqualTo(CommonPopup.Width / 2).Within(.01f), "가운데");
+            Assert.That(_view.OptionButtons[0].interactable, Is.False);
+            Assert.That(_view.OptionButtons[0].GetComponentInChildren<TMP_Text>().alpha, Is.LessThan(1), "잠긴 버튼은 글자도 흐리다");
+        }
+
+        [Test]
+        public void ConfirmPutsBackOnTheLeftOfBuy()
+        {
+            _view.Render(GachaDataBuilder.Confirm(Status()));
+
+            Assert.That(_view.OptionButtons[1], Is.Null);
+            Vector2 back = TopLeft(_view.FooterButton), buy = TopLeft(_view.OptionButtons[0]);
+            Assert.That(back.y, Is.EqualTo(buy.y));
+            Assert.That(back.x, Is.LessThan(buy.x));
+            Assert.That(_view.NoticeLabel.text, Is.EqualTo("정성 50을 써서 상자를 열까요?"));
+        }
+
+        [Test]
+        public void ChoicesCloseWhenTheDimIsPressed()
+        {
+            int closed = 0;
+            _view.CloseClicked += () => closed++;
+            _view.Render(List(Status()));
+
+            _view.DimButton.onClick.Invoke();
+
+            Assert.That(closed, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LongerNoticesMakeATallerPopup()
+        {
+            _view.Render(GachaDataBuilder.List(null, false, false, false, BoxSource.Free, Now, "서버에 연결할 수 없어요."));
+            float threeLines = _view.Panel.sizeDelta.y;
+            _view.Render(List(Status()));
+            float oneLine = _view.Panel.sizeDelta.y;
+
+            Assert.That(threeLines, Is.GreaterThan(oneLine));
+            Assert.That(TopLeft(_view.NoticeLabel).y, Is.GreaterThanOrEqualTo(CommonPopup.HeaderHeight), "안내는 제목 띠 아래");
+        }
+
+        [Test]
+        public void RenderingAgainReplacesThePopup()
+        {
+            _view.Render(List(Status()));
+            _view.Render(GachaDataBuilder.Confirm(Status()));
+
+            int popups = 0;
+            foreach (Transform child in _root.transform.Find("Gacha Window")) popups += child.gameObject.activeSelf ? 1 : 0;
+            Assert.That(popups, Is.EqualTo(1), "팝업은 하나만 떠 있다");
+
+            _view.HideWindow();
+            Assert.That(_view.WindowVisible, Is.False);
+            Assert.That(_view.OptionButtons[0], Is.Null);
+        }
+
+        /// <summary>남은 시간은 준 분을 시:분으로 쓰고, 주지 않으면 숨기며, 아이콘 크기에 맞춰 줄어드는지 검사합니다.</summary>
+        [Test]
+        public void TimerShowsTheCountdownOnlyWhenGiven()
+        {
+            Assert.That(_view.IconButton.transform.parent, Is.SameAs(_slot));
+            Assert.That(_view.TimerVisible, Is.False);
+
+            _view.SetIcon(true, false, 24 * 60);
+            _view.Relayout();
+
+            Assert.That(_view.IconVisible, Is.True);
+            Assert.That(_view.TimerVisible, Is.True);
+            Assert.That(_view.Timer.text, Is.EqualTo("24:00"));
+            Assert.That(_view.Timer.transform.parent.localScale.x, Is.EqualTo(.5f).Within(.0001f), "아이콘 자리가 시안의 절반");
+
+            _view.SetIcon(true, true, 5);
+            Assert.That(_view.Timer.text, Is.EqualTo("00:05"));
+            Assert.That(_view.Dot.activeSelf, Is.True);
+
+            _view.SetIcon(true, true, null);
+            Assert.That(_view.TimerVisible, Is.False, "무료 상자가 있으면 숨긴다");
+        }
+
+        [Test]
+        public void IconButtonAnnouncesThePress()
+        {
+            int clicked = 0;
+            _view.IconClicked += () => clicked++;
+            _view.SetIcon(true, false);
+
+            _view.IconButton.onClick.Invoke();
+
+            Assert.That(clicked, Is.EqualTo(1));
+            Assert.That(_view.IconButton, Is.InstanceOf<Button>());
+        }
+    }
+}
