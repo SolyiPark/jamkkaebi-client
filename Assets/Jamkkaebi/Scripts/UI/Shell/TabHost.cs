@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -72,10 +73,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private readonly List<Graphic> _barGraphics = new List<Graphic>();
         private readonly List<Graphic> _barScratch = new List<Graphic>();
 
+        // TMP 글자의 외곽선·밑그림·빛 색은 글자 색(정점 색)을 곱하지 않고 재질 값을 그대로 쓴다. 그래서 어둡게 하는 동안만
+        // 재질을 글자마다 복사해 그 색들도 같은 배율로 어둡게 하고, 다 거두면 원래 재질로 되돌린 뒤 복사본을 지운다.
+        // ShaderUtilities의 속성 번호는 정적 필드에 담지 않는다. 처음 읽을 때 Shader.Find를 불러 MonoBehaviour 생성 중에는 쓸 수 없다.
+        private readonly Dictionary<TMP_Text, OutlineTint> _outlineTints = new Dictionary<TMP_Text, OutlineTint>();
+
         private struct BarTint
         {
             public Color Original;
             public Color Applied;
+        }
+
+        private struct OutlineTint
+        {
+            public Material Original;   // 글자에 원래 걸려 있던 공유 재질(자산). 고치지 않는다.
+            public Material Dimmed;     // 어둡게 하는 동안 대신 거는 복사본
+            public float Scale;         // 복사본에 지금 곱해 둔 배율
         }
 
         /// <summary>
@@ -340,12 +353,87 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 tint.Applied = dim > 0 ? new Color(original.r * k, original.g * k, original.b * k, original.a) : original;
                 graphic.color = tint.Applied;
                 _barTints[graphic] = tint;
+                if (dim > 0 && graphic is TMP_Text text) DimOutline(text, k);
             }
-            if (dim <= 0) _barTints.Clear();
+            if (dim <= 0)
+            {
+                _barTints.Clear();
+                RestoreOutlines();
+            }
             // 프로필 바의 CanvasGroup은 탭 전환 연출과 함께 쓴다. 탭이 잠긴 동안에만 어둡게 하므로 전환과 겹치지 않는다.
             BarGroup(profileBar).blocksRaycasts = dim <= 0;
             BarGroup(toolbar.parent.gameObject).blocksRaycasts = dim <= 0;
         }
+        /// <summary>
+        /// 외곽선·밑그림·빛이 있는 TMP 글자의 그 색들을 k배로 어둡게 한다. 원래 재질(자산)은 고치지 않고 복사본을 건다.
+        /// 그 사이 다른 코드가 재질을 바꿨으면 그 재질을 새 원래 재질로 삼는다.
+        /// </summary>
+        private void DimOutline(TMP_Text text, float k)
+        {
+            Material shared = text.fontSharedMaterial;
+            _outlineTints.TryGetValue(text, out OutlineTint tint);
+            if (shared != tint.Dimmed)
+            {
+                DestroyMaterial(tint.Dimmed);
+                tint = new OutlineTint { Original = shared };
+            }
+            if (!HasDistanceEffects(tint.Original))
+            {
+                _outlineTints.Remove(text);
+                return;
+            }
+            if (!tint.Dimmed)
+            {
+                tint.Dimmed = new Material(tint.Original)
+                {
+                    name = tint.Original.name + " (Shell Dim)", hideFlags = HideFlags.DontSave
+                };
+                tint.Scale = -1;
+                text.fontSharedMaterial = tint.Dimmed;
+            }
+            if (!Mathf.Approximately(tint.Scale, k))
+            {
+                DimColor(tint, ShaderUtilities.ID_OutlineColor, k);
+                DimColor(tint, ShaderUtilities.ID_UnderlayColor, k);
+                DimColor(tint, ShaderUtilities.ID_GlowColor, k);
+                tint.Scale = k;
+                text.SetMaterialDirty();
+            }
+            _outlineTints[text] = tint;
+        }
+
+        private static void DimColor(OutlineTint tint, int id, float k)
+        {
+            if (!tint.Original.HasProperty(id)) return;
+            Color color = tint.Original.GetColor(id);
+            tint.Dimmed.SetColor(id, new Color(color.r * k, color.g * k, color.b * k, color.a));
+        }
+
+        /// <summary>어둡게 하려고 건 재질 복사본을 떼고 원래 재질로 되돌린다. 그 사이 다른 재질로 바뀐 글자는 그대로 둔다.</summary>
+        private void RestoreOutlines()
+        {
+            foreach (KeyValuePair<TMP_Text, OutlineTint> pair in _outlineTints)
+            {
+                if (pair.Key && pair.Key.fontSharedMaterial == pair.Value.Dimmed) pair.Key.fontSharedMaterial = pair.Value.Original;
+                DestroyMaterial(pair.Value.Dimmed);
+            }
+            _outlineTints.Clear();
+        }
+
+        // 외곽선 두께가 있거나 밑그림·빛을 켠 거리장(SDF) 재질인지. 아니면 글자 색만으로 충분히 어두워진다.
+        private static bool HasDistanceEffects(Material material) =>
+            material && material.HasProperty(ShaderUtilities.ID_OutlineColor)
+            && (material.HasProperty(ShaderUtilities.ID_OutlineWidth) && material.GetFloat(ShaderUtilities.ID_OutlineWidth) > 0
+                || material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay)
+                || material.IsKeywordEnabled(ShaderUtilities.Keyword_Glow));
+
+        private static void DestroyMaterial(Material material)
+        {
+            if (!material) return;
+            if (Application.isPlaying) Destroy(material);
+            else DestroyImmediate(material);
+        }
+
         private static CanvasGroup BarGroup(GameObject bar) =>
             bar.TryGetComponent(out CanvasGroup group) ? group : bar.AddComponent<CanvasGroup>();
         /// <summary>바에 지금 걸린 어둡기(0~1). 테스트가 씁니다.</summary>
@@ -606,6 +694,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private void OnDestroy()
         {
+            RestoreOutlines();
             if (textures == null) return;
             // 셸이 탭 씬보다 먼저 내려갈 수 있다(로그아웃으로 로딩 씬을 다시 부를 때). 카메라에 걸린 채로 해제하면 오류가 나므로 먼저 뗀다.
             for (int i = 0; i < textures.Length; i++)

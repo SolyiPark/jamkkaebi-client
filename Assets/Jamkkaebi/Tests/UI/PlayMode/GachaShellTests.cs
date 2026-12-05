@@ -7,6 +7,7 @@ using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
@@ -281,6 +282,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Graphic bar = BarGraphic;
             Assert.That(bar, Is.Not.Null, "하단 바에 그래픽이 있다");
             Color barColor = bar.color;
+            // 연속 일수 글자의 흰 외곽선은 재질 색이라 글자 색을 곱해도 어두워지지 않는다. 재질 복사본으로 같이 어둡게 한다.
+            TMP_Text streak = Object.FindFirstObjectByType<ProfileBar>().streak;
+            Assert.That(streak, Is.Not.Null, "상단 바의 연속 일수 글자");
+            Material streakMaterial = streak.fontSharedMaterial;
+            Color streakOutline = streakMaterial.GetColor(ShaderUtilities.ID_OutlineColor);
             yield return Capture("0-home-icon");
 
             yield return Press(_view.IconButton);
@@ -300,6 +306,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(bar.color.r, Is.EqualTo(barColor.r * (1 - GachaReveal.MaxDim)).Within(.01f));
             Assert.That(bar.color.a, Is.EqualTo(barColor.a).Within(.001f), "알파는 그대로");
             Assert.That(BarBlocksTouches, Is.False, "어두운 바는 누르기를 연출로 넘긴다");
+            Assert.That(streak.fontSharedMaterial, Is.Not.SameAs(streakMaterial), "외곽선은 복사한 재질로 어둡게 한다");
+            Assert.That(streak.fontSharedMaterial.GetColor(ShaderUtilities.ID_OutlineColor).r,
+                Is.EqualTo(streakOutline.r * (1 - GachaReveal.MaxDim)).Within(.01f), "외곽선도 같은 세기로 어둡다");
+            Assert.That(streakMaterial.GetColor(ShaderUtilities.ID_OutlineColor), Is.EqualTo(streakOutline), "원래 재질은 고치지 않는다");
 
             yield return WaitFor(() => !_desk.Opening && Reveal.Data != null, "무료 상자 결과 도착");
             yield return new WaitForSecondsRealtime(.6f);
@@ -334,6 +344,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _host.BarDim <= 0, "바의 어둡기를 거둠");
             Assert.That(_home.ShellDim, Is.EqualTo(0));
             Assert.That(bar.color, Is.EqualTo(barColor), "바는 원래 색으로 돌아온다");
+            Assert.That(streak.fontSharedMaterial, Is.SameAs(streakMaterial), "외곽선 재질도 원래대로");
             Assert.That(BarBlocksTouches, Is.True, "바가 다시 누르기를 받는다");
             Debug.Log("[가챠] 남은 시간 " + _view.Timer.text);
             Assert.That(_view.Timer.text, Does.Match(@"^(24:00|23:5\d)$"), "다음 무료 상자까지 하루");
