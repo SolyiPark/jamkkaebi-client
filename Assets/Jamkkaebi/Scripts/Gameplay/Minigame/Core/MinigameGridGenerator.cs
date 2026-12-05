@@ -143,6 +143,21 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
             }
         }
 
+        // 서로 다른 형상 count개를 고르고, 고른 형상마다 칸 하나를 골라 강화한다. 한 형상에 강화 타일이 2개 들어가지 않는다.
+        // 형상을 하나 고를 때마다 그 형상의 칸을 바로 고른다(형상 → 칸 순서로 난수를 쓴다).
+        private static void ReinforceDistinctShapes(Tile[,] tiles, IReadOnlyList<PolyominoGroup> groups, int count, Random rng)
+        {
+            List<PolyominoGroup> remaining = new List<PolyominoGroup>(groups);
+            for (int i = 0; i < count; i++)
+            {
+                int groupIndex = rng.Next(0, remaining.Count);
+                IReadOnlyList<Vector2Int> cells = remaining[groupIndex].Coordinates;
+                Vector2Int coordinate = cells[rng.Next(0, cells.Count)];
+                tiles[coordinate.x, coordinate.y].Reinforce();
+                remaining.RemoveAt(groupIndex);
+            }
+        }
+
         // 후보 칸 중에서 서로 다른 칸 count개를 골라 강화한다. 고른 칸은 후보에서 빠진다.
         private static void ReinforceRandomCells(Tile[,] tiles, List<Vector2Int> candidates, int count, Random rng)
         {
@@ -188,11 +203,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                     $"{config.Width} * {config.Height} 그리드에 {tileCount}개의 타일을 배치할 수 없습니다.");
             }
             
-            // 2. 형상 안 강화 칸 수 <= 목표 형상 칸 수
-            if (config.ReinforcedOnShapeCount > polyTileCount)
+            // 2. 형상 안 강화 칸 수 <= 목표 형상 수. 형상 하나에 강화 타일은 최대 1개다.
+            if (config.ReinforcedOnShapeCount > shapes.Count)
             {
                 throw new InvalidOperationException(
-                    $"형상 안 강화 타일 {config.ReinforcedOnShapeCount}칸이 목표 형상 칸 수 {polyTileCount}를 넘습니다.");
+                    $"형상 안 강화 타일 {config.ReinforcedOnShapeCount}개가 목표 형상 수 {shapes.Count}를 넘습니다. 형상 하나에 최대 1개입니다.");
             }
             
             // 2-1. 형상 밖 강화 칸 수 <= 일반 칸 수(목표·위협·도움을 놓고 남는 칸)
@@ -348,13 +363,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
             
             // 5. 강화 타일 배치. 형상 안을 먼저, 형상 밖 일반 칸을 나중에 고른다(순서를 바꾸면 같은 시드의 보드가 달라진다).
             //    위협·도움 타일은 강화하지 않는다.
-            List<Vector2Int> shapeCells = new List<Vector2Int>();
-            foreach (PolyominoGroup group in groups)
-            {
-                shapeCells.AddRange(group.Coordinates);
-            }
-            
-            ReinforceRandomCells(tiles, shapeCells, config.ReinforcedOnShapeCount, rng);
+            ReinforceDistinctShapes(tiles, groups, config.ReinforcedOnShapeCount, rng);
             ReinforceRandomCells(tiles, plainCells, config.ReinforcedOnFieldCount, rng);
             
             // 6. 최종 그리드 만들기
