@@ -672,15 +672,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             name.fontSizeMax = SpiritNameSize;
             Material outline = _art ? _art.NameOutlineOf(era) : null;
             if (outline) name.fontSharedMaterial = outline;
-
-            // 레벨 칩: 선명 칩과 같은 알약 모양.
-            Image chip = Fill("Level", card.rectTransform, WorkbenchUI.PillSprite, ChipClear, 14, 14, 100, 44);
-            chip.color = ChipClear;
-            chip.type = Image.Type.Sliced;
-            chip.raycastTarget = false;
-            TMP_Text label = Label("Label", chip.rectTransform, _art ? _art.bodyFont : null, building.LevelText, 24,
-                Color.white, TextAlignmentOptions.Center, 0, 0, 100, 44);
-            label.fontWeight = FontWeight.SemiBold;
+            // 레벨은 카드에 쓰지 않는다(2026-12-06). 카드를 누르면 뜨는 강화 팝업의 별로 보인다.
         }
 
         /// <summary>

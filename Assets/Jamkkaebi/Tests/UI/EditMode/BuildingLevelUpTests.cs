@@ -432,7 +432,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { 2, 3, 9 }, home.Buildings.Select(b => b.BuildingId));
             CollectionAssert.AreEqual(new[] { "수덕사", "경복궁", WorkbenchText.UnknownBuilding }, home.Buildings.Select(b => b.Name));
             CollectionAssert.AreEqual(new[] { "고려", "조선", WorkbenchText.UnknownEra }, home.Buildings.Select(b => b.EraName));
-            CollectionAssert.AreEqual(new[] { "Lv.2", "Lv.1", "Lv.1" }, home.Buildings.Select(b => b.LevelText));
+            CollectionAssert.AreEqual(new[] { 2, 1, 1 }, home.Buildings.Select(b => b.Level));
 
             WorkbenchSnapshot unknown = new WorkbenchSnapshot(3, Array.Empty<WorkbenchSlot>(), Array.Empty<WorkbenchSpirit>(), 0);
             Assert.IsNull(Builder().Home(unknown).Buildings);
@@ -537,7 +537,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.AreEqual("<b>수덕사</b>", name.text);
                 Assert.IsFalse(name.richText, "서버가 준 이름의 꺾쇠를 서식으로 읽지 않는다");
                 Assert.IsNull(FindIn(card, "EraName"), "시안대로 띠에는 건물 이름만 쓴다(시대는 띠 색으로 보인다)");
-                Assert.AreEqual("Lv.2", FindIn(FindIn(card, "Level"), "Label").GetComponent<TMP_Text>().text);
+                Assert.IsNull(FindIn(card, "Level"), "카드에는 레벨 칩을 그리지 않는다(강화 팝업의 별로 보인다)");
                 Assert.AreEqual(picture, FindIn(card, "Illustration").GetComponent<Image>().sprite);
                 Assert.IsNull(FindIn(FindIn(canvas.transform, "Building_3"), "Illustration"), "그림이 없으면 그림 자리를 만들지 않는다");
 

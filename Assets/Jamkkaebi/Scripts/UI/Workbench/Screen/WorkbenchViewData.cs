@@ -142,16 +142,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public int Level { get; }
 
-        /// <summary>왼쪽 위 칩 글자. 예: "Lv.2".</summary>
-        public string LevelText { get; }
-
         public BuildingCardData(int buildingId, string name, string eraName, int level)
         {
             BuildingId = buildingId;
             Name = string.IsNullOrWhiteSpace(name) ? WorkbenchText.UnknownBuilding : name;
             EraName = eraName ?? WorkbenchText.UnknownEra;
             Level = level;
-            LevelText = WorkbenchText.LevelChip(level);
         }
     }
 

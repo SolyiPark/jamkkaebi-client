@@ -57,8 +57,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string BuildingMaxLevel = "최대 레벨이에요.";
         public const string NextCostUndecided = "다음 레벨 비용이 아직 정해지지 않았어요.";
 
-        /// <summary>건물 카드 왼쪽 위 칩.</summary>
-        public static string LevelChip(int level) => $"Lv.{level}";
 
         /// <summary>강화 비용만큼 정성이 없을 때. 꺼진 강화 버튼을 누르면 띄운다.</summary>
         public const string NotEnoughJeongseong = "정성이 부족해요";
