@@ -13,6 +13,8 @@
 
 서버 주소를 주지 않으면 **모의 모드**로 돕니다. 가짜 데이터가 Play 세션 동안만 유지되고 로그인 화면을 거치지 않습니다.
 
+셸을 직접 열면 로딩 화면이 하는 일(로그인 화면으로 보내기, 기기에 남긴 로그인 잇기)을 건너뜁니다. 서버 주소만 주고 셸을 직접 열면 로그인되지 않은 채로 뜹니다. 에디터에서 로그인 흐름을 보려면 `Assets/Jamkkaebi/Scenes/Loading.unity`를 열고 Play합니다.
+
 ### 서버 모드
 
 서버 주소는 Inspector(`LoadingScreen`과 `SharedRecords`의 서버 기본 주소, 두 값은 같아야 함) → 환경 변수 `JAMKKAEBI_SERVER_URL` → 빌드할 때 넣은 주소 순으로 찾습니다. 저장소의 씬과 자산에는 주소가 들어 있지 않습니다.
@@ -20,8 +22,9 @@
 - 빌드는 `Loading.unity`에서 시작합니다. 로딩 화면이 서버 주소와 로그인 상태를 보고 셸이나 `Login.unity`로 넘깁니다.
 - 로그인은 구글·카카오이며 시스템 브라우저를 다녀와 `jamkkaebi://auth` 주소로 돌아옵니다. 새 계정은 닉네임을 정한 뒤 들어갑니다.
 - access 토큰은 메모리에만 있습니다. Android 기기에서는 refresh 토큰만 Android Keystore로 암호화해 남기고 다음 실행에서 그것으로 로그인을 잇습니다(에디터와 다른 플랫폼은 남기지 않습니다). 토큰을 자산·PlayerPrefs·로그·문서에 적지 않습니다.
-- 에디터 검증용으로 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`이나 로컬 검증 서버가 만드는 세션 파일(`UserSettings/ServerContract/workbench-session.json`)로도 토큰을 받습니다.
-- 서버 요청이 실패해도 모의 데이터로 바꾸지 않습니다. 변경 요청은 한 번만 보내고, 다시 보낼지는 사용자가 고릅니다.
+- 에디터 검증용 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로 받습니다. 에디터에서 Inspector 주소와 `JAMKKAEBI_SERVER_URL`이 모두 비어 있을 때만 로컬 검증 서버가 만드는 세션 파일(`UserSettings/ServerContract/workbench-session.json`, 경로는 `JAMKKAEBI_WORKBENCH_CONTRACT`로 바꿀 수 있음)에서 주소와 토큰을 함께 읽습니다. 주소를 따로 주면 이 파일은 읽지 않습니다.
+- 서버 요청이 실패해도 모의 데이터로 바꾸지 않습니다. 사용자가 누른 변경 요청(상자 열기, 정화 시작·결과 보고, 이름·프로필 바꾸기, 숨기기, 친구 요청·삭제·보상·선물 등)은 한 번만 보내고, 실패했을 때 다시 보낼지는 사용자가 고릅니다.
+- 스스로 다시 보내는 것은 둘입니다. access 토큰이 만료돼 거절되면 토큰을 다시 발급받고 그 요청을 한 번 다시 보냅니다. 홈 배치는 사용자가 누르는 요청이 아니라 주기적으로(그리고 앱이 뒤로 내려갈 때) 지금 배치를 통째로 보내는 것이어서, 실패한 뒤에도 다음 차례에 다시 보냅니다.
 
 씬 흐름과 로그인의 계약은 [씬 연결 규격](Docs/mobile-ui-scene-contract.md)의 2026-12-01·2026-12-03 단락에 있습니다.
 
@@ -40,7 +43,7 @@
 
 홈의 5번 아트워크 상판은 **화면에 선을 표시하지 않는 7×7 논리 격자**입니다. 원점·두 축·범위는 `Assets/Jamkkaebi/Configuration/ExhibitionGrid.asset`에 있습니다. 게임을 켠 뒤 홈을 처음 보일 때의 등장 연출과 탭을 오갈 때의 배경 시차는 서로 다른 연출입니다.
 
-도깨비의 대사는 기기에서 도는 언어 모델(LLMUnity)과 `com.jamkkaebi.npc` 패키지가 만듭니다. 모델 파일은 저장소에 없고 로딩 화면에서 받을지 묻습니다. 모델이 없거나 제때 답하지 못하면 규칙 기반 기본 대사를 씁니다. 규약과 구조는 [NPC 상호작용 규약](Docs/npc-interaction-contract.md), [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
+도깨비의 대사는 `com.jamkkaebi.npc` 패키지가 만듭니다. **지금 씬 그대로는 규칙 기반 기본 대사만 나옵니다.** 기기에서 도는 언어 모델(LLMUnity)로 대사를 만드는 코드와 로딩 화면에서 모델을 받을지 묻는 코드가 있지만, 두 스위치(`Loading.unity`의 `LoadingScreen._offerModelDownload`, `UIPrototype.unity`의 `SharedRecords._deviceSlmEnabled`)가 모두 꺼져 있습니다. 둘은 함께 켜야 하고, 켜도 조건을 채운 Android 기기에서만 움직입니다. 모델 파일은 저장소에 없으며, 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다. 규약과 구조는 [NPC 상호작용 규약](Docs/npc-interaction-contract.md), [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
 
 ## 구조
 
