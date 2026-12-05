@@ -207,7 +207,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, detail.Level);
             Assert.AreEqual(MockWorkbenchBackend.DefaultStartingJeongseong, detail.Balance);
             Assert.AreEqual(2, detail.Next.Level);
-            Assert.AreEqual(50, detail.Next.Cost);
+            Assert.AreEqual(20, detail.Next.Cost);
             Assert.IsTrue(detail.Next.Affordable);
 
             Assert.IsFalse(Run<BuildingLevelInfo>((c, f) => backend.GetBuilding(2, c, f)).Succeeded);
@@ -225,21 +225,21 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             BuildingLevelUpResult first = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f)).Value;
             Assert.AreEqual(2, first.Level);
-            Assert.AreEqual(50, first.Spent);
-            Assert.AreEqual(100, first.Balance);
+            Assert.AreEqual(20, first.Spent);
+            Assert.AreEqual(30, first.Balance);
             Assert.AreEqual(3, first.Next.Level);
             Assert.IsTrue(first.Next.Affordable);
 
             BuildingLevelUpResult again = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 2, c, f)).Value;
             Assert.AreEqual(2, again.Level);
             Assert.AreEqual(0, again.Spent, "응답을 못 받고 다시 보낸 요청은 정성을 다시 쓰지 않는다");
-            Assert.AreEqual(100, again.Balance);
+            Assert.AreEqual(30, again.Balance);
 
             Assert.IsFalse(Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 4, c, f)).Succeeded);
 
             BuildingLevelUpResult last = Run<BuildingLevelUpResult>((c, f) => backend.LevelUpBuilding(1, 3, c, f)).Value;
             Assert.AreEqual(3, last.Level);
-            Assert.AreEqual(100, last.Spent);
+            Assert.AreEqual(30, last.Spent);
             Assert.AreEqual(0, last.Balance);
             Assert.IsNull(last.Next);
 
@@ -454,7 +454,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 ready.Rows.Select(r => r.Text));
             CollectionAssert.AreEqual(new[] { "25%", "+1회", "+1일" }, ready.Rows.Select(r => r.Emphasis));
             CollectionAssert.AreEqual(new[] { true, false, false }, ready.Rows.Select(r => r.Unlocked), "올린 레벨까지만 열린다");
-            CollectionAssert.AreEqual(new int?[] { 0, 30, 100 }, ready.Rows.Select(r => r.Cost),
+            CollectionAssert.AreEqual(new int?[] { 0, 30, 30 }, ready.Rows.Select(r => r.Cost),
                 "다음 레벨은 서버 비용, 나머지는 기획 표");
             Assert.AreEqual(30, ready.NextCost);
             Assert.IsNull(ready.Hint, "올릴 수 있으면 안내가 없다");
@@ -466,7 +466,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("절", poor.Name);
             Assert.AreEqual(WorkbenchText.NotEnoughJeongseong, poor.Hint);
             CollectionAssert.AreEqual(new[] { true, true, false }, poor.Rows.Select(r => r.Unlocked));
-            CollectionAssert.AreEqual(new int?[] { 0, 50, 60 }, poor.Rows.Select(r => r.Cost));
+            CollectionAssert.AreEqual(new int?[] { 0, 20, 60 }, poor.Rows.Select(r => r.Cost));
             Assert.AreEqual(60, poor.NextCost);
             Assert.IsFalse(poor.CanLevelUp);
 

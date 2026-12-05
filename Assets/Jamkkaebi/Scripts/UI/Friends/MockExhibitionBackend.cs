@@ -18,7 +18,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             yield return new WaitForSecondsRealtime(.3f);
             var profile = _state?.Friends.Find(p => p.Code == code);
             if (profile == null) { failed("방문 보상을 받을 수 없어요."); yield break; }
-            completed(_state.ClaimVisit(profile) ? 5 : 0);
+            completed(_state.ClaimVisit(profile) ? 3 : 0); // 2026-12-05 재화 기획값: 방문 3
         }
         /// <summary>대상 친구의 전시 스냅샷을 조회하고 성공 또는 오류 콜백으로 전달합니다.</summary>
         public IEnumerator GetExhibition(string code, Action<ExhibitionSnapshot> completed, Action<string> failed)

@@ -411,7 +411,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private void BuildFriends()
         {
             string[] titles = { "방문 보상", "상자 선물", "받은 선물" };
-            string[] values = { UsesServer ? (State.VisitClaimed ? "보상 받음" : "보상 대기") : State.VisitClaimed ? "정성 +5 받음" : "정성 +5 대기", UsesServer ? (State.GiftRecipient != null ? "선물 보냄" : "선물 대기") : State.GiftRecipient != null ? "정성 +3 받음" : "정성 +3 대기", UsesServer ? (State.ReceivedGifts > 0 ? "상자권 있음" : "상자권 없음") : $"상자 +{State.ReceivedGifts} · 홈에서 열기" };
+            string[] values = { UsesServer ? (State.VisitClaimed ? "보상 받음" : "보상 대기") : State.VisitClaimed ? "정성 +3 받음" : "정성 +3 대기", UsesServer ? (State.GiftRecipient != null ? "선물 보냄" : "선물 대기") : State.GiftRecipient != null ? "정성 +1 받음" : "정성 +1 대기", UsesServer ? (State.ReceivedGifts > 0 ? "상자권 있음" : "상자권 없음") : $"상자 +{State.ReceivedGifts} · 홈에서 열기" };
             for (int i = 0; i < 3; i++)
             {
                 var cell = Box("Reward", _content, Color.white, i * Width / 3, 535, Width / 3, 118); Border(cell);
@@ -622,11 +622,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
             Label("Selected", detail.transform, selected == null ? "전시 객체를 선택해 보세요" : selected.Placement.Name + (selected.Placement.IsBuilding || !ShowAwakeningStage || string.IsNullOrEmpty(selected.Placement.Stage) ? "" : " · " + StageLabel(selected.Placement.Stage)), 29, Ink, 28, 12, 880, 43);
             Label("Description", detail.transform, scene != null && scene.Warnings.Count > 0 ? scene.Warnings[0] : "친구의 저장된 배치 · 방문 중에는 편집할 수 없어요", 24, Muted, 28, 61, 880, 44);
             bool ready = scene != null && !VisitSession.Loading;
-            var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +5" : "방문 보상 받기\n오늘 1회 · 정성 +5", 0, 150, 468, 120,
+            var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +3" : "방문 보상 받기\n오늘 1회 · 정성 +3", 0, 150, 468, 120,
                 () => ClaimReward(visibleProfile));
             reward.interactable = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
             string snapshotGiftState = scene == null ? null : CurrentSnapshotGiftState(scene.Snapshot.GiftState, _visitRequestedAt, _listRequestedAt);
-            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +3"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
+            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +1"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
             gift.interactable = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
         }
 

@@ -15,10 +15,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// </summary>
     public sealed class MockWorkbenchBackend : IWorkbenchBackend
     {
-        // 서버 application.yml 기본값과 같은 임시 수치
-        public const int DuplicateJeongseong = 10;
-        public const int PurchasePrice = 50;
-        // 서버 BuildingMaster.MAX_LEVEL, 강화 비용 기본값(레벨 → 정성)과 같다(BuildingLevelCosts).
+        // 2026-12-05 재화 기획값. 중복 유물은 한 판, 상자 구매는 보통 4판 값이다(MockSettlementRewards).
+        public const int DuplicateJeongseong = 5;
+        public const int PurchasePrice = 20;
+        // 서버 BuildingMaster.MAX_LEVEL과 같다. 강화 비용은 BuildingLevelCosts의 기획값을 쓴다.
         public const int MaxBuildingLevel = BuildingLevelCosts.MaxLevel;
 
         private readonly RelicInventory _inventory;
@@ -47,8 +47,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private int _dropReportResponses;
         private int _jeongseong = DefaultStartingJeongseong;
 
-        /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(50 + 100).</summary>
-        public const int DefaultStartingJeongseong = 150;
+        /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(20 + 30).</summary>
+        public const int DefaultStartingJeongseong = 50;
 
         /// <summary>
         /// 개발용. 모의 계정이 가진 정성. 중복 유물로 늘고 상자 구매·건물 강화로 준다.
