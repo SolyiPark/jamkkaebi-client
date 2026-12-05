@@ -373,7 +373,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(data.Finished);
         }
 
-        /// <summary>서버가 알려 준 보상을 다음 행동 줄 뒤에 적는지, 모르면(모의) 적지 않는지 검사합니다.</summary>
+        /// <summary>서버가 알려 준 정성을 다음 행동 줄 뒤에 적는지, 모르면 적지 않는지, 완벽 정화는 적지 않는지(결과 창이 알린다) 검사합니다.</summary>
         [Test]
         public void Settlement_ListsTheRewardWhenKnown()
         {
@@ -383,11 +383,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복" }, Of(null).Lines, "모르면 적지 않는다");
             CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +36" },
                 Of(new SettlementReward(36, false)).Lines);
-            CollectionAssert.AreEqual(
-                new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54", WorkbenchText.RewardPerfect, "완벽 정화 연속 3회" },
-                Of(new SettlementReward(54, true, 3)).Lines);
-            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54", WorkbenchText.RewardPerfect },
-                Of(new SettlementReward(54, true, 1)).Lines, "한 번은 연속이 아니다");
+            CollectionAssert.AreEqual(new[] { "유물의 형태가 드러났어요.", "다음 단계 · 기억 회복", "정성 +54" },
+                Of(new SettlementReward(54, true)).Lines, "완벽 정화는 적지 않는다");
         }
 
         /// <summary>실패한 판은 얻은 정성이 0이라 보상 줄이 없는지 검사합니다.</summary>
@@ -395,7 +392,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Settlement_FailureWithNoReward_AddsNoRewardLine()
         {
             SettlementData data = _builder.Settlement(2, new SettlementResult(PlayResult.Failure, NextAction.Retry,
-                Plan(Phase.Unseal), false, null, null, new SettlementReward(0, false, 0)));
+                Plan(Phase.Unseal), false, null, null, new SettlementReward(0, false)));
 
             Assert.AreEqual(1, data.Lines.Count);
             StringAssert.StartsWith("다시 도전하세요", data.Lines[0]);
@@ -450,6 +447,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.IsNull(WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, DokkaebiLook.Silhouette,
                 new SettlementResult(PlayResult.Failure, NextAction.Retry, Plan(Phase.Unseal), false, null)));
+        }
+
+        /// <summary>
+        /// 성공 화면의 가진 정성: 판을 시작할 때의 값과 얻은 정성을 알면 그 값에서 얻은 만큼 세어 올리고,
+        /// 둘 중 하나라도 모르면 그리지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void SuccessShow_JeongseongRange()
+        {
+            SettlementResult rewarded = new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall), false,
+                RevealLevel.Form, reward: new SettlementReward(36, false));
+            SettlementResult unknownReward = new SettlementResult(PlayResult.Success, NextAction.NextPhase, Plan(Phase.Recall),
+                false, RevealLevel.Form);
+
+            Assert.AreEqual((120, 156), WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, rewarded, 120).Jeongseong);
+            Assert.IsNull(WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, rewarded).Jeongseong, "시작 값을 모르면 없다");
+            Assert.IsNull(WorkbenchViewDataBuilder.SuccessShow(2, EntryRoute.First, null, unknownReward, 120).Jeongseong,
+                "얻은 양을 모르면 없다");
         }
 
         /// <summary>

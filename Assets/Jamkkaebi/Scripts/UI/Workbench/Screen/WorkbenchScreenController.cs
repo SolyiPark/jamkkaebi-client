@@ -80,6 +80,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private SettlementData _settlement;
         private DokkaebiLook? _shownLook;      // 상세 화면이 보여 주는 도깨비 모습. 상세를 그릴 때 정한다.
         private DokkaebiLook? _lookBefore;     // 시작한 판의 정화 전 모습(성공 연출의 시작 모습)
+        private int? _jeongseongBefore;        // 시작한 판의 정화 전 가진 정성(성공 화면이 세어 올릴 처음 값). 모르면 null.
         private BuildingAwardNotices _notices; // 새로 받은 건물을 알릴 차례. 셸이 있으면 셸의 것이라 이 화면보다 오래 산다.
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
         private string _playingTitle;          // 정화 중 화면의 제목. 재전송할 때 같은 화면을 다시 그린다.
@@ -443,6 +444,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 정화를 시작할 때 화면이 보여 주던 값이 관리 전의 값이다. 정산 뒤에는 어느 응답에서도 얻을 수 없다.
                     _careBefore = CareStateBefore(session.RelicId, _spiritDetail);
                     _lookBefore = session.RelicId == relicId ? _shownLook : null;
+                    _jeongseongBefore = CurrentJeongseong();
                     SetPage(Page.Playing);
                     _playingTitle = WorkbenchText.PhaseName(session.Phase)
                         + (session.Route == EntryRoute.Care ? " · 관리 플레이" : "");
@@ -481,11 +483,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             EntryRoute route = _session.Route;
             SpiritDialogueState careBefore = _careBefore;
             DokkaebiLook? lookBefore = _lookBefore;
+            int? jeongseongBefore = _jeongseongBefore;
             int sequence = _viewSequence;
             // 정산을 받을 때까지 씬 밖에 맡겨 둔다. 화면이 응답을 받지 못하고 내려가도(홈으로, 탭 숨김, 로그인이 풀림) 다시 보낼 수 있다.
             object owner = UnsentOwner();
             if (owner != null)
-                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, _playingTitle, _playingDetail));
+                UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, _playingTitle, _playingDetail,
+                    jeongseongBefore));
             _detail.ShowStatus("결과를 보내는 중…");
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
@@ -503,7 +507,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     SetPage(Page.Result);
                     // 성공은 성공 화면(도깨비가 성공 후 모습으로 바뀌는 연출)을 보이고, 끝난 뒤 누르면 상세로 돌아간다.
                     // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다.
-                    SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement);
+                    SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement,
+                        jeongseongBefore);
                     if (show != null) _detail.RenderSuccess(show);
                     else
                     {
@@ -562,6 +567,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Report(_reported);
         }
 
+        /// <summary>
+        /// 지금 가진 정성. 서버 모드는 계정 프로필의 값(정성이 바뀌는 응답 뒤에 다시 조회해 맞춘다), 모의 모드는 모의 백엔드의 값이다.
+        /// 모르면(프로필을 아직 받지 못함, 잔액을 주지 않는 서버, 그 밖의 백엔드) null.
+        /// </summary>
+        private int? CurrentJeongseong() => _backend switch
+        {
+            MockWorkbenchBackend mock => mock.Jeongseong,
+            ServerWorkbenchBackend _ => ServerSession.Account?.Jeongseong,
+            _ => null
+        };
+
         // ---------- 못 보낸 결과 ----------
 
         /// <summary>
@@ -601,6 +617,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _session = held.Session;
             _relicId = held.Session.RelicId;
             _careBefore = held.CareBefore;
+            _jeongseongBefore = held.JeongseongBefore;
             _playingTitle = held.Title;
             _playingDetail = held.Detail;
             SetPage(Page.Playing);

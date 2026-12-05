@@ -17,13 +17,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string RegisterNewRelic = "전시관의 상자를 열어 미확인 유물을 얻으세요.";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
         public const string GachaUnavailable = "상자는 전시관에서 열 수 있어요.";
-        public const string RewardPerfect = "완벽한 정화! 손상 없이 마쳤어요.";
 
         /// <summary>결과 화면에 보일, 이번 판으로 얻은 정성.</summary>
         public static string RewardJeongseong(int amount) => $"정성 +{amount}";
-
-        /// <summary>결과 화면에 보일, 이 도깨비의 연속 완벽 정화 수.</summary>
-        public static string RewardPerfectStreak(int count) => $"완벽 정화 연속 {count}회";
 
         public const string UnsentResend = "다시 보내기";
         public const string UnsentDiscard = "버리기";

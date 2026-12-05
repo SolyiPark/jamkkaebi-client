@@ -110,7 +110,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
         private const float SuccessTitleBaseline = 1675;
         private const float SuccessLineBaseline = 1752;
-        // 그 아래 얻은 것 한 줄(정성·완벽 정화). 같은 글꼴·외곽선으로 조금 작게 쓴다.
+        // 그 아래 얻은 것 한 줄(정성). 같은 글꼴·외곽선으로 조금 작게 쓴다.
         private const float SuccessRewardBaseline = 1812;
         private const float SuccessRewardSize = 30;
         // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
@@ -121,6 +121,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SkipHintAppear = .2f;
         private const float SkipHintPeriod = 1.2f;
         private const float SkipHintMinAlpha = .4f;
+        // 가진 정성: 마지막 문장 아래에 강화 팝업의 비용 칸(하트 알약)을 1.5배로 두고, 글이 다 나타나면 판을 시작할 때의 값에서
+        // 얻은 만큼 세어 올린 뒤 알약이 한 번 튄다. 알약이 들어가면 건너뛰기 안내를 그 아래로 내린다.
+        private const float SuccessJeongseongGap = 30;       // 마지막 문장 기준선에서 알약 위 끝까지
+        private const float SuccessJeongseongScale = 1.5f;   // 비용 칸(133×52) 대비 배율
+        private const float SuccessJeongseongCount = .9f;    // 세어 올리는 시간(초)
+        private const float SuccessJeongseongPunch = .12f;   // 다 세면 알약이 커졌다 돌아오는 비율
+        private const float SuccessJeongseongPunchTime = .25f;
+        private const float SkipHintBelowJeongseong = 70;    // 알약 아래 끝에서 건너뛰기 안내 기준선까지
         // 난이도 선택 팝업(틀 984×960, 틀 왼쪽 위 원점). 제목 띠(150) 아래에 선명도 매듭, 그 아래에 카드 셋이 있다.
         private const float PopupHeight = 960;
         // 매듭 줄은 정령 상세의 매듭(가운데 x 391.5·540·690, 가운데 y 707.5)을 그대로 옮긴다: 틀 왼쪽(48)만큼 왼쪽, 가운데 y 260.
@@ -334,7 +342,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Vector2 _successAlpha; // (이전, 이후) 투명도
         private float _successElapsed;
         private float _successTotal;
+        private float _successInfoEnd; // 제목·문장이 다 나타나는 시각. 가진 정성을 세는 것은 이때 시작한다.
         private CanvasGroup _successInfo;
+        private RectTransform _successJeongseongPill; // 가진 정성 알약. 그리지 않으면 null.
+        private TMP_Text _successJeongseong;
+        private (int From, int To) _successJeongseongRange;
         private TMP_Text _successHint;
         private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
         // 도장 연출: 매듭 줄 층, 확대·이동하는 줄 묶음, 도장 차례, 매듭 줄이 사라지는 시각(도깨비가 나타나기 시작하는 시각)
@@ -1229,6 +1241,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             _successHint = DesignText("SuccessSkipHint", DesignLayer("SuccessHint"), _art ? _art.bodyFont : null,
                 WorkbenchText.SkipHint, SkipHintSize, Color.white, DesignWidth / 2, SkipHintBaseline, 900);
+            RectTransform hintRect = _successHint.rectTransform;
 
             // 화면 어디를 눌러도 받는 투명한 판. 연출 중에는 끝 모습으로 건너뛰고, 끝 모습에서는 상세로 돌아간다.
             Image tap = UIFactory.Image("SuccessTap", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
@@ -1236,8 +1249,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Register("SuccessTap", WorkbenchUI.Button(tap, OnSuccessTap));
 
             BuildSuccessKnots(data.KnotStates);
-            _successTotal = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
-            BuildSuccessInfo(data.Line, data.Reward);
+            _successInfoEnd = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
+            float lastBaseline = BuildSuccessInfo(data.Line, data.Reward);
+            _successTotal = _successInfoEnd;
+            if (data.Jeongseong is { } range)
+            {
+                float pillBottom = BuildSuccessJeongseong(range, lastBaseline);
+                _successTotal += SuccessJeongseongCount + SuccessJeongseongPunchTime;
+                // 안내를 알약 아래로 내린다. 기준선만 바꾸므로 안내 글자 상자를 그만큼 옮긴다.
+                hintRect.anchoredPosition += new Vector2(0, -(pillBottom + SkipHintBelowJeongseong - SkipHintBaseline));
+            }
             SetSuccessTime(0);
             End();
         }
@@ -1246,8 +1267,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             portrait.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named);
 
         /// <summary>도깨비 아래의 제목·정산 문장. 연출이 끝날 때 나타난다.</summary>
-        private void BuildSuccessInfo(string message, string reward)
+        /// <returns>마지막 줄의 기준선(시안 좌표).</returns>
+        private float BuildSuccessInfo(string message, string reward)
         {
+            float last = SuccessTitleBaseline;
             RectTransform info = DesignLayer("SuccessInfo");
             _successInfo = info.gameObject.AddComponent<CanvasGroup>();
             _successInfo.blocksRaycasts = false; // 글자만 있다. 누르기는 아래의 투명한 판이 받는다.
@@ -1262,16 +1285,46 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 TMP_Text line = DesignText("SuccessLine", info, _art ? _art.boldFont : null, message, 33.33f, Color.white, 540,
                     SuccessLineBaseline, 1000);
                 if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
+                last = SuccessLineBaseline;
             }
 
-            // 얻은 것(정성·완벽 정화)은 변화 줄 아래에 조금 작게 쓴다. 변화 줄이 없으면 그 자리에 쓴다.
+            // 얻은 것(정성)은 변화 줄 아래에 조금 작게 쓴다. 변화 줄이 없으면 그 자리에 쓴다.
             if (!string.IsNullOrEmpty(reward))
             {
                 float baseline = string.IsNullOrEmpty(message) ? SuccessLineBaseline : SuccessRewardBaseline;
                 TMP_Text line = DesignText("SuccessReward", info, _art ? _art.boldFont : null, reward, SuccessRewardSize,
                     Color.white, 540, baseline, 1000);
                 if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
+                last = baseline;
             }
+            return last;
+        }
+
+        /// <summary>마지막 문장 아래의 가진 정성 알약. 글과 함께 나타나고, 숫자는 <see cref="SetSuccessTime"/>이 세어 올린다.</summary>
+        /// <returns>알약 아래 끝(시안 좌표).</returns>
+        private float BuildSuccessJeongseong((int From, int To) range, float lastBaseline)
+        {
+            _successJeongseongRange = range;
+            float width = BuildingCostWidth * SuccessJeongseongScale;
+            float height = BuildingCostHeight * SuccessJeongseongScale;
+            float top = lastBaseline + SuccessJeongseongGap;
+            Image pill = Fill("SuccessJeongseong", (RectTransform)_successInfo.transform, _art ? _art.levelUpCostPill : null,
+                new Color(1, 1, 1, .35f), DesignWidth / 2 - width / 2, top, width, height);
+            pill.raycastTarget = false;
+            // 다 세면 가운데를 축으로 튄다.
+            WorkbenchUI.MovePivot(pill.rectTransform, new Vector2(.5f, .5f));
+            _successJeongseongPill = pill.rectTransform;
+            // 숫자는 비용 칸과 같은 자리(오른쪽 끝 맞춤)를 배율만큼 키운다. 흰 글자에 문장과 같은 외곽선을 둘러 어두운 바탕에서 읽힌다.
+            _successJeongseong = CostAmount(pill.rectTransform, ProfileBar.FormatJeongseong(range.From), Color.white,
+                SuccessJeongseongScale);
+            // 외곽선 재질은 굵은 글꼴의 것이라 글꼴도 문장과 같은 굵은 글꼴로 바꾼다.
+            if (_art && _art.boldFont && _art.noticeOutline)
+            {
+                _successJeongseong.font = _art.boldFont;
+                _successJeongseong.fontWeight = FontWeight.Regular;
+                _successJeongseong.fontSharedMaterial = _art.noticeOutline;
+            }
+            return top + height;
         }
 
         private void OnSuccessTap()
@@ -1311,7 +1364,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             SetKnotTime(_successElapsed);
             if (_successInfo)
-                _successInfo.alpha = Mathf.SmoothStep(0, 1, (_successElapsed - _successTotal + SuccessInfoFade) / SuccessInfoFade);
+                _successInfo.alpha = Mathf.SmoothStep(0, 1, (_successElapsed - _successInfoEnd + SuccessInfoFade) / SuccessInfoFade);
+            if (_successJeongseong)
+            {
+                // 처음에는 빠르게, 끝에 가까울수록 천천히 센다. 다 세면 알약이 한 번 튄다.
+                float count = Mathf.Clamp01((_successElapsed - _successInfoEnd) / SuccessJeongseongCount);
+                float eased = 1 - Mathf.Pow(1 - count, 3);
+                int amount = Mathf.RoundToInt(Mathf.Lerp(_successJeongseongRange.From, _successJeongseongRange.To, eased));
+                string text = ProfileBar.FormatJeongseong(amount);
+                if (_successJeongseong.text != text) _successJeongseong.text = text;
+                float punch = Mathf.Clamp01((_successElapsed - _successInfoEnd - SuccessJeongseongCount) / SuccessJeongseongPunchTime);
+                float scale = 1 + SuccessJeongseongPunch * Mathf.Sin(Mathf.PI * punch);
+                _successJeongseongPill.localScale = new Vector3(scale, scale, 1);
+            }
             if (_successHint)
             {
                 // 코사인은 1에서 시작하므로 또렷한 상태에서 흐려지기 시작한다. 끝 모습에서도 계속 깜빡인다.
@@ -1773,13 +1838,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>비용 칸(하트 오른쪽)에 숫자를 오른쪽 끝에 맞춰 쓴다.</summary>
-        private void CostAmount(RectTransform pill, string amount, Color color)
+        /// <param name="scale">비용 칸(133×52)을 키워 그렸으면 그 배율. 숫자 자리와 크기를 함께 키운다.</param>
+        private TMP_Text CostAmount(RectTransform pill, string amount, Color color, float scale = 1)
         {
-            const float width = 80;
-            TMP_Text label = DesignText("Amount", pill, _art ? _art.bodyFont : null, amount, BuildingCostSize, color,
-                BuildingCostRight - width / 2, BuildingCostBaseline, width);
+            float width = 80 * scale;
+            TMP_Text label = DesignText("Amount", pill, _art ? _art.bodyFont : null, amount, BuildingCostSize * scale, color,
+                BuildingCostRight * scale - width / 2, BuildingCostBaseline * scale, width);
             label.alignment = TextAlignmentOptions.BaselineRight;
             label.fontWeight = FontWeight.SemiBold;
+            return label;
         }
 
         /// <summary>보고처럼 다시 보내도 되는 요청이 실패했을 때. 같은 내용으로 다시 보내거나 홈으로 간다.</summary>
@@ -1840,6 +1907,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _successAfter = null;
             _successInfo = null;
             _successHint = null;
+            _successJeongseongPill = null;
+            _successJeongseong = null;
             if (_successBlend)
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(_successBlend);
@@ -1849,6 +1918,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _successHintTime = 0;
             _successElapsed = 0;
             _successTotal = 0;
+            _successInfoEnd = 0;
             _knotLayer = null;
             _knotRig = null;
             _knotRows.Clear();

@@ -22,9 +22,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public string Title { get; }
         public string Detail { get; }
 
+        /// <summary>판을 시작할 때 가진 정성. 다시 보내 정산을 받으면 성공 화면이 이 값에서 얻은 만큼 세어 올린다. 모르면 null.</summary>
+        public int? JeongseongBefore { get; }
+
         /// <exception cref="ArgumentNullException">owner, session, report가 null인 경우.</exception>
         public UnsentReport(object owner, PurificationSession session, PlayReport report, SpiritDialogueState careBefore,
-            string title, string detail)
+            string title, string detail, int? jeongseongBefore = null)
         {
             Owner = owner ?? throw new ArgumentNullException(nameof(owner));
             Session = session ?? throw new ArgumentNullException(nameof(session));
@@ -32,6 +35,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             CareBefore = careBefore ?? SpiritDialogueState.Unknown;
             Title = title;
             Detail = detail;
+            JeongseongBefore = jeongseongBefore;
         }
     }
 

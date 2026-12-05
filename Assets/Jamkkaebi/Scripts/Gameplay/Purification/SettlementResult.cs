@@ -66,6 +66,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             AwardedBuilding = awardedBuilding;
         }
 
+        /// <summary>보상만 바꾼 같은 정산.</summary>
+        public SettlementResult WithReward(SettlementReward reward) =>
+            new SettlementResult(Result, Next, NextPlan, CompletedNow, Revealed, Clarity, reward, AwardedBuilding);
+
         /// <summary>받은 건물만 바꾼 같은 정산.</summary>
         public SettlementResult WithAwardedBuilding(AwardedBuilding awardedBuilding) =>
             new SettlementResult(Result, Next, NextPlan, CompletedNow, Revealed, Clarity, Reward, awardedBuilding);

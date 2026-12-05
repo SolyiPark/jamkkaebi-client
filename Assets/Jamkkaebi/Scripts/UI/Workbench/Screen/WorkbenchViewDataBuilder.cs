@@ -164,8 +164,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (reward != null)
             {
                 if (reward.Jeongseong > 0) lines.Add(WorkbenchText.RewardJeongseong(reward.Jeongseong));
-                if (reward.Perfect) lines.Add(WorkbenchText.RewardPerfect);
-                if (reward.Perfect && reward.PerfectStreak >= 2) lines.Add(WorkbenchText.RewardPerfectStreak(reward.PerfectStreak.Value));
             }
 
             return new SettlementData(relicId, succeeded, succeeded ? "정화 성공" : "정화 실패", lines.AsReadOnly(),
@@ -194,8 +192,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 모습이 그대로인 성공(오염 관리 완료 등)은 같은 모습을 보인다. 실패면 null(결과 패널을 쓴다).
         /// </summary>
         /// <param name="before">정화를 시작할 때 상세 화면이 보여 주던 모습. 모르면 성공 후 모습에서 시작한다.</param>
+        /// <param name="jeongseongBefore">
+        /// 판을 시작할 때 가진 정성. 알고 정산이 얻은 정성을 알려 주면 성공 화면이 이 값에서 얻은 만큼 세어 올린다.
+        /// 끝 값은 화면에 보일 값일 뿐 잔액의 출처가 아니다(잔액은 프로필이 다시 조회해 정한다).
+        /// </param>
         /// <exception cref="ArgumentNullException">result가 null인 경우.</exception>
-        public static SuccessShowData SuccessShow(int relicId, EntryRoute route, DokkaebiLook? before, SettlementResult result)
+        public static SuccessShowData SuccessShow(int relicId, EntryRoute route, DokkaebiLook? before, SettlementResult result,
+            int? jeongseongBefore = null)
         {
             if (result == null) throw new ArgumentNullException(nameof(result));
             if (result.Result != PlayResult.Success) return null;
@@ -239,19 +242,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         knots.Add(Knots(ClaritySteps(clarity)));
             }
             DokkaebiLook end = after ?? before ?? DokkaebiLook.Color;
-            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly(), RewardLine(result.Reward));
+            (int, int)? jeongseong = jeongseongBefore is int start && start >= 0 && result.Reward != null
+                ? (start, start + result.Reward.Jeongseong)
+                : ((int, int)?)null;
+            return new SuccessShowData(relicId, before ?? end, end, line, knots.AsReadOnly(), RewardLine(result.Reward), jeongseong);
         }
 
-        /// <summary>성공 화면에 한 줄로 보일, 이번 판으로 얻은 것. 결과 화면 문장(<see cref="Settlement"/>)과 같은 조각을 " · "로 잇는다.</summary>
-        private static string RewardLine(SettlementReward reward)
-        {
-            if (reward == null) return null;
-            var parts = new List<string>();
-            if (reward.Jeongseong > 0) parts.Add(WorkbenchText.RewardJeongseong(reward.Jeongseong));
-            if (reward.Perfect) parts.Add(WorkbenchText.RewardPerfect);
-            if (reward.Perfect && reward.PerfectStreak >= 2) parts.Add(WorkbenchText.RewardPerfectStreak(reward.PerfectStreak.Value));
-            return parts.Count > 0 ? string.Join(" · ", parts) : null;
-        }
+        /// <summary>
+        /// 성공 화면에 한 줄로 보일, 이번 판으로 얻은 것(결과 화면 문장 <see cref="Settlement"/>과 같은 정성 조각).
+        /// 완벽 정화는 미니게임 결과 창이 이미 알려 주므로 여기서는 다시 적지 않는다.
+        /// </summary>
+        private static string RewardLine(SettlementReward reward) =>
+            reward != null && reward.Jeongseong > 0 ? WorkbenchText.RewardJeongseong(reward.Jeongseong) : null;
 
         /// <summary>최초 정화 중인 유물의 상세. 완료한 정령은 SpiritDetail을 쓴다.</summary>
         public RelicDetailData RelicDetail(RelicDetail detail)

@@ -659,6 +659,74 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(Phase.Unseal, relic.CurrentPhase);
         }
 
+        /// <summary>
+        /// 서버처럼 성공한 판에 보상을 얹고 그만큼 정성이 느는지 검사합니다. 최초 정화(보통)도 손상 없이 마치면 완벽(5 × 1.5 → 8)이고,
+        /// 다시 보고해도 한 번만 늘고, 실패는 0입니다.
+        /// </summary>
+        [Test]
+        public void Report_FirstSuccess_AddsRewardOnce()
+        {
+            CreateBackend(3, 10, InProgress(1));
+            int before = _backend.Jeongseong;
+            int changes = 0;
+            _backend.JeongseongChanged += _ => changes++;
+            string token = Start(1, null).Value.SessionToken;
+            var perfectRun = new PlayReport(PlayResult.Success, null, 3, 1, 0, 0);
+
+            SettlementResult result = Report(token, perfectRun).Value;
+
+            Assert.AreEqual(8, result.Reward.Jeongseong, "보통 5 × 1.5 = 7.5는 올린다");
+            Assert.IsTrue(result.Reward.Perfect, "최초 정화도 완벽 보너스를 받는다");
+            Assert.AreEqual(before + 8, _backend.Jeongseong);
+            Assert.AreEqual(1, changes);
+
+            Report(token, perfectRun);
+            Assert.AreEqual(before + 8, _backend.Jeongseong, "다시 보고해도 한 번만 는다");
+
+            string failed = Start(1, null).Value.SessionToken;
+            Assert.AreEqual(0, Report(failed, PlayResult.Failure).Value.Reward.Jeongseong);
+            Assert.AreEqual(before + 8, _backend.Jeongseong);
+        }
+
+        /// <summary>
+        /// 관리 플레이를 손상 없이 마치면 완벽 보너스(×1.5)와 보너스 타일(개당 1)을 얹고,
+        /// 손상이 있으면 완벽이 아닌지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Report_CarePerfect_AddsBonus()
+        {
+            CreateBackend(3, 10, CompletedDaysAgo(2, 1));
+            var perfectRun = new PlayReport(PlayResult.Success, null, 3, 1, 0, 2);
+
+            SettlementReward first = Report(Start(2, MinigameDifficulty.Easy).Value.SessionToken, perfectRun).Value.Reward;
+            SettlementReward damaged = Report(Start(2, MinigameDifficulty.Easy).Value.SessionToken, PlayResult.Success).Value.Reward;
+
+            Assert.AreEqual(3 + 2, first.Jeongseong, "쉬움 2 × 1.5 + 타일 2개 × 1");
+            Assert.IsTrue(first.Perfect);
+            Assert.IsFalse(damaged.Perfect);
+            Assert.AreEqual(2, damaged.Jeongseong);
+        }
+
+        /// <summary>보상 계산(난이도별 클리어 정성 2/5/8, 완벽 보너스 반올림, 보너스 타일 1, 실패 0)을 따르는지 검사합니다.</summary>
+        [Test]
+        public void MockSettlementRewards_MatchesServerFormula()
+        {
+            var clean = new PlayReport(PlayResult.Success, null, 3, 1, 0, 0);
+            var damaged = new PlayReport(PlayResult.Success, null, 3, 1, 20, 3);
+            var failed = new PlayReport(PlayResult.Failure, FailReason.DamageFull, 3, 1, 100, 3);
+
+            var scratched = new PlayReport(PlayResult.Success, null, 3, 1, 1, 0);
+
+            Assert.AreEqual(2, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Easy, scratched));
+            Assert.AreEqual(5, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Normal, scratched));
+            Assert.AreEqual(8, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Hard, scratched));
+            Assert.AreEqual(3, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Easy, clean), "2 × 1.5");
+            Assert.AreEqual(8, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Normal, clean), "7.5는 올린다");
+            Assert.AreEqual(12, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Hard, clean), "8 × 1.5");
+            Assert.AreEqual(5 + 3, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Normal, damaged));
+            Assert.AreEqual(0, MockSettlementRewards.JeongseongOf(MinigameDifficulty.Hard, failed));
+        }
+
         // ---------- 응답 유실 흉내(DropReportResponses) ----------
 
         /// <summary>응답 유실을 켜면 정산은 하고 실패를 돌려주며, 같은 보고로 다시 보내면 정산을 한 번만 반영한 결과를 받는지 검사합니다.</summary>

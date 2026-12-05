@@ -53,7 +53,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>
         /// 개발용. 모의 계정이 가진 정성. 중복 유물로 늘고 상자 구매·건물 강화로 준다.
         /// 모의 상자는 잔액으로 구매를 막지 않으므로 구매로는 0 아래로 내려가지 않게만 한다.
-        /// 모의 정산은 보상을 계산하지 않아 정화로는 늘지 않는다. 바뀌면 <see cref="JeongseongChanged"/>로 알린다.
+        /// 정화에 성공하면 서버처럼 보상(<see cref="MockSettlementRewards"/>)만큼 는다. 바뀌면 <see cref="JeongseongChanged"/>로 알린다.
         /// </summary>
         public int Jeongseong
         {
@@ -365,6 +365,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             
             SettlementResult settlement = SettlementFor(pending.RelicId)
                 .Settle(relic, pending.Plan, pending.Difficulty, report.Result, now);
+            settlement = settlement.WithReward(RewardFor(pending, report));
             // 서버처럼, 한 시대의 마지막 유물을 깨운 판에 그 시대의 건물을 준다.
             if (settlement.CompletedNow && EraIsComplete(pending.RelicId, out int buildingId))
                 settlement = settlement.WithAwardedBuilding(new AwardedBuilding(buildingId));
@@ -372,10 +373,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             
             _pending.Remove(sessionToken);
             _settled.Add(sessionToken, play);
+            if (settlement.Reward.Jeongseong > 0) Jeongseong = _jeongseong + settlement.Reward.Jeongseong;
 
             if (TryDropResponse(failed)) yield break;
             completed(settlement);
         }
+
+        /// <summary>
+        /// 이번 판의 보상(서버 RewardCalculator와 같은 계산). 완벽은 경로와 관계없이 손상 없이 성공한 판이다.
+        /// 같은 판을 다시 보고하면 정산을 그대로 돌려주므로 한 판에 한 번만 부른다.
+        /// </summary>
+        private static SettlementReward RewardFor(PendingPlay pending, PlayReport report) =>
+            new SettlementReward(MockSettlementRewards.JeongseongOf(pending.Difficulty, report), report.Perfect);
 
         /// <summary>
         /// 유물이 속한 시대의 유물을 모두 깨웠는지. 건물 번호는 카탈로그에 시대가 처음 나오는 순서(1부터)다.
