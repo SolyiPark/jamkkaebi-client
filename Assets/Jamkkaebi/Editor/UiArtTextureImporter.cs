@@ -20,6 +20,16 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     // 친밀도 게이지 채움(493×39, 양 끝이 반원). 친밀도만큼 가로로 늘이고 줄여도 양 끝의 반원(반지름 약 19.5)을 지킨다.
     private const string IntimacyFillPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchIntimacyFill.png";
     private static readonly Vector4 IntimacyFillBorder = new Vector4(20, 0, 20, 0);
+    // 범용 팝업 틀(220×220)과 그 위쪽 어두운 제목 띠(220×150). 둥근 모서리와 겹 테두리(72)를 지키며 팝업 크기로 늘인다.
+    // 제목 띠는 아래가 곧게 잘려 있어 아래 테두리가 없다.
+    private const string PopupFramePath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchPopupFrame.png";
+    private static readonly Vector4 PopupFrameBorder = new Vector4(72, 72, 72, 72);
+    private const string PopupHeaderPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchPopupHeader.png";
+    private static readonly Vector4 PopupHeaderBorder = new Vector4(72, 0, 72, 72);
+
+    // 정령 카드 바탕(274×274, 모서리 반지름 약 30). 세로로 긴 카드(278×370)로 늘여도 둥근 모서리를 지킨다.
+    private const string CardBasePath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchCardBase.png";
+    private static readonly Vector4 CardBaseBorder = new Vector4(40, 40, 40, 40);
 
     // 원본보다 훨씬 작게 그려 가는 선이 끊겨 보이는 그림. 밉맵을 켜고 밉맵 사이도 섞어(Trilinear) 줄였을 때 선을 이어 보이게 한다.
     // 完 도장은 512px 그림을 65 크기로, 연필 아이콘은 512px 그림을 36 크기로 그린다.
@@ -78,7 +88,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     /// </summary>
     private static void ApplyBorders()
     {
-        foreach (string path in new[] { PanelPath, IntimacyFillPath })
+        foreach (string path in new[] { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath })
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
             Vector4 border = BorderOf(path);
@@ -91,6 +101,9 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private static Vector4 BorderOf(string path) =>
         path == PanelPath ? PanelBorder
         : path == IntimacyFillPath ? IntimacyFillBorder
+        : path == PopupFramePath ? PopupFrameBorder
+        : path == PopupHeaderPath ? PopupHeaderBorder
+        : path == CardBasePath ? CardBaseBorder
         : Vector4.zero;
 
     private static bool IsTarget(string path)

@@ -56,8 +56,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         public const int SilhouetteCloseRadius = 2;
 
-        /// <summary>비네트가 투명한 가운데 영역. 가운데에서 가장자리(변의 가운데)까지 거리의 이 비율 안쪽은 투명하다.</summary>
-        public const float VignetteInner = .5f;
+        /// <summary>
+        /// 비네트가 투명한 가운데 영역. 가운데에서 가장자리(변의 가운데)까지 거리의 이 비율 안쪽은 투명하다.
+        /// 불투명해지는 곳(<see cref="VignetteOuter"/>, 모서리)까지 멀리 떨어뜨려, 넓고 부드럽게(블러처럼) 번지며 원의 경계가 보이지 않게 한다.
+        /// </summary>
+        public const float VignetteInner = .6f;
+
+        /// <summary>비네트가 불투명해지는 거리(변의 가운데까지 거리 1 기준). 모서리(√2)에서 가장 어둡다.</summary>
+        public const float VignetteOuter = 1.41421356f;
 
         // 페이즈 연출 값이 없을 때 쓰는 카드 바탕 밝기. PhaseData_1·2·3과 같은 값이다.
         private static readonly (Color tint, float awakening)[] DefaultTones =
@@ -160,11 +166,28 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public TMP_FontAsset boldFont;
         [Tooltip("남은 시간·경과일 글자의 어두운 외곽선(바깥 3px).")]
         public Material noticeOutline;
-        [Tooltip("성공 화면 「정화 성공」의 외곽선(세종학당체 Bold). 상단 바 닉네임과 같은 재질(Outline Ink, #303030)이다.")]
+        [Tooltip("성공 화면 「정화 성공」 글꼴(국립박물관문화재단클래식 Bold). 없으면 titleFont를 쓴다.")]
+        public TMP_FontAsset successTitleFont;
+        [Tooltip("성공 화면 「정화 성공」의 외곽선(successTitleFont에 상단 바 닉네임과 같은 색 #303030).")]
         public Material successTitleOutline;
+
+        [Header("팝업(난이도 선택·이름 바꾸기)")]
+        [Tooltip("범용 팝업 틀. 흰 테·#706969 테·#f4f3f3 바탕의 9-slice(테두리 72).")]
+        public Sprite popupFrame;
+        [Tooltip("팝업 위쪽의 #706969 제목 띠. 틀의 어두운 테와 이어지는 9-slice(좌우·위 72).")]
+        public Sprite popupHeader;
+        [Tooltip("제목 띠 오른쪽의 흰 X(닫기).")]
+        public Sprite popupClose;
+        [Tooltip("난이도 선택 카드. 쉬움·보통·어려움 순서(녹색·파랑·빨강).")]
+        public Sprite[] difficultyCards = new Sprite[3];
+        [Tooltip("공용 버튼(흰 캡슐에 회색 테, 325×114). 미니게임 결과 팝업의 버튼과 같은 그림이다.")]
+        public Sprite commonButton;
 
         /// <summary>난이도 버튼 그림. 없으면 null.</summary>
         public Sprite DifficultyButtonOf(MinigameDifficulty difficulty) => ItemOf(difficultyButtons, difficulty);
+
+        /// <summary>난이도 선택 카드 그림. 없으면 null.</summary>
+        public Sprite DifficultyCardOf(MinigameDifficulty difficulty) => ItemOf(difficultyCards, difficulty);
 
         /// <summary>난이도 글자의 외곽선 재질. 없으면 null.</summary>
         public Material DifficultyOutlineOf(MinigameDifficulty difficulty) => ItemOf(difficultyOutlines, difficulty);
@@ -425,11 +448,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// size×size 비네트를 만든다. 검은색이고, 가운데에서 <paramref name="inner"/>까지는 투명하며
         /// 변의 가운데(거리 1)로 갈수록 부드럽게(smoothstep) 진해져 불투명해진다. 거리는 원형으로 재므로 모서리 쪽이 가장 어둡다.
         /// </summary>
-        /// <param name="inner">투명하게 남길 반지름(가장자리까지 거리의 비율, 0 이상 1 미만).</param>
-        /// <returns>Texture2D.GetPixels32 순서(아래 줄부터)의 픽셀. 크기가 1 이하거나 inner가 범위 밖이면 null.</returns>
-        public static Color32[] BuildVignette(int size, float inner)
+        /// <param name="inner">투명하게 남길 반지름(가장자리까지 거리의 비율, 0 이상 outer 미만).</param>
+        /// <param name="outer">불투명해지는 반지름(같은 비율). 1이면 변의 가운데, √2면 모서리에서 불투명하다.</param>
+        /// <returns>Texture2D.GetPixels32 순서(아래 줄부터)의 픽셀. 크기가 1 이하거나 반지름이 범위 밖이면 null.</returns>
+        public static Color32[] BuildVignette(int size, float inner, float outer = 1)
         {
-            if (size <= 1 || inner < 0 || inner >= 1) return null;
+            if (size <= 1 || inner < 0 || inner >= outer) return null;
             var pixels = new Color32[size * size];
             float half = size / 2f;
             for (int y = 0; y < size; y++)
@@ -439,7 +463,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 픽셀 칸의 가운데에서 잰다. 짝수 크기도 좌우·상하가 대칭이 된다.
                     float dx = (x + .5f - half) / half;
                     float dy = (y + .5f - half) / half;
-                    float t = Mathf.Clamp01((Mathf.Sqrt(dx * dx + dy * dy) - inner) / (1 - inner));
+                    float t = Mathf.Clamp01((Mathf.Sqrt(dx * dx + dy * dy) - inner) / (outer - inner));
                     // smoothstep: 투명이 시작되는 곳에 경계선이 생기지 않게 기울기 0에서 시작한다.
                     float alpha = t * t * (3 - 2 * t);
                     pixels[y * size + x] = new Color32(0, 0, 0, (byte)Mathf.RoundToInt(alpha * 255));

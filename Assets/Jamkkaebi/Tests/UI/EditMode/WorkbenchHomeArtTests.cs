@@ -167,6 +167,25 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
+        /// 투명한 원이 네 변에 닿게(inner 1) 하고 모서리(√2)에서 불투명하게 하면, 변을 따라서는 투명하고
+        /// 모서리 쪽만 어두워 원의 모양이 보이지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void BuildVignette_InnerOne_DarkensOnlyCorners()
+        {
+            const int size = 64;
+            Color32[] pixels = WorkbenchHomeArt.BuildVignette(size, 1, Mathf.Sqrt(2));
+
+            Color32 At(int x, int y) => pixels[y * size + x];
+            Assert.AreEqual(0, At(0, 32).a, "변의 가운데는 투명");
+            Assert.AreEqual(0, At(32, 0).a);
+            Assert.Greater(At(0, 0).a, 240, "모서리는 거의 불투명");
+            Assert.Greater(At(0, 0).a, At(8, 8).a, "모서리로 갈수록 진하다");
+            Assert.AreEqual(At(0, 0).a, At(size - 1, size - 1).a, "네 모서리가 같다");
+            Assert.IsNull(WorkbenchHomeArt.BuildVignette(size, 1.5f, Mathf.Sqrt(2)), "투명 영역이 불투명 거리를 넘음");
+        }
+
+        /// <summary>
         /// 페이즈 카탈로그가 없으면 재봉인·흐려짐·선명이 페이즈 1·2·3의 기본값(어둡게·반쯤 섞음·깨어난 배경)을 쓰는지 검사합니다.
         /// </summary>
         [Test]

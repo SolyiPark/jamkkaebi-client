@@ -28,6 +28,7 @@ public static class WorkbenchHomeArtSetup
 {
     private const string AssetPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Workbench";
+    private const string CommonButtonPath = "Assets/Jamkkaebi/Art/Common/ResultPanel/ResultButton.png";
     private const string PortraitFolder = "Assets/Jamkkaebi/Art/Characters/Portraits";
     private const string SealMediumCatalogPath = "Assets/Jamkkaebi/ScriptableObjects/SealMediums/SealMediumCatalog.asset";
     private const string PhaseCatalogPath = "Assets/Jamkkaebi/ScriptableObjects/Phases/PhaseCatalog.asset";
@@ -39,10 +40,11 @@ public static class WorkbenchHomeArtSetup
     private const string BubbleFontPath = FontFolder + "/KingSejongInstitute-Regular SDF.asset";
     private const string BodyFontPath = FontFolder + "/Pretendard-Medium SDF.asset";
     private const string BoldFontPath = FontFolder + "/Pretendard-Bold SDF.asset";
+    private const string SuccessTitleFontPath = FontFolder + "/MuseumCulturalFoundationClassic-Bold SDF.asset";
     private const string GlowFolder = ArtFolder + "/PortraitGlow";
     private const string SilhouetteFolder = ArtFolder + "/PortraitSilhouette";
     private const string VignettePath = ArtFolder + "/WorkbenchCardVignette.png";
-    // 카드는 278×278이지만 비네트는 부드러운 그림이라 256으로 늘려도 티가 나지 않는다.
+    // 카드는 278×370이지만 비네트는 부드러운 그림이라 256으로 늘려도 티가 나지 않는다.
     private const int VignetteSize = 256;
 
     // 상세 화면 글자 외곽선. TMP 외곽선은 글자 크기에 비례하고, 세종학당체 아틀라스(32pt, 여백 4)에서는 글자 밖으로 4텍셀까지만 그린다.
@@ -75,6 +77,10 @@ public static class WorkbenchHomeArtSetup
         ("Outline Goryeo", new Color32(34, 73, 75, 255)),
         ("Outline Joseon", new Color32(38, 52, 84, 255))   // #263454
     };
+
+    // 정령 이름 외곽선 두께와 글자 키움(시안 값). 이미 있는 재질에도 매번 이 값을 넣는다.
+    private const float NameOutlineThickness = 0.6f;
+    private const float NameOutlineDilate = 0.5f;
 
     private static readonly Regex PortraitName = new Regex(@"^Dokkaebi(\d+)_");
 
@@ -148,8 +154,18 @@ public static class WorkbenchHomeArtSetup
         art.bodyFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BodyFontPath);
         art.nameOutlines = new Material[NameOutlines.Length];
         for (int i = 0; i < NameOutlines.Length; i++)
-            art.nameOutlines[i] = TmpOutlineMaterials.GetOrCreate(art.titleFont, NameOutlines[i].suffix,
-                NameOutlines[i].color, 0.5f, 0.35f);
+        {
+            Material outline = TmpOutlineMaterials.GetOrCreate(art.titleFont, NameOutlines[i].suffix,
+                NameOutlines[i].color, NameOutlineThickness, NameOutlineDilate);
+            if (outline)
+            {
+                outline.SetFloat(ShaderUtilities.ID_OutlineWidth, NameOutlineThickness);
+                outline.SetFloat(ShaderUtilities.ID_FaceDilate, NameOutlineDilate);
+                ShaderUtilities.UpdateShaderRatios(outline);
+                EditorUtility.SetDirty(outline);
+            }
+            art.nameOutlines[i] = outline;
+        }
         art.stepOutline = FullPaddingOutline(art.titleFont, "Outline Step", Color.white, StepOutline);
         art.purifyOutline = FullPaddingOutline(art.titleFont, "Outline Purify", PurifyOutlineColor, PurifyOutline);
 
@@ -165,8 +181,22 @@ public static class WorkbenchHomeArtSetup
         art.difficultyDisabledOutline = FullPaddingOutline(art.titleFont, "Outline Disabled", DisabledOutlineColor, ThinOutline);
         art.boldFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BoldFontPath);
         art.noticeOutline = FullPaddingOutline(art.boldFont, "Outline Notice", NoticeOutlineColor, ThinOutline);
-        // 상단 바 닉네임(ShellBarsSetup)과 같은 재질을 같이 쓴다. 이미 있으면 그 재질을 그대로 돌려받는다.
-        art.successTitleOutline = TmpOutlineMaterials.GetOrCreate(art.titleFont, "Outline Ink", NicknameOutlineColor);
+        // 「정화 성공」은 박물관체에 상단 바 닉네임(ShellBarsSetup)과 같은 색·두께의 외곽선을 두른다.
+        art.successTitleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SuccessTitleFontPath);
+        if (!art.successTitleFont) Debug.LogWarning($"[WorkbenchHomeArtSetup] 성공 제목 글꼴을 찾지 못했습니다: {SuccessTitleFontPath}");
+        art.successTitleOutline = TmpOutlineMaterials.GetOrCreate(art.successTitleFont ? art.successTitleFont : art.titleFont,
+            "Outline Ink", NicknameOutlineColor);
+
+        art.popupFrame = Load("WorkbenchPopupFrame");
+        art.popupHeader = Load("WorkbenchPopupHeader");
+        art.popupClose = Load("WorkbenchPopupClose");
+        art.difficultyCards = new[]
+        {
+            Load("WorkbenchDifficultyCardEasy"), Load("WorkbenchDifficultyCardNormal"), Load("WorkbenchDifficultyCardHard")
+        };
+        // 공용 버튼은 미니게임 결과 팝업(ResultPopupSetup)이 쓰는 그림을 그대로 쓴다.
+        art.commonButton = AssetDatabase.LoadAssetAtPath<Sprite>(CommonButtonPath);
+        if (!art.commonButton) Debug.LogWarning($"[WorkbenchHomeArtSetup] 공용 버튼 그림을 찾지 못했습니다: {CommonButtonPath}");
 
         art.sealMediums = AssetDatabase.LoadAssetAtPath<SealMediumCatalog>(SealMediumCatalogPath);
         if (!art.sealMediums) Debug.LogWarning($"[WorkbenchHomeArtSetup] 봉인 매개체 카탈로그를 찾지 못했습니다: {SealMediumCatalogPath}");
@@ -272,7 +302,8 @@ public static class WorkbenchHomeArtSetup
     /// </summary>
     private static Sprite BuildVignette()
     {
-        Color32[] pixels = WorkbenchHomeArt.BuildVignette(VignetteSize, WorkbenchHomeArt.VignetteInner);
+        Color32[] pixels = WorkbenchHomeArt.BuildVignette(VignetteSize, WorkbenchHomeArt.VignetteInner,
+            WorkbenchHomeArt.VignetteOuter);
         var texture = new Texture2D(VignetteSize, VignetteSize, TextureFormat.RGBA32, false);
         try
         {
