@@ -64,6 +64,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private Camera _shellCamera;
         // 셸 Overlay 캔버스(배경·미러·바를 담음). 미러를 끈 뒤에는 부모 캔버스를 찾지 못하므로 시작할 때 기억한다.
         private Canvas _shellCanvas;
+        // 활성 탭이 셸의 바를 어둡게 해 달라고 했는지(화면에 반영된 값). 이때는 잠겨도 탭 줄을 숨기지 않는다.
+        private bool _shellDimmed;
+        // 바에 건 어둡기와, 어둡게 하기 전 바 그래픽의 색. 그 사이 다른 코드가 색을 바꾸면(RefreshStyles) 그 색을 원래 색으로 삼는다.
+        private float _barDim;
+        private readonly Dictionary<Graphic, BarTint> _barTints = new Dictionary<Graphic, BarTint>();
+        private readonly List<Graphic> _barGraphics = new List<Graphic>();
+        private readonly List<Graphic> _barScratch = new List<Graphic>();
+
+        private struct BarTint
+        {
+            public Color Original;
+            public Color Applied;
+        }
 
         /// <summary>
         /// 탭 씬을 배경 실행 정책에 따라 로드하고 동기 렌더링으로 초기 미리보기를 캡처한 뒤 시작 탭을 표시합니다.
@@ -193,9 +206,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered);
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
-            toolbar.gameObject.SetActive(!locked && !_shellCovered);
+            // 콘텐츠가 바까지 어둡게 덮는 동안(상자 연출)은 잠겨도 탭 줄을 어둡게 보인다.
+            bool showToolbar = (!locked || _shellDimmed) && !_shellCovered;
+            toolbar.gameObject.SetActive(showToolbar);
             // Tabs의 부모가 바탕·그라데이션을 포함한 하단 바입니다.
-            toolbar.parent.gameObject.SetActive(!locked && !_shellCovered);
+            toolbar.parent.gameObject.SetActive(showToolbar);
             if (toolbarShade)
             {
                 toolbarShade.gameObject.SetActive(catalog.tabs[index].toolbarGradient);
@@ -222,9 +237,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private float ReservedBottom(int index) => catalog.tabs[index].overlayBars ? 0 : ToolbarHeight(index);
         /// <summary>그 탭을 보일 때 상단 바의 높이. 프로필을 보이지 않는 탭은 0입니다.</summary>
         private float ProfileHeight(int index) => catalog.tabs[index].showProfile ? headerHeight : 0;
-        /// <summary>그 탭을 보일 때 하단 탭 줄의 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 0입니다.</summary>
+        /// <summary>그 탭을 보일 때 하단 탭 줄의 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 0입니다(바를 어둡게 하는 동안은 숨기지 않습니다).</summary>
         private float ToolbarHeight(int index) =>
-            index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked ? 0 : toolbarHeight;
+            index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked && ActiveRoot.ShellDim <= 0 ? 0 : toolbarHeight;
         /// <summary>
         /// 바가 겹치는 탭의 콘텐츠에 바가 덮는 높이를 탭 화면 높이에 대한 비율로 알립니다. 바가 겹치지 않는 탭은 0입니다.
         /// 콘텐츠의 캔버스 배율과 상관없이 쓸 수 있도록 비율로 줍니다.
@@ -261,10 +276,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!IsReady || IsBusy) return;
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
-            if (_navigationLocked != locked)
+            float dim = ActiveRoot ? ActiveRoot.ShellDim : 0;
+            if (_navigationLocked != locked || _shellDimmed != dim > 0)
             {
+                if (locked && !_navigationLocked) pendingTab = -1;
                 _navigationLocked = locked;
-                if (locked) pendingTab = -1;
+                _shellDimmed = dim > 0;
                 Layout(ActiveIndex);
                 Canvas.ForceUpdateCanvases();
             }
@@ -299,7 +316,40 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 PublishInsets(i);
             }
             RefreshStyles();
+            // 탭 모양을 고친 뒤에 어둡게 한다. RefreshStyles가 매 프레임 색을 다시 쓰기 때문이다.
+            ApplyBarDim(_shellCovered ? 0 : dim);
         }
+        /// <summary>
+        /// 상단 바와 하단 바의 그래픽 색을 (1 - dim)배로 어둡게 합니다. 알파는 그대로라 반투명한 곳도 그 아래 화면이 어두워진 만큼만 어둡습니다.
+        /// 어둡게 하는 동안 바는 누르기를 받지 않아, 그 자리를 눌러도 탭 화면(연출)이 받습니다. 0이 되면 원래 색과 누르기를 되돌립니다.
+        /// </summary>
+        private void ApplyBarDim(float dim)
+        {
+            if (dim <= 0 && _barDim <= 0) return;
+            _barDim = dim;
+            float k = 1 - dim;
+            _barGraphics.Clear();
+            profileBar.GetComponentsInChildren(true, _barScratch);
+            _barGraphics.AddRange(_barScratch);
+            toolbar.parent.GetComponentsInChildren(true, _barScratch);
+            _barGraphics.AddRange(_barScratch);
+            foreach (Graphic graphic in _barGraphics)
+            {
+                if (!_barTints.TryGetValue(graphic, out BarTint tint) || graphic.color != tint.Applied) tint.Original = graphic.color;
+                Color original = tint.Original;
+                tint.Applied = dim > 0 ? new Color(original.r * k, original.g * k, original.b * k, original.a) : original;
+                graphic.color = tint.Applied;
+                _barTints[graphic] = tint;
+            }
+            if (dim <= 0) _barTints.Clear();
+            // 프로필 바의 CanvasGroup은 탭 전환 연출과 함께 쓴다. 탭이 잠긴 동안에만 어둡게 하므로 전환과 겹치지 않는다.
+            BarGroup(profileBar).blocksRaycasts = dim <= 0;
+            BarGroup(toolbar.parent.gameObject).blocksRaycasts = dim <= 0;
+        }
+        private static CanvasGroup BarGroup(GameObject bar) =>
+            bar.TryGetComponent(out CanvasGroup group) ? group : bar.AddComponent<CanvasGroup>();
+        /// <summary>바에 지금 걸린 어둡기(0~1). 테스트가 씁니다.</summary>
+        public float BarDim => _barDim;
         /// <summary>
         /// 활성 탭이 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 미러 화면·프로필 바·하단 바와 셸 카메라, 셸 Overlay 캔버스(배경 포함)를 숨깁니다.
         /// 뷰포트 크기는 그대로 두어 렌더 텍스처를 다시 만들지 않습니다. 미러 화면을 끄면 미러 입력도 함께 멈춥니다.
@@ -308,7 +358,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             mirror.gameObject.SetActive(!_shellCovered);
             profileBar.SetActive(!_shellCovered && catalog.tabs[ActiveIndex].showProfile);
-            bool showToolbar = !_shellCovered && !_navigationLocked;
+            bool showToolbar = !_shellCovered && (!_navigationLocked || _shellDimmed);
             toolbar.gameObject.SetActive(showToolbar);
             toolbar.parent.gameObject.SetActive(showToolbar);
             if (_shellCamera) _shellCamera.enabled = !_shellCovered;

@@ -199,6 +199,14 @@
 - 공용 버튼(325×114, 글자 56pt SemiBold)은 `CommonPopup.AddButton`·`SetButtonEnabled`로, 시안 좌표 사각형·그림·글자·버튼 눌림 색은 `DesignUI`로 옮겨 다른 화면도 쓸 수 있다.
 - 새 팝업은 `CommonPopup.Open(부모, CommonPopupArt, 이름, 제목, 틀 높이, 닫기, closeOnDim)`으로 띄운다. 그림 묶음이 없으면 단색 판과 TMP 기본 글꼴로 그린다. 홈의 상자 팝업이 처음 쓰는 다른 화면이다(`exhibition-design.md`의 "상자 아이콘과 상자 팝업 (2026-12-06)").
 
+## 2026-12-06 셸의 바 어둡게 하기
+
+- 콘텐츠가 화면 전체를 어두운 막으로 덮을 때(홈의 상자 여는 연출) `MirrorSceneRoot.SetShellDim(0~1)`로 셸의 상단 바와 하단 바도 같은 세기로 어둡게 해 달라고 알린다. 건 쪽이 0으로 되돌린다.
+- `TabHost`는 활성 탭의 `ShellDim`을 매 프레임 읽어, 바 그래픽의 색(sRGB)에 (1 - 세기)를 곱한다. 알파는 그대로라 반투명한 곳도 아래 화면이 어두워진 만큼만 어둡다. 탭 모양(`RefreshStyles`)을 다시 쓴 뒤에 곱하고, 그 사이 다른 코드가 바꾼 색은 새 원래 색으로 삼는다. 0이 되면 원래 색으로 돌린다.
+- 어둡게 하는 동안 바는 누르기를 받지 않아(`CanvasGroup.blocksRaycasts`) 바 자리를 눌러도 탭 화면이 받는다. 프로필 바의 `CanvasGroup`은 탭 전환 연출과 함께 쓰지만, 탭이 잠긴 동안에만 어둡게 하므로 겹치지 않는다.
+- 탭 이동을 잠가도(`NavigationLocked`) 어둡게 하는 동안은 하단 탭 줄을 숨기지 않고, 바가 겹치는 탭에 알리는 아래 여백도 줄이지 않는다.
+- 콘텐츠 쪽 막은 시안과 같은 어둡기로 보이게 Linear 색 공간에 맞춘 투명도로 그린다(`exhibition-design.md`의 "상자 여는 연출과 「도깨비 발견!」 (2026-12-06)").
+
 ## 2026-12-03 로그인 씬
 
 - 빌드 씬은 8개가 됐다: `Loading`, `Login`, `UIPrototype`(셸), 탭 넷, `Minigame`. 순서는 `PrototypeSetup.SyncBuildScenes`가 맞춘다.

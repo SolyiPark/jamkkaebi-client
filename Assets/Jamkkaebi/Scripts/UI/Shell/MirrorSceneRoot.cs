@@ -22,6 +22,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public bool CommandPending { get; private set; }
         public void SetCommandPending(bool pending) => CommandPending = pending;
+        /// <summary>
+        /// 콘텐츠가 화면 전체를 어두운 막으로 덮는 동안 셸의 상단 바와 하단 탭 줄도 같은 세기(0~1)로 어둡게 해 달라는 요청입니다.
+        /// 0이 아니면 탭 이동을 잠가도 탭 줄을 숨기지 않고 어둡게 보이며, 바는 누르기를 받지 않아 그 아래 콘텐츠로 넘깁니다.
+        /// </summary>
+        public float ShellDim { get; private set; }
+        public void SetShellDim(float dim) => ShellDim = Mathf.Clamp01(dim);
         /// <summary>콘텐츠가 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 셸의 미러, 프로필, 탭 바를 숨겨 달라는 요청입니다.</summary>
         public bool CoverShell { get; private set; }
         public void SetCoverShell(bool covers) => CoverShell = covers;
