@@ -153,6 +153,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var grid = _surface.Grid;
             collider.points = new[] { grid.ToLocal(Vector2.zero), grid.ToLocal(new Vector2(grid.Size.x, 0)),
                 grid.ToLocal((Vector2)grid.Size), grid.ToLocal(new Vector2(0, grid.Size.y)) };
+            // 놓을 칸을 고르거나 도깨비를 끄는 동안에만 상판에 흰 격자선을 그린다.
+            gameObject.AddComponent<ExhibitionGridLines>().Configure(this, _material, _root.RenderLayer);
             // 빈 배경 클릭도 같은 루트 핸들러로 전달하며 스와이프 소유권은 셸에 남깁니다.
             var backgroundInput = new GameObject("Exhibition Selection Input", typeof(BoxCollider2D));
             _root.RegisterSpawnedObject(backgroundInput);
