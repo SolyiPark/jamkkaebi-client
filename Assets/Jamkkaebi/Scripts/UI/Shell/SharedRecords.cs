@@ -78,6 +78,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>상자를 여는 하나의 창구. 상자 상태와 결과를 받지 못한 열기 요청을 탭 화면보다 오래 기억한다.</summary>
         public BoxDesk Boxes { get; private set; }
 
+        /// <summary>이 빌드가 기기 안의 대사 모델을 쓰도록 켜 두었는지(씬의 스위치). 설정창이 모델 받기·지우기를 보일지 정하는 데 쓴다.</summary>
+        public bool DeviceSlmSwitch => _deviceSlmEnabled;
+
         /// <summary>
         /// 새로 받은 건물을 알릴 차례. 같은 건물을 두 번 알리지 않게 한다. 씬보다 오래 사는 하나라, 알림을 보기 전에
         /// 로그인이 풀려 셸이 다시 떠도 남는다.
@@ -351,7 +354,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             try
             {
                 // 모델 오브젝트는 앱이 켜져 있는 동안 남는 이 셸 오브젝트에 붙는다.
-                var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled, DialogueLinesPath());
+                // 설정에서 AI 대화를 껐으면 스위치가 꺼진 것과 같다(다음에 앱을 켤 때부터 적용된다).
+                var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled && GameSettings.Current.AiDialogue,
+                    DialogueLinesPath());
                 return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(Api), device);
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)

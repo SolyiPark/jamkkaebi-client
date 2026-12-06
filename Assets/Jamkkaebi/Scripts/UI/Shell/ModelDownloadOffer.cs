@@ -33,7 +33,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         NoSpace = 3,
 
         /// <summary>인터넷에 닿지 않아 이번에는 받지 않는다.</summary>
-        Offline = 4
+        Offline = 4,
+
+        /// <summary>Wi-Fi에서만 받기로 했는데 모바일 데이터로 닿아 있어 이번에는 묻지도 받지도 않는다.</summary>
+        WaitForWifi = 5
     }
 
     /// <summary>판정에 쓰는 지금 상황. 테스트가 값을 정해 넣을 수 있게 판정과 읽기를 나눴다.</summary>
@@ -55,6 +58,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         /// <summary>모바일 데이터로 닿는지. 물을 때 그 사실을 함께 알린다.</summary>
         public bool MobileData { get; set; }
+
+        /// <summary>Wi-Fi에서만 받기로 했는지(<see cref="Jamkkaebi.Scripts.UI.Common.GameSettings.ModelWifiOnly"/>).</summary>
+        public bool WifiOnly { get; set; }
     }
 
     /// <summary>
@@ -88,6 +94,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (situation.FreeBytes.HasValue && situation.FreeBytes.Value < RequiredFreeBytes(situation.PartBytes))
                 return ModelDownloadStep.NoSpace;
             if (!situation.Online) return ModelDownloadStep.Offline;
+            if (situation.WifiOnly && situation.MobileData) return ModelDownloadStep.WaitForWifi;
             return situation.Choice == ModelDownloadChoice.Accepted ? ModelDownloadStep.Resume : ModelDownloadStep.Ask;
         }
 

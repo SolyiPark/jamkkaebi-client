@@ -499,6 +499,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 case ModelDownloadStep.Resume:
                     BeginDownload();
                     break;
+                case ModelDownloadStep.WaitForWifi:
+                    // 받기로 한 플레이어에게만 알린다. 아직 묻지 않은 플레이어에게는 Wi-Fi에 닿았을 때 묻는다.
+                    if (situation.Choice == ModelDownloadChoice.Accepted)
+                        _view.Message.text = "Wi-Fi에 연결되면 추가 파일을 이어 받아요.";
+                    break;
                 case ModelDownloadStep.NoSpace:
                     // 받기로 한 플레이어에게만 알린다. 아직 묻지 않은 플레이어에게는 공간이 생긴 뒤에 묻는다.
                     if (situation.Choice == ModelDownloadChoice.Accepted)
@@ -513,12 +518,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             NetworkReachability reach = Application.internetReachability;
             return new ModelDownloadSituation
             {
-                Verdict = NpcDeviceSlm.Decide(NpcDeviceSlm.Read(_offerModelDownload)),
+                // 설정에서 AI 대화를 껐으면 스위치가 꺼진 것과 같다. 묻지도 받지도 않는다.
+                Verdict = NpcDeviceSlm.Decide(NpcDeviceSlm.Read(_offerModelDownload && GameSettings.Current.AiDialogue)),
                 Choice = ModelDownloadOffer.LoadChoice(),
                 FreeBytes = DeviceStorage.FreeBytes(Path.GetDirectoryName(modelPath)),
                 PartBytes = ModelDownloadJob.PartBytesOf(modelPath),
                 Online = reach != NetworkReachability.NotReachable,
-                MobileData = reach == NetworkReachability.ReachableViaCarrierDataNetwork
+                MobileData = reach == NetworkReachability.ReachableViaCarrierDataNetwork,
+                WifiOnly = GameSettings.Current.ModelWifiOnly
             };
         }
 

@@ -6,8 +6,9 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Common
 {
     /// <summary>
-    /// 화면 위쪽의 프로필 바. 프로필 그림(과 그 뒤의 봉인 매개체 바탕)·닉네임·연속 일수·가진 정성을 그리고, 설정 버튼을 누르면 <see cref="Clicked"/>로 알린다.
-    /// 눌렀을 때 무엇을 여는지는 알지 못한다(셸이 계정 창을 잇는다. 설정 창이 생기면 그것으로 바꾼다).
+    /// 화면 위쪽의 프로필 바. 프로필 그림(과 그 뒤의 봉인 매개체 바탕)·닉네임·연속 일수·가진 정성을 그리고,
+    /// 설정 버튼을 누르면 <see cref="Clicked"/>로, 프로필 그림을 누르면 <see cref="ProfileClicked"/>로 알린다.
+    /// 눌렀을 때 무엇을 여는지는 알지 못한다(셸이 설정 버튼에 설정창, 프로필 그림에 계정 창을 잇는다).
     /// </summary>
     /// <remarks>
     /// 바는 탭 화면 위에 겹쳐 그릴 수 있다. 바의 바탕이 누르기를 받아 바 아래의 탭 화면으로 입력이 가지 않는다.
@@ -23,7 +24,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         public Image avatar;
         [Tooltip("프로필 그림 뒤의 바탕. 프로필 값에 바탕이 없으면 씬에 넣어 둔 그림을 그대로 둔다.")]
         public Image avatarBackdrop;
-        [Tooltip("누르면 Clicked로 알리는 버튼. 지금은 설정 톱니바퀴이고 계정 창을 엽니다.")]
+        [Tooltip("누르면 Clicked로 알리는 설정 톱니바퀴 버튼. 셸이 설정창을 잇습니다.")]
         public Button settings;
         [Tooltip("이 바에서 여는 창(계정 창)의 글꼴. 창은 아직 기본 Text로 짓습니다.")]
         public Font panelFont;
@@ -41,16 +42,48 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>설정 버튼을 눌렀다.</summary>
         public event Action Clicked;
 
+        /// <summary>프로필 그림을 눌렀다.</summary>
+        public event Action ProfileClicked;
+
+        /// <summary>프로필 그림 위에 놓은 투명한 버튼. 프로필 그림이 없으면 null.</summary>
+        public Button ProfileButton { get; private set; }
+
         private void Awake()
         {
             // 바의 바탕이 레이캐스트 대상이어야 바 아래 탭 화면으로 누르기가 가지 않는다. 씬에서는 꺼져 있을 수 있어 여기서 켠다.
             if (TryGetComponent(out Graphic background)) background.raycastTarget = true;
             if (settings) settings.onClick.AddListener(Click);
+            ProfileButton = BuildProfileButton();
         }
 
         private void OnDestroy()
         {
             if (settings) settings.onClick.RemoveListener(Click);
+            if (ProfileButton) ProfileButton.onClick.RemoveListener(ClickProfile);
+        }
+
+        /// <summary>
+        /// 프로필 그림을 누를 투명한 버튼을 바의 맨 위에 놓는다. 그림은 원 모양 마스크 안에 있고 그 위로 둥근 테가 덮여 있어,
+        /// 그림 자체에 버튼을 붙이면 테에 가려 눌리지 않는다. 그래서 마스크(그림의 부모)와 같은 자리에 바의 자식으로 둔다.
+        /// </summary>
+        private Button BuildProfileButton()
+        {
+            if (!avatar) return null;
+            // 그림의 부모가 바 자신이면(마스크 없이 바로 놓은 경우) 바 전체가 아니라 그림 자리만 덮는다.
+            RectTransform frame = avatar.transform.parent is RectTransform parent && parent != transform
+                ? parent : avatar.rectTransform;
+            RectTransform hit = UIFactory.Rect("Profile Button", frame, Vector2.zero, Vector2.one);
+            hit.SetParent(transform, true);
+            hit.SetAsLastSibling();
+            Image image = hit.gameObject.AddComponent<Image>();
+            image.color = Color.clear;
+            image.raycastTarget = true;
+            Button button = hit.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(ClickProfile);
+            return button;
         }
 
         private void OnEnable()
@@ -125,5 +158,8 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         /// <summary>설정 버튼을 누른 것으로 알린다. 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
         public void Click() => Clicked?.Invoke();
+
+        /// <summary>프로필 그림을 누른 것으로 알린다. 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
+        public void ClickProfile() => ProfileClicked?.Invoke();
     }
 }

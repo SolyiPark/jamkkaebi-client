@@ -5,25 +5,22 @@ using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
-    /// 프로필 바를 누르면 뜨는 계정 창. 닉네임과 친구 코드, 연속 정화 성공의 최고 기록을 보이고, 친구 코드를 복사하고,
-    /// 닉네임과 프로필 도깨비를 바꾸고, 로그아웃한다.
+    /// 프로필 바의 프로필 그림을 누르면 뜨는 계정 창. 닉네임과 친구 코드, 연속 정화 성공의 최고 기록을 보이고, 친구 코드를 복사하고,
+    /// 닉네임과 프로필 도깨비를 바꾼다. 로그아웃은 설정창(<see cref="SettingsPanel"/>)에 있다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
     /// <item><b>임시 화면이다.</b> 누르는 동작과 창의 모양은 화면 기획이 정해지면 바꾼다. 문구도 초안이다.</item>
     /// <item>씬에 두지 않는다. 셸(<see cref="TabHost"/>)이 붙이고, 창은 처음 열 때 프로필 바가 있는 셸 캔버스 맨 위에 짓는다.
     /// 화면 전체를 덮는 바탕이 누르기를 받아, 창이 떠 있는 동안 탭 화면과 하단 탭은 눌리지 않는다.</item>
-    /// <item>로그아웃은 한 번 확인을 묻는다. 서버의 답과 상관없이 기기의 토큰을 지운 뒤 로딩 씬을 다시 불러온다.
-    /// 그 계정의 기기 파일(대화 기억)은 지우지 않는다.</item>
     /// <item>창을 열 때 탭 화면에서 진행 중이던 누르기·끌기를 취소시키고 선택을 비운다. 창의 버튼은 방향키로 옮겨 가지 않는다.
     /// 그래서 창 뒤의 버튼이 이미 잡아 둔 손가락이나 키보드로 눌리지 않는다.</item>
-    /// <item>모의 모드와 로그인하지 않은 상태에서는 로그아웃과 닉네임·프로필 도깨비 바꾸기를 감춘다.</item>
+    /// <item>모의 모드와 로그인하지 않은 상태에서는 닉네임·프로필 도깨비 바꾸기를 감춘다.</item>
     /// <item>닉네임과 프로필 도깨비는 서버에 한 번 보내고(<see cref="ProfileEditFlow"/>), 바뀐 값은 서버 세션의 지금 계정에서 읽는다.
     /// 실패하면 사유를 보이고 스스로 다시 보내지 않는다. 답을 기다리는 동안에는 창을 닫을 수 없다.</item>
     /// <item>고를 도깨비는 고르기를 열 때마다 <see cref="AvatarChoices"/>로 다시 읽는다. 읽지 못하면 그렇다고 알리고 모의 목록으로 바꾸지 않는다.</item>
@@ -32,11 +29,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// </remarks>
     public sealed class AccountPanel : MonoBehaviour
     {
-        /// <summary>로그아웃한 뒤 다시 불러오는 씬. 빌드의 첫 씬이다.</summary>
-        public const string LoadingScenePath = "Assets/Jamkkaebi/Scenes/Loading.unity";
-
-        private const string SignOutQuestion = "로그아웃할까요?\n다시 로그인하면 이어서 할 수 있어요.";
-        private const string SigningOutMessage = "로그아웃하는 중이에요…";
         private const string CopiedNotice = "친구 코드를 복사했어요.";
         private const string NicknameSavedNotice = "이름을 바꿨어요.";
         private const string AvatarSavedNotice = "프로필 그림을 바꿨어요.";
@@ -61,9 +53,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private static readonly Color InputBack = new Color(1f, 1f, 1f, 0.95f);
         private static readonly Color InputHint = new Color(0.15f, 0.13f, 0.1f, 0.45f);
 
-        /// <summary>검증용. 로딩 씬을 다시 불러오는 대신 이것을 부른다.</summary>
-        internal static Action ReloadOverride { get; set; }
-
         /// <summary>검증용. 기기의 클립보드에 넣는 대신 이것을 부른다.</summary>
         internal static Action<string> CopyOverride { get; set; }
 
@@ -74,18 +63,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private JamkkaebiApiClient _watched;
         private GameObject _root;
         private GameObject _info;
-        private GameObject _message;
         private Text _nickname;
         private Text _friendCode;
         private GameObject _bestStreakRow;
         private Text _bestStreak;
         private Text _notice;
-        private Text _messageText;
         private GameObject _copy;
-        private GameObject _signOut;
         private GameObject _close;
-        private GameObject _confirm;
-        private GameObject _cancel;
         private GameObject _rename;
         private GameObject _changeAvatar;
         private GameObject _edit;
@@ -185,7 +169,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void Subscribe()
         {
             Unsubscribe();
-            _bar.Clicked += Open;
+            _bar.ProfileClicked += Open;
             if (_bar.source) _bar.source.Changed += OnProfileChanged;
             ServerSession.AccountChanged += Refresh;
             // 계정을 읽을 수 없는 토큰이면 토큰이 지워져도 계정은 그대로(null)라 계정 알림이 오지 않는다. 토큰 알림도 듣는다.
@@ -199,14 +183,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (_watched != null) _watched.TokensChanged -= Refresh;
             _watched = null;
             if (!_bar) return;
-            _bar.Clicked -= Open;
+            _bar.ProfileClicked -= Open;
             if (_bar.source) _bar.source.Changed -= OnProfileChanged;
         }
 
         private void Update()
         {
             // 프로필 바가 없는 화면으로 바뀌면(탭 전환, 화면 전체를 쓰는 콘텐츠) 창도 닫는다.
-            // 로그아웃하는 중이거나 바꾸는 요청의 답을 기다리는 중이면 끝까지 둔다(Close가 막는다).
+            // 바꾸는 요청의 답을 기다리는 중이면 끝까지 둔다(Close가 막는다).
             if (IsOpen && _bar && !_bar.isActiveAndEnabled) Close();
         }
 
@@ -227,10 +211,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Show(AccountPanelStep.Info);
         }
 
-        /// <summary>창을 닫는다. 로그아웃하는 중이거나 바꾸는 요청의 답을 기다리는 중에는 닫지 않는다.</summary>
+        /// <summary>창을 닫는다. 바꾸는 요청의 답을 기다리는 중에는 닫지 않는다.</summary>
         public void Close()
         {
-            if (!IsOpen || Step == AccountPanelStep.SigningOut || Saving) return;
+            if (!IsOpen || Saving) return;
             // 고를 도깨비를 읽는 중이었으면 그 늦은 응답을 버린다.
             _choiceGeneration++;
             _choicesLoading = false;
@@ -358,64 +342,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Render();
         }
 
-        /// <summary>로그아웃할지 묻는 단계로 간다. 로그아웃할 수 없는 상태면 아무 일도 하지 않는다.</summary>
-        public void AskSignOut()
-        {
-            if (!IsOpen || Step != AccountPanelStep.Info || !Shown.CanSignOut) return;
-            Show(AccountPanelStep.Confirm);
-        }
-
-        /// <summary>물음에 "취소"로 답한다. 닉네임과 친구 코드를 보이던 단계로 돌아간다.</summary>
-        public void CancelSignOut()
-        {
-            if (!IsOpen || Step != AccountPanelStep.Confirm) return;
-            Show(AccountPanelStep.Info);
-        }
-
-        /// <summary>
-        /// 물음에 "로그아웃"으로 답한다. 서버에 알리고, 답과 상관없이 기기의 토큰을 지운 뒤 로딩 씬을 다시 불러온다.
-        /// </summary>
-        public void ConfirmSignOut()
-        {
-            if (!IsOpen || Step != AccountPanelStep.Confirm) return;
-            JamkkaebiApiClient api = ServerSession.Api;
-            if (api == null || !api.Authenticated)
-            {
-                // 묻는 사이 토큰이 사라졌다(서버가 토큰을 거절함). 지울 것이 없고, 로그인 화면으로는 SessionExpiryWatcher가 돌려보낸다.
-                Show(AccountPanelStep.Info);
-                return;
-            }
-
-            Show(AccountPanelStep.SigningOut);
-            StartCoroutine(SignOut(api));
-        }
-
-        private IEnumerator SignOut(JamkkaebiApiClient api)
-        {
-            ServerApiResult result = null;
-            yield return api.SignOut(value => result = value);
-            if (api.Authenticated)
-            {
-                // 기다리는 사이 다른 로그인으로 바뀌어 로그아웃을 보내지 않았다. 그 로그인은 그대로 두고 씬도 다시 부르지 않는다.
-                Show(AccountPanelStep.Info);
-                yield break;
-            }
-            if (result != null && !result.Success)
-                Debug.LogWarning($"[Account] 서버에 로그아웃을 알리지 못했습니다({result.Code}). 기기의 토큰은 지웠습니다.");
-
-            _root.SetActive(false);
-            Step = AccountPanelStep.Info;
-            if (ReloadOverride != null) ReloadOverride();
-            else SceneManager.LoadScene(LoadingScenePath, LoadSceneMode.Single);
-        }
-
         private void OnProfileChanged(ProfileData data) => Refresh();
 
         private void Refresh()
         {
             if (!IsOpen) return;
-            // 묻는 사이 로그아웃할 수 없게 됐으면(토큰이 사라짐) 물음을 거둔다.
-            if (Step == AccountPanelStep.Confirm && !Current().CanSignOut) Step = AccountPanelStep.Info;
             // 바꾸던 사이 바꿀 수 없게 됐으면(로그인이 풀림) 바꾸기를 거둔다. 답을 기다리는 중이면 그 답이 온 뒤에 거둔다.
             if ((Step == AccountPanelStep.EditNickname || Step == AccountPanelStep.ChooseAvatar) && !Saving && !Current().CanEdit)
             {
@@ -455,7 +386,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 info = true; editing = false; choosing = false;
             }
             _info.SetActive(info);
-            _message.SetActive(Step == AccountPanelStep.Confirm || Step == AccountPanelStep.SigningOut);
             _edit.SetActive(editing);
             _avatars.SetActive(choosing);
             _rename.SetActive(info && Shown.CanEdit);
@@ -481,12 +411,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _bestStreakRow.SetActive(Shown.BestStreakDays.HasValue);
             _bestStreak.text = Shown.BestStreak;
             _notice.text = Notice;
-            _messageText.text = Step == AccountPanelStep.SigningOut ? SigningOutMessage : SignOutQuestion;
             _copy.SetActive(info && Shown.CanCopy);
-            _signOut.SetActive(info && Shown.CanSignOut);
             _close.SetActive(info);
-            _confirm.SetActive(Step == AccountPanelStep.Confirm);
-            _cancel.SetActive(Step == AccountPanelStep.Confirm);
         }
 
         private string AvatarMessage()
@@ -612,15 +538,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _avatarMessage = UIFactory.Label("Text", _avatars.transform, font, string.Empty, 30, Color.white, new Vector2(0f, 0.74f), Vector2.one);
             _avatarGrid = UIFactory.Rect("Grid", _avatars.transform, Vector2.zero, new Vector2(1f, 0.72f));
 
-            _message = UIFactory.Rect("Message", body, new Vector2(0.06f, 0.3f), new Vector2(0.94f, 0.8f)).gameObject;
-            _messageText = UIFactory.Label("Text", _message.transform, font, string.Empty, 40, Color.white, Vector2.zero, Vector2.one);
-            _messageText.lineSpacing = 1.2f;
-
-            _signOut = AddButton("Sign Out", body, font, "로그아웃", Plain, Color.white, new Vector2(0.06f, 0.07f), new Vector2(0.48f, 0.25f), AskSignOut);
-            _close = AddButton("Close", body, font, "닫기", Accent, AccentText, new Vector2(0.52f, 0.07f), new Vector2(0.94f, 0.25f), Close);
-            _confirm = AddButton("Confirm Sign Out", body, font, "로그아웃", Accent, AccentText, new Vector2(0.06f, 0.07f), new Vector2(0.48f, 0.25f),
-                ConfirmSignOut);
-            _cancel = AddButton("Cancel", body, font, "취소", Plain, Color.white, new Vector2(0.52f, 0.07f), new Vector2(0.94f, 0.25f), CancelSignOut);
+            _close = AddButton("Close", body, font, "닫기", Accent, AccentText, new Vector2(0.27f, 0.07f), new Vector2(0.73f, 0.25f), Close);
             _save = AddButton("Save Nickname", body, font, "저장", Accent, AccentText, new Vector2(0.06f, 0.07f), new Vector2(0.48f, 0.25f), SaveNickname);
             _back = AddButton("Cancel Edit", body, font, "취소", Plain, Color.white, new Vector2(0.52f, 0.07f), new Vector2(0.94f, 0.25f), CancelEdit);
             return true;

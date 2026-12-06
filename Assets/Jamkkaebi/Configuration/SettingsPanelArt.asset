@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a53abc0bc5549fcab60b65b00d33f5f, type: 3}
+  m_Name: SettingsPanelArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.SettingsPanelArt
+  _popup: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
+  _panel: {fileID: 21300000, guid: 1370ee04db39c45e48b3ef30f46f682b, type: 3}
+  _credits: "\uC7A0\uAE68\uBE44\n\n\uAE30\uD68D\n\uAE30\uD68D \uB2F4\uB2F9 \uC774\uB984\n\n\uD074\uB77C\uC774\uC5B8\uD2B8
+    \uAC1C\uBC1C\n\uD074\uB77C\uC774\uC5B8\uD2B8 \uB2F4\uB2F9 \uC774\uB984\n\n\uC11C\uBC84
+    \uAC1C\uBC1C\n\uC11C\uBC84 \uB2F4\uB2F9 \uC774\uB984\n\n\uADF8\uB798\uD53D\n\uADF8\uB798\uD53D
+    \uB2F4\uB2F9 \uC774\uB984\n\n\uC0AC\uC6A9\uD55C \uAE00\uAF34\nPretendard \xB7
+    \uAD6D\uB9BD\uBC15\uBB3C\uAD00\uBB38\uD654\uC7AC\uB2E8\uD074\uB798\uC2DD \xB7
+    \uC138\uC885\uD559\uB2F9\uCCB4\n\n\uC0AC\uC6A9\uD55C \uAE30\uC220\nUnity \xB7
+    LLMUnity \xB7 Kanana\n\n\uACE0\uB9C8\uC6B4 \uBD84\uB4E4\n\uB3C4\uC6C0 \uC8FC\uC2E0
+    \uBD84\uB4E4 \uC774\uB984\n\n(\uC784\uC2DC \uAE00\uC785\uB2C8\uB2E4. \uD06C\uB808\uB527\uC774
+    \uC815\uD574\uC9C0\uBA74 \uBC14\uAFC9\uB2C8\uB2E4.)"

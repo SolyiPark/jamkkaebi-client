@@ -66,7 +66,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SignIn("달토끼", 2);
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
 
             Assert.That(Shown("Sheet/Info/Rename"), Is.True);
             Assert.That(Shown("Sheet/Change Avatar"), Is.True);
@@ -78,7 +78,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 고를 도깨비를 읽을 길이 없으면 프로필 그림 바꾸기만 감춘다.
             _panel.Close();
             _panel.AvatarChoices = null;
-            _bar.Click();
+            _bar.ClickProfile();
             Assert.That(Shown("Sheet/Info/Rename"), Is.True);
             Assert.That(Shown("Sheet/Change Avatar"), Is.False);
             _panel.BeginAvatarChoice();
@@ -88,7 +88,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _panel.Close();
             _panel.AvatarChoices = Loader;
             _client.SetTokens(null, null);
-            _bar.Click();
+            _bar.ClickProfile();
             Assert.That(Shown("Sheet/Info/Rename"), Is.False);
             Assert.That(Shown("Sheet/Change Avatar"), Is.False);
             _panel.BeginNicknameEdit();
@@ -104,14 +104,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             SignIn("달토끼", 2);
             Answer(ProfileEditFlow.NicknamePath, Ok(Profile("별토끼", 2)));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
 
             Press("Sheet/Info/Rename");
             Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.EditNickname));
             Assert.That(_panel.NicknameText, Is.EqualTo("달토끼"), "입력칸은 지금 이름으로 채운다");
             Assert.That(Shown("Sheet/Info"), Is.False);
             Assert.That(Shown("Sheet/Close"), Is.False);
-            Assert.That(Shown("Sheet/Sign Out"), Is.False);
             Assert.That(_sent, Is.Empty);
 
             _panel.NicknameText = "  별토끼 ";
@@ -131,7 +130,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SignIn("달토끼", 2);
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Info/Rename");
 
             _panel.NicknameText = " 달토끼";
@@ -149,7 +148,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _held.Add(ProfileEditFlow.NicknamePath);
             Answer(ProfileEditFlow.NicknamePath, Ok(Profile("별토끼", 2)));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Info/Rename");
             _panel.NicknameText = "별토끼";
             Press("Sheet/Save Nickname");
@@ -186,7 +185,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 "{\"success\":false,\"code\":\"C001\",\"message\":\"잘못된 입력입니다.\"," +
                 "\"errors\":[{\"field\":\"nickname\",\"reason\":\"사용할 수 없는 단어가 들어 있습니다.\"}]}", 400));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Info/Rename");
             string hint = Label("Sheet/Edit Nickname/Text");
 
@@ -222,7 +221,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             SignIn("달토끼", 2);
             Answer(ProfileEditFlow.AvatarPath, Ok(Profile("달토끼", 5)));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
 
             Press("Sheet/Change Avatar");
             Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.ChooseAvatar));
@@ -262,7 +261,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             SignIn("달토끼", 2);
             Answer(ProfileEditFlow.AvatarPath, Ok(Profile("달토끼", null)));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Change Avatar");
             _loaded[0](new[] { new AvatarChoice(2, "향산이", null) });
             yield return null;
@@ -290,7 +289,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             SignIn("달토끼", null);
             Answer(ProfileEditFlow.AvatarPath, new ServerApiResult(false, "U002", "아직 깨우지 않은 도깨비는 아바타로 쓸 수 없습니다.", status: 409));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Change Avatar");
             _loaded[0](new[] { new AvatarChoice(7, "새 도깨비", null) });
             yield return null;
@@ -311,7 +310,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SignIn("달토끼", 2);
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Change Avatar");
             string loading = Label("Sheet/Choose Avatar/Text");
 
@@ -345,7 +344,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SignIn("가나다라마바사아자차", 2);
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Text nickname = Find("Sheet/Info/Nickname").GetComponent<Text>();
             Assert.That(nickname.resizeTextForBestFit, Is.True);
             Assert.That(nickname.resizeTextMaxSize, Is.EqualTo(nickname.fontSize));
@@ -365,7 +364,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return OpenShell();
             // 셸의 공유 기록이 없을 때처럼 읽는 길이 아무것도 돌려주지 않는다.
             _panel.AvatarChoices = (loaded, failed) => null;
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Change Avatar");
             yield return null;
 
@@ -383,7 +382,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SignIn("달토끼", 2);
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Info/Rename");
 
             _client.SetTokens(null, null);
@@ -400,7 +399,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _held.Add(ProfileEditFlow.NicknamePath);
             Answer(ProfileEditFlow.NicknamePath, Ok(Profile("별토끼", 2)));
             yield return OpenShell();
-            _bar.Click();
+            _bar.ClickProfile();
             Press("Sheet/Info/Rename");
             _panel.NicknameText = "별토끼";
             Press("Sheet/Save Nickname");

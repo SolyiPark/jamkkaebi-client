@@ -123,6 +123,27 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void WifiOnlyWaitsForWifiOnMobileData()
+        {
+            ModelDownloadSituation situation = Eligible();
+            situation.MobileData = true;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Ask), "Wi-Fi에서만 받기가 꺼져 있으면 모바일 데이터로도 묻는다");
+
+            situation.WifiOnly = true;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.WaitForWifi), "묻지도 받지도 않는다");
+            situation.Choice = ModelDownloadChoice.Accepted;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.WaitForWifi), "받기로 했어도 이어 받지 않는다");
+
+            situation.MobileData = false;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Resume), "Wi-Fi에서는 이어 받는다");
+
+            // 공간이 모자라거나 인터넷이 없으면 그 이유가 앞선다.
+            situation.MobileData = true;
+            situation.Online = false;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Offline));
+        }
+
+        [Test]
         public void AlreadyDownloadedBytesCountTowardTheSpaceNeeded()
         {
             Assert.That(ModelDownloadOffer.RequiredFreeBytes(0), Is.EqualTo(ModelDownloadOffer.MinFreeBytes));

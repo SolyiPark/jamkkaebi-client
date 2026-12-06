@@ -1,12 +1,13 @@
 using System.Collections;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
+using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Jamkkaebi.Scripts.UI.Minigame
 {
     /// <summary>
-    /// 화면 가장자리를 잠깐 빛나게 한다. 손상도가 오르면 붉게, 도움 타일 연쇄가 시작되면 노랗게 빛난다.
+    /// 화면 가장자리를 잠깐 빛나게 한다. 손상도가 오르면 붉게(기기도 짧게 떤다), 도움 타일 연쇄가 시작되면 노랗게 빛난다.
     /// </summary>
     /// <remarks>
     /// 캔버스 루트에 붙이면 화면 전체를 덮는 이미지를 스스로 만든다. SafeArea 밖(노치 영역)까지 덮기 위해서다.
@@ -88,7 +89,12 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (_texture != null) Destroy(_texture);
         }
 
-        private void OnDamageTaken(float damage) => Flash(_damageColor);
+        private void OnDamageTaken(float damage)
+        {
+            Flash(_damageColor);
+            // 손상도가 오른 것을 손으로도 알린다. 설정에서 진동을 껐으면 떨지 않는다.
+            Haptics.Pulse();
+        }
 
         private void OnHelperChainStarted(Vector2Int origin, bool isHorizontal) => Flash(_helperColor);
 

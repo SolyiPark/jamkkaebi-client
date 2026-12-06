@@ -364,12 +364,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>받는 일. 진행률과 결과를 여기서 본다.</summary>
         public ModelDownloadJob Job { get; private set; }
 
-        /// <summary>받기를 시작한다. 이미 받고 있으면 그것을 돌려준다.</summary>
+        /// <summary>받기를 시작한다. 이미 받고 있으면 그것을 돌려준다. 앞서 받다 실패한 것이 남아 있으면 그것을 치우고 새로 받는다.</summary>
         /// <exception cref="ArgumentNullException">인자가 null인 경우.</exception>
         public static ModelDownloader Begin(ModelDownloadJob job)
         {
             if (job == null) throw new ArgumentNullException(nameof(job));
-            if (Current) return Current;
+            if (Current && !(Current.Job.Finished && !Current.Job.Succeeded)) return Current;
+            if (Current)
+            {
+                // 설정창에서 다시 받을 때다. 실패한 것은 지금 치운다(파괴는 프레임 끝이라 Current를 먼저 비운다).
+                ModelDownloader failed = Current;
+                Current = null;
+                Destroy(failed.gameObject);
+            }
             var holder = new GameObject("Model Downloader");
             DontDestroyOnLoad(holder);
             var downloader = holder.AddComponent<ModelDownloader>();
