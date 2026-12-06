@@ -252,7 +252,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Clear();
             _data = null;
             RectTransform design = BuildDesign();
-            Fill("Wall", design, _art ? _art.wall : null, WallFallback, 0, 0, DesignWidth, DesignHeight);
+            Fill("Wall", Room(design, "Room"), _art ? _art.wall : null, WallFallback, 0, 0, DesignWidth, DesignHeight);
             BuildStatus();
             _status.text = message;
             _status.gameObject.name = "Message";
@@ -267,14 +267,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Clear();
 
             RectTransform design = BuildDesign();
-            Fill("Wall", design, _art ? _art.wall : null, WallFallback, 0, 0, DesignWidth, DesignHeight);
-            Fill("Window", design, _art ? _art.window : null, Color.clear, 0, WindowTop, DesignWidth, 990);
+            // 방 그림(벽·창·책상). 넓은 화면에서는 책상 윗면을 중심으로 함께 커져 양옆을 채운다.
+            RectTransform room = Room(design, "Room");
+            Fill("Wall", room, _art ? _art.wall : null, WallFallback, 0, 0, DesignWidth, DesignHeight);
+            Fill("Window", room, _art ? _art.window : null, Color.clear, 0, WindowTop, DesignWidth, 990);
+            Fill("Desk", room, _art ? _art.desk : null, DeskFallback, 0, StageDrop + 1140, DesignWidth, 807);
 
-            // 무대(책상과 슬롯). 펼쳐도 움직이지 않고 목록 패널이 덮는다.
+            // 무대(슬롯). 펼쳐도 움직이지 않고 목록 패널이 덮는다. 슬롯은 커지지 않는다.
             _stage = Rect("Stage", design, 0, StageDrop, DesignWidth, DesignHeight);
-            Fill("Desk", _stage, _art ? _art.desk : null, DeskFallback, 0, 1140, DesignWidth, 807);
             BuildSlots(_stage, data);
-            Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199);
+            Fill("Shade", Room(design, "Shade Layer"), _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199);
 
             BuildSheet(design, data);
             BuildStatus();
@@ -942,7 +944,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return height > 1 ? height : DesignHeight;
         }
 
-        /// <summary>시안 영역(1080×2400)을 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다.</summary>
+        /// <summary>
+        /// 시안 영역(1080×2400)을 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다. 캔버스는 시안 전체가 들어오는 배율이라
+        /// 넓은 화면에서는 양옆이 남는데, 벽·창·책상·그늘은 <see cref="Room"/> 층에 그려 책상 윗면을 중심으로 키워 채운다.
+        /// </summary>
         private RectTransform BuildDesign()
         {
             UIFactory.Image("Backdrop", _root, WallTop, Vector2.zero, Vector2.one);
@@ -951,6 +956,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             design.sizeDelta = new Vector2(DesignWidth, DesignHeight);
             return design;
         }
+
+        /// <summary>책상 윗면 가운데(시안 좌표). 넓은 화면에서 방 그림을 이 점을 중심으로 키워 슬롯이 책상 위에 그대로 앉는다.</summary>
+        private static readonly Vector2 RoomFocus = new Vector2(DesignWidth / 2, StageDrop + 1140 + 2);
+
+        /// <summary>방 그림을 그릴 층. 넓은 화면에서 책상 윗면을 중심으로 캔버스 너비까지 커진다(<see cref="DesignUI.ZoomLayer"/>).</summary>
+        private static RectTransform Room(RectTransform design, string name) => DesignUI.ZoomLayer(name, design, RoomFocus);
 
         /// <summary>부모의 왼쪽 위를 원점으로 시안 좌표(x, y, 너비, 높이)에 빈 사각형을 놓는다.</summary>
         internal static RectTransform Rect(string name, RectTransform parent, float x, float y, float width,

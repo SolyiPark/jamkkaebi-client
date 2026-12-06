@@ -19,7 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private ExhibitionHousing _housing;
         private ExhibitionIntro _intro;
         private HomeHudView _view;
-        private float _laidOutWidth = -1;
+        private float _laidOutUnit = -1;
 
         public HomeHudView View => _view;
 
@@ -60,14 +60,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void LateUpdate() => Refresh();
 
-        /// <summary>캔버스 너비가 바뀌었으면 자리를 다시 잡고, 보일지를 정한다.</summary>
+        /// <summary>캔버스 크기가 바뀌어 배율이 달라졌으면 자리를 다시 잡고, 보일지를 정한다.</summary>
         private void Refresh()
         {
             if (_view == null) return;
-            float width = _view.Unit;
-            if (!Mathf.Approximately(width, _laidOutWidth))
+            float unit = _view.Unit;
+            if (!Mathf.Approximately(unit, _laidOutUnit))
             {
-                _laidOutWidth = width;
+                _laidOutUnit = unit;
                 _view.Relayout();
             }
             _view.SetVisible(CanShow());

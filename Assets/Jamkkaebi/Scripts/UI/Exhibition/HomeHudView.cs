@@ -14,7 +14,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 화면 아래에 셸의 하단 탭(시안 높이 264)이 겹치므로, 화면 높이가 달라도 아이콘과 탭 사이가 시안과 같다.</item>
     /// <item>오른쪽 위 보물상자 아이콘 자리(<see cref="GachaSlot"/>)는 화면 위에서 잰 거리를 지킨다. 상단 프로필 바(시안 높이 250) 바로 아래다.
     /// 아이콘 자체는 가챠 화면이 이 자리에 그리고 보이기를 정한다.</item>
-    /// <item>크기는 화면 너비에 비례한다. 셸이 너비 1080에 맞추므로 시안의 px이 그대로 화면의 비율이 된다.</item>
+    /// <item>크기는 셸의 바와 같은 배율(<see cref="DesignUI.FitScale"/>, 시안 전체가 화면 안에 들어오는 배율)을 따른다.
+    /// 20:9보다 길쭉한 화면은 너비에, 짧거나 넓은 화면은 높이에 맞아 바와 아이콘 사이가 시안과 같다.</item>
     /// </list>
     /// </remarks>
     public sealed class HomeHudView
@@ -73,7 +74,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_root.gameObject.activeSelf != visible) _root.gameObject.SetActive(visible);
         }
 
-        /// <summary>캔버스 너비에 맞춰 자리와 크기를 다시 잡는다. 캔버스 크기가 바뀔 때 부른다.</summary>
+        /// <summary>캔버스 크기에 맞춰 자리와 크기를 다시 잡는다. 캔버스 크기가 바뀔 때 부른다.</summary>
         public void Relayout()
         {
             float unit = Unit;
@@ -83,8 +84,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             PlaceFromTopRight(GachaSlot, GachaRect, unit);
         }
 
-        /// <summary>시안 1px이 캔버스에서 차지하는 길이.</summary>
-        public float Unit => _canvas.rect.width / DesignWidth;
+        /// <summary>시안 1px이 캔버스에서 차지하는 길이. 시안 전체가 캔버스 안에 들어오는 배율이다.</summary>
+        public float Unit => DesignUI.FitScale(_canvas.rect.width, _canvas.rect.height);
 
         private Button AddIcon(string name, Sprite sprite, Action clicked)
         {

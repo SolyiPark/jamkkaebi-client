@@ -97,7 +97,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void IconsFollowTheCanvasWidth()
+        public void IconsFollowTheCanvasSize()
         {
             RectTransform canvas = NewCanvas(540, 1300);
             try
@@ -107,6 +107,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 view.Relayout();
 
                 AssertPlaced(view.DokkaebiButton, new Vector2(49, 2400 - 1806), new Vector2(87, 93));
+            }
+            finally { Object.DestroyImmediate(canvas.gameObject); }
+        }
+
+        [Test]
+        public void IconsFitTheDesignHeightOnWideCanvases()
+        {
+            // 16:9 화면: 시안 2400px이 캔버스 높이 960에 들어오도록 0.4배다(너비로는 0.5배).
+            RectTransform canvas = NewCanvas(540, 960);
+            try
+            {
+                var view = new HomeHudView(canvas, null);
+
+                Assert.That(view.Unit, Is.EqualTo(.4f).Within(.0001f), "짧은 화면은 높이에 맞춰 셸의 바와 같은 배율이다");
+                AssertPlaced(view.DokkaebiButton, new Vector2(49, 2400 - 1806) * .4f, new Vector2(87, 93) * .4f);
+                Assert.That(Vector2.Distance(view.GachaSlot.anchoredPosition, new Vector2(1035 - 1080, -224) * .4f), Is.LessThan(.001f),
+                    "보물상자 자리도 같은 배율로 오른쪽 위에서 잰다");
             }
             finally { Object.DestroyImmediate(canvas.gameObject); }
         }

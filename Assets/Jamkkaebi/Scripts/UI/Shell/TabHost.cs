@@ -105,6 +105,20 @@ namespace Jamkkaebi.Scripts.UI.Shell
             IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending))
             || (SharedRecords.Current && SharedRecords.Current.Boxes != null && SharedRecords.Current.Boxes.Opening);
 
+        /// <summary>
+        /// 셸 캔버스를 시안(1080×2400) 전체가 화면 안에 들어오는 배율로 맞춘다. 씬에 저장된 배율 설정보다 이것이 앞선다.
+        /// 20:9보다 길쭉한 화면은 지금처럼 너비에 맞고, 짧거나 넓은 화면은 높이에 맞아 바가 화면 높이에서 차지하는 비율이 시안과 같다.
+        /// 바 배경은 가로로 늘어나고, 하단 탭 칸은 가운데 시안 너비 안에 그대로 둔다(<see cref="BuildToolbar"/>).
+        /// </summary>
+        private void Awake()
+        {
+            Canvas canvas = mirror && mirror.canvas ? mirror.canvas.rootCanvas : GetComponentInParent<Canvas>();
+            if (!canvas || !canvas.TryGetComponent(out CanvasScaler scaler)) return;
+            DesignUI.FitDesign(scaler);
+            // 다음 프레임을 기다리지 않고 지금 배율을 다시 계산해, Start의 첫 배치와 렌더 텍스처 크기가 새 배율을 쓰게 한다.
+            if (scaler.enabled) { scaler.enabled = false; scaler.enabled = true; }
+        }
+
         private IEnumerator Start()
         {
             Application.targetFrameRate = 60;
@@ -642,6 +656,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 하단 바의 바탕이 누르기를 받아야 바 아래의 탭 화면으로 입력이 가지 않는다.
             if (toolbar.parent.TryGetComponent(out Graphic bar)) bar.raycastTarget = true;
             for (int i = toolbar.childCount - 1; i >= 0; i--) Destroy(toolbar.GetChild(i).gameObject);
+            // 탭 칸은 시안 너비(1080)의 가운데 띠에 둔다. 넓은 화면에서 바 배경만 늘어나고 탭 사이는 시안과 같다.
+            toolbar.anchorMin = new Vector2(.5f, 0);
+            toolbar.anchorMax = new Vector2(.5f, 1);
+            toolbar.pivot = new Vector2(.5f, .5f);
+            toolbar.anchoredPosition = Vector2.zero;
+            toolbar.sizeDelta = new Vector2(DesignUI.Width, 0);
             int count = catalog.tabs.Count;
             float half = TabSlotWidth(count) / 2;
             for (int i = 0; i < count; i++)
@@ -669,7 +689,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             RefreshStyles();
         }
-        /// <summary>i번째 탭 칸의 가로 중심(하단 바 너비에 대한 비율). 탭이 하나면 가운데입니다.</summary>
+        /// <summary>i번째 탭 칸의 가로 중심(탭 줄, 곧 시안 너비 1080에 대한 비율). 탭이 하나면 가운데입니다.</summary>
         public static float TabCenter(int index, int count) =>
             count <= 1 ? 0.5f : TabEdge + index * (1 - 2 * TabEdge) / (count - 1);
         /// <summary>

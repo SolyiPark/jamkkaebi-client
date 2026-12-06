@@ -14,6 +14,44 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// </remarks>
     public static class DesignUI
     {
+        /// <summary>시안의 너비(px).</summary>
+        public const float Width = 1080;
+        /// <summary>시안의 높이(px).</summary>
+        public const float Height = 2400;
+
+        /// <summary>
+        /// 시안 전체(1080×2400)가 화면 안에 들어오는 배율. 20:9보다 길쭉한 화면은 너비에, 짧거나 넓은 화면은 높이에 맞춘다.
+        /// </summary>
+        /// <param name="width">화면(또는 캔버스) 너비.</param>
+        /// <param name="height">화면(또는 캔버스) 높이.</param>
+        public static float FitScale(float width, float height) => Mathf.Min(width / Width, height / Height);
+
+        /// <summary>
+        /// 캔버스 배율을 <see cref="FitScale"/>로 맞춘다. 캔버스는 너비 1080·높이 2400 이상이 되어, 길쭉한 화면은 위아래가,
+        /// 넓은 화면은 양옆이 시안보다 남는다.
+        /// </summary>
+        public static void FitDesign(CanvasScaler scaler)
+        {
+            if (!scaler) throw new ArgumentNullException(nameof(scaler));
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(Width, Height);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        }
+
+        /// <summary>
+        /// 시안 영역(<paramref name="design"/>)을 꽉 채운 빈 층을 만든다. 캔버스가 시안보다 넓으면 이 층이 시안 좌표
+        /// <paramref name="focus"/>(왼쪽 위 원점)를 중심으로 캔버스 너비에 닿을 만큼 같은 비율로 커진다(<see cref="DesignCoverZoom"/>).
+        /// 배경 그림을 이 층에 그리면 넓은 화면의 양옆이 그림으로 찬다. 층 안의 좌표는 시안 그대로다.
+        /// </summary>
+        public static RectTransform ZoomLayer(string name, RectTransform design, Vector2 focus)
+        {
+            if (!design) throw new ArgumentNullException(nameof(design));
+            RectTransform layer = UIFactory.Rect(name, design, Vector2.zero, Vector2.one);
+            layer.pivot = new Vector2(focus.x / Width, 1 - focus.y / Height);
+            layer.gameObject.AddComponent<DesignCoverZoom>().Initialize(layer, design);
+            return layer;
+        }
+
         /// <summary>부모의 왼쪽 위를 원점으로 시안 좌표(x, y, 너비, 높이)에 빈 사각형을 놓는다.</summary>
         public static RectTransform Rect(string name, RectTransform parent, float x, float y, float width, float height)
         {
