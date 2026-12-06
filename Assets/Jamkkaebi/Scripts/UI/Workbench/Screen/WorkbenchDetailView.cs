@@ -340,14 +340,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             PlaceCard();
         }
 
-        public void RenderLoading()
-        {
-            Begin();
-            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            _status = WorkbenchUI.Fill("Message", _root, _font, "불러오는 중…", 34, WorkbenchUI.Ink);
-            End();
-        }
-
         /// <summary>
         /// 최초 정화 중인 유물 상세(시안 WorkbenchDetail_intergrated.psd). 위에서부터 시대 칩·제목 띠·세 단계 매듭·안내가 든 패널,
         /// 책상 위의 도깨비와 정화 버튼이 있다.
