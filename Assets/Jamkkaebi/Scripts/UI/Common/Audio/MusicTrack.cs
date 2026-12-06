@@ -6,15 +6,17 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
     /// <remarks>
     /// 값(숫자)은 에셋에 저장되므로 한 번 정한 숫자는 바꾸거나 다시 쓰지 않는다. 새 이름은 비어 있는 숫자로 덧붙인다.
     /// 팀의 사운드 에셋 시트(BGM 탭)의 ID가 이 이름과 같다.
+    /// 지운 이름의 숫자(1 Title, 7 Visit)는 다시 쓰지 않는다.
     /// </remarks>
     public enum MusicTrack
     {
         /// <summary>배경음 없음(끄기).</summary>
         None = 0,
-        /// <summary>타이틀·로딩·로그인.</summary>
-        Title = 1,
-        /// <summary>전시관(홈).</summary>
-        Home = 2,
+        /// <summary>
+        /// 대표곡. 타이틀·로딩과 전시관(홈) 탭이 같이 쓴다. 타이틀에서 틀어 둔 채 홈으로 넘어가면
+        /// 같은 곡이라 다시 틀지 않고 이어진다(<see cref="SoundManager.PlayMusic"/>).
+        /// </summary>
+        MainTheme = 2,
         /// <summary>작업대.</summary>
         Workbench = 3,
         /// <summary>도감.</summary>
@@ -23,8 +25,6 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         Friends = 5,
         /// <summary>발굴 미니게임.</summary>
         Minigame = 6,
-        /// <summary>친구 전시관 방문.</summary>
-        Visit = 7,
         /// <summary>뽑기 화면.</summary>
         Gacha = 8
     }

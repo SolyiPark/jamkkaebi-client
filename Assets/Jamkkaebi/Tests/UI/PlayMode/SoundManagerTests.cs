@@ -42,8 +42,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _workbench = NewClip("workbench");
             SetField(_library.Find(SoundEffect.UiTap), "_clips", new[] { _tap });
             SetField(_library.Find(SoundEffect.UiTap), "_volume", .5f);
-            SetField(_library.Find(MusicTrack.Home), "_clip", _home);
-            SetField(_library.Find(MusicTrack.Home), "_volume", .8f);
+            SetField(_library.Find(MusicTrack.MainTheme), "_clip", _home);
+            SetField(_library.Find(MusicTrack.MainTheme), "_volume", .8f);
             SetField(_library.Find(MusicTrack.Workbench), "_clip", _workbench);
             SoundManager.UseLibraryForTests(_library);
         }
@@ -90,15 +90,15 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator Music_FadesInSwitchesFollowsTheSettingsAndStops()
         {
-            SoundManager.PlayMusic(MusicTrack.Home, 0f);
-            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.Home));
+            SoundManager.PlayMusic(MusicTrack.MainTheme, 0f);
+            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.MainTheme));
             SoundManager manager = SoundManager.InstanceForTests;
             AudioSource home = manager.ActiveMusicForTests;
             Assert.That(home.clip, Is.SameAs(_home));
             Assert.That(home.loop, Is.True);
             Assert.That(home.volume, Is.EqualTo(.8f).Within(.0001f));
 
-            SoundManager.PlayMusic(MusicTrack.Home);
+            SoundManager.PlayMusic(MusicTrack.MainTheme);
             Assert.That(manager.ActiveMusicForTests, Is.SameAs(home), "같은 배경음은 처음부터 다시 틀지 않는다");
 
             // 설정창의 배경음 음량·끄기를 다음 프레임부터 따른다.
@@ -129,7 +129,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
             Assert.That(workbench.clip, Is.Null);
 
-            SoundManager.PlayMusic(MusicTrack.Home, 0f);
+            SoundManager.PlayMusic(MusicTrack.MainTheme, 0f);
             SoundManager.StopMusic(0f);
             Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.None));
         }
@@ -146,14 +146,22 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             buttonObject.GetComponent<Button>().onClick.Invoke();
             Assert.That(SoundManager.InstanceForTests.VoicesForTests.Any(v => v.clip == _tap), Is.True, "누르면 소리를 낸다");
 
+            // 타이틀에서 틀어 둔 대표곡은 홈 화면의 SceneMusic이 같은 곡이라 다시 틀지 않고 이어진다.
+            SoundManager.PlayMusic(MusicTrack.MainTheme, 0f);
+            AudioSource title = SoundManager.InstanceForTests.ActiveMusicForTests;
+            yield return null;
+            float playedBefore = title.time;
+
             var screen = new GameObject("Screen");
             _created.Add(screen);
             screen.SetActive(false);
             var music = screen.AddComponent<SceneMusic>();
-            SetField(music, "_track", MusicTrack.Home);
+            SetField(music, "_track", MusicTrack.MainTheme);
             SetField(music, "_stopOnDisable", true);
             screen.SetActive(true);
-            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.Home), "화면이 켜지면 그 배경음으로 바꾼다");
+            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.MainTheme), "화면이 켜지면 그 배경음으로 바꾼다");
+            Assert.That(SoundManager.InstanceForTests.ActiveMusicForTests, Is.SameAs(title), "같은 곡이면 소리통을 바꾸지 않는다");
+            Assert.That(title.time, Is.GreaterThanOrEqualTo(playedBefore), "처음부터 다시 틀지 않는다");
             screen.SetActive(false);
             Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.None), "Stop On Disable이면 꺼질 때 멈춘다");
             yield return null;

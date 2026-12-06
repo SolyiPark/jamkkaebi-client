@@ -29,7 +29,7 @@
    - 인스펙터에서 바꾼 설정은 다시 덮지 않는다.
    - wav·mp3·ogg는 Git LFS로 올라간다(`.gitattributes`).
 2. `Audio/Resources/SoundLibrary`를 연다.
-3. 이름(`UiTap`, `Home` …) 칸에 파일을 끌어다 놓는다.
+3. 이름(`UiTap`, `MainTheme` …) 칸에 파일을 끌어다 놓는다.
    - 효과음은 파일을 여러 개 넣으면 부를 때마다 하나를 골라 단조롭지 않게 한다.
    - `Volume`: 그 소리의 크기
    - `Pitch Jitter`: 높낮이 흔들림
@@ -46,7 +46,7 @@
 using Jamkkaebi.Scripts.UI.Common.Audio;
 
 SoundManager.Play(SoundEffect.UiTap);            // 효과음 한 번
-SoundManager.PlayMusic(MusicTrack.Home);         // 배경음 바꾸기(0.6초 동안 바뀜)
+SoundManager.PlayMusic(MusicTrack.MainTheme);    // 배경음 바꾸기(0.6초 동안 바뀜)
 SoundManager.PlayMusic(MusicTrack.Minigame, 0f); // 바로 바꾸기
 SoundManager.StopMusic();                        // 배경음 끄기
 ```
@@ -65,17 +65,25 @@ SoundManager.StopMusic();                        // 배경음 끄기
 | --- | --- |
 | `UiTap` (거의 모든 버튼) | `DesignUI.Button`: 런타임에 짓는 버튼이 모두 거친다. 한 곳에 넣으면 대부분의 버튼이 소리를 낸다. 따로 소리를 낼 버튼은 그 뒤에 `ButtonSound.Attach`로 바꾼다. |
 | `PopupOpen`, `PopupClose` | `CommonPopup.Open`과 그 닫기 |
-| `TabSwitch` | `TabHost`가 탭을 바꿀 때 |
-| `Toggle` | `SettingsPanel.AddSwitch`의 누르기 |
 | `DigDamage` | `ScreenEdgeFlash.OnDamageTaken` (진동과 같은 자리) |
-| `DigTile`, `DigReinforced`, `DigFound`, `DigThreat`, `DigHelper`, `DigBonus` | 어댑터 `TileBroken`. 깨진 칸의 내용물로 고른다(`MinigameHaptics.ForBreak`과 같은 갈래) |
-| `DigScout`, `DigRejected`, `ToolSelect` | 어댑터 `ScoutRevealed`, `TileActionRejected`, `ToolSelectionChanged` |
+| `DigTile`, `DigFound`, `DigThreat`, `DigBonus` | 어댑터 `TileBroken`. 깨진 칸의 내용물로 고른다(`MinigameHaptics.ForBreak`과 같은 갈래). 강화만 벗겨진 부분 깨짐도 `DigTile` |
+| `DigHelper` | 어댑터 `HelperChainStarted` |
+| `DigScout`, `ToolSelect` | 어댑터 `ScoutRevealed`, `ToolSelectionChanged` |
 | `MinigameStart`, `MinigameClear`, `MinigameFail` | 어댑터 `SessionBegan`, `SessionEnded`(성공·실패) |
-| `PurifyStart`, `PurifyDone`, `BuildingUpgrade` | 작업대 화면(`WorkbenchScreenController`)의 정화 시작·결과·건물 강화 |
-| `CollectionRegister`, `CollectionPageTurn` | 도감 등록(`CollectionRecorder`)과 도감 넘김 |
+| `PurifyDone`, `BuildingUpgrade` | 작업대 화면(`WorkbenchScreenController`)의 정화 결과, 건물 강화 |
+| `CollectionRegister` | 도감 등록(`CollectionRecorder`) |
 | `GachaStart`, `GachaReveal`, `JeongseongGain` | 뽑기 화면(`GachaScreen`·`GachaReveal`), 정성 숫자(`JeongseongGainFloat`) |
 | `HousingPickUp`, `HousingPlace`, `HousingRotate`, `DokkaebiTap` | 전시관 배치(`ExhibitionHousing`)와 도깨비 누르기 |
-| 배경음 | 탭 씬(Home·Workbench·Collection·Friends·Minigame)의 뿌리에 `SceneMusic`, 타이틀은 `LoadingScreen` |
+| 배경음 | 탭 씬(Home·Workbench·Collection·Friends·Minigame)의 뿌리에 `SceneMusic`, 뽑기는 `GachaScreen`에서 `PlayMusic` |
+
+### 타이틀에서 홈으로 이어지는 대표곡
+
+타이틀(로딩·로그인)과 홈 탭은 같은 `MainTheme`을 쓰고, 넘어갈 때 끊기지 않게 이어 들린다.
+
+- 타이틀 화면에서 `SoundManager.PlayMusic(MusicTrack.MainTheme)`을 부르고, 홈 탭 씬의 `SceneMusic`도 `MainTheme`으로 둔다.
+- `SoundManager`는 씬이 바뀌어도 남고, 같은 곡을 다시 부르면 처음부터 틀지 않으므로 홈에 와도 그대로 흐른다.
+- 그러려면 둘 사이에서 곡을 끊지 않는다: 타이틀 쪽에는 `StopMusic`을 부르지 않고, `SceneMusic`을 붙였다면 Stop On Disable을 끈다. 그 사이 화면에 다른 배경음을 두지 않는다.
+- 친구 전시관 방문은 따로 곡이 없다. 방문 화면에서 부르지 않으면 친구 탭 곡이 이어진다.
 
 ## 이름 덧붙이기
 
@@ -84,7 +92,7 @@ SoundManager.StopMusic();                        // 배경음 끄기
    - 효과음 숫자는 무리별로 나눠 두었다: 화면 공통 1~, 발굴 20~, 작업대·도감 40~, 뽑기·보상 60~, 전시관 70~, 기타 80~.
 2. 라이브러리를 열거나 Setup 메뉴를 실행하면 줄이 생긴다.
 
-코드에서 지운 이름의 줄은 넣어 둔 파일을 잃지 않게 지우지 않는다. 맨 아래에 "(없는 이름 n)"으로 남으니 필요 없으면 손으로 지운다.
+코드에서 지운 이름의 줄은 파일이 들어 있으면 잃지 않게 맨 아래에 "(없는 이름 n)"으로 남으니, 필요 없으면 손으로 지운다. 파일이 없는 줄은 저절로 지워진다. 지운 이름의 숫자는 다시 쓰지 않는다.
 
 ## 동작 규칙
 
@@ -96,6 +104,6 @@ SoundManager.StopMusic();                        // 배경음 끄기
 
 ## 검증
 
-- EditMode `SoundLibraryTests`: 이름마다 줄 맞추기, 겹친 줄·없는 이름 처리, 파일 고르기
-- PlayMode `SoundManagerTests`: 효과음 크기와 끄기, 연속 호출 막기, 배경음 바꾸기·잦아들기·설정 따르기·멈추기, `ButtonSound`·`SceneMusic`
+- EditMode `SoundLibraryTests`: 이름마다 줄 맞추기, 겹친 줄·없는 이름 처리(파일 없는 줄은 지움), 파일 고르기
+- PlayMode `SoundManagerTests`: 효과음 크기와 끄기, 연속 호출 막기, 배경음 바꾸기·잦아들기·설정 따르기·멈추기, 같은 곡 이어 듣기, `ButtonSound`·`SceneMusic`
 - 소리가 실제로 들리는지는 테스트가 보지 않는다. 배치 실행에는 소리 장치가 없을 수 있어서, 소리통에 실린 파일과 크기만 본다. 실제로 들리는지는 파일을 넣은 뒤 에디터 Play와 기기에서 확인한다.

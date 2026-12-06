@@ -36,7 +36,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(library.Music.Count, Is.EqualTo(music));
             Assert.That(library.Find(SoundEffect.None), Is.Null);
             Assert.That(library.Find(SoundEffect.UiTap).Id, Is.EqualTo(SoundEffect.UiTap));
-            Assert.That(library.Find(MusicTrack.Home).Id, Is.EqualTo(MusicTrack.Home));
+            Assert.That(library.Find(MusicTrack.MainTheme).Id, Is.EqualTo(MusicTrack.MainTheme));
             for (int i = 1; i < library.Effects.Count; i++)
                 Assert.That((int)library.Effects[i].Id, Is.GreaterThan((int)library.Effects[i - 1].Id), "숫자 순으로 늘어놓는다");
 
@@ -51,6 +51,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var effects = Field<List<SoundEffectEntry>>(library, "_effects");
             SoundEffectEntry kept = Entry(SoundEffect.UiTap, tap);
             effects.Add(Entry((SoundEffect)999, NewClip("old")));   // 코드에서 지운 이름
+            effects.Add(Entry((SoundEffect)998));                    // 파일 없는 지운 이름
             effects.Add(kept);
             effects.Add(Entry(SoundEffect.UiTap));                   // 겹친 줄
             effects.Add(Entry(SoundEffect.None, NewClip("none")));  // "없음" 줄
@@ -63,6 +64,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(library.Find(SoundEffect.None), Is.Null);
             Assert.That(library.Effects[library.Effects.Count - 1].Id, Is.EqualTo((SoundEffect)999),
                 "없는 이름의 줄은 파일을 잃지 않게 맨 아래에 남긴다");
+            Assert.That(library.Effects.Any(e => e.Id == (SoundEffect)998), Is.False, "파일 없는 지운 이름 줄은 지운다");
         }
 
         [Test]

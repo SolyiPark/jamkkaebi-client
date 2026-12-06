@@ -25,12 +25,6 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
-  - _name: TabSwitch
-    _id: 3
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
   - _name: PopupOpen
     _id: 4
     _clips: []
@@ -39,12 +33,6 @@ MonoBehaviour:
     _minInterval: 0.05
   - _name: PopupClose
     _id: 5
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
-  - _name: Toggle
-    _id: 6
     _clips: []
     _volume: 1
     _pitchJitter: 0
@@ -91,12 +79,6 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
-  - _name: DigReinforced
-    _id: 26
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
   - _name: DigThreat
     _id: 27
     _clips: []
@@ -115,12 +97,6 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
-  - _name: DigRejected
-    _id: 30
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
   - _name: ToolSelect
     _id: 31
     _clips: []
@@ -129,12 +105,6 @@ MonoBehaviour:
     _minInterval: 0.05
   - _name: MinigameStart
     _id: 32
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
-  - _name: PurifyStart
-    _id: 40
     _clips: []
     _volume: 1
     _pitchJitter: 0
@@ -157,20 +127,8 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
-  - _name: CollectionPageTurn
-    _id: 44
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
   - _name: GachaReveal
     _id: 60
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
-  - _name: Reward
-    _id: 61
     _clips: []
     _volume: 1
     _pitchJitter: 0
@@ -224,11 +182,7 @@ MonoBehaviour:
     _pitchJitter: 0
     _minInterval: 0.05
   _music:
-  - _name: Title
-    _id: 1
-    _clip: {fileID: 0}
-    _volume: 1
-  - _name: Home
+  - _name: MainTheme
     _id: 2
     _clip: {fileID: 0}
     _volume: 1
@@ -246,10 +200,6 @@ MonoBehaviour:
     _volume: 1
   - _name: Minigame
     _id: 6
-    _clip: {fileID: 0}
-    _volume: 1
-  - _name: Visit
-    _id: 7
     _clip: {fileID: 0}
     _volume: 1
   - _name: Gacha
