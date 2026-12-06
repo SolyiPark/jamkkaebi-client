@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Jamkkaebi.Scripts.UI.Common
@@ -163,12 +164,18 @@ namespace Jamkkaebi.Scripts.UI.Common
         private LoadingTicket Open(Behaviour owner, string message)
         {
             if (_message != null) _message.text = string.IsNullOrEmpty(message) ? DefaultMessage : message;
+            // 레이캐스트만 막으면 선택된 버튼(하단 탭 등)은 키보드의 Submit·방향키를 계속 받는다. 로딩 중에는 아무것도 고르지 않은 채로 둔다.
+            if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             _flow.Begin();
             LoadingTicket ticket = null;
             ticket = new LoadingTicket(showNext =>
             {
                 _open.Remove(ticket);
-                End(showNext);
+                // 다음 화면 열기는 도깨비가 다 찬 뒤에 돈다. 그사이 시작한 화면이 꺼지거나 사라졌으면 열지 않는다(취소와 같다).
+                End(showNext == null ? null : () =>
+                {
+                    if (!ticket.OwnerGone) showNext();
+                });
             }, owner);
             _open.Add(ticket);
             Apply();

@@ -338,6 +338,13 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     loading.Complete(() =>
                     {
                         if (generation != _visitGeneration) return;
+                        // 전시를 받는 사이 친구 목록을 새로 받아 그 사람이 빠졌으면 들어가지 않는다(보상·선물 버튼을 남기지 않는다).
+                        if (!IsFriend(_visitor))
+                        {
+                            CancelVisit();
+                            Render(); Notify("현재 친구 목록에 없는 전시는 방문할 수 없어요.");
+                            return;
+                        }
                         _enteringVisit = false;
                         Page = "Visit"; Render();
                     });
@@ -357,6 +364,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (Page != "Visit") return;
             Render();
         }
+
+        /// <summary>지금 친구 목록에 있는 사람인지.</summary>
+        private bool IsFriend(FriendProfile profile) => profile != null && State.Friends.Any(friend =>
+            FriendsPreviewState.NormalizeCode(friend.Code) == FriendsPreviewState.NormalizeCode(profile.Code));
 
         /// <summary>그 친구의 전시를 보고 있거나 들어가는 중인지.</summary>
         private bool VisitingFriend(string code) =>

@@ -88,6 +88,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
         private int _buildingId;               // 강화 팝업에서 보고 있는 건물
         private BuildingLevelInfo _building;      // 강화 팝업이 보여 주는 값. 강화 응답을 여기에 반영해 다시 그린다.
+        private LoadingTicket _screenLoading;  // 홈·상세·건물 팝업을 받는 동안 띄운 로딩. 다른 화면을 새로 받기 시작하면 앞의 것은 바로 끝낸다.
+        private int? _drawnDetail;             // 지금 보이는 상세의 유물 번호. 다른 화면을 보이면 비운다.
 
         /// <summary>정화 시작·보고·이름 저장처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
         public bool Busy
@@ -321,6 +323,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _home.RenderMessage(null);
                 loading = LoadingOverlay.Begin(this);
             }
+            ReplaceScreenLoading(loading);
             int sequence = _viewSequence;
             Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
                 snapshot =>
@@ -383,33 +386,46 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <param name="loading">이미 띄운 로딩 화면(결과를 보낸 뒤 이어서 상세를 받을 때). 없으면 새로 띄운다.</param>
         private void OpenDetail(int relicId, LoadingTicket loading)
         {
+            // 보고 있는 그 상세를 다시 받으면(이름 저장 뒤, 탭에 돌아옴) 넘어갈 화면이 없다. 상세를 그대로 두고 뒤에서 받는다.
+            bool refreshing = loading == null && _drawnDetail == relicId
+                && (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail);
             if (relicId != _relicId) _spirit = null;
             _relicId = relicId;
-            _shownLook = null;
+            if (!refreshing) _shownLook = null;
             // 화면 번호는 먼저 올려 앞선 요청의 늦은 응답이 상세를 덮지 않게 하고, 보이는 화면은 받은 뒤에 바꾼다.
-            SetPage(_spirit != null ? Page.SpiritDetail : Page.RelicDetail, show: false);
+            SetPage(_spirit != null ? Page.SpiritDetail : Page.RelicDetail, show: refreshing);
             if (!isActiveAndEnabled)
             {
                 loading?.Cancel();
                 return;
             }
-            loading ??= LoadingOverlay.Begin(this);
+            if (!refreshing) loading ??= LoadingOverlay.Begin(this);
+            ReplaceScreenLoading(loading);
             int sequence = _viewSequence;
             Request<RelicDetail>((done, fail) => _backend.GetRelicDetail(relicId, done, fail),
                 detail =>
                 {
                     if (sequence != _viewSequence)
                     {
-                        loading.Cancel();
+                        loading?.Cancel();
                         return;
                     }
-                    ShowWhenLoaded(loading, sequence, () => RenderDetail(detail));
+                    if (loading != null) ShowWhenLoaded(loading, sequence, () => RenderDetail(detail));
+                    else RenderDetail(detail);
                 },
                 error =>
                 {
                     if (sequence != _viewSequence)
                     {
-                        loading.Cancel();
+                        loading?.Cancel();
+                        return;
+                    }
+                    if (refreshing)
+                    {
+                        // 보던 상세를 그대로 두고 그 화면에 이유를 보인다. 함께 띄우려던 문장(이름 저장 등)은 이유로 바뀐다.
+                        _pendingDetailStatus = null;
+                        _pendingDetailNotice = null;
+                        _detail.ShowStatus(error);
                         return;
                     }
                     _pendingStatus = error;
@@ -441,6 +457,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _shownLook = WorkbenchViewDataBuilder.LookOf(_spirit.Clarity);
                 _detail.RenderSpirit(_spirit, _clock());
             }
+            _drawnDetail = detail.RelicId;
             if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
             _pendingDetailStatus = null;
             if (_pendingDetailNotice != null) _detail.ShowCenterNotice(_pendingDetailNotice);
@@ -738,6 +755,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>알림 줄의 맨 앞 건물을 알린다. 줄을 다 보면 <paramref name="after"/>로 넘어간다.</summary>
         private void ShowBuildingNotice(Action after)
         {
+            ReplaceScreenLoading(null);
             _afterNotice = after;
             SetPage(Page.BuildingNotice);
             _detail.RenderBuildingNotice(_builder.BuildingNotice(_notices.Next, BuildingNameOf(_notices.Next.BuildingId)));
@@ -782,7 +800,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             SetPage(Page.BuildingLevelUp, show: known);
             if (!isActiveAndEnabled) return;
             if (known) RenderBuilding();
-            LoadingTicket loading = known ? null : LoadingOverlay.Begin(this);
+            LoadingTicket loading = ReplaceScreenLoading(known ? null : LoadingOverlay.Begin(this));
             int sequence = _viewSequence;
             Request<BuildingLevelInfo>((done, fail) => _backend.GetBuilding(buildingId, done, fail),
                 detail =>
@@ -972,6 +990,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             CurrentPage = page;
             if (show)
             {
+                if (page != Page.RelicDetail && page != Page.SpiritDetail) _drawnDetail = null;
                 // 건물 강화 팝업은 홈 위에 뜬다. 홈을 그대로 두고 상세 바탕만 끈다(팝업의 어두운 바탕이 홈을 가리고 누르기를 막는다).
                 if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home || page == Page.BuildingLevelUp);
                 if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
@@ -981,6 +1000,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_root)
                 _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry
                     || page == Page.BuildingNotice);
+        }
+
+        /// <summary>
+        /// 홈·상세·건물 팝업을 받는 로딩을 바꾼다. 앞의 로딩은 응답을 기다리지 않고 바로 끝낸다(새 로딩을 먼저 띄워 화면이 이어진다).
+        /// 앞의 응답은 화면 번호가 달라 어차피 버려지는데, 그 응답이 늦으면 로딩 화면이 그동안 남아 입력을 막기 때문이다.
+        /// </summary>
+        private LoadingTicket ReplaceScreenLoading(LoadingTicket next)
+        {
+            LoadingTicket previous = _screenLoading;
+            _screenLoading = next;
+            if (previous != null && !ReferenceEquals(previous, next)) previous.Cancel();
+            return next;
         }
 
         /// <summary>

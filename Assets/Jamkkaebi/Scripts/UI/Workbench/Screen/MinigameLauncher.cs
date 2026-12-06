@@ -44,7 +44,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private PlayReport _report;
         private bool _exitRequested;
         private bool _closing;
-        // 로딩 화면이 다 찰 때까지 꺼 두는 미니게임의 카메라와 HUD 캔버스.
+        // 로딩 화면이 다 찰 때까지 꺼 두는 미니게임의 카메라·HUD 캔버스·HUD 표시기.
         private readonly List<Behaviour> _visibleParts = new List<Behaviour>();
 
         /// <summary>미니게임 씬이 올라와 있는지(읽는 중, 하는 중, 끝나고 결과를 기다리는 중). 그동안 다시 부르면 실패로 알린다.</summary>
@@ -71,6 +71,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (setup == null) throw new ArgumentNullException(nameof(setup));
             if (!_root) throw new InvalidOperationException("Initialize를 먼저 불러야 합니다.");
             loading ??= LoadingOverlay.Begin(this);
+            // 앞 판을 내리는 중이면(로딩 화면이 내리기보다 먼저 사라질 수 있다) 다 내릴 때까지 기다린 뒤에 본다.
+            while (_closing) yield return null;
             if (IsRunning)
             {
                 Fail(loading, failed, "미니게임이 이미 열려 있어요.");
@@ -209,6 +211,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (part) part.enabled = visible;
         }
 
+        /// <summary>
+        /// 작업대가 꺼지면(셸이 내려감 등) 코루틴이 멈춰 판을 내릴 곳이 없다. 결과를 기다리던 로딩도 저절로 취소되어 미니게임을 내리지 않으므로
+        /// 여기서 감추고 내린다. 판을 하는 중에는 탭이 잠겨 있어 보통은 오지 않는다.
+        /// </summary>
+        private void OnDisable()
+        {
+            if (!IsRunning) return;
+            Unsubscribe();
+            SetSceneVisible(false);
+            _visibleParts.Clear();
+            // 이미 내리는 중(Close)이면 그 내리기가 이어서 끝난다. 다시 내리라고 하지 않는다.
+            if (!_closing && _scene.IsValid() && _scene.isLoaded) SceneManager.UnloadSceneAsync(_scene);
+            _scene = default;
+            if (_root) _root.SetCoverShell(false);
+            IsRunning = false;
+            _closing = false;
+        }
+
         private void OnDestroy()
         {
             // 작업대 씬이 먼저 내려가면(복귀 재시작 등) 미니게임 씬과 셸 가리기를 남기지 않는다.
@@ -256,6 +276,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (!_adapter) _adapter = obj.GetComponentInChildren<MinigameSessionAdapter>(true);
                 if (!_hud) _hud = obj.GetComponentInChildren<MinigameHudPresenter>(true);
             }
+            // HUD 표시기는 새 판을 알아채면 단계 소개(족자)를 시작한다. 캔버스만 끄면 그 연출이 로딩 화면 뒤에서 먼저 지나가므로
+            // 보일 때까지 표시기도 멈춘다(꺼도 피해 알림 구독만 잠시 풀린다).
+            if (_hud && _hud.enabled) _visibleParts.Add(_hud);
             // 로딩 화면이 다 찰 때까지 감춘다. 판은 감춘 채로 연다.
             SetSceneVisible(false);
         }
