@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -145,6 +146,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 settings = gameObject.AddComponent<SettingsPanel>();
                 settings.Initialize(bar, settingsArt, () => AccountBlocked, input.Cancel);
                 AccountPanel account = gameObject.AddComponent<AccountPanel>();
+                // 계정 창도 설정창과 같은 공용 팝업 그림으로 짓는다.
+                account.PopupArt = settingsArt ? settingsArt.Popup : null;
+                // 프로필 그림은 도깨비 portrait를 동그랗게 잘라 그 도깨비 봉인 매개체의 깨어난 배경 위에 그린다. 기본 그림은 기본 도깨비 실루엣이다.
+                account.DefaultAvatar = settingsArt ? settingsArt.DefaultAvatar : null;
+                WorkbenchHomeArt portraits = settingsArt ? settingsArt.Portraits : null;
+                account.AvatarLooks = spiritId => AccountProfile.FindLook(spiritId, portraits, WorkbenchRelicSeed.Instance,
+                    SharedRecords.Current ? SharedRecords.Current.SealMediums : null);
                 account.Initialize(bar, () => AccountBlocked, input.Cancel);
                 // 프로필 그림으로 고를 도깨비는 셸의 작업대 조회에서 읽는다. 셸의 공유 기록이 없으면 고르기를 감춘다.
                 account.AvatarChoices = (loaded, failed) =>
