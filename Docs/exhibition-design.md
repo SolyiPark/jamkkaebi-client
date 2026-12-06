@@ -832,7 +832,8 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 같은 날 후속 요청으로 도깨비의 이동·회수 메뉴도 없앴다. 도깨비를 길게 누르면 메뉴 없이 바로 집어 들어(`BeginSpiritDrag`) 끌고, 손을 뗀 칸에 놓는다. 세울 수 없는 곳이면 원래 자리로 돌아간다. 도깨비 회수는 도깨비 배치 모드에서 카드를 다시 눌러 한다.
 - 예전 목록(`RequestPlacement`·`OpenPlacementPicker`)은 배치 모드가 없을 때의 대체 경로로 코드에 남아 있다.
 
-## 건물 상세 화면 제거 (2026-12-06 사용자 요청)
+## 건물 상세 화면과 건물·유물 누름 흐림 제거 (2026-12-06 사용자 요청)
 
 - 홈의 건물을 누르면 열리던 건물 상세 화면(`BuildingDetailScreen`·`BuildingDetailView`·`BuildingDetail`·`BuildingDetailData`·`BuildingDetailDataBuilder`)과 그 테스트(`BuildingDetailScreenTests`·`BuildingDetailDataTests`·`BuildingDetailShellTests`)를 지웠다. 위 단락들의 건물 상세 설명은 더 이상 유효하지 않다. 화면은 하우징이 실행 중에 붙이던 것이라 씬·프리팹은 바뀌지 않는다. 작업대의 건물 강화 팝업은 그대로다.
+- 누르면 흐려지던 것은 공용 선택(`ExhibitionSelectionController`)의 강조(고른 대상의 모든 스프라이트 불투명도 × 0.75)였다. 같은 날 후속 요청으로 이 강조를 통째로 없앴다. 홈·친구 방문 모두 건물·유물·도깨비·전시물을 눌러도 그림은 그대로다(선택·카메라 초점·도깨비 상세 열기는 그대로). 씬에 남은 `_selectedOpacity` 값은 쓰이지 않으며 씬을 다음에 저장할 때 빠진다.
 - `ExhibitionHousing.TryFlipBuilding`·`BeginBuildingMove`는 테스트와 서버 동기화 검사가 쓰므로 남겼다.

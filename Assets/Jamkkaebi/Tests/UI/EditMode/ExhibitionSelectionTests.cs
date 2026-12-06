@@ -23,13 +23,13 @@ namespace Jamkkaebi.Tests.UI
         public void TearDown() { Object.DestroyImmediate(_root); Object.DestroyImmediate(_target); Object.DestroyImmediate(_policy); }
         private void Tick(string method) => typeof(ExhibitionSelectionController).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(_selection, null);
         [Test]
-        public void ReselectRestoresOriginalAlphaAndEmitsClear()
+        public void SelectionKeepsTheLookAndReselectEmitsClear()
         {
             var renderer = _target.GetComponent<SpriteRenderer>(); renderer.color = new Color(.2f, .4f, .6f, .4f);
             int events = 0; ExhibitionSelectionTarget changed = null;
             _selection.SelectionChanged += target => { events++; changed = target; };
             Assert.IsTrue(_selection.Select(new ExhibitionSelectionTarget("instance:1", _target.transform)));
-            Assert.AreEqual(.3f, renderer.color.a, .0001f); Assert.IsNotNull(changed);
+            Assert.AreEqual(.4f, renderer.color.a, .0001f, "선택해도 흐리게 하지 않는다"); Assert.IsNotNull(changed);
             Assert.IsFalse(_selection.Select(new ExhibitionSelectionTarget("instance:1", _target.transform)));
             Assert.AreEqual(.4f, renderer.color.a, .0001f); Assert.AreEqual(.2f, renderer.color.r, .0001f);
             Assert.IsNull(changed); Assert.AreEqual(2, events);

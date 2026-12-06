@@ -655,5 +655,31 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
             finally { Object.DestroyImmediate(art); }
         }
+            // ---------- 홈에서 누르기 ----------
+
+        [Test]
+        public void TappingAPlacedRelicBuildingOrDokkaebiDoesNotFadeIt()
+        {
+            int buildingId = PlaceBuilding(1, new Vector2Int(0, 0));
+            Assert.That(_housing.ArrangePlace(Relic(5), new Vector2Int(5, 5), false), Is.True);
+            Mode.EnterSpirits();
+            Assert.That(Mode.ToggleSpirit("SPIRIT:5"), Is.True);
+            Mode.Exit();
+            var relic = _housing.FindRelic(5).gameObject;
+            var building = _housing.PlacedObject(buildingId);
+            var dokkaebi = _housing.FindWanderer(5).gameObject;
+            foreach (var target in new[] { relic, building, dokkaebi })
+            {
+                var parts = target.GetComponentsInChildren<SpriteRenderer>(true);
+                float[] before = parts.Select(part => part.color.a).ToArray();
+                var hit = target.GetComponent<BoxCollider2D>();
+                _housing.SelectAtTexturePoint(PointOf(target.transform.TransformPoint(hit.offset)));
+                // 도깨비는 누르면 상세 화면이 열리며 선택을 바로 해제한다.
+                if (target == dokkaebi) Assert.That(_housing.DetailScreen.IsOpen, Is.True, "도깨비를 눌렀다");
+                else Assert.That(_root.GetComponent<ExhibitionSelectionController>().Current?.Root, Is.SameAs(target.transform),
+                    target.name + "을 눌렀다");
+                Assert.That(parts.Select(part => part.color.a), Is.EqualTo(before), target.name + "은 눌러도 흐려지지 않는다");
+            }
+        }
     }
 }
