@@ -59,12 +59,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SpiritCardTop = 329;
         private const float SpiritStepOffset = 44;
         // 친밀도 게이지: 테두리(141, 625, 798×44) 안쪽 3px에 채움(높이 39)을 친밀도만큼 늘인다.
-        private const float GaugeLeft = 144;
-        private const float GaugeTop = 628;
-        private const float GaugeWidth = 792;
+        // 홈의 도깨비 상세 화면은 같은 게이지를 높이·글자만 키워 그린다(BuildIntimacyGauge의 scale).
+        private static readonly Rect GaugeFrame = new Rect(141, 625, 798, IntimacyFrameHeight);
+        /// <summary>게이지 테두리 그림(WorkbenchIntimacyFrame)의 높이. 양 끝 반원의 지름이다.</summary>
+        internal const float IntimacyFrameHeight = 44;
+        private const float GaugeInset = 3;
         private const float GaugeHeight = 39;
         // 채움이 이보다 짧으면 "N단계" 흰 글자가 흰 바탕에 놓이므로 글자를 녹색으로 칠한다(글자 오른쪽 끝 218 - 144 + 여유).
         private const float GaugeLevelCover = 90;
+        // 글자 자리(테두리 기준, 배율 1): 위 글자 기준선은 테두리 위 7.1, "친밀도" 가운데는 왼쪽 끝에서 47.6,
+        // "관리 정화 횟수" 가운데는 오른쪽 끝에서 86.5. 단계·횟수 기준선은 테두리 위에서 31.2, 왼쪽 21·오른쪽 23 안쪽.
+        private const float GaugeTextSize = 25;
+        private const float GaugeLabelRise = 7.1f;
+        private const float GaugeIntimacyLabelX = 47.6f;
+        private const float GaugeCareLabelX = 86.5f;
+        private const float GaugeValueBaseline = 31.2f;
+        private const float GaugeLevelX = 21;
+        private const float GaugeCountX = 23;
         // 도깨비: 시안의 거북이(발 너비 0.432)가 432×455로 (324, 1048)에 있다 → 발 너비 186.7, 발 가운데 (540, 1501).
         private const float SpiritFeetY = 1501;
         private const float SpiritFeetWidth = 186.7f;
@@ -799,36 +810,66 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 SpiritStepOffset);
         }
 
+        private void BuildIntimacy(RectTransform card, IntimacyGauge gauge) => BuildIntimacyGauge(card, _art, gauge, GaugeFrame);
+
         /// <summary>
         /// 친밀도 게이지. 위에 "친밀도"·"관리 정화 횟수", 막대 안 왼쪽에 단계, 오른쪽에 이번 단계의 관리 횟수(현재/필요)를 쓴다.
         /// 최고 단계면 막대를 가득 채우고 오른쪽에 "최고"라고 쓴다.
         /// </summary>
-        private void BuildIntimacy(RectTransform card, IntimacyGauge gauge)
+        /// <remarks>
+        /// 작업대 정령 상세는 시안 크기(798×44, 글자 25pt)로 그린다. 홈의 도깨비 상세 화면은 높이와 글자를 scale배로 키우고
+        /// 너비는 따로 정해 그린다. 그때 테두리는 양 끝 반원이 찌그러지지 않게 9-slice한 frameSprite를 받는다.
+        /// </remarks>
+        /// <param name="frame">테두리 자리(parent 기준 시안 px, 왼쪽 위 원점). 높이는 <see cref="IntimacyFrameHeight"/> × scale이어야 한다.</param>
+        /// <param name="gauge">친밀도. 모르면 null이고, 막대를 채우지 않고 단계와 횟수 자리에 unknown을 쓴다.</param>
+        /// <param name="scale">높이·글자·여백 배율. 1이면 작업대 시안 그대로.</param>
+        /// <param name="frameSprite">늘일 수 있게 테두리를 잡은 테두리 그림. null이면 작업대 그림을 그대로(늘이지 않고) 쓴다.</param>
+        /// <param name="unknown">모르는 값 대신 쓸 글자.</param>
+        /// <returns>단계 글자와 횟수 글자.</returns>
+        internal static (TMP_Text level, TMP_Text count) BuildIntimacyGauge(RectTransform parent, WorkbenchHomeArt art,
+            IntimacyGauge? gauge, Rect frame, float scale = 1, Sprite frameSprite = null, string unknown = "–")
         {
-            TMP_FontAsset font = _art ? _art.bodyFont : null;
-            DesignText("IntimacyLabel", card, font, "친밀도", 25, GaugeInk, 188.6f, 617.9f, 200).fontWeight = FontWeight.Regular;
-            DesignText("CareLabel", card, font, "관리 정화 횟수", 25, GaugeInk, 852.5f, 617.9f, 300).fontWeight =
-                FontWeight.Regular;
+            TMP_FontAsset font = art ? art.bodyFont : null;
+            float size = GaugeTextSize * scale;
+            float labelBaseline = frame.y - GaugeLabelRise * scale;
+            DesignText("IntimacyLabel", parent, font, "친밀도", size, GaugeInk, frame.x + GaugeIntimacyLabelX * scale, labelBaseline,
+                200 * scale).fontWeight = FontWeight.Regular;
+            DesignText("CareLabel", parent, font, "관리 정화 횟수", size, GaugeInk, frame.xMax - GaugeCareLabelX * scale, labelBaseline,
+                300 * scale).fontWeight = FontWeight.Regular;
 
-            Fill("IntimacyFrame", card, _art ? _art.intimacyFrame : null, Color.white, 141, 625, 798, 44);
-            float width = GaugeWidth * Mathf.Clamp01(gauge.Fill);
+            Image border = Fill("IntimacyFrame", parent, frameSprite ? frameSprite : art ? art.intimacyFrame : null, Color.white,
+                frame.x, frame.y, frame.width, frame.height);
+            if (frameSprite) Stretch(border, scale);
+            float inset = GaugeInset * scale, height = GaugeHeight * scale;
+            float width = gauge.HasValue ? (frame.width - inset * 2) * Mathf.Clamp01(gauge.Value.Fill) : 0;
             if (width > 0)
             {
                 // 양 끝 반원(지름 39)이 찌그러지지 않게 너비는 높이보다 작게 하지 않는다.
-                Image fill = Fill("IntimacyFill", card, _art ? _art.intimacyFill : null, GaugeFillFallback, GaugeLeft, GaugeTop,
-                    Mathf.Max(width, GaugeHeight + 1), GaugeHeight);
-                if (fill.sprite) fill.type = Image.Type.Sliced;
+                Image fill = Fill("IntimacyFill", parent, art ? art.intimacyFill : null, GaugeFillFallback, frame.x + inset,
+                    frame.y + inset, Mathf.Max(width, height + 1), height);
+                if (fill.sprite) Stretch(fill, scale);
             }
 
-            TMP_Text level = DesignText("IntimacyLevel", card, font, $"{gauge.Level}단계", 25,
-                width >= GaugeLevelCover ? Color.white : GaugeInk, 162 + 100, 656.2f, 200);
+            float valueBaseline = frame.y + GaugeValueBaseline * scale;
+            TMP_Text level = DesignText("IntimacyLevel", parent, font, gauge.HasValue ? $"{gauge.Value.Level}단계" : unknown, size,
+                width >= GaugeLevelCover * scale ? Color.white : GaugeInk, frame.x + GaugeLevelX * scale + 100 * scale, valueBaseline,
+                200 * scale);
             level.fontWeight = FontWeight.SemiBold;
             level.alignment = TextAlignmentOptions.BaselineLeft;
 
-            TMP_Text count = DesignText("IntimacyCount", card, font, gauge.IsMax ? "최고" : $"{gauge.Current}/{gauge.Max}", 25,
-                GaugeInk, 916 - 100, 656.2f, 200);
+            string countText = !gauge.HasValue ? unknown : gauge.Value.IsMax ? "최고" : $"{gauge.Value.Current}/{gauge.Value.Max}";
+            TMP_Text count = DesignText("IntimacyCount", parent, font, countText, size, GaugeInk,
+                frame.xMax - GaugeCountX * scale - 100 * scale, valueBaseline, 200 * scale);
             count.fontWeight = FontWeight.SemiBold;
             count.alignment = TextAlignmentOptions.BaselineRight;
+            return (level, count);
+
+            // 9-slice 그림의 양 끝(반원)을 높이와 같은 배율로 키운다.
+            static void Stretch(Image image, float factor)
+            {
+                image.type = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = 1 / factor;
+            }
         }
 
         /// <summary>
@@ -836,18 +877,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         private void BuildClarityLines(RectTransform design, SpiritDetailData data, DateTime now)
         {
-            TMP_FontAsset font = _art ? _art.boldFont : null;
-            Material outline = _art ? _art.noticeOutline : null;
-
             if (data.ClarityChangesAt.HasValue && data.Clarity != Clarity.Resealed)
             {
                 _countdownNext = data.Clarity.StepDown();
                 _countdownAt = data.ClarityChangesAt.Value;
-                _countdown = DesignText("Countdown", design, font,
-                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 33.33f, CountdownInk, 540.3f, CountdownBaseline,
-                    900);
-                if (outline) _countdown.fontSharedMaterial = outline;
+                _countdown = CountdownText("Countdown", design, _art,
+                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 540.3f, CountdownBaseline, 900);
             }
+        }
+
+        /// <summary>
+        /// 다음 선명도까지 남은 시간 줄의 글자(Pretendard Bold 33.33pt 붉은 글자). 작업대는 어두운 책상 위라 외곽선을 두르고,
+        /// 홈의 도깨비 상세 화면은 밝은 판 위라 외곽선 없이 같은 글자를 쓴다.
+        /// </summary>
+        internal static TMP_Text CountdownText(string name, RectTransform parent, WorkbenchHomeArt art, string text, float x,
+            float baseline, float width, bool outline = true)
+        {
+            TMP_Text label = DesignText(name, parent, art ? art.boldFont : null, text, 33.33f, CountdownInk, x, baseline, width);
+            if (outline && art && art.noticeOutline) label.fontSharedMaterial = art.noticeOutline;
+            return label;
         }
 
         /// <summary>

@@ -810,16 +810,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             edge.raycastTarget = false;
         }
 
-        private static void BuildChip(WorkbenchHomeArt art, RectTransform card, Clarity clarity, string caption)
+        /// <summary>
+        /// 선명도 칩의 바탕색(그림이 없을 때)·글자 색·굵기. 정령 카드와 홈의 도깨비 상세 화면이 같은 칩을 쓴다.
+        /// 칩 그림은 <see cref="WorkbenchHomeArt.ClarityChipOf"/>, 글꼴은 <see cref="WorkbenchHomeArt.bodyFont"/>다.
+        /// </summary>
+        internal static (Color fill, Color ink, FontWeight weight) ClarityChipStyle(Clarity clarity) => clarity switch
         {
             // 선형 색 공간에서 밝은 바탕의 어두운 글자는 어두운 바탕의 흰 글자보다 가늘어 보인다.
             // 노란 칩(흐려짐)만 한 단계 굵게 써서 다른 칩과 같은 굵기로 보이게 한다.
-            (Color fill, Color ink, FontWeight weight) = clarity switch
-            {
-                Clarity.Faded => (ChipFaded, ChipInk, FontWeight.Bold),
-                Clarity.Resealed => (ChipResealed, Color.white, FontWeight.SemiBold),
-                _ => (ChipClear, Color.white, FontWeight.SemiBold)
-            };
+            Clarity.Faded => (ChipFaded, ChipInk, FontWeight.Bold),
+            Clarity.Resealed => (ChipResealed, Color.white, FontWeight.SemiBold),
+            _ => (ChipClear, Color.white, FontWeight.SemiBold)
+        };
+
+        private static void BuildChip(WorkbenchHomeArt art, RectTransform card, Clarity clarity, string caption)
+        {
+            (Color fill, Color ink, FontWeight weight) = ClarityChipStyle(clarity);
             Sprite chipSprite = art ? art.ClarityChipOf(clarity) : null;
             if (chipSprite)
             {
