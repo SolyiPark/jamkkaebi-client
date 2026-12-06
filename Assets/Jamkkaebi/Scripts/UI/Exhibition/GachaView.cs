@@ -16,6 +16,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>배치·도깨비 상세와 같은 홈의 카메라 캔버스에 실행 중에 만든다. 씬 파일은 바꾸지 않는다.</item>
     /// <item>아이콘은 시안(Home.psd)의 레이어 23 그림이고, 다음 무료 상자까지 남은 시간을 그 아래쪽에 겹쳐 쓴다(시안 「24:00」).
     /// 그림은 바깥 흰 획까지 담은 170×194이고, 아이콘 자리는 그 시안 px로 그린 뒤 자리 크기에 맞춰 줄인다.</item>
+    /// <item>열 것(무료·선물 상자, 결과를 받지 못한 요청, 아직 보지 않은 결과)이 있을 때만 원래 색에 빨간 점을 붙인다. 없으면(구매만 남음 등)
+    /// 꺼진 버튼처럼 흐리게(<see cref="DesignUI.DisabledTint"/>) 그리고 점을 뗀다. 비활성 그림이 따로 없어 색을 곱한다.
+    /// 흐려도 누를 수 있다(팝업에서 구매한다). 남은 시간 글자는 흐리게 하지 않는다.</item>
     /// <item>팝업은 공용 팝업(<see cref="CommonPopup"/>)이다. 화면 전체를 덮는 어두운 막이 입력을 받아 뒤의 전시관으로 넘기지 않는다.
     /// 그릴 때마다 팝업을 새로 짓는다. 틀은 시안 px로 짓고 캔버스 너비(시안 1080)에 맞춰 줄인다.</item>
     /// <item>팝업 안은 위에서부터 안내 문장, 선택지(이름·덧붙임·공용 버튼)와 따로 놓는 버튼이다.
@@ -62,6 +65,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private readonly RectTransform _window;
         private readonly RectTransform _iconDesign;
+        private readonly Color _iconColor;
         private readonly HomeHudArt _art;
         private readonly string[] _optionTitles = new string[OptionCount];
         private readonly string[] _optionCaptions = new string[OptionCount];
@@ -72,6 +76,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private int? _timerMinutes;
 
         public Button IconButton { get; }
+        /// <summary>아이콘 그림. 열 것이 없으면 흐리게 칠한다.</summary>
+        public Image IconImage { get; }
         /// <summary>아이콘의 "볼 것이 있다" 점.</summary>
         public GameObject Dot { get; }
         /// <summary>아이콘 아래의 남은 시간 글자.</summary>
@@ -127,6 +133,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     new Vector2(.96f, .915f));
             icon.sprite = sprite;
             icon.preserveAspect = true;
+            IconImage = icon;
+            _iconColor = icon.color;
             IconButton = DesignUI.Button(icon, () => IconClicked?.Invoke());
             IconButton.navigation = new Navigation { mode = Navigation.Mode.None };
             if (!sprite) UIFactory.Label("Label", icon.rectTransform, font, "상자", 20, Color.white, Vector2.zero, Vector2.one);
@@ -152,15 +160,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Relayout();
         }
 
-        /// <summary>아이콘을 보이거나 숨기고, 점과 남은 시간을 고친다.</summary>
+        /// <summary>아이콘을 보이거나 숨기고, 색·점과 남은 시간을 고친다.</summary>
         /// <param name="visible">아이콘을 보일지.</param>
-        /// <param name="dot">볼 것이 있다는 점을 켤지.</param>
+        /// <param name="available">
+        /// 열 것이 있는지(<see cref="GachaDataBuilder.HasSomethingToOpen"/>). 있으면 원래 색에 점을 켜고, 없으면 꺼진 버튼처럼 흐리게 그리고 점을 끈다.
+        /// </param>
         /// <param name="minutes">다음 무료 상자까지 남은 분(<see cref="GachaDataBuilder.CountdownMinutes"/>). 무료 상자가 있거나 모르면 null.</param>
-        public void SetIcon(bool visible, bool dot, int? minutes = null)
+        public void SetIcon(bool visible, bool available, int? minutes = null)
         {
             if (!IconButton) return;
             if (IconButton.gameObject.activeSelf != visible) IconButton.gameObject.SetActive(visible);
-            if (Dot.activeSelf != dot) Dot.SetActive(dot);
+            if (Dot.activeSelf != available) Dot.SetActive(available);
+            // 누르기는 막지 않는다(구매는 팝업에서 한다). 그래서 interactable 대신 꺼진 버튼의 색을 그림에 곱한다.
+            Color color = available ? _iconColor : _iconColor * DesignUI.DisabledTint;
+            if (IconImage.color != color) IconImage.color = color;
             if (minutes == _timerMinutes) return;
             _timerMinutes = minutes;
             if (minutes.HasValue) Timer.text = GachaDataBuilder.FormatCountdown(minutes.Value);

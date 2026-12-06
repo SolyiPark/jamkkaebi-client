@@ -409,6 +409,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 }
             }
             TimeSpan? remaining = desk != null ? GachaDataBuilder.FreeRemaining(desk.Status, now) : null;
+            // 무료·선물 상자처럼 열 것이 있을 때만 원래 색에 점을 붙이고, 구매만 남으면 흐리게 그린다(누르면 팝업은 뜬다).
             _view.SetIcon(can && !IsOpen,
                 desk != null && GachaDataBuilder.HasSomethingToOpen(desk.Status, desk.HasPending, desk.Unseen != null),
                 remaining.HasValue ? GachaDataBuilder.CountdownMinutes(remaining.Value) : (int?)null);
