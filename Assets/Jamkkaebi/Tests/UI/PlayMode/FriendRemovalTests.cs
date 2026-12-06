@@ -251,12 +251,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             _failFriends = true;
             _presenter.ConnectServer(new JamkkaebiApiClient("https://example.invalid", Token("5NQ54SE2"), Transport));
+            Assert.That(Texts(), Does.Contain("불러오는 중").And.Not.Contain("아직 친구가 없어요"), "첫 응답 전에는 조회 중으로 보인다");
             yield return WaitFor(() => _sent.Contains("GET /api/friends") && !_presenter.ServerBusy, "첫 조회 실패");
             string empty = string.Join("\n", _presenter.GetComponentsInChildren<TMP_Text>().Select(text => text.text));
             Assert.That(empty, Does.Contain("불러오지 못했어요").And.Not.Contain("불러오는 중"), "실패하면 불러오는 중 안내를 남기지 않는다");
 
             _failFriends = false;
             Press("Tab_Friends");
+            Assert.That(Texts(), Does.Contain("불러오는 중").And.Not.Contain("불러오지 못했어요"), "다시 조회하는 동안 지난 실패 문구를 남기지 않는다");
             yield return WaitFor(() => _presenter.State.Friends.Count == 3 && !_presenter.ServerBusy, "다시 조회한 친구 목록");
             Assert.That(_sent.Count(request => request == "GET /api/friends"), Is.EqualTo(2), "탭을 누르면 한 번 더 조회한다");
         }
@@ -325,6 +327,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 if (child.name == "Confirmation") return child.gameObject;
             return null;
         }
+
+        private string Texts() => string.Join("\n", _presenter.GetComponentsInChildren<TMP_Text>().Select(text => text.text));
 
         private IEnumerator Transport(string method, string path, JObject body, bool authenticated, Action<ServerApiResult> completed)
         {

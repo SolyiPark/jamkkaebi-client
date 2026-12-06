@@ -118,7 +118,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
             CancelVisit();
             if (_socialRequest != null) StopCoroutine(_socialRequest);
             _socialRequest = null; _serverBusy = false;
-            _reloading = false; _reloadFailed = false;
+            // 첫 조회가 곧 시작되므로 빈 화면에 '없음' 대신 '불러오는 중'을 먼저 그린다.
+            _reloading = true; _reloadFailed = false;
             _server = client;
             State.ClearForServer(); _lookup = null; Page = "Friends"; Render();
             StartSocialRequest(ReloadServer());
@@ -320,8 +321,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// </summary>
         private void SelectPage(string page)
         {
+            // 조회를 시작할 수 있으면 화면을 그리기 전에 조회 중으로 표시해, 응답을 기다리는 동안 지난 실패 문구가 남지 않게 한다.
+            bool refresh = UsesServer && !_serverBusy;
+            if (refresh) _reloading = true;
             Show(page);
-            RefreshServer();
+            if (refresh) StartSocialRequest(ReloadServer());
         }
 
         /// <summary>서버 모드의 빈 목록 안내. 조회 중이면 loading, 마지막 조회가 실패했으면 다시 불러오는 법, 아니면 empty다.</summary>
