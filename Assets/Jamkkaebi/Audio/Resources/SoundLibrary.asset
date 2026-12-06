@@ -202,7 +202,3 @@ MonoBehaviour:
     _id: 6
     _clip: {fileID: 0}
     _volume: 1
-  - _name: Gacha
-    _id: 8
-    _clip: {fileID: 0}
-    _volume: 1

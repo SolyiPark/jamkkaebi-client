@@ -6,7 +6,7 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
     /// <remarks>
     /// 값(숫자)은 에셋에 저장되므로 한 번 정한 숫자는 바꾸거나 다시 쓰지 않는다. 새 이름은 비어 있는 숫자로 덧붙인다.
     /// 팀의 사운드 에셋 시트(BGM 탭)의 ID가 이 이름과 같다.
-    /// 지운 이름의 숫자(1 Title, 7 Visit)는 다시 쓰지 않는다.
+    /// 지운 이름의 숫자(1 Title, 7 Visit, 8 Gacha)는 다시 쓰지 않는다.
     /// </remarks>
     public enum MusicTrack
     {
@@ -24,8 +24,6 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         /// <summary>친구.</summary>
         Friends = 5,
         /// <summary>발굴 미니게임.</summary>
-        Minigame = 6,
-        /// <summary>뽑기 화면.</summary>
-        Gacha = 8
+        Minigame = 6
     }
 }

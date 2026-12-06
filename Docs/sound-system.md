@@ -74,7 +74,7 @@ SoundManager.StopMusic();                        // 배경음 끄기
 | `CollectionRegister` | 도감 등록(`CollectionRecorder`) |
 | `GachaStart`, `GachaReveal`, `JeongseongGain` | 뽑기 화면(`GachaScreen`·`GachaReveal`), 정성 숫자(`JeongseongGainFloat`) |
 | `HousingPickUp`, `HousingPlace`, `HousingRotate`, `DokkaebiTap` | 전시관 배치(`ExhibitionHousing`)와 도깨비 누르기 |
-| 배경음 | 탭 씬(Home·Workbench·Collection·Friends·Minigame)의 뿌리에 `SceneMusic`, 뽑기는 `GachaScreen`에서 `PlayMusic` |
+| 배경음 | 탭 씬(Home·Workbench·Collection·Friends·Minigame)의 뿌리에 `SceneMusic` |
 
 ### 타이틀에서 홈으로 이어지는 대표곡
 
@@ -84,6 +84,7 @@ SoundManager.StopMusic();                        // 배경음 끄기
 - `SoundManager`는 씬이 바뀌어도 남고, 같은 곡을 다시 부르면 처음부터 틀지 않으므로 홈에 와도 그대로 흐른다.
 - 그러려면 둘 사이에서 곡을 끊지 않는다: 타이틀 쪽에는 `StopMusic`을 부르지 않고, `SceneMusic`을 붙였다면 Stop On Disable을 끈다. 그 사이 화면에 다른 배경음을 두지 않는다.
 - 친구 전시관 방문은 따로 곡이 없다. 방문 화면에서 부르지 않으면 친구 탭 곡이 이어진다.
+- 뽑기 화면도 따로 곡이 없다. 홈 위에 뜨므로 `MainTheme`이 그대로 흐른다.
 
 ## 이름 덧붙이기
 
