@@ -31,7 +31,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public bool IsReady { get; private set; }
         private bool _loading;
         private TabTransition _transition;
-        public bool IsBusy { get => _loading || (_transition && _transition.IsActive); private set => _loading = value; }
+        public bool IsBusy { get => _loading; private set => _loading = value; }
         public TabTransition Transition => _transition;
         public MirrorSceneRoot ActiveRoot => ActiveIndex >= 0 ? roots[ActiveIndex] : null;
         /// <summary>
@@ -378,12 +378,45 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
         /// <summary>
         /// 전환 결과 탭을 표시하거나 재방문 재시작 정책에 따라 씬을 다시 로드하고 대기 중 선택 요청을 처리합니다.
+        /// 숨김 동안 멈춰 있던 탭은 공용 로딩 화면으로 지금 탭을 덮고 깨워, 그 탭의 로딩이 다 끝난 뒤에 넘어갑니다.
         /// </summary>
         public void CompleteTransition(int index)
         {
             if (index != ActiveIndex && visited[index] && catalog.tabs[index].backgroundPolicy == BackgroundPolicy.RestartOnReturn)
                 StartCoroutine(Restart(index, true));
+            else if (NeedsWake(index)) StartCoroutine(ShowAfterLoading(index));
             else { Show(index); ProcessPending(); }
+        }
+        /// <summary>숨김 동안 멈춰 있어, 보이기 전에 깨워 읽을 것을 읽게 해야 하는 탭인지 여부입니다.</summary>
+        private bool NeedsWake(int index) => index != ActiveIndex && roots[index] && roots[index].IsPaused;
+        /// <summary>
+        /// 멈춘 탭을 로딩 화면 뒤에서 깨우고, 로딩이 끝나면 그 탭을 보입니다. 그동안 들어온 탭 선택은 보관했다가 이어서 처리합니다.
+        /// </summary>
+        private IEnumerator ShowAfterLoading(int index)
+        {
+            IsBusy = true;
+            yield return WakeBehindLoading(index);
+            IsBusy = false;
+            if (roots[index]) Show(index);
+            ProcessPending();
+        }
+        /// <summary>
+        /// 지금 탭을 공용 로딩 화면으로 덮은 채 대상 탭을 숨긴 상태로 깨우고, 그 탭이 깨어나며 시작한 로딩까지 모두 끝나 로딩 화면이
+        /// 다음 화면으로 넘길 차례가 될 때까지 기다립니다. 빨리 끝나면 로딩 화면은 보이지 않습니다.
+        /// 넘어가기 전 화면에는 대상 탭의 그리기 전 빈 화면이 보이지 않습니다(카메라는 <see cref="Show"/>가 켭니다).
+        /// </summary>
+        private IEnumerator WakeBehindLoading(int index)
+        {
+            var root = roots[index];
+            if (!NeedsWake(index)) yield break;
+            LoadingTicket loading = LoadingOverlay.Begin(this);
+            root.SetPaused(false);
+            // 깨어난 탭이 다음 프레임에 시작하는 로딩도 있다. 그 로딩이 이 표보다 늦게 시작해 먼저 넘어가 버리지 않게 한 프레임 기다린다.
+            yield return null;
+            bool ready = false;
+            loading.Complete(() => ready = true);
+            // 다음 화면 열기는 모든 로딩이 끝나고 도깨비가 다 찬 뒤에 돈다. 로딩 화면이 그 전에 사라지면(취소) 더 기다리지 않는다.
+            while (!ready && root && LoadingOverlay.CurrentStage != LoadingOverlayStage.Hidden) yield return null;
         }
         /// <summary>
         /// 보관한 마지막 탭 요청을 먼저 비운 뒤 다시 선택해 완료된 요청이 중복 실행되지 않도록 합니다.
@@ -435,7 +468,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             textures[index].Release(); Destroy(textures[index]); roots[index] = null;
             yield return Load(index);
             if (!roots[index]) { IsReady = false; IsBusy = false; yield break; }
-            if (selectAfter) Show(index);
+            if (selectAfter)
+            {
+                yield return WakeBehindLoading(index);
+                if (roots[index]) Show(index);
+            }
             IsBusy = false;
             if (pendingTab >= 0) { int next = pendingTab; pendingTab = -1; SelectTab(next); }
         }

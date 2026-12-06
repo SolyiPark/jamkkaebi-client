@@ -427,21 +427,22 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(_view.WorkbenchButton);
             Assert.That(_screen.IsOpen, Is.False, "작업대로 가기 전에 상세 화면을 닫는다");
 
-            // 전환이 재생되는 동안 탭 줄이 보여야 한다. 잠금을 풀자마자 전환하면 탭 줄이 숨겨진 채 넘어간다.
-            bool sawTransition = false;
+            // 탭은 밀어 넘기지 않는다. 멈춰 있던 작업대가 로딩을 마칠 때까지 홈에서 기다린 뒤 넘어간다.
+            // 잠금이 풀린 뒤 넘어가므로 기다리는 동안에도, 바뀐 탭에서도 하단 탭 줄이 보여야 한다.
+            bool sawWaiting = false;
             float deadline = Time.realtimeSinceStartup + Timeout;
             while (_host.ActiveIndex != workbenchIndex)
             {
                 if (Time.realtimeSinceStartup > deadline) Assert.Fail("작업대 탭으로 넘어가지 않았습니다.");
-                if (_host.Transition.IsActive)
+                if (_host.IsBusy)
                 {
-                    sawTransition = true;
-                    Assert.That(ToolbarVisible, Is.True, "탭 전환 중에 하단 탭 줄이 숨겨져 있으면 안 된다");
+                    sawWaiting = true;
+                    Assert.That(ToolbarVisible, Is.True, "작업대 로딩을 기다리는 동안 하단 탭 줄이 숨겨져 있으면 안 된다");
                 }
                 yield return null;
             }
-            Assert.That(sawTransition, Is.True);
-            Assert.That(ToolbarVisible, Is.True);
+            Assert.That(sawWaiting, Is.True, "작업대가 로딩을 마칠 때까지 기다리는 구간이 있어야 한다");
+            Assert.That(ToolbarVisible, Is.True, "탭을 바꾼 뒤 하단 탭 줄이 숨겨져 있으면 안 된다");
             Assert.That(_home.NavigationLocked, Is.False);
 
             // 작업대 탭은 그 정령의 상세를 조회해 그린다.
