@@ -863,6 +863,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private int DepthOrder(GameObject obj) => ExhibitionDepth.OrderFor(_surface.transform.InverseTransformPoint(obj.transform.position).y);
 
+        /// <summary>하우징 창 캔버스에서 1단위가 시안(1080×2400) 몇 px인지. 예전 배율이 20:9에서 내던 √5다.</summary>
+        internal static readonly float HousingUnitsAtDesign = Mathf.Sqrt(5);
+
         private void CreateControls()
         {
             var canvas = new GameObject("Housing Controls", typeof(RectTransform), typeof(Canvas),
@@ -871,10 +874,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var ui = canvas.GetComponent<Canvas>();
             ui.renderMode = RenderMode.ScreenSpaceCamera; ui.worldCamera = SceneCamera;
             ui.planeDistance = 1; ui.sortingOrder = 3000;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(540, 960);
-            scaler.matchWidthOrHeight = .5f;
+            // 창들은 예전 배율(540×960 기준, 가로세로 반반)로 지어져 있다. 20:9(1080×2400)에서 그 배율은 √(2 × 2.5) = √5였다.
+            // 그 화면의 크기는 그대로 두고, 다른 화면에서는 셸의 바와 같은 맞춤 배율을 따른다(넓은 화면에서 창이 커지지 않는다).
+            DesignUI.FitDesign(canvas.GetComponent<CanvasScaler>(), HousingUnitsAtDesign);
             var screen = (RectTransform)canvas.transform;
             // 화면 위에 떠 있는 아이콘은 바 사이가 아니라 화면 전체를 기준으로 시안 자리에 둔다. 창들보다 먼저 만들어 아래에 그린다.
             Hud = gameObject.AddComponent<HomeHud>();

@@ -1,4 +1,5 @@
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
@@ -59,6 +60,42 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(layer.rect.size, Is.EqualTo(new Vector2(1080, 2400)), "층 안의 좌표는 시안 그대로다");
             }
             finally { Object.DestroyImmediate(screen.gameObject); }
+        }
+
+        [TestCase(1080, 2400, 1080, 1f, TestName = "20:9는 렌더 텍스처 1px이 캔버스 1단위")]
+        [TestCase(1080, 1920, 1080, .8f, TestName = "16:9는 셸과 같은 0.8배")]
+        [TestCase(1600, 2560, 1440, 1440f / 1600 * 2560 / 2400, TestName = "텍스처가 화면보다 좁으면 그만큼 줄인다")]
+        public void ShellScaledCanvasMatchesTheShellScale(int width, int height, int texture, float expected)
+        {
+            Assert.That(ShellScaledCanvas.ScaleFor(width, height, texture), Is.EqualTo(expected).Within(1e-4f));
+        }
+
+        [Test]
+        public void SafeInsetsTurnNotchPixelsIntoShellUnits()
+        {
+            // 1170×2532, 위 노치 141px·아래 홈 표시줄 102px, 셸 배율 1170/1080.
+            float scale = 1170f / 1080;
+            Vector2 insets = TabHost.SafeInsets(new Rect(0, 102, 1170, 2532 - 141 - 102), 2532, scale);
+
+            Assert.That(insets.x, Is.EqualTo(141 / scale).Within(1e-3f), "위");
+            Assert.That(insets.y, Is.EqualTo(102 / scale).Within(1e-3f), "아래");
+            Assert.That(TabHost.SafeInsets(new Rect(0, 0, 1080, 2400), 2400, 1), Is.EqualTo(Vector2.zero), "노치가 없으면 0");
+        }
+
+        [Test]
+        public void ColumnIsTheCenteredDesignWidth()
+        {
+            var canvas = new GameObject("Canvas", typeof(RectTransform)).GetComponent<RectTransform>();
+            try
+            {
+                canvas.sizeDelta = new Vector2(1350, 2400);
+                RectTransform column = DesignUI.Column("Column", canvas);
+
+                Assert.That(column.rect.width, Is.EqualTo(1080));
+                Assert.That(column.rect.height, Is.EqualTo(2400));
+                Assert.That(column.anchoredPosition, Is.EqualTo(Vector2.zero));
+            }
+            finally { Object.DestroyImmediate(canvas.gameObject); }
         }
     }
 }

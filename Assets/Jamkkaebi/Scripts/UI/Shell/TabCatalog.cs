@@ -11,6 +11,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public int initialTab;
         public Font font;
         public Color surface = new Color(0.985f, 0.985f, 0.972f);
-        [Range(256, 1440)] public int maximumTextureWidth = 1080;
+        [Tooltip("탭 렌더 텍스처의 최대 너비(px). 화면이 더 넓으면 이 너비로 그려 늘인다. 탭마다 텍스처가 하나씩 있어 메모리와 맞바꾼다.")]
+        [Range(256, 1440)] public int maximumTextureWidth = 1440;
     }
 }

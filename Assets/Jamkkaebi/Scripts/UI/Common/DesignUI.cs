@@ -30,12 +30,31 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 캔버스 배율을 <see cref="FitScale"/>로 맞춘다. 캔버스는 너비 1080·높이 2400 이상이 되어, 길쭉한 화면은 위아래가,
         /// 넓은 화면은 양옆이 시안보다 남는다.
         /// </summary>
-        public static void FitDesign(CanvasScaler scaler)
+        /// <param name="scaler">맞출 캔버스 배율 부품.</param>
+        /// <param name="unitsPerDesignPixel">
+        /// 캔버스 1단위가 시안 몇 px인지. 시안 px을 그대로 단위로 쓰면 1이다. 홈 하우징 창처럼 다른 단위로 지어 둔 캔버스는
+        /// 20:9 화면에서의 예전 배율을 넣으면 그 화면에서는 크기가 그대로이고 다른 화면에서만 맞춤 배율을 따른다.
+        /// </param>
+        public static void FitDesign(CanvasScaler scaler, float unitsPerDesignPixel = 1)
         {
             if (!scaler) throw new ArgumentNullException(nameof(scaler));
+            if (unitsPerDesignPixel <= 0) throw new ArgumentOutOfRangeException(nameof(unitsPerDesignPixel));
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(Width, Height);
+            scaler.referenceResolution = new Vector2(Width, Height) / unitsPerDesignPixel;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        }
+
+        /// <summary>
+        /// 캔버스 가운데에 시안 너비(1080)의 세로 띠를 만든다. 캔버스가 시안보다 넓은 화면에서 목록·글이 양옆으로 퍼지지 않게
+        /// 본문을 이 안에 둔다. 1080 너비 캔버스에서는 캔버스 전체와 같다.
+        /// </summary>
+        public static RectTransform Column(string name, Transform canvas)
+        {
+            RectTransform column = UIFactory.Rect(name, canvas, new Vector2(.5f, 0), new Vector2(.5f, 1));
+            column.pivot = new Vector2(.5f, .5f);
+            column.anchoredPosition = Vector2.zero;
+            column.sizeDelta = new Vector2(Width, 0);
+            return column;
         }
 
         /// <summary>

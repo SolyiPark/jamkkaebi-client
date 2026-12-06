@@ -61,12 +61,11 @@ namespace Jamkkaebi.Scripts.UI.Collection
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _root.sceneCamera;
             canvas.planeDistance = 5;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1600);
-            scaler.matchWidthOrHeight = 0;
+            // 셸의 바와 같은 배율로 그린다. 넓은 화면에서는 캔버스가 1080보다 넓어지므로 본문은 가운데 1080 띠(Column)에 둔다.
+            ShellScaledCanvas.Attach(canvas);
             _pageBackground = UIFactory.Image("Paper", canvas.transform, Paper, Vector2.zero, Vector2.one);
-            var header = UIFactory.Rect("Header", canvas.transform, new Vector2(0, 1), Vector2.one,
+            RectTransform column = DesignUI.Column("Column", canvas.transform);
+            var header = UIFactory.Rect("Header", column, new Vector2(0, 1), Vector2.one,
                 new Vector2(48, -144), new Vector2(-48, 0));
             BackButton = MakeButton("Back", header, "‹", 0, 35, 86, 80, Ink, Paper, 58);
             // 뒤로 갈 목적지는 Presenter가 알고 있습니다. View는 버튼을 눌렀다는 사실만 전달합니다.
@@ -79,7 +78,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _subtitle = Label("Subtitle", header, "복원으로 되찾은 우리의 기록", 25, Muted, 110, 92, 730, 42);
             _headerRule = Box("Header Rule", header, new Color(.79f, .79f, .72f), 0, 143, ContentWidth, 2);
 
-            var viewport = UIFactory.Rect("Collection Scroll", canvas.transform, Vector2.zero, Vector2.one,
+            var viewport = UIFactory.Rect("Collection Scroll", column, Vector2.zero, Vector2.one,
                 new Vector2(48, 24), new Vector2(-48, -164));
             var backdrop = viewport.gameObject.AddComponent<Image>();
             backdrop.color = Color.clear;

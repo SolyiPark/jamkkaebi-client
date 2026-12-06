@@ -247,6 +247,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = Vector2.zero;
+            MeasureSafeArea();
+            PlaceBarsInSafeArea();
             FitDisplay(mirror, index);
             if (roots != null) for (int i = 0; i < roots.Length; i++) PublishInsets(i);
         }
@@ -261,14 +263,69 @@ namespace Jamkkaebi.Scripts.UI.Shell
             rect.offsetMax = new Vector2(0, -ReservedTop(index));
         }
         /// <summary>바가 겹치지 않는 탭이 화면 위쪽에서 비워 둘 높이입니다.</summary>
+        // 노치·홈 표시줄이 덮는 높이(셸 캔버스 단위). 바를 이만큼 안쪽으로 옮기고 탭 화면에 알리는 여백에 더한다.
+        private float _safeTop;
+        private float _safeBottom;
+        // 바를 옮기기 전 하단 탭 그라데이션의 높이.
+        private float _shadeHeight = -1;
+
+        /// <summary>
+        /// 화면의 안전 영역(<see cref="Screen.safeArea"/>) 대신 쓸 사각형(화면 px). 노치가 없는 에디터·배치 실행에서 노치 화면을 흉내 내는 테스트용이다.
+        /// null이면 실제 안전 영역을 쓴다.
+        /// </summary>
+        public static Rect? SafeAreaOverride { get; set; }
+
+        /// <summary>노치가 덮는 위쪽 높이(셸 캔버스 단위).</summary>
+        public float SafeTop => _safeTop;
+        /// <summary>홈 표시줄이 덮는 아래쪽 높이(셸 캔버스 단위).</summary>
+        public float SafeBottom => _safeBottom;
+
+        /// <summary>화면 px의 안전 영역을 셸 캔버스 단위의 위·아래 여백으로 바꾼다. 가로 여백은 세로 화면이라 쓰지 않는다.</summary>
+        public static Vector2 SafeInsets(Rect safeArea, int screenHeight, float canvasScale)
+        {
+            if (canvasScale <= 0 || screenHeight <= 0) return Vector2.zero;
+            float top = Mathf.Clamp(screenHeight - safeArea.yMax, 0, screenHeight / 2f);
+            float bottom = Mathf.Clamp(safeArea.yMin, 0, screenHeight / 2f);
+            return new Vector2(top, bottom) / canvasScale;
+        }
+
+        /// <summary>안전 영역을 다시 읽는다. 여백이 바뀌었으면 true.</summary>
+        private bool MeasureSafeArea()
+        {
+            Canvas canvas = _shellCanvas ? _shellCanvas : (mirror ? mirror.canvas : null);
+            float scale = canvas ? canvas.scaleFactor : 1;
+            Vector2 insets = SafeInsets(SafeAreaOverride ?? Screen.safeArea, Screen.height, scale);
+            if (Mathf.Approximately(insets.x, _safeTop) && Mathf.Approximately(insets.y, _safeBottom)) return false;
+            _safeTop = insets.x;
+            _safeBottom = insets.y;
+            return true;
+        }
+
+        /// <summary>상단 바를 노치 아래로, 하단 탭 줄을 홈 표시줄 위로 옮긴다. 탭 줄의 그라데이션은 화면 아래 끝까지 늘인다.</summary>
+        private void PlaceBarsInSafeArea()
+        {
+            if (profileBar) ((RectTransform)profileBar.transform).anchoredPosition = new Vector2(0, -_safeTop);
+            if (toolbar && toolbar.parent is RectTransform bar) bar.anchoredPosition = new Vector2(bar.anchoredPosition.x, _safeBottom);
+            if (toolbarShade && toolbar && toolbarShade.transform.parent == toolbar.parent)
+            {
+                RectTransform shade = toolbarShade.rectTransform;
+                if (_shadeHeight < 0) _shadeHeight = shade.sizeDelta.y;
+                shade.anchoredPosition = new Vector2(shade.anchoredPosition.x, -_safeBottom);
+                shade.sizeDelta = new Vector2(shade.sizeDelta.x, _shadeHeight + _safeBottom);
+            }
+        }
+
         private float ReservedTop(int index) => catalog.tabs[index].overlayBars ? 0 : ProfileHeight(index);
         /// <summary>바가 겹치지 않는 탭이 화면 아래쪽에서 비워 둘 높이입니다.</summary>
         private float ReservedBottom(int index) => catalog.tabs[index].overlayBars ? 0 : ToolbarHeight(index);
-        /// <summary>그 탭을 보일 때 상단 바의 높이. 프로필을 보이지 않는 탭은 0입니다.</summary>
-        private float ProfileHeight(int index) => catalog.tabs[index].showProfile ? headerHeight : 0;
-        /// <summary>그 탭을 보일 때 하단 탭 줄의 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 0입니다(바를 어둡게 하는 동안은 숨기지 않습니다).</summary>
+        /// <summary>그 탭을 보일 때 위쪽에서 바와 노치가 덮는 높이. 프로필을 보이지 않는 탭은 노치 높이뿐입니다.</summary>
+        private float ProfileHeight(int index) => (catalog.tabs[index].showProfile ? headerHeight : 0) + _safeTop;
+        /// <summary>
+        /// 그 탭을 보일 때 아래쪽에서 탭 줄과 홈 표시줄이 덮는 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 홈 표시줄 높이뿐입니다
+        /// (바를 어둡게 하는 동안은 숨기지 않습니다).
+        /// </summary>
         private float ToolbarHeight(int index) =>
-            index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked && ActiveRoot.ShellDim <= 0 ? 0 : toolbarHeight;
+            (index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked && ActiveRoot.ShellDim <= 0 ? 0 : toolbarHeight) + _safeBottom;
         /// <summary>
         /// 바가 겹치는 탭의 콘텐츠에 바가 덮는 높이를 탭 화면 높이에 대한 비율로 알립니다. 바가 겹치지 않는 탭은 0입니다.
         /// 콘텐츠의 캔버스 배율과 상관없이 쓸 수 있도록 비율로 줍니다.
@@ -304,6 +361,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void LateUpdate()
         {
             if (!IsReady || IsBusy) return;
+            // 안전 영역이 바뀌면(화면 크기 변경 등) 바 자리와 탭 화면 영역을 다시 잡는다. 텍스처 크기는 아래에서 다시 잰다.
+            if (MeasureSafeArea())
+            {
+                Layout(ActiveIndex);
+                Canvas.ForceUpdateCanvases();
+            }
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
             float dim = ActiveRoot ? ActiveRoot.ShellDim : 0;
             bool barsHidden = ActiveRoot && ActiveRoot.HideShellBars;
