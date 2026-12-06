@@ -392,6 +392,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public void StartModelDownload()
         {
             if (!IsOpen || Dialog != SettingsDialog.None || Model.Status != NpcModelStatus.Missing) return;
+            // AI 대화를 껐으면 받지 않는다(로딩 화면과 같은 조건). 줄도 받기 버튼을 보이지 않는다.
+            if (!GameSettings.Current.AiDialogue) return;
             ModelDownloadSituation situation = SituationOverride != null ? SituationOverride() : ReadSituation();
             ModelDownloadStep step = ModelDownloadOffer.Decide(situation);
             string blocked = SettingsModelRow.BlockedNotice(step);
@@ -497,7 +499,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!_root) return;
             Shown = CurrentAccount();
             ModelDownloader downloader = ModelDownloader.Current;
-            Model = SettingsModelRow.Create(ReadVerdict(), downloader ? downloader.Job : null);
+            Model = SettingsModelRow.Create(ReadVerdict(), downloader ? downloader.Job : null, GameSettings.Current.AiDialogue);
             GameSettings settings = GameSettings.Current;
 
             bool general = Tab == SettingsTab.General;

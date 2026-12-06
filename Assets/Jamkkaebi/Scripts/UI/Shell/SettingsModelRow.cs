@@ -21,10 +21,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Action = action;
         }
 
+        /// <summary>AI 대화가 꺼져 있어 받지 않은 모델을 받을 수 없을 때의 상태 글.</summary>
+        public const string AiDialogueOffLine = "AI 대화를 켜면 받을 수 있어요";
+
         /// <summary>줄에 보일 값을 만든다.</summary>
         /// <param name="verdict">셸의 스위치로 읽은 기기 판정(<see cref="NpcDeviceSlm.Decide"/>).</param>
         /// <param name="job">이번 실행에서 받는 일. 없으면 null.</param>
-        public static SettingsModelRow Create(NpcDeviceSlmVerdict verdict, ModelDownloadJob job)
+        /// <param name="aiDialogue">설정의 AI 대화. 꺼져 있으면 받지 않은 모델을 받게 하지 않는다(받아 둔 것은 지울 수 있다).</param>
+        public static SettingsModelRow Create(NpcDeviceSlmVerdict verdict, ModelDownloadJob job, bool aiDialogue = true)
         {
             if (job != null && !job.Finished)
             {
@@ -36,6 +40,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 case NpcDeviceSlmVerdict.Ready:
                     return new SettingsModelRow(NpcModelStatus.Ready, "받아 두었어요 (약 1.5GB)", "지우기");
                 case NpcDeviceSlmVerdict.ModelMissing:
+                    // 로딩 화면처럼 AI 대화가 꺼져 있으면 받지 않는다.
+                    if (!aiDialogue) return new SettingsModelRow(NpcModelStatus.Unavailable, AiDialogueOffLine, null);
                     bool failed = job != null && !job.Succeeded;
                     return new SettingsModelRow(NpcModelStatus.Missing,
                         failed ? "받지 못했어요. 다시 받아 주세요." : "받지 않았어요 (약 1.5GB)", failed ? "다시 받기" : "받기");

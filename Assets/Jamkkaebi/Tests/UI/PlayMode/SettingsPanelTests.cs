@@ -367,6 +367,17 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 WifiOnly = true
             };
             _panel.Close();
+
+            // AI 대화를 껐으면 받기를 보이지 않고, 불러도 받지 않는다.
+            GameSettings.Current.SetAiDialogue(false);
+            _bar.Click();
+            Assert.That(_panel.Model.Status, Is.EqualTo(NpcModelStatus.Unavailable));
+            Assert.That(Shown(row + "Action"), Is.False);
+            _panel.StartModelDownload();
+            Assert.That(ModelDownloader.Current, Is.Null, "AI 대화를 끄면 받지 않는다");
+            GameSettings.Current.SetAiDialogue(true);
+            _panel.Close();
+
             _bar.Click();
             Assert.That(_panel.Model.Status, Is.EqualTo(NpcModelStatus.Missing));
             Assert.That(Text(row + "Action/Caption"), Is.EqualTo("받기"));

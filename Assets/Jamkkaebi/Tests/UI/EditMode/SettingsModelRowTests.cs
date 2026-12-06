@@ -32,6 +32,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void AiDialogueOff_HidesDownloadButKeepsDelete()
+        {
+            SettingsModelRow missing = SettingsModelRow.Create(NpcDeviceSlmVerdict.ModelMissing, null, aiDialogue: false);
+            Assert.That(missing.Status, Is.EqualTo(NpcModelStatus.Unavailable), "AI 대화를 끄면 받지 않는다");
+            Assert.That(missing.Action, Is.Null);
+            Assert.That(missing.Line, Is.EqualTo(SettingsModelRow.AiDialogueOffLine));
+
+            SettingsModelRow ready = SettingsModelRow.Create(NpcDeviceSlmVerdict.Ready, null, aiDialogue: false);
+            Assert.That(ready.Status, Is.EqualTo(NpcModelStatus.Ready), "받아 둔 것은 꺼도 지울 수 있다");
+            Assert.That(ready.Action, Is.EqualTo("지우기"));
+        }
+
+        [Test]
         public void RunningJob_ShowsProgressWithoutAButton()
         {
             var job = new ModelDownloadJob("https://example.invalid/model.gguf", "/nonexistent/model.gguf", 100,
