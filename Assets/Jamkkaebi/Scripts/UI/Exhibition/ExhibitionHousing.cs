@@ -27,6 +27,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Dictionary<int, HousingItemDefinition> _definitions = new Dictionary<int, HousingItemDefinition>();
         // 놓인 도깨비. 키는 하우징 배치 인스턴스 ID이고 전시물의 배치 ID와 겹치지 않는다.
         private readonly Dictionary<int, DokkaebiWanderer> _wanderers = new Dictionary<int, DokkaebiWanderer>();
+        // 놓인 도깨비(배치 ID)마다 나눠 준 스텐실 슬롯. 배치 ID는 다시 쓰지 않으므로 ID가 아니라 지금 서 있는 도깨비끼리 겹치지 않게 나눈다.
+        private readonly Dictionary<int, int> _stencilSlots = new Dictionary<int, int>();
         // 놓인 건물. 키는 하우징 배치 인스턴스 ID다. 그림 오브젝트는 전시물과 함께 _objects에도 들어 있다.
         private readonly Dictionary<int, ExhibitionBuilding> _buildings = new Dictionary<int, ExhibitionBuilding>();
         // 놓인 유물(받침대). 키는 하우징 배치 인스턴스 ID다. 그림 오브젝트는 _objects에도 들어 있다. 서버로 보내지 않는다.
@@ -560,7 +562,23 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!look) return;
             // 도깨비마다 다른 스텐실 값을 써서, 겹친 다른 도깨비는 서로 가리지 않게 한다.
             look.Apply(SpiritClarityOf(wanderer.RelicId), _hudArt ? _hudArt.DokkaebiClarity : null,
-                DokkaebiClarityLook.StencilFor(wanderer.WalkerId));
+                DokkaebiClarityLook.StencilFor(StencilSlotOf(wanderer.WalkerId)));
+        }
+
+        /// <summary>
+        /// 이 도깨비의 스텐실 슬롯. 처음 물으면 지금 서 있는 다른 도깨비가 쓰지 않는 슬롯을 준다.
+        /// 걷힌 도깨비의 슬롯은 이때 거두어 다시 나눠 준다.
+        /// </summary>
+        internal int StencilSlotOf(int walkerId)
+        {
+            if (_stencilSlots.TryGetValue(walkerId, out int slot)) return slot;
+            var gone = new List<int>();
+            foreach (int id in _stencilSlots.Keys)
+                if (!_wanderers.TryGetValue(id, out var other) || !other) gone.Add(id);
+            foreach (int id in gone) _stencilSlots.Remove(id);
+            slot = DokkaebiClarityLook.FreeSlot(_stencilSlots.Values);
+            _stencilSlots.Add(walkerId, slot);
+            return slot;
         }
 
         /// <summary>놓인 도깨비 모두의 모습을 선명도에 맞춘다. 작업대 상태를 다시 받았을 때 부른다.</summary>

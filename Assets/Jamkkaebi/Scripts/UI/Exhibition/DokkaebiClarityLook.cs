@@ -38,14 +38,36 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>선명도 셰이더로 흐리게 그리는 중인지.</summary>
         public bool Dimmed => _originals.Count > 0;
 
+        /// <summary>스텐실 슬롯 수. 스텐실의 위 4비트(0이 아닌 값)만 쓴다.</summary>
+        public const int StencilSlots = 15;
+
         /// <summary>
-        /// 배치 ID마다 다른 스텐실 값(16의 배수, 16~240). 스텐실의 위 4비트만 쓴다. 겹친 두 도깨비가 같은 값이면 서로 가릴 수 있어 15가지를 돌려 쓴다.
+        /// 슬롯(0~14)의 스텐실 값(16의 배수, 16~240). 겹친 두 도깨비가 같은 값이면 서로 가리므로,
+        /// 하우징이 지금 서 있는 도깨비마다 다른 슬롯을 나눠 준다(<see cref="StencilSlots"/>마리까지).
         /// </summary>
-        public static int StencilFor(int walkerId) => 16 * ((Mathf.Abs(walkerId) % 15) + 1);
+        public static int StencilFor(int slot) => 16 * ((Mathf.Abs(slot) % StencilSlots) + 1);
+
+        /// <summary>
+        /// 쓰지 않는 가장 작은 슬롯. 모두 쓰고 있으면 겹칠 수밖에 없어 가장 적게 쓰인 슬롯을 준다.
+        /// </summary>
+        /// <param name="used">지금 다른 도깨비가 쓰고 있는 슬롯들.</param>
+        public static int FreeSlot(IEnumerable<int> used)
+        {
+            var counts = new int[StencilSlots];
+            foreach (int slot in used)
+                if (slot >= 0 && slot < StencilSlots) counts[slot]++;
+            int best = 0;
+            for (int slot = 0; slot < StencilSlots; slot++)
+            {
+                if (counts[slot] == 0) return slot;
+                if (counts[slot] < counts[best]) best = slot;
+            }
+            return best;
+        }
 
         /// <summary>선명도에 맞춰 그린다.</summary>
         /// <param name="shader">선명도 셰이더. 없으면 선명으로 되돌리기만 한다.</param>
-        /// <param name="stencilRef"><see cref="StencilFor"/>의 값.</param>
+        /// <param name="stencilRef"><see cref="StencilFor"/>의 값. 하우징이 도깨비마다 다른 슬롯으로 준다.</param>
         public void Apply(Clarity clarity, Shader shader, int stencilRef)
         {
             Clarity = clarity;

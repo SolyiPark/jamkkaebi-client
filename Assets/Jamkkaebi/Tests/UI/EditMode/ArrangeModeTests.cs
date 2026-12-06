@@ -611,6 +611,35 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void StandingDokkaebiKeepDifferentStencilSlotsAfterManyRecalls()
+        {
+            _housing.Inventory.Set(new[] { Spirit(5), Spirit(6) });
+            Mode.EnterSpirits();
+            Assert.That(Mode.ToggleSpirit("SPIRIT:5"), Is.True);
+            int first = _housing.FindWanderer(5).WalkerId;
+            // 배치 ID는 다시 쓰지 않는다. 6번을 걷고 놓기를 되풀이해 ID가 15 넘게 벌어지게 한다(예전 규칙이면 같은 값이 나온다).
+            for (int i = 0; i < 16; i++)
+            {
+                Assert.That(Mode.ToggleSpirit("SPIRIT:6"), Is.True);
+                int second = _housing.FindWanderer(6).WalkerId;
+                Assert.That(_housing.StencilSlotOf(second), Is.Not.EqualTo(_housing.StencilSlotOf(first)),
+                    $"서 있는 두 도깨비는 다른 스텐실 슬롯을 쓴다(배치 ID {first}·{second})");
+                Assert.That(Mode.ToggleSpirit("SPIRIT:6"), Is.True);
+            }
+        }
+
+        [Test]
+        public void FreeStencilSlotIsTheLowestUnusedOne()
+        {
+            Assert.That(DokkaebiClarityLook.FreeSlot(new int[0]), Is.EqualTo(0));
+            Assert.That(DokkaebiClarityLook.FreeSlot(new[] { 0, 1, 3 }), Is.EqualTo(2));
+            var all = Enumerable.Range(0, DokkaebiClarityLook.StencilSlots).Concat(new[] { 0, 1 });
+            Assert.That(DokkaebiClarityLook.FreeSlot(all), Is.EqualTo(2), "다 쓰면 가장 적게 쓰인 슬롯을 준다");
+            Assert.That(DokkaebiClarityLook.StencilFor(0), Is.EqualTo(16));
+            Assert.That(DokkaebiClarityLook.StencilFor(14), Is.EqualTo(240));
+        }
+
+        [Test]
         public void WandererFollowsTheSpiritClarityAsOnePicture()
         {
             var art = ScriptableObject.CreateInstance<HomeHudArt>();
