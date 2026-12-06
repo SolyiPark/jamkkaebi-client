@@ -34,6 +34,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private ServerApiResult _deleteAnswer;
         // 켜 두면 삭제 요청이 답하지 않는다. 요청이 나가 있는 사이를 흉내 낸다.
         private bool _holdDelete;
+        // 켜 두면 친구 전시 조회가 답하지 않는다. 전시를 받는 사이를 흉내 낸다.
+        private bool _holdExhibition;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -42,6 +44,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 서버 없이 돕니다.");
             _sent.Clear();
             _holdDelete = false;
+            _holdExhibition = false;
             _deleteAnswer = new ServerApiResult(true, "FRIEND_REMOVED", "친구를 삭제했습니다.", null, 200);
             _friends = Fixture("friends");
             yield return SceneManager.LoadSceneAsync(FriendsScene, LoadSceneMode.Single);
@@ -154,14 +157,41 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Press("Remove_" + friend.Code);
             Press("Confirm");
             yield return null;
-            // 삭제의 답을 기다리는 사이 그 친구의 전시에 들어간다.
+            // 삭제의 답을 기다리는 사이 그 친구의 전시에 들어간다. 전시를 다 받으면 방문 화면으로 넘어간다.
             _presenter.Visit(friend);
-            yield return null;
-            Assert.That(_presenter.Page, Is.EqualTo("Visit"));
+            yield return WaitFor(() => _presenter.Page == "Visit", "방문 화면");
 
             _holdDelete = false;
             yield return WaitFor(() => _presenter.Page == "Friends", "방문 화면에서 나옴");
             Assert.That(_presenter.Buttons.ContainsKey("VisitReward"), Is.False, "친구가 아닌 사람의 보상 버튼을 남기지 않는다");
+            yield return WaitFor(() => LoadingOverlay.CurrentStage == LoadingOverlayStage.Hidden, "로딩 화면이 사라짐");
+        }
+
+        [UnityTest]
+        public IEnumerator ServerMode_DoesNotEnterTheVisitOfAFriendRemovedWhileItLoads()
+        {
+            yield return Connect();
+            FriendProfile friend = _presenter.State.Friends[0];
+            _holdDelete = true;
+            _holdExhibition = true;
+            ((JArray)_friends["friends"]).RemoveAt(0);
+
+            Press("Remove_" + friend.Code);
+            Press("Confirm");
+            yield return null;
+            // 삭제의 답을 기다리는 사이 그 친구의 전시를 받기 시작한다. 받는 동안은 로딩 화면 아래 친구 목록에 머문다.
+            _presenter.Visit(friend);
+            yield return WaitFor(() => _sent.Any(request => request.EndsWith("/exhibition")), "전시 조회");
+            Assert.That(_presenter.Page, Is.EqualTo("Friends"), "전시를 받기 전에는 넘어가지 않는다");
+
+            // 삭제가 먼저 끝나면 받던 방문을 그만둔다. 전시가 뒤늦게 와도 친구가 아닌 사람의 방문 화면으로 넘어가지 않는다.
+            _holdDelete = false;
+            yield return WaitFor(() => !_presenter.ServerBusy, "삭제 처리");
+            _holdExhibition = false;
+            yield return WaitFor(() => LoadingOverlay.CurrentStage == LoadingOverlayStage.Hidden, "로딩 화면이 사라짐");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(_presenter.Page, Is.EqualTo("Friends"));
+            Assert.That(_presenter.Buttons.ContainsKey("VisitReward"), Is.False);
         }
 
         // ---------- 도우미 ----------
@@ -195,6 +225,17 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             {
                 while (_holdDelete) yield return null;
                 completed(_deleteAnswer);
+                yield break;
+            }
+            const string friendsPath = "/api/friends/";
+            const string exhibitionPath = "/exhibition";
+            if (path.StartsWith(friendsPath) && path.EndsWith(exhibitionPath))
+            {
+                while (_holdExhibition) yield return null;
+                // 로컬 서버가 준 방문 응답의 주인만 요청한 친구로 바꾼다. 다른 친구의 전시는 방문 화면이 받지 않는다.
+                JToken visit = Fixture("visit_a");
+                visit["owner"]["friendCode"] = path.Substring(friendsPath.Length, path.Length - friendsPath.Length - exhibitionPath.Length);
+                completed(new ServerApiResult(true, "OK", "성공", visit, 200));
                 yield break;
             }
             JToken data = path == "/api/friends" ? _friends?.DeepClone()

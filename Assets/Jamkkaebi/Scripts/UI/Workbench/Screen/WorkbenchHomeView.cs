@@ -230,6 +230,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>그린 적이 있는지(불러오는 중 안내를 포함).</summary>
         public bool HasContent => _root.childCount > 0;
 
+        /// <summary>작업대 목록까지 그렸는지. 배경과 안내만 보이는 상태(<see cref="RenderMessage"/>)면 false.</summary>
+        public bool HasData => _data != null;
+
         /// <summary>
         /// 셸의 바가 이 화면을 덮는 높이를 화면 높이에 대한 비율로 받는다. 목록 아래 여백과 펼칠 때 작업대가 올라가는 거리를 다시 맞춘다.
         /// </summary>

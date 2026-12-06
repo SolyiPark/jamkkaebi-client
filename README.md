@@ -52,7 +52,7 @@
 | 경로 | 어셈블리 | 네임스페이스 | 내용 |
 | --- | --- | --- | --- |
 | `Scripts/Gameplay/` | `Jamkkaebi.Gameplay` | `Jamkkaebi.Scripts.Gameplay.*` | 미니게임 규칙(`Minigame/`), 난이도·유물 데이터(`Data/`), 도감 진행(`Collection/`), 정화 정산(`Purification/`), 보유 유물(`Relic/`), NPC 규약·대사·기억(`Npc/`) |
-| `Scripts/UI/` | `Jamkkaebi.UI` | `Jamkkaebi.Scripts.UI.*` | 셸·로딩·로그인(`Shell/`), 서버 클라이언트와 세션(`Common/`), 탭별 화면(`Exhibition/`·`Workbench/`·`Minigame/`·`Collection/`·`Friends/`) |
+| `Scripts/UI/` | `Jamkkaebi.UI` | `Jamkkaebi.Scripts.UI.*` | 셸·로딩·로그인(`Shell/`), 서버 클라이언트와 세션·공용 로딩 화면(`Common/`), 탭별 화면(`Exhibition/`·`Workbench/`·`Minigame/`·`Collection/`·`Friends/`) |
 | `Editor/` | Assembly-CSharp-Editor | 전역 | 씬 이관·검증·인스펙터 도구 |
 | `Editor/Build/` | `Jamkkaebi.Editor.Build` | | 빌드 단계(서버 주소 넣기, Android 딥링크 매니페스트) |
 | `Editor/TextTables/` | `Jamkkaebi.Editor.TextTables` | | 도감 텍스트 CSV 임포트 |

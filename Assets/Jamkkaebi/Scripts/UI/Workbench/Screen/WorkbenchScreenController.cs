@@ -21,6 +21,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 시작할 때의 화면 번호가 그대로일 때만 화면을 바꾼다. 그래서 사용자가 다른 화면으로 옮긴 뒤 늦게 온 응답이
     /// 새 화면을 덮지 않는다. 명령이 진행 중(Busy)이면 화면을 떠나는 버튼(뒤로·홈으로·그만두기)을 받지 않는다.
     /// 새 유물 뽑기(상자 열기)는 홈(전시관)에서 하므로 작업대에는 없다.
+    /// 다음 화면을 받아야 넘어가는 곳(처음 여는 홈, 상세 열기, 건물 강화 팝업 열기, 정화 시작부터 미니게임까지, 결과 보내기)은
+    /// 지금 화면을 그대로 둔 채 공용 로딩 화면(<see cref="LoadingOverlay"/>)을 덮고, 받으면 로딩 화면이 다 찬 뒤에 넘어간다.
+    /// 받지 못하면 넘어가지 않고 지금 화면에 이유를 보인다.
     /// </summary>
     /// <remarks>
     /// 홈과 최초 정화 중인 유물 상세는 셸의 바 아래까지 화면 전체에 그리고, 바가 덮는 높이만 받아 여백을 맞춘다.
@@ -85,6 +88,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
         private int _buildingId;               // 강화 팝업에서 보고 있는 건물
         private BuildingLevelInfo _building;      // 강화 팝업이 보여 주는 값. 강화 응답을 여기에 반영해 다시 그린다.
+        private LoadingTicket _screenLoading;  // 홈·상세·건물 팝업을 받는 동안 띄운 로딩. 다른 화면을 새로 받기 시작하면 앞의 것은 바로 끝낸다.
+        private int? _drawnDetail;             // 지금 보이는 상세의 유물 번호. 다른 화면을 보이면 비운다.
 
         /// <summary>정화 시작·보고·이름 저장처럼 상태를 바꾸는 요청이 진행 중인지. 진행 중에는 버튼을 다시 받지 않는다.</summary>
         public bool Busy
@@ -310,8 +315,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 ShowBuildingNotice(ShowHome);
                 return;
             }
-            // 처음 열 때는 그린 것이 없다. 응답이 올 때까지 배경과 안내만 보인다.
-            if (!_home.HasContent) _home.RenderMessage("작업대를 불러오는 중…");
+            // 목록을 그린 적이 없으면(처음 열 때, 앞서 받지 못했을 때) 배경만 깔고 로딩 화면을 덮은 채 응답을 기다린다.
+            // 이미 그린 홈은 그대로 보이며 뒤에서 새로 받는다.
+            LoadingTicket loading = null;
+            if (!_home.HasData)
+            {
+                _home.RenderMessage(null);
+                loading = LoadingOverlay.Begin(this);
+            }
+            ReplaceScreenLoading(loading);
             int sequence = _viewSequence;
             Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
                 snapshot =>
@@ -320,19 +332,29 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     _recorder?.SyncSpirits(snapshot.Spirits);
                     // 건물도 같다. 정산 응답이 알려 주지 못한 새 건물을 건물 목록에서 찾아 알림 줄에 세운다.
                     _notices.SyncOwned(snapshot.Buildings);
-                    if (sequence != _viewSequence) return;
-                    // 알릴 건물이 있으면 홈보다 먼저 보인다. 확인하면 홈을 다시 조회해 그린다(안내 문장은 그때 쓴다).
-                    if (_notices.HasPending)
+                    if (sequence != _viewSequence)
                     {
-                        ShowBuildingNotice(ShowHome);
+                        loading?.Cancel();
                         return;
                     }
-                    _home.Render(_builder.Home(snapshot, BuildingNameOf));
-                    ShowPendingStatus();
-                    ShowUnsent();
+                    Action show = () =>
+                    {
+                        // 알릴 건물이 있으면 홈보다 먼저 보인다. 확인하면 홈을 다시 조회해 그린다(안내 문장은 그때 쓴다).
+                        if (_notices.HasPending)
+                        {
+                            ShowBuildingNotice(ShowHome);
+                            return;
+                        }
+                        _home.Render(_builder.Home(snapshot, BuildingNameOf));
+                        ShowPendingStatus();
+                        ShowUnsent();
+                    };
+                    if (loading != null) ShowWhenLoaded(loading, sequence, show);
+                    else show();
                 },
                 error =>
                 {
+                    loading?.Cancel();
                     if (sequence != _viewSequence) return;
                     _home.RenderMessage("작업대를 불러오지 못했어요.\n" + error);
                     _pendingStatus = null;
@@ -355,50 +377,91 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 유물 상세 ----------
 
-        /// <summary>유물 상세를 조회해 그린다. 최초 정화 중이면 유물 상세, 마쳤으면 정령 상세.</summary>
-        public void OpenDetail(int relicId)
+        /// <summary>
+        /// 유물 상세를 조회해 그린다. 최초 정화 중이면 유물 상세, 마쳤으면 정령 상세.
+        /// 받을 때까지 지금 화면을 그대로 두고 로딩 화면을 덮는다.
+        /// </summary>
+        public void OpenDetail(int relicId) => OpenDetail(relicId, null);
+
+        /// <param name="loading">이미 띄운 로딩 화면(결과를 보낸 뒤 이어서 상세를 받을 때). 없으면 새로 띄운다.</param>
+        private void OpenDetail(int relicId, LoadingTicket loading)
         {
+            // 보고 있는 그 상세를 다시 받으면(이름 저장 뒤, 탭에 돌아옴) 넘어갈 화면이 없다. 상세를 그대로 두고 뒤에서 받는다.
+            bool refreshing = loading == null && _drawnDetail == relicId
+                && (CurrentPage == Page.RelicDetail || CurrentPage == Page.SpiritDetail);
             if (relicId != _relicId) _spirit = null;
             _relicId = relicId;
-            _shownLook = null;
-            SetPage(_spirit != null ? Page.SpiritDetail : Page.RelicDetail);
-            if (!isActiveAndEnabled) return;
+            if (!refreshing) _shownLook = null;
+            // 화면 번호는 먼저 올려 앞선 요청의 늦은 응답이 상세를 덮지 않게 하고, 보이는 화면은 받은 뒤에 바꾼다.
+            SetPage(_spirit != null ? Page.SpiritDetail : Page.RelicDetail, show: refreshing);
+            if (!isActiveAndEnabled)
+            {
+                loading?.Cancel();
+                return;
+            }
+            if (!refreshing) loading ??= LoadingOverlay.Begin(this);
+            ReplaceScreenLoading(loading);
             int sequence = _viewSequence;
-            _detail.RenderLoading();
             Request<RelicDetail>((done, fail) => _backend.GetRelicDetail(relicId, done, fail),
                 detail =>
                 {
-                    if (sequence != _viewSequence) return;
-                    if (detail.Status == RelicStatus.InProgress)
+                    if (sequence != _viewSequence)
                     {
-                        _spirit = null;
-                        _spiritDetail = null;
-                        SetPage(Page.RelicDetail, keepSequence: true);
-                        RelicDetailData relic = _builder.RelicDetail(detail);
-                        _shownLook = WorkbenchViewDataBuilder.LookOf(relic.RevealLevel);
-                        _detail.RenderRelic(relic);
+                        loading?.Cancel();
+                        return;
                     }
-                    else
-                    {
-                        _spirit = _builder.SpiritDetail(detail, _clock());
-                        _spiritDetail = detail;
-                        _difficulty = ChooseDifficulty(_spirit, _difficulty);
-                        SetPage(Page.SpiritDetail, keepSequence: true);
-                        _shownLook = WorkbenchViewDataBuilder.LookOf(_spirit.Clarity);
-                        _detail.RenderSpirit(_spirit, _clock());
-                    }
-                    if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
-                    _pendingDetailStatus = null;
-                    if (_pendingDetailNotice != null) _detail.ShowCenterNotice(_pendingDetailNotice);
-                    _pendingDetailNotice = null;
+                    if (loading != null) ShowWhenLoaded(loading, sequence, () => RenderDetail(detail));
+                    else RenderDetail(detail);
                 },
                 error =>
                 {
-                    if (sequence != _viewSequence) return;
+                    if (sequence != _viewSequence)
+                    {
+                        loading?.Cancel();
+                        return;
+                    }
+                    if (refreshing)
+                    {
+                        // 보던 상세를 그대로 두고 그 화면에 이유를 보인다. 함께 띄우려던 문장(이름 저장 등)은 이유로 바뀐다.
+                        _pendingDetailStatus = null;
+                        _pendingDetailNotice = null;
+                        _detail.ShowStatus(error);
+                        return;
+                    }
                     _pendingStatus = error;
                     _pendingDetailNotice = null; // 상세를 열지 못했으면 띄울 곳이 없다
+                    // 홈을 먼저 열고 로딩을 끝낸다. 홈도 받아야 하면 로딩 화면이 사라졌다 다시 뜨지 않고 이어진다.
                     ShowHome();
+                    loading.Cancel();
                 });
+        }
+
+        /// <summary>받은 상세를 그린다. 최초 정화 중이면 유물 상세, 마쳤으면 정령 상세.</summary>
+        private void RenderDetail(RelicDetail detail)
+        {
+            if (detail.Status == RelicStatus.InProgress)
+            {
+                _spirit = null;
+                _spiritDetail = null;
+                SetPage(Page.RelicDetail, keepSequence: true);
+                RelicDetailData relic = _builder.RelicDetail(detail);
+                _shownLook = WorkbenchViewDataBuilder.LookOf(relic.RevealLevel);
+                _detail.RenderRelic(relic);
+            }
+            else
+            {
+                _spirit = _builder.SpiritDetail(detail, _clock());
+                _spiritDetail = detail;
+                _difficulty = ChooseDifficulty(_spirit, _difficulty);
+                SetPage(Page.SpiritDetail, keepSequence: true);
+                _shownLook = WorkbenchViewDataBuilder.LookOf(_spirit.Clarity);
+                _detail.RenderSpirit(_spirit, _clock());
+            }
+            _drawnDetail = detail.RelicId;
+            if (_pendingDetailStatus != null) _detail.ShowStatus(_pendingDetailStatus);
+            _pendingDetailStatus = null;
+            if (_pendingDetailNotice != null) _detail.ShowCenterNotice(_pendingDetailNotice);
+            _pendingDetailNotice = null;
         }
 
         /// <summary>
@@ -431,25 +494,37 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 최초 정화나 난이도가 하나뿐인 계획은 비워 보내고, 고를 수 있으면 고른 난이도를 보낸다.
             MinigameDifficulty? difficulty = CurrentPage == Page.SpiritDetail && _spirit != null && _spirit.DifficultySelectable
                 ? _difficulty : (MinigameDifficulty?)null;
-            _detail.ShowStatus("정화를 준비하는 중…");
+            // 상세를 그대로 둔 채 로딩 화면을 덮는다. 서버의 판 시작부터 미니게임 씬 읽기·보드 만들기까지 이 로딩 하나로 기다린다.
+            LoadingTicket loading = LoadingOverlay.Begin(this);
             Request<PurificationSession>((done, fail) => _backend.StartPurification(relicId, difficulty, done, fail),
                 session =>
                 {
                     Busy = false;
                     // 시작을 기다리는 동안 화면을 떠났으면 이 판은 쓰지 않는다(같은 유물로 새 판을 시작하면 대체된다).
-                    if (sequence != _viewSequence) return;
+                    if (sequence != _viewSequence)
+                    {
+                        loading.Cancel();
+                        return;
+                    }
                     _session = session;
                     // 정화를 시작할 때 화면이 보여 주던 값이 관리 전의 값이다. 정산 뒤에는 어느 응답에서도 얻을 수 없다.
                     _careBefore = CareStateBefore(session.RelicId, _spiritDetail);
                     _lookBefore = session.RelicId == relicId ? _shownLook : null;
                     _jeongseongBefore = CurrentJeongseong();
+                    // 정화 중 화면(미니게임 뒤에 깔리는 작업대 방)은 미니게임이 보일 때 그린다. 그때까지는 상세가 그대로 보인다.
                     SetPage(Page.Playing);
-                    _detail.RenderPlaying();
                     int playSequence = _viewSequence;
-                    StartCoroutine(_launcher.Run(session.ToSetup(), report =>
+                    StartCoroutine(_launcher.Run(session.ToSetup(), loading, () =>
                     {
-                        if (playSequence != _viewSequence) return;
-                        Report(report);
+                        if (playSequence == _viewSequence) _detail.RenderPlaying();
+                    }, (report, leaving) =>
+                    {
+                        if (playSequence != _viewSequence)
+                        {
+                            leaving.Cancel();
+                            return;
+                        }
+                        Report(report, leaving);
                     }, error =>
                     {
                         if (playSequence != _viewSequence) return;
@@ -461,16 +536,27 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 error =>
                 {
                     Busy = false;
-                    if (sequence != _viewSequence) return;
-                    _detail.ShowStatus(error);
+                    if (sequence == _viewSequence) _detail.ShowStatus(error);
+                    loading.Cancel();
                 });
         }
 
         // ---------- 정화 중·결과 ----------
         
-        private void Report(PlayReport report)
+        private void Report(PlayReport report) => Report(report, null);
+
+        /// <summary>
+        /// 결과를 보내고 정산을 받는다. 보내는 동안 지금 화면(끝난 미니게임, 재전송 화면, 홈)을 그대로 두고 로딩 화면을 덮으며,
+        /// 받으면 결과 화면으로, 받지 못하면 재전송 화면으로 넘어간다.
+        /// </summary>
+        /// <param name="loading">미니게임에서 나오며 띄운 로딩 화면. 끝내면 미니게임이 내려간다. 없으면 새로 띄운다.</param>
+        private void Report(PlayReport report, LoadingTicket loading)
         {
-            if (Busy || _session == null || report == null) return;
+            if (Busy || _session == null || report == null)
+            {
+                loading?.Cancel();
+                return;
+            }
             Busy = true;
             _reported = report;
             string token = _session.SessionToken;
@@ -484,6 +570,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             object owner = UnsentOwner();
             if (owner != null)
                 UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, jeongseongBefore));
+            loading ??= LoadingOverlay.Begin(this);
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
                 {
@@ -494,28 +581,45 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     if (settlement.AwardedBuilding != null) _notices.Award(settlement.AwardedBuilding);
                     if (EarnsAwakening(settlement)) _dialogue?.RememberAwakening(relicId);
                     if (EarnsThanks(route, settlement)) _dialogue?.RememberCare(relicId, careBefore, settlement.Clarity);
-                    if (sequence != _viewSequence) return;
+                    if (sequence != _viewSequence)
+                    {
+                        loading.Cancel();
+                        return;
+                    }
                     _session = null;
                     _settlement = _builder.Settlement(relicId, settlement);
-                    SetPage(Page.Result);
                     // 성공은 성공 화면(도깨비가 성공 후 모습으로 바뀌는 연출)을 보이고, 끝난 뒤 누르면 상세로 돌아간다.
-                    // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다.
+                    // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다. 상세도 같은 로딩으로 이어 받는다.
                     SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement,
                         jeongseongBefore);
-                    if (show != null) _detail.RenderSuccess(show);
+                    if (show != null)
+                    {
+                        ShowWhenLoaded(loading, sequence, () =>
+                        {
+                            SetPage(Page.Result);
+                            _detail.RenderSuccess(show);
+                        });
+                    }
                     else
                     {
                         _pendingDetailNotice = WorkbenchText.PurifyFailed;
-                        ReturnFromResult();
+                        ReturnFromResult(loading);
                     }
                 },
                 error =>
                 {
                     // 보고는 같은 토큰·같은 결과로 다시 보내도 한 번만 정산된다(서버와 모의 백엔드 모두).
                     Busy = false;
-                    if (sequence != _viewSequence) return;
-                    SetPage(Page.ReportRetry);
-                    _detail.RenderRetry("결과를 보내지 못했어요.\n" + error);
+                    if (sequence != _viewSequence)
+                    {
+                        loading.Cancel();
+                        return;
+                    }
+                    ShowWhenLoaded(loading, sequence, () =>
+                    {
+                        SetPage(Page.ReportRetry);
+                        _detail.RenderRetry("결과를 보내지 못했어요.\n" + error);
+                    });
                 });
         }
 
@@ -554,9 +658,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private void RetryReport()
         {
             if (_session == null) return;
+            // 보내는 동안은 재전송 화면을 그대로 두고 로딩 화면을 덮는다(버튼은 로딩 화면이 막는다).
             SetPage(Page.Playing);
-            // 재전송 화면의 버튼을 지우고 정화 중 화면(작업대 방)으로 되돌린다.
-            _detail.RenderPlaying();
             Report(_reported);
         }
 
@@ -611,8 +714,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _relicId = held.Session.RelicId;
             _careBefore = held.CareBefore;
             _jeongseongBefore = held.JeongseongBefore;
-            SetPage(Page.Playing);
-            _detail.RenderPlaying();
+            // 보내는 동안은 홈을 그대로 두고 로딩 화면을 덮는다. 받으면 결과 화면이나 재전송 화면으로 넘어간다.
+            SetPage(Page.Playing, show: false);
             Report(held.Report);
         }
 
@@ -627,15 +730,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ShowHome();
         }
 
-        private void ReturnFromResult()
+        private void ReturnFromResult() => ReturnFromResult(null);
+
+        /// <param name="loading">결과를 보내며 띄운 로딩 화면. 있으면 끝내지 않고 이어서 다음 화면을 받는다.</param>
+        private void ReturnFromResult(LoadingTicket loading)
         {
             // 성공 화면을 닫거나 실패하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
             SettlementData settlement = _settlement;
             _settlement = null;
             Action next = settlement == null ? (Action)ShowHome : () => OpenDetail(settlement.RelicId);
             // 이 판으로 건물을 받았으면 결과를 확인한 뒤에 따로 알린다.
-            if (_notices.HasPending) ShowBuildingNotice(next);
-            else next();
+            if (_notices.HasPending)
+            {
+                if (loading != null) ShowWhenLoaded(loading, _viewSequence, () => ShowBuildingNotice(next));
+                else ShowBuildingNotice(next);
+            }
+            else if (settlement != null) OpenDetail(settlement.RelicId, loading);
+            else if (loading != null) ShowWhenLoaded(loading, _viewSequence, ShowHome);
+            else ShowHome();
         }
 
         // ---------- 건물 획득 알림 ----------
@@ -643,6 +755,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>알림 줄의 맨 앞 건물을 알린다. 줄을 다 보면 <paramref name="after"/>로 넘어간다.</summary>
         private void ShowBuildingNotice(Action after)
         {
+            ReplaceScreenLoading(null);
             _afterNotice = after;
             SetPage(Page.BuildingNotice);
             _detail.RenderBuildingNotice(_builder.BuildingNotice(_notices.Next, BuildingNameOf(_notices.Next.BuildingId)));
@@ -672,30 +785,51 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 건물 강화 ----------
 
-        /// <summary>건물 상세를 조회해 강화 팝업을 홈 위에 띄운다. 열지 못하면 홈 안내 자리에 이유를 보인다.</summary>
+        /// <summary>
+        /// 건물 상세를 조회해 강화 팝업을 홈 위에 띄운다. 받을 때까지 홈을 그대로 두고 로딩 화면을 덮는다.
+        /// 열지 못하면 홈 안내 자리에 이유를 보인다.
+        /// </summary>
         public void OpenBuilding(int buildingId)
         {
             if (Busy) return;
             if (buildingId != _buildingId) _building = null;
             _buildingId = buildingId;
-            SetPage(Page.BuildingLevelUp);
+            // 앞서 연 건물을 다시 열면(탭에 돌아옴, 닫았다 다시 누름) 앞의 값으로 팝업을 바로 보이고 뒤에서 새로 받는다.
+            // 처음 여는 건물이면 화면 번호만 올리고(앞선 요청의 늦은 응답을 막는다) 팝업은 받은 뒤에 띄운다.
+            bool known = _building != null;
+            SetPage(Page.BuildingLevelUp, show: known);
             if (!isActiveAndEnabled) return;
-            // 같은 건물을 다시 조회하면(탭에 돌아옴) 응답이 올 때까지 앞의 값을 보인다. 아니면 앞의 상세가 홈 위에 비치지 않게 비운다.
-            if (_building != null) RenderBuilding();
-            else _detail.Clear();
+            if (known) RenderBuilding();
+            LoadingTicket loading = ReplaceScreenLoading(known ? null : LoadingOverlay.Begin(this));
             int sequence = _viewSequence;
             Request<BuildingLevelInfo>((done, fail) => _backend.GetBuilding(buildingId, done, fail),
                 detail =>
                 {
-                    if (sequence != _viewSequence) return;
-                    _building = detail;
-                    RenderBuilding();
+                    if (sequence != _viewSequence)
+                    {
+                        loading?.Cancel();
+                        return;
+                    }
+                    Action show = () =>
+                    {
+                        _building = detail;
+                        SetPage(Page.BuildingLevelUp, keepSequence: true);
+                        RenderBuilding();
+                    };
+                    if (loading != null) ShowWhenLoaded(loading, sequence, show);
+                    else show();
                 },
                 error =>
                 {
-                    if (sequence != _viewSequence) return;
+                    if (sequence != _viewSequence)
+                    {
+                        loading?.Cancel();
+                        return;
+                    }
                     _pendingStatus = error;
+                    // 홈을 먼저 열고 로딩을 끝낸다(상세 열기와 같다).
                     ShowHome();
+                    loading?.Cancel();
                 });
         }
 
@@ -846,18 +980,51 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <param name="keepSequence">조회 응답이 같은 상세 안에서 유물/정령 화면을 고를 때만 true. 그 외 화면 전환은 이전 요청을 무효화한다.</param>
-        private void SetPage(Page page, bool keepSequence = false)
+        /// <param name="show">
+        /// 보이는 화면도 바로 바꿀지. false면 화면 번호와 탭 잠금만 바꾸고 지금 보이는 화면은 그대로 둔다.
+        /// 로딩 화면을 덮은 채 다음 화면을 받는 동안 쓰고, 받은 뒤 그 화면을 그리며 다시 부른다.
+        /// </param>
+        private void SetPage(Page page, bool keepSequence = false, bool show = true)
         {
             if (!keepSequence) _viewSequence++;
             CurrentPage = page;
-            // 건물 강화 팝업은 홈 위에 뜬다. 홈을 그대로 두고 상세 바탕만 끈다(팝업의 어두운 바탕이 홈을 가리고 누르기를 막는다).
-            if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home || page == Page.BuildingLevelUp);
-            if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
-            if (_pageBackdrop) _pageBackdrop.gameObject.SetActive(page != Page.BuildingLevelUp);
+            if (show)
+            {
+                if (page != Page.RelicDetail && page != Page.SpiritDetail) _drawnDetail = null;
+                // 건물 강화 팝업은 홈 위에 뜬다. 홈을 그대로 두고 상세 바탕만 끈다(팝업의 어두운 바탕이 홈을 가리고 누르기를 막는다).
+                if (_homeRoot) _homeRoot.gameObject.SetActive(page == Page.Home || page == Page.BuildingLevelUp);
+                if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
+                if (_pageBackdrop) _pageBackdrop.gameObject.SetActive(page != Page.BuildingLevelUp);
+            }
             // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다). 건물 획득 알림도 확인할 때까지 잡아 둔다.
             if (_root)
                 _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry
                     || page == Page.BuildingNotice);
+        }
+
+        /// <summary>
+        /// 홈·상세·건물 팝업을 받는 로딩을 바꾼다. 앞의 로딩은 응답을 기다리지 않고 바로 끝낸다(새 로딩을 먼저 띄워 화면이 이어진다).
+        /// 앞의 응답은 화면 번호가 달라 어차피 버려지는데, 그 응답이 늦으면 로딩 화면이 그동안 남아 입력을 막기 때문이다.
+        /// </summary>
+        private LoadingTicket ReplaceScreenLoading(LoadingTicket next)
+        {
+            LoadingTicket previous = _screenLoading;
+            _screenLoading = next;
+            if (previous != null && !ReferenceEquals(previous, next)) previous.Cancel();
+            return next;
+        }
+
+        /// <summary>
+        /// 로딩 화면이 다 차면 <paramref name="show"/>로 다음 화면을 그린다(로딩 화면이 뜨기 전에 받았으면 바로 그린다).
+        /// 그사이 다른 화면으로 옮겼거나 이 화면이 숨겨졌으면 그리지 않는다.
+        /// </summary>
+        private void ShowWhenLoaded(LoadingTicket loading, int sequence, Action show)
+        {
+            int lifetime = _lifetime;
+            loading.Complete(() =>
+            {
+                if (sequence == _viewSequence && lifetime == _lifetime) show();
+            });
         }
 
         private static string DefaultSpiritNameOf(int relicId) =>

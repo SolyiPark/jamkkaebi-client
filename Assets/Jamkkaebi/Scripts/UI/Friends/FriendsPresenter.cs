@@ -54,6 +54,12 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private FriendProfile _lookup;
         private FriendProfile _visitor;
         private string _selectedObject = "";
+        // 친구 전시를 받는 동안 친구 목록을 덮은 로딩 화면. 받으면 방문 화면으로 넘어간다.
+        private LoadingTicket _visitLoading;
+        // 방문을 시작하거나 그만둘 때마다 올린다. 로딩 화면이 다 차기 전에 방문을 그만뒀으면 방문 화면으로 넘어가지 않는다.
+        private int _visitGeneration;
+        // 방문을 시작해 방문 화면으로 넘어가기 전까지(전시를 받는 중, 받고 로딩 화면이 다 차기를 기다리는 중) true.
+        private bool _enteringVisit;
         private readonly Dictionary<string, Button> _buttons = new Dictionary<string, Button>();
         public FriendsPreviewState State { get; private set; }
         public string Page { get; private set; } = "Friends";
@@ -206,7 +212,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 string code = FriendsPreviewState.NormalizeCode(profile.Code);
                 ChangeServer("POST", "/api/blocks", new JObject { ["friendCode"] = code }, () =>
                 {
-                    if (Page == "Visit" && _visitor != null && FriendsPreviewState.NormalizeCode(_visitor.Code) == code) Show("Friends");
+                    if (VisitingFriend(code)) Show("Friends");
                 });
                 return;
             }
@@ -225,8 +231,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     () =>
                     {
                         State.Friends.RemoveAll(friend => FriendsPreviewState.NormalizeCode(friend.Code) == code);
-                        // 답을 기다리는 사이 그 친구의 전시에 들어가 있었으면 나온다. 친구가 아닌 사람의 방문 화면과 보상·선물 버튼을 남기지 않는다.
-                        if (Page == "Visit" && _visitor != null && FriendsPreviewState.NormalizeCode(_visitor.Code) == code) Show("Friends");
+                        // 답을 기다리는 사이 그 친구의 전시에 들어가 있었거나 받는 중이었으면 나온다. 친구가 아닌 사람의 방문 화면과 보상·선물 버튼을 남기지 않는다.
+                        if (VisitingFriend(code)) Show("Friends");
                     });
                 return;
             }
@@ -279,6 +285,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>방문 조회·보상 코루틴을 취소하고 응답 세대와 방문 화면 데이터를 초기화합니다.</summary>
         private void CancelVisit()
         {
+            _visitGeneration++;
+            _enteringVisit = false;
+            LoadingTicket loading = _visitLoading;
+            _visitLoading = null;
+            loading?.Cancel();
             if (_rewardRequest != null) StopCoroutine(_rewardRequest);
             _rewardRequest = null; _claimingReward = false;
             if (_rebuilder) _rebuilder.Leave();
@@ -290,7 +301,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             CancelVisit(); if (_socialRequest != null) StopCoroutine(_socialRequest);
         }
 
-        /// <summary>현재 친구 코드를 해석하고 재구축기에서 새 방문을 시작합니다.</summary>
+        /// <summary>
+        /// 현재 친구 코드를 해석하고 재구축기에서 새 방문을 시작합니다.
+        /// 전시를 받는 동안 지금 화면(친구 목록)을 그대로 두고 공용 로딩 화면을 덮으며, 받으면 방문 화면으로 넘어갑니다.
+        /// </summary>
         public void Visit(FriendProfile profile)
         {
             var current = profile == null ? null : State.Friends.FirstOrDefault(p =>
@@ -298,7 +312,13 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (current == null) { Notify("현재 친구 목록에 없는 전시는 방문할 수 없어요."); return; }
             if (_rewardRequest != null) StopCoroutine(_rewardRequest);
             _rewardRequest = null; _claimingReward = false;
-            _visitor = current; _selectedObject = ""; Page = "Visit";
+            _visitor = current; _selectedObject = "";
+            // 앞서 받던 방문이 있으면 그 로딩은 끝내고 새로 시작한다. 재구축기가 바로 알려 올 수 있어 방문을 시작하기 전에 띄운다.
+            _visitGeneration++;
+            _enteringVisit = true;
+            LoadingTicket previous = _visitLoading;
+            _visitLoading = LoadingOverlay.Begin(this);
+            previous?.Cancel();
             IExhibitionBackend backend = UsesServer ? new ServerExhibitionBackend(_server) : new MockExhibitionBackend(_visitScenario);
             _visitRequestedAt = ++_requestClock;
             _rebuilder.Visit(current.Code, backend);
@@ -307,9 +327,51 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>공용 선택기의 선택·해제 상태를 유지하며 최신 방문 세션을 표시합니다.</summary>
         private void OnVisitChanged()
         {
+            if (_visitLoading != null)
+            {
+                if (VisitSession.Loading) return;
+                LoadingTicket loading = _visitLoading;
+                _visitLoading = null;
+                if (string.IsNullOrEmpty(VisitSession.Error))
+                {
+                    int generation = _visitGeneration;
+                    loading.Complete(() =>
+                    {
+                        if (generation != _visitGeneration) return;
+                        // 전시를 받는 사이 친구 목록을 새로 받아 그 사람이 빠졌으면 들어가지 않는다(보상·선물 버튼을 남기지 않는다).
+                        if (!IsFriend(_visitor))
+                        {
+                            CancelVisit();
+                            Render(); Notify("현재 친구 목록에 없는 전시는 방문할 수 없어요.");
+                            return;
+                        }
+                        _enteringVisit = false;
+                        Page = "Visit"; Render();
+                    });
+                    return;
+                }
+                // 받지 못했다. 방문 화면에 들어가 있지 않았으면 넘어가지 않고 지금 화면에 이유를 알린다.
+                loading.Cancel();
+                _enteringVisit = false;
+                if (Page != "Visit")
+                {
+                    string error = VisitSession.Error;
+                    CancelVisit();
+                    Render(); Notify(error);
+                    return;
+                }
+            }
             if (Page != "Visit") return;
             Render();
         }
+
+        /// <summary>지금 친구 목록에 있는 사람인지.</summary>
+        private bool IsFriend(FriendProfile profile) => profile != null && State.Friends.Any(friend =>
+            FriendsPreviewState.NormalizeCode(friend.Code) == FriendsPreviewState.NormalizeCode(profile.Code));
+
+        /// <summary>그 친구의 전시를 보고 있거나 들어가는 중인지.</summary>
+        private bool VisitingFriend(string code) =>
+            (Page == "Visit" || _enteringVisit) && _visitor != null && FriendsPreviewState.NormalizeCode(_visitor.Code) == code;
 
         /// <summary>방문 객체 선택·해제를 상세 표시에 반영합니다.</summary>
         private void OnObjectSelected(VisitObject obj) { _selectedObject = obj?.Placement.Key ?? ""; if (Page == "Visit") Render(); }
@@ -608,8 +670,6 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var info = Rect("Visit Status", _content, 0, 225, Width, 240);
             if (scene != null && scene.Objects.Count == 0)
                 Label("Empty Exhibition", info, "아직 전시된 도깨비와 건물이 없어요.", 29, Ink, 25, 0, Width - 50, 100, TextAnchor.MiddleCenter);
-            if (VisitSession.Loading)
-                Label("Loading", info, "전시를 불러오는 중이에요…", 29, Ink, 25, 0, Width - 50, 70, TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(VisitSession.Error))
             {
                 Label("Visit Error", info, VisitSession.Error, 29, Ink, 25, 0, Width - 50, 125, TextAnchor.MiddleCenter);

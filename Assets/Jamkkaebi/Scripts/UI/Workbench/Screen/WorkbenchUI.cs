@@ -118,7 +118,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return button;
         }
 
-        /// <summary>오브젝트를 비활성화한 뒤 파괴한다. 같은 프레임에 다시 그려도 겹쳐 보이지 않는다.</summary>
+        /// <summary>
+        /// 오브젝트를 비활성화하고 부모에서 떼어 낸 뒤 파괴한다. 같은 프레임에 다시 그려도 겹쳐 보이지 않고,
+        /// 프레임이 끝날 때까지 남아 있는 옛 오브젝트가 부모 아래에서 찾히지도 않는다.
+        /// </summary>
         public static void ClearChildren(Transform parent)
         {
             for (int i = parent.childCount - 1; i >= 0; i--)
@@ -126,7 +129,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 GameObject child = parent.GetChild(i).gameObject;
                 child.SetActive(false);
                 // EditMode 테스트에서는 Destroy를 쓸 수 없다.
-                if (Application.isPlaying) UnityEngine.Object.Destroy(child);
+                if (Application.isPlaying)
+                {
+                    // Destroy는 프레임 끝에 지운다. 그 사이 GetComponentsInChildren 등에 옛 화면이 걸리지 않게 먼저 떼어 낸다.
+                    child.transform.SetParent(null, false);
+                    UnityEngine.Object.Destroy(child);
+                }
                 else UnityEngine.Object.DestroyImmediate(child);
             }
         }
