@@ -127,6 +127,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void Shoot()
         {
             if (!IsActive || _photo || Capture == null) return;
+            // 토스트는 띠 묶음 밖이라 찍기 전에 걷어야 사진에 담기지 않는다.
+            _view.HideToast();
             Texture2D photo;
             try { photo = Capture(); }
             catch (Exception error)
@@ -138,7 +140,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _photo = photo;
             _photoGeneration++;
             _saving = false;
-            _view.HideToast();
             _view.Flash();
             _view.SetShutterVisible(false);
             _view.ShowPopup(_photo);
@@ -149,6 +150,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void ClosePhoto()
         {
             if (!_photo) return;
+            // 저장 결과를 기다리던 중이면 그 결과는 버리므로 「저장하는 중…」도 걷는다.
+            if (_saving) _view.HideToast();
             DropPhoto();
             _view.HidePopup();
             _view.SetShutterVisible(true);

@@ -242,6 +242,66 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ShootingHidesTheToastBeforeCapturing()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            View.SaveButton.onClick.Invoke();
+            _saved(GallerySaveResult.Saved, null);
+            View.PopupX.onClick.Invoke();
+            Assert.That(View.ToastVisible, Is.True, "결과 토스트는 팝업을 닫아도 잠깐 남는다");
+            bool toastWhileCapturing = true;
+            Mode.Capture = () =>
+            {
+                toastWhileCapturing = View.ToastVisible;
+                return new Texture2D(4, 4, TextureFormat.RGB24, false);
+            };
+
+            View.ShutterButton.onClick.Invoke();
+
+            Assert.That(toastWhileCapturing, Is.False, "찍는 순간 토스트가 없다");
+        }
+
+        [Test]
+        public void ClosingWhileSavingHidesTheSavingToast()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            View.SaveButton.onClick.Invoke();
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.Saving));
+
+            View.PopupX.onClick.Invoke();
+
+            Assert.That(View.ToastVisible, Is.False, "버린 저장의 「저장하는 중…」이 남지 않는다");
+        }
+
+        [Test]
+        public void ShareFilesAreUniqueAndOldOnesAreCleanedUp()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "JamkkaebiShareTest_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string a = ScreenshotShare.UniquePath(folder, "Jamkkaebi_20261207_120000.png");
+                string b = ScreenshotShare.UniquePath(folder, "Jamkkaebi_20261207_120000.png");
+                Assert.That(a, Is.Not.EqualTo(b), "같은 초에 공유해도 다른 파일");
+                Assert.That(System.IO.Path.GetFileName(a), Does.StartWith("Jamkkaebi_20261207_120000_").And.EndWith(".png"));
+
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.WriteAllBytes(a, new byte[] { 1 });
+                System.IO.File.WriteAllBytes(b, new byte[] { 1 });
+                System.IO.File.SetLastWriteTimeUtc(a, DateTime.UtcNow.AddHours(-(ScreenshotShare.KeepHours + 1)));
+
+                Assert.That(ScreenshotShare.DeleteOld(folder, DateTime.UtcNow, ScreenshotShare.KeepHours), Is.EqualTo(1));
+                Assert.That(System.IO.File.Exists(a), Is.False, "오래된 파일은 지운다");
+                Assert.That(System.IO.File.Exists(b), Is.True, "받는 앱이 아직 읽을 수 있는 파일은 남긴다");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
         public void ShareHandsThePhotoToTheShareSheetAndKeepsThePopup()
         {
             Enter();
