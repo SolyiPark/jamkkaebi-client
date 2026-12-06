@@ -29,6 +29,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     /// <item>에디터에서 도는 테스트다. 실제 기기의 화면 비율·터치·성능을 대신하지 않는다.</item>
     /// </list>
     /// </remarks>
+    // 실행 전체의 게임 화면을 시안 크기(1080×2400 세로)로 맞추고, 끝나면 되돌리며 테스트가 더한 크기 항목을 지운다.
+    [PrebuildSetup(typeof(TestScreenSize)), PostBuildCleanup(typeof(TestScreenSize))]
     public sealed class DokkaebiDetailShellTests
     {
         private const string ShellScene = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
@@ -41,10 +43,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private DokkaebiDetailView _view;
         private Camera _camera;
         private readonly List<string> _log = new List<string>();
-        private bool _resolutionChanged;
         private string _memoryPath;
-        private uint _previousWidth;
-        private uint _previousHeight;
 
         private static IEnumerator WaitFor(Func<bool> condition, string what)
         {
@@ -74,17 +73,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 모델이 붙으면 대사가 바로 오지 않고 내용도 정해져 있지 않다. 이 테스트는 규칙 기반 기본 대사를 전제로 한다.
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
                 Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
-#if UNITY_EDITOR
-            // 배치 실행의 게임 화면은 가로로 넓다. 세로 화면으로 맞춰 실제 배치에 가깝게 본다.
-            // 끝나면 원래 크기로 되돌린다(TearDown).
-            try
-            {
-                UnityEditor.PlayModeWindow.GetRenderingResolution(out _previousWidth, out _previousHeight);
-                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1080, 1920, "DokkaebiDetail portrait");
-                _resolutionChanged = true;
-            }
-            catch (Exception error) { Debug.Log("세로 화면으로 바꾸지 못했습니다: " + error.Message); }
-#endif
             _log.Clear();
             DokkaebiDetailLog.Sink = line => { _log.Add(line); Debug.Log(line); };
 
@@ -136,14 +124,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 File.Delete(_memoryPath + ".tmp");
             }
             _memoryPath = null;
-#if UNITY_EDITOR
-            if (_resolutionChanged && _previousWidth > 0 && _previousHeight > 0)
-            {
-                try { UnityEditor.PlayModeWindow.SetCustomRenderingResolution(_previousWidth, _previousHeight, "DokkaebiDetail previous"); }
-                catch (Exception error) { Debug.Log("게임 화면 크기를 되돌리지 못했습니다: " + error.Message); }
-            }
-            _resolutionChanged = false;
-#endif
             // 셸과 탭 씬을 모두 내려 다음 테스트에 공유 기록이 남지 않게 한다.
             // 셸이 탭 씬보다 먼저 내려가면 셸이 카메라에 걸려 있는 렌더 텍스처를 해제하며 오류를 남긴다. 먼저 떼어 둔다.
             foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
