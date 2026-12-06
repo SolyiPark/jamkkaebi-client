@@ -10,8 +10,9 @@ using UnityEngine;
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>서랍 판·탭·카드·손잡이·고리·버튼·아이콘은 시안 HomeArrange.psd의 벡터 도형을 같은 크기로 다시 그린 그림이고,
-/// 장식틀(레이어 29)과 이름 띠(레이어 31)는 시안에서 그대로 내보낸 그림이다.</item>
+/// <item>서랍 판·손잡이·탭·카드 바탕·이름표 띠·건물 카드는 작업대 그림 묶음(WorkbenchHomeArt)의 것을 그대로 쓴다.</item>
+/// <item>동그란 메뉴의 고리·버튼·아이콘은 작업대에 같은 그림이 없어 시안 HomeArrange.psd의 벡터 도형을 같은 크기로 다시 그린 그림이다.</item>
+/// <item>뒤로 가기 화살표(PlacementBack)는 사용자가 준 블록 화살표 모양으로 그린 그림이다(흰 면, #303030 외곽선).</item>
 /// <item>유물 그림은 받은 원본을 투명 여백을 잘라 긴 변 512로 줄인 것이다. 파일 이름의 번호가 relicId(서버 시드 순서)다.</item>
 /// <item>여러 번 실행해도 결과가 같다.</item>
 /// </list>
@@ -26,6 +27,9 @@ public static class ArrangeModeArtSetup
     private const string WorkbenchArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string FontPath = "Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Bold SDF.asset";
     private static readonly Color TitleOutlineColor = new Color32(48, 48, 48, 255); // #303030, 공용 팝업 제목과 같은 먹색
+    // 탭 글자 외곽선: 작업대 목록 탭 글자 그림(WorkbenchListLabel*)의 외곽선 색. 고른 탭·고르지 않은 탭 테두리 색과 같다.
+    private static readonly Color TabOnOutlineColor = new Color32(64, 58, 56, 255);   // #403A38
+    private static readonly Color TabOffOutlineColor = new Color32(108, 98, 94, 255); // #6C625E
 
     // relicId 순서(1~9). 작업대 유물 목록(WorkbenchRelicSeed)과 같다.
     private static readonly string[] RelicFiles =
@@ -48,13 +52,14 @@ public static class ArrangeModeArtSetup
         var relics = new Sprite[RelicFiles.Length];
         for (int i = 0; i < relics.Length; i++) relics[i] = Load(RelicFolder, RelicFiles[i]);
         art.ConfigureRelics(Load(RelicFolder, "RelicPedestal"), relics);
-        art.ConfigureDrawer(Load(ArtFolder, "PlacementDrawer"), Load(ArtFolder, "PlacementFrame"), Load(ArtFolder, "PlacementTab"),
-            Load(ArtFolder, "PlacementCard"), Load(ArtFolder, "PlacementRibbon"), Load(ArtFolder, "PlacementHandle"));
         art.ConfigureMenu(Load(ArtFolder, "PlacementRing"), Load(ArtFolder, "PlacementButton"), Load(ArtFolder, "PlacementIconConfirm"),
             Load(ArtFolder, "PlacementIconCancel"), Load(ArtFolder, "PlacementIconRotate"), Load(ArtFolder, "PlacementIconRecall"));
+        art.ConfigureBack(Load(ArtFolder, "PlacementBack"));
         var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
         if (!font) Debug.LogWarning($"[ArrangeModeArtSetup] 글꼴을 찾지 못했습니다: {FontPath}");
-        art.ConfigureFonts(font, TmpOutlineMaterials.GetOrCreate(font, "Outline Ink", TitleOutlineColor));
+        art.ConfigureFonts(font, TmpOutlineMaterials.GetOrCreate(font, "Outline Ink", TitleOutlineColor),
+            TmpOutlineMaterials.GetOrCreate(font, "Outline TabOn", TabOnOutlineColor),
+            TmpOutlineMaterials.GetOrCreate(font, "Outline TabOff", TabOffOutlineColor));
         var workbench = AssetDatabase.LoadAssetAtPath<WorkbenchHomeArt>(WorkbenchArtPath);
         if (!workbench) Debug.LogWarning($"[ArrangeModeArtSetup] 작업대 그림 묶음을 찾지 못했습니다: {WorkbenchArtPath}");
         art.ConfigureWorkbench(workbench);

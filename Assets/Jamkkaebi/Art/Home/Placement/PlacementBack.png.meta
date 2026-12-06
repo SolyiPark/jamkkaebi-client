@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: f7eff5d20bb744c06ab346d7873a7b81
+guid: 3aa4777afd06448f08a0c2a80cd94946
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -8927438781234853799
-    second: PlacementDrawer_0
+      213: -2602168891415242512
+    second: PlacementBack_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -52,7 +52,7 @@ TextureImporter:
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
   spritePixelsToUnits: 100
-  spriteBorder: {x: 80, y: 10, z: 80, w: 80}
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 0
   alphaUsage: 1
   alphaIsTransparency: 1
@@ -126,13 +126,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: PlacementDrawer_0
+      name: PlacementBack_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 200
-        height: 200
+        width: 307
+        height: 283
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -141,8 +141,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 95843726abd5b1480800000000000000
-      internalID: -8927438781234853799
+      spriteID: 0f85f9d1e2d33ebd0800000000000000
+      internalID: -2602168891415242512
       vertices: []
       indices: 
       edges: []

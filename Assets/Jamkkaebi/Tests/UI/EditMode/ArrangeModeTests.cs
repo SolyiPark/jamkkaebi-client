@@ -3,8 +3,10 @@ using System.Linq;
 using System.Reflection;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Jamkkaebi.Tests.UI.EditMode
@@ -145,6 +147,40 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(relic.DisplayName, Is.EqualTo("상감 청자 매병"));
             Assert.That(relic.Footprint, Is.EqualTo(Vector2Int.one));
             Assert.That(ExhibitionInventory.RelicOf(99, "이름 없는 유물").DisplayName, Is.EqualTo("이름 없는 유물"));
+        }
+
+        [Test]
+        public void BuildingCardsAreTheWorkbenchBuildingCard()
+        {
+            Mode.Enter();
+            Mode.SelectTab(ArrangeMode.BuildingTab);
+
+            var name = Mode.View.CardNames[0];
+            var card = (RectTransform)name.transform.parent;
+            Assert.That(name.name, Is.EqualTo("BuildingName"));
+            Assert.That(card.sizeDelta, Is.EqualTo(new Vector2(WorkbenchBuildingCard.Width, WorkbenchBuildingCard.Height)));
+            Assert.That(card.Find("Backdrop"), Is.Not.Null, "흰 물결 바탕");
+            Assert.That(card.Find("Banner"), Is.Not.Null, "시대 색 곡선 띠");
+            Assert.That(card.GetComponent<Mask>(), Is.Not.Null, "카드 모양으로 자른다");
+
+            var second = (RectTransform)Mode.View.CardNames[1].transform.parent;
+            Assert.That(second.anchoredPosition.x, Is.EqualTo(card.anchoredPosition.x), "한 줄에 한 장");
+            Assert.That(card.anchoredPosition.y - second.anchoredPosition.y, Is.EqualTo(WorkbenchBuildingCard.Height + 25));
+        }
+
+        [Test]
+        public void ExitIsABackArrowAtTheTopLeftBesideTheTitle()
+        {
+            Mode.Enter();
+            LateUpdateMode();
+            var exit = (RectTransform)Mode.View.ExitButton.transform;
+            var title = Mode.View.Title.rectTransform;
+            Assert.That(exit.name, Is.EqualTo("Exit"));
+            Assert.That(exit.Find("Arrow"), Is.Not.Null, "블록 화살표 그림");
+            Assert.That(exit.anchoredPosition.x, Is.LessThan(ArrangeModeView.DesignWidth / 4), "왼쪽 위");
+            // 제목 글자 상자(기준선이 가운데인 3배 높이 상자)의 위쪽 절반 안, 곧 글자 높이에 둔다.
+            float titleMiddle = title.anchoredPosition.y - title.sizeDelta.y / 2;
+            Assert.That(exit.anchoredPosition.y, Is.GreaterThan(titleMiddle).And.LessThan(title.anchoredPosition.y));
         }
 
         [Test]

@@ -37,41 +37,44 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float MessageHeight = 80;
         private const float MessageSize = 38;
         private const float MessageSeconds = 2.2f;
-        // 나가기 아이콘(시안 레이어 26: 135×135, 왼쪽 51, 투명도 60%).
-        private const float ExitSize = 135;
-        private const float ExitLeft = 51;
-        private const float ExitAlpha = .6f;
-        private const float ExitGap = 24;
-        // 서랍 판(시안 사각형 2: x 29~1050, 위 1319). 판 위쪽에서 잰 자리다.
-        private const float DrawerLeft = 29;
-        private const float DrawerWidth = 1021;
+        // 뒤로 가기(왼쪽 위 블록 화살표, 그림 308×284). 세로 가운데를 실제로 그려진 제목 글자(외곽선 포함 위 100~아래 192)의 가운데에 맞춘다.
+        // 시안 글자 상자(99~179)보다 세종학당체 글자가 아래로 더 내려오므로 시안 상자 대신 그려진 글자를 잰 값을 쓴다.
+        private const float BackLeft = 51;
+        private const float BackWidth = 91;
+        private const float BackHeight = 84;
+        private const float BackCenterY = (100 + 192) / 2f;
+        private const float BackTouch = 150;
+        // 서랍 판: 작업대 목록 패널(WorkbenchPanel: x 15, 너비 1051, 장식틀·모서리 매듭 포함)을 그대로 쓴다. 판 위는 시안처럼 1319.
+        private const float DrawerLeft = 15;
+        private const float DrawerWidth = 1051;
         public const float DrawerOpenHeight = 2400 - 1319;
         public const float DrawerClosedHeight = 160;
         private const float DrawerSlideSeconds = .22f;
         private static readonly Color DrawerFill = new Color32(244, 243, 243, 255);
-        // 탭(167×98, 위쪽 둥근 모서리). 고른 탭은 판에서 105 위로, 다른 탭은 85 위로 올라온다.
-        private const float TabWidth = 167;
-        private const float TabHeight = 98;
-        private const float TabRelicX = 105 - DrawerLeft;
-        private const float TabBuildingX = 307 - DrawerLeft;
-        private const float TabRaised = 105;
-        private const float TabLowered = 85;
-        private const float TabTextSize = 41.7f;
-        private static readonly Color TabSelected = new Color32(122, 112, 108, 255);
-        private static readonly Color TabIdle = new Color32(213, 203, 200, 255);
-        // 손잡이(∨ 118×32, 판 위에서 98 아래). 누르기 쉬운 넓은 터치 영역을 둔다.
-        private const float HandleX = 481 - DrawerLeft;
-        private const float HandleY = 98;
-        private const float HandleWidth = 118;
-        private const float HandleHeight = 32;
-        private const float HandleTouchWidth = 360;
-        private const float HandleTouchHeight = 110;
-        // 장식틀(레이어 29: x 68~1010, 판 위에서 40 아래).
-        private const float FrameX = 68 - DrawerLeft;
-        private const float FrameY = 40;
-        private const float FrameWidth = 942;
+        // 탭: 작업대 목록 탭(WorkbenchListTabOn·Off, 185×116, x 97·299). 고른 탭은 판에서 99 위로, 다른 탭은 79 위로 올라온다(작업대와 같다).
+        private const float TabWidth = 185;
+        private const float TabHeight = 116;
+        private const float TabRelicX = 97 - DrawerLeft;
+        private const float TabBuildingX = 299 - DrawerLeft;
+        private const float TabRaised = 99;
+        private const float TabLowered = 79;
+        // 탭 글자: 작업대 탭 글자 그림(WorkbenchListLabelBuildings: 흰 글자 면이 탭 위 26~64, 너비 71)과 같은 자리·크기.
+        // 그린 글자를 재서 맞춘 값이다(글자 면 아래 끝이 기준선보다 약 5 아래). 외곽선은 탭 테두리 색을 따른다.
+        private const float TabTextSize = 43.5f;
+        private const float TabTextBaseline = 59;
+        private static readonly Color TabOnFallback = new Color32(124, 112, 107, 255);
+        private static readonly Color TabOffFallback = new Color32(215, 203, 199, 255);
+        // 손잡이: 작업대 꺾쇠(WorkbenchChevron ∧ 113×29, 판 위에서 x 468·y 110). 펼치면 뒤집혀 ∨가 된다. 누를 자리는 300×130(작업대와 같다).
+        private const float HandleX = 468;
+        private const float HandleY = 110;
+        private const float HandleWidth = 113;
+        private const float HandleHeight = 29;
+        private const float HandleTouchX = 374;
+        private const float HandleTouchY = 60;
+        private const float HandleTouchWidth = 300;
+        private const float HandleTouchHeight = 130;
         // 카드 목록. 첫 카드(사각형 12: 274×274)가 x 108, 판 위에서 183 아래. 세 칸, 가로 간격 295.
-        private const float ListX = 50;
+        private const float ListX = 64;
         private const float ListTop = 160;
         private const float ListWidth = 921;
         private const float CardX = 108 - DrawerLeft - ListX;
@@ -80,6 +83,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float ColumnPitch = 295;
         private const float RowPitch = ColumnPitch; // 이름 띠가 카드 안에 잘리므로 줄 간격도 칸 간격과 같게 둔다.
         public const int Columns = 3;
+        // 건물 카드는 작업대 건물 목록과 같다(WorkbenchBuildingCard, 873×370). 한 줄에 한 장, 줄 간격 25.
+        private const float BuildingRowPitch = WorkbenchBuildingCard.Height + 25;
+        private const float BuildingCardX = (ListWidth - WorkbenchBuildingCard.Width) / 2;
         // 카드 안 그림 상자와 이름 띠(레이어 31: 330×135를 290 너비로 줄여 카드 202 아래에).
         // 시안 그룹 29: 카드(사각형 12, 107,1500)에 유물 그림(매병)과 이름 띠(레이어 31)가 클리핑 마스크로 붙어 있다.
         // 그림은 카드 위 19px부터 아래 끝 가까이(높이 252)까지 차지하고 아래쪽은 띠 뒤로 들어간다.
@@ -94,7 +100,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float NameSize = 33.3f;
         private const float NameMinSize = 22;
         private static readonly Color CardFallback = Color.white;
-        private static readonly Color RibbonFallback = new Color32(65, 98, 158, 255);
+        private static readonly Color RibbonFallback = new Color32(72, 97, 154, 255);
         private static readonly Color EmptyInk = new Color32(112, 105, 105, 255);
         // 동그란 메뉴. 버튼은 흰 원(100)에 아이콘(56), 고리는 흰 선(지름 = 반지름 × 2)이고 80% 불투명하다.
         public const float MenuButtonSize = 100;
@@ -104,18 +110,23 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static readonly float[] MenuAngles = { 150, 30, 210, 330 };
         private static readonly Color MenuInk = new Color32(55, 49, 47, 255);
 
-        /// <summary>서랍 카드 하나: 고를 때 돌려받을 키와 이름, 그림, 시대 번호(이름표 색).</summary>
+        /// <summary>서랍 카드 하나: 고를 때 돌려받을 키와 이름, 그림, 시대 번호(이름표 색), 건물이면 buildingId.</summary>
         public readonly struct Item
         {
             public readonly string Key;
             public readonly string Name;
+            /// <summary>유물 그림, 또는 건물이면 도감 카탈로그의 건물 그림.</summary>
             public readonly Sprite Sprite;
             /// <summary>삼국·고려·조선 = 0·1·2(<see cref="WorkbenchHomeView.EraIndexOf"/>). 모르면 -1.</summary>
             public readonly int Era;
+            /// <summary>건물이면 서버 buildingId(1부터), 아니면 0. 건물은 작업대와 같은 건물 카드로 그린다.</summary>
+            public readonly int BuildingId;
 
-            public Item(string key, string name, Sprite sprite, int era = -1)
+            public bool IsBuilding => BuildingId > 0;
+
+            public Item(string key, string name, Sprite sprite, int era = -1, int buildingId = 0)
             {
-                Key = key; Name = name; Sprite = sprite; Era = era;
+                Key = key; Name = name; Sprite = sprite; Era = era; BuildingId = buildingId;
             }
         }
 
@@ -133,6 +144,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Image[] _tabs = new Image[2];
         private readonly RectTransform[] _menuButtons = new RectTransform[4];
         private readonly ArrangeModeArt _art;
+        private readonly WorkbenchHomeArt _workbench;
+        private readonly TMP_Text[] _tabLabels = new TMP_Text[2];
         private readonly TMP_FontAsset _font;
         private readonly List<Button> _cards = new List<Button>();
         private readonly List<TMP_Text> _cardNames = new List<TMP_Text>();
@@ -184,12 +197,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public event Action RotateClicked;
 
         /// <param name="canvas">홈의 카메라 캔버스(화면 전체).</param>
-        /// <param name="art">홈 그림 묶음. 배치 모드 그림·공용 팝업 글꼴·나가기 아이콘을 가져온다. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
+        /// <param name="art">홈 그림 묶음. 배치 모드 그림(작업대 그림 포함)·공용 팝업 글꼴을 가져온다. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
         /// <exception cref="ArgumentNullException">canvas가 null인 경우.</exception>
         public ArrangeModeView(RectTransform canvas, HomeHudArt art = null)
         {
             _canvas = canvas ? canvas : throw new ArgumentNullException(nameof(canvas));
             _art = art ? art.Arrange : null;
+            // 서랍 판·손잡이·탭·카드 바탕·이름표 띠·건물 카드는 작업대 그림을 그대로 쓴다.
+            _workbench = _art ? _art.Workbench : null;
             CommonPopupArt popup = art ? art.Popup : null;
             // 시안의 글자는 모두 세종학당체 Bold다. 그림 묶음에 없으면 공용 팝업의 이름 글꼴(같은 글꼴)을 쓴다.
             _font = _art && _art.Font ? _art.Font : popup ? popup.NameFont : null;
@@ -236,28 +251,22 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _drawer = DesignUI.Rect("Drawer", _design, DrawerLeft, 0, DrawerWidth, DrawerOpenHeight);
             RelicTabButton = Tab(0, RelicTabLabel, TabRelicX);
             BuildingTabButton = Tab(1, BuildingTabLabel, TabBuildingX);
-            Image panel = DesignUI.Fill("Panel", _drawer, _art ? _art.Drawer : null, DrawerFill, 0, 0, DrawerWidth, DrawerOpenHeight);
-            panel.type = _art && _art.Drawer ? Image.Type.Sliced : Image.Type.Simple;
+            Sprite panelSprite = _workbench ? _workbench.panel : null;
+            Image panel = DesignUI.Fill("Panel", _drawer, panelSprite, DrawerFill, 0, 0, DrawerWidth, DrawerOpenHeight);
+            panel.type = panelSprite ? Image.Type.Sliced : Image.Type.Simple;
             panel.rectTransform.anchorMin = Vector2.zero;
             panel.rectTransform.anchorMax = Vector2.one;
             panel.rectTransform.offsetMin = Vector2.zero;
             panel.rectTransform.offsetMax = Vector2.zero;
             // 서랍 위를 누르면 전시관으로 새지 않게 막는다.
             panel.raycastTarget = true;
-            Image frame = DesignUI.Fill("Frame", _drawer, _art ? _art.Frame : null, Color.clear, FrameX, FrameY, FrameWidth, 10);
-            frame.type = Image.Type.Sliced;
-            frame.rectTransform.anchorMin = new Vector2(0, 0);
-            frame.rectTransform.anchorMax = new Vector2(0, 1);
-            frame.rectTransform.offsetMin = new Vector2(FrameX, 0);
-            frame.rectTransform.offsetMax = new Vector2(FrameX + FrameWidth, -FrameY);
-
-            Image handleTouch = DesignUI.Fill("Handle", _drawer, null, Color.clear, HandleX + HandleWidth / 2 - HandleTouchWidth / 2,
-                HandleY + HandleHeight / 2 - HandleTouchHeight / 2, HandleTouchWidth, HandleTouchHeight);
+            Image handleTouch = DesignUI.Fill("Handle", _drawer, null, Color.clear, HandleTouchX, HandleTouchY, HandleTouchWidth,
+                HandleTouchHeight);
             handleTouch.color = Color.clear;
             HandleButton = DesignUI.Button(handleTouch, () => HandleClicked?.Invoke());
             HandleButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            Image chevron = DesignUI.Fill("Chevron", handleTouch.rectTransform, _art ? _art.Handle : null, new Color32(217, 216, 216, 255),
-                (HandleTouchWidth - HandleWidth) / 2, (HandleTouchHeight - HandleHeight) / 2, HandleWidth, HandleHeight);
+            Image chevron = DesignUI.Fill("Chevron", handleTouch.rectTransform, _workbench ? _workbench.chevron : null,
+                new Color(.85f, .85f, .85f), HandleX - HandleTouchX, HandleY - HandleTouchY, HandleWidth, HandleHeight);
             _handle = chevron.rectTransform;
             _handle.pivot = new Vector2(.5f, .5f);
             _handle.anchoredPosition += new Vector2(HandleWidth / 2, -HandleHeight / 2);
@@ -282,12 +291,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Empty = DesignUI.Text("Empty", _list, _font, "", 40, EmptyInk, ListWidth / 2, 220, ListWidth);
             Empty.richText = false;
 
-            // 나가기 아이콘.
-            Sprite exitSprite = art ? art.BuildingPlacement : null;
-            Image exit = DesignUI.Fill("Exit", _design, exitSprite, new Color(1, 1, 1, ExitAlpha), ExitLeft, 0, ExitSize, ExitSize);
-            exit.color = new Color(1, 1, 1, ExitAlpha);
-            exit.preserveAspect = true;
+            // 뒤로 가기: 왼쪽 위, 제목과 같은 높이의 블록 화살표. 작은 그림 둘레를 넓게 누를 수 있게 한다.
+            Image exit = DesignUI.Fill("Exit", _design, null, Color.clear, 0, 0, BackTouch, BackTouch);
+            exit.color = Color.clear;
             _exit = exit.rectTransform;
+            _exit.pivot = new Vector2(.5f, .5f);
+            Sprite backSprite = _art ? _art.Back : null;
+            Image arrow = DesignUI.Fill("Arrow", _exit, backSprite, Color.white, (BackTouch - BackWidth) / 2, (BackTouch - BackHeight) / 2,
+                BackWidth, BackHeight);
+            arrow.preserveAspect = true;
+            if (!backSprite)
+            {
+                arrow.color = Color.clear;
+                DesignUI.Text("Label", _exit, _font, "<", TitleSize, Color.white, BackTouch / 2, BackTouch / 2 + TitleSize * .35f, BackTouch);
+            }
             ExitButton = DesignUI.Button(exit, () => ExitClicked?.Invoke());
             ExitButton.navigation = new Navigation { mode = Navigation.Mode.None };
 
@@ -328,7 +345,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 bool selected = i == _tab;
                 Image image = _tabs[i];
                 if (!image) continue;
-                image.color = selected ? TabSelected : TabIdle;
+                Sprite sprite = _workbench ? (selected ? _workbench.listTabOn : _workbench.listTabOff) : null;
+                image.sprite = sprite;
+                image.color = sprite ? Color.white : selected ? TabOnFallback : TabOffFallback;
+                // 글자 외곽선은 작업대 탭 글자 그림처럼 탭 테두리 색을 따른다.
+                Material outline = _art ? (selected ? _art.TabOnOutline : _art.TabOffOutline) : null;
+                if (_tabLabels[i] && outline) _tabLabels[i].fontSharedMaterial = outline;
                 var rect = image.rectTransform;
                 // 아래쪽 가장자리 기준이다. 고른 탭은 판 위로 다 보이고, 다른 탭은 아래쪽이 판에 조금 가린다.
                 rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, (selected ? TabRaised : TabLowered) - TabHeight);
@@ -344,8 +366,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _cardNames.Clear();
             int count = items?.Count ?? 0;
             for (int i = 0; i < count; i++) _cards.Add(Card(items[i], i));
-            int rows = (count + Columns - 1) / Columns;
-            _content.sizeDelta = new Vector2(ListWidth, rows == 0 ? 0 : CardY + (rows - 1) * RowPitch + CardSize + 40);
+            float height = 0;
+            if (count > 0 && items[0].IsBuilding)
+                height = CardY + (count - 1) * BuildingRowPitch + WorkbenchBuildingCard.Height + 40;
+            else if (count > 0)
+                height = CardY + ((count + Columns - 1) / Columns - 1) * RowPitch + CardSize + 40;
+            _content.sizeDelta = new Vector2(ListWidth, height);
             _content.anchoredPosition = Vector2.zero;
             Empty.text = count == 0 ? message ?? "" : "";
         }
@@ -427,6 +453,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Title.rectTransform.anchoredPosition = new Vector2(Title.rectTransform.anchoredPosition.x,
                 -(_top + TitleBaseline - TitleSize * 1.5f));
             _messageBox.anchoredPosition = new Vector2(DesignWidth / 2, -(_top + MessageTop));
+            _exit.anchoredPosition = new Vector2(BackLeft + BackWidth / 2, -(_top + BackCenterY));
 
             // 서랍 위쪽 가장자리: 접힘과 펼침 사이를 부드럽게 오간다. 판은 화면 아래 끝까지 이어진다.
             float eased = Mathf.SmoothStep(0, 1, _drawerT);
@@ -434,25 +461,26 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             float drawerTop = _height - visible;
             _drawer.anchoredPosition = new Vector2(DrawerLeft, -drawerTop);
             _drawer.sizeDelta = new Vector2(DrawerWidth, Mathf.Max(DrawerOpenHeight, visible) + 40);
-            // 손잡이는 펼치면 ∨(접기), 접으면 ∧(펼치기)다.
-            _handle.localScale = new Vector3(1, _drawerT >= .5f ? 1 : -1, 1);
-            _exit.anchoredPosition = new Vector2(ExitLeft, -(drawerTop - TabRaised - ExitGap - ExitSize));
+            // 손잡이(작업대 꺾쇠 ∧)는 펼칠수록 뒤집혀 펼치면 ∨(접기)가 된다(작업대와 같다).
+            _handle.localScale = new Vector3(1, 1 - 2 * eased, 1);
         }
 
         private Button Tab(int index, string label, float x)
         {
-            Image tab = DesignUI.Fill(index == 0 ? "Relic Tab" : "Building Tab", _drawer, _art ? _art.Tab : null, TabIdle, x, 0,
-                TabWidth, TabHeight);
-            tab.type = _art && _art.Tab ? Image.Type.Sliced : Image.Type.Simple;
+            // 작업대 목록 탭 그림(고른 탭·고르지 않은 탭)을 그대로 쓴다. 그림은 SetTab이 바꾼다.
+            Image tab = DesignUI.Fill(index == 0 ? "Relic Tab" : "Building Tab", _drawer, null, TabOffFallback, x, 0, TabWidth,
+                TabHeight);
             var rect = tab.rectTransform;
             rect.pivot = new Vector2(0, 0);
             rect.anchoredPosition = new Vector2(x, TabLowered - TabHeight);
             _tabs[index] = tab;
-            TMP_Text text = DesignUI.Text("Label", rect, _font, label, TabTextSize, Color.white, TabWidth / 2, 64, TabWidth);
+            TMP_Text text = DesignUI.Text("Label", rect, _font, label, TabTextSize, Color.white, TabWidth / 2, TabTextBaseline,
+                TabWidth);
             text.richText = false;
+            _tabLabels[index] = text;
             Button button = DesignUI.Button(tab, () => TabClicked?.Invoke(index));
             button.navigation = new Navigation { mode = Navigation.Mode.None };
-            // 탭 색은 SetTab이 정한다. 누를 때만 조금 어두워진다.
+            // 탭 그림은 SetTab이 정한다. 누를 때만 조금 어두워진다.
             ColorBlock colors = button.colors;
             colors.normalColor = Color.white;
             colors.highlightedColor = Color.white;
@@ -463,10 +491,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private Button Card(Item item, int index)
         {
+            if (item.IsBuilding) return BuildingCard(item, index);
             int column = index % Columns, row = index / Columns;
             float x = CardX + column * ColumnPitch, y = CardY + row * RowPitch;
-            Image card = DesignUI.Fill("Card " + item.Key, _content, _art ? _art.Card : null, CardFallback, x, y, CardSize, CardSize);
-            card.type = _art && _art.Card ? Image.Type.Sliced : Image.Type.Simple;
+            // 카드 바탕은 작업대 정령 카드 모양(WorkbenchCardBase 274×274)을 그대로 쓴다.
+            Image card = DesignUI.Fill("Card " + item.Key, _content, _workbench ? _workbench.cardBase : null, CardFallback, x, y,
+                CardSize, CardSize);
+            if (card.sprite && card.sprite.border != Vector4.zero) card.type = Image.Type.Sliced;
             // 시안처럼 카드 모양으로 그림과 띠를 자른다(작업대 정령 카드와 같은 방식). 띠는 카드보다 넓어 양옆·아래가 잘린다.
             card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             if (item.Sprite)
@@ -479,9 +510,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 rect.pivot = new Vector2(.5f, .5f);
                 rect.anchoredPosition = new Vector2(CardSize / 2, -(PictureTop + PictureHeight / 2));
             }
-            // 이름표 띠와 이름 외곽선은 작업대 정령 카드처럼 시대마다 다르다.
-            DesignUI.Fill("Ribbon", card.rectTransform, _art ? _art.RibbonOf(item.Era) : null, RibbonFallback, RibbonX, RibbonY,
-                RibbonWidth, RibbonHeight);
+            // 이름표 띠와 이름 외곽선은 작업대 정령 카드처럼 시대마다 다르다. 모르는 시대는 조선 띠를 회색으로 물들인다(작업대와 같다).
+            Sprite ribbon = _workbench ? _workbench.BannerOf(item.Era) : null;
+            Color tint = Color.white;
+            if (!ribbon)
+            {
+                ribbon = _workbench ? _workbench.bannerJoseon : null;
+                tint = ribbon ? new Color(.6f, .6f, .6f) : RibbonFallback;
+            }
+            DesignUI.Fill("Ribbon", card.rectTransform, ribbon, tint, RibbonX, RibbonY, RibbonWidth, RibbonHeight).color = tint;
             // 이름은 시안처럼 띠가 아니라 카드에 붙여(클리핑 밖) 카드 가운데에 쓴다.
             TMP_Text name = DesignUI.Text("Name", card.rectTransform, _font, item.Name ?? "", NameSize, Color.white,
                 CardSize / 2, NameBaseline, CardSize - 30);
@@ -491,6 +528,18 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             name.enableAutoSizing = true;
             name.fontSizeMax = NameSize;
             name.fontSizeMin = NameMinSize;
+            _cardNames.Add(name);
+            string key = item.Key;
+            Button button = DesignUI.Button(card, () => ItemChosen?.Invoke(key));
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
+        }
+
+        /// <summary>건물 카드: 작업대 건물 목록과 같은 카드(<see cref="WorkbenchBuildingCard"/>)를 한 줄에 한 장 놓는다.</summary>
+        private Button BuildingCard(Item item, int index)
+        {
+            Image card = WorkbenchBuildingCard.Build("Card " + item.Key, _content, _workbench, item.BuildingId,
+                item.Era, item.Name ?? "", item.Sprite, BuildingCardX, CardY + index * BuildingRowPitch, out TMP_Text name);
             _cardNames.Add(name);
             string key = item.Key;
             Button button = DesignUI.Button(card, () => ItemChosen?.Invoke(key));

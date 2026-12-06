@@ -265,6 +265,19 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(_mode.View.RecallButton);
             Assert.That(_housing.Relics.Count, Is.EqualTo(0));
 
+            // 건물 탭: 작업대 건물 목록과 같은 카드. 모의 홈에 보유 건물이 없으면 세 시대 건물을 더한다.
+            if (_housing.ArrangeOptions(true).Count == 0)
+                _housing.Inventory.SetBuildings(new[]
+                {
+                    new ExhibitionPlaceable(ExhibitionPlaceable.BuildingType, 1, "석굴암"),
+                    new ExhibitionPlaceable(ExhibitionPlaceable.BuildingType, 2, "경천사지 십층석탑"),
+                    new ExhibitionPlaceable(ExhibitionPlaceable.BuildingType, 3, "경복궁")
+                });
+            yield return Press(_mode.View.BuildingTabButton);
+            yield return WaitFor(() => _mode.Tab == ArrangeMode.BuildingTab && _mode.View.Cards.Count > 0, "서랍의 건물 카드");
+            yield return Settle(.5f);
+            yield return CaptureScreen("5-buildings");
+
             yield return Press(_mode.View.ExitButton);
             Assert.That(_mode.IsActive, Is.False);
             yield return WaitFor(() => _host.profileBar.activeInHierarchy && ToolbarVisibleNow, "셸의 바가 돌아옴");

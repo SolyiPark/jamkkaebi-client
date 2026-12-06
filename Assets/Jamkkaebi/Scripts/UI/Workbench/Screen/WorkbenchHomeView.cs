@@ -106,19 +106,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SpiritNameMid = 281;
         private const float RelicNameMid = 331;
         private const float NameWidth = 260;
-        // 건물 카드는 정령 카드 세 칸을 차지한다(첫 칸 왼쪽 끝 ~ 셋째 칸 오른쪽 끝). 한 줄에 한 장이다.
-        private const float BuildingCardWidth = (Columns - 1) * CardPitchX + CardWidth;
-        private const float BuildingNameWidth = BuildingCardWidth - 80;
-        // 건물 카드 시안: 물결 바탕 위에 건물 그림을 크게 두고, 아래의 곡선 띠(901×153)가 그림 아랫단을 덮는다.
-        // 건물 그림은 원본 픽셀에 배율을 곱해 가로 가운데에 놓는다. 배율·세로 자리는 건물마다 WorkbenchHomeArt.buildingFramings에서 고른다.
-        // 기본값은 시안의 경복궁(1939×1108)이다: 0.503배(976×557), 그림 가운데가 카드 위에서 171.5. 위쪽 병풍 끝과 아래 기단 모서리는 카드 모양과 띠에 가린다.
-        private const float BuildingPictureScale = .503f;
-        private const float BuildingPictureCenterY = 171.5f;
-        private const float BuildingBannerTop = 258; // 띠 그림 윗변(양 끝이 가장 높다)
-        private const float BuildingBannerWidth = 901;
-        private const float BuildingBannerHeight = 153;
-        private const float BuildingNameMid = 325; // 이름 글자 몸의 세로 가운데
-        private static readonly Color BuildingBackdropFallback = new Color32(250, 250, 250, 255);
+        // 건물 카드(정령 카드 세 칸 너비, 한 줄에 한 장)는 홈 배치 모드와 같이 쓰는 WorkbenchBuildingCard가 짓는다.
 
         // 카드 도깨비: 시안(CardPortraitRef)처럼 0.96배(발 너비 98)로, 발 가운데를 카드 가운데·카드 위에서 295에 둔다(발은 이름표에 가린다).
         private const float CardFeetWidth = 98;
@@ -361,6 +349,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>시대 이름의 번호(삼국 0, 고려 1, 조선 2). 모르면 -1.</summary>
         public static int EraIndexOf(string eraName) => Array.IndexOf(EraNames, eraName);
+
+        /// <summary>시대 띠 그림이 없을 때 칠할 시대 색. 모르는 시대면 회색.</summary>
+        internal static Color EraColorOf(int era) =>
+            era >= 0 && era < EraFallback.Length ? EraFallback[era] : new Color(.45f, .45f, .45f);
 
         /// <summary>
         /// 도깨비 그림을 발 너비가 <paramref name="feetWidth"/>가 되게 키우고, 발 가운데 바닥 점이 (<paramref name="feetX"/>,
@@ -722,62 +714,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 BuildBuildingCard(content, buildings[i], CardLeft + _panelExtra, ListPaddingTop + i * CardPitchY);
         }
 
-        /// <summary>
-        /// 건물 카드: 흰 물결 바탕 위의 건물 그림, 시대 색 곡선 띠 위의 건물 이름, 왼쪽 위의 레벨 칩.
-        /// 가로로 정령 카드 세 칸을 차지한다. 건물 그림이 옆으로 넓기 때문이다.
-        /// </summary>
+        /// <summary>건물 카드(<see cref="WorkbenchBuildingCard"/>). 누르면 그 건물의 강화 팝업을 연다.</summary>
         private void BuildBuildingCard(RectTransform content, BuildingCardData building, float x, float y)
         {
-            int era = EraIndexOf(building.EraName);
-            Image card = Fill("Building_" + building.BuildingId, content, _art ? _art.cardBase : null, Color.white, x, y,
-                BuildingCardWidth, CardHeight);
-            if (card.sprite && card.sprite.border != Vector4.zero) card.type = Image.Type.Sliced;
-            card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            Image card = WorkbenchBuildingCard.Build("Building_" + building.BuildingId, content, _art, building.BuildingId,
+                EraIndexOf(building.EraName), building.Name, BuildingIllustration?.Invoke(building.BuildingId), x, y, out _);
             int buildingId = building.BuildingId;
             Press(card, () => BuildingSelected?.Invoke(buildingId));
-
-            Sprite backdrop = _art ? _art.buildingBackdrop : null;
-            Image back = Fill("Backdrop", card.rectTransform, backdrop, BuildingBackdropFallback, 0, 0, BuildingCardWidth, CardHeight);
-            if (backdrop) Envelope(back, backdrop);
-
-            Sprite illustration = BuildingIllustration?.Invoke(building.BuildingId);
-            if (illustration)
-            {
-                // 원본 픽셀 크기에 배율을 곱해 가운데를 맞춘다. 카드 밖으로 나간 부분은 카드 모양에 잘린다.
-                float scale = BuildingPictureScale, centerY = BuildingPictureCenterY;
-                if (_art && _art.TryGetBuildingFraming(building.BuildingId, out WorkbenchHomeArt.BuildingFraming framing))
-                {
-                    scale = framing.scale;
-                    centerY = framing.centerY;
-                }
-                Vector2 size = illustration.rect.size * scale;
-                Image picture = Fill("Illustration", card.rectTransform, illustration, Color.white,
-                    (BuildingCardWidth - size.x) / 2, centerY - size.y / 2, size.x, size.y);
-                picture.raycastTarget = false;
-            }
-
-            // 시대 색 곡선 띠. 그림이 없으면 시대 색으로 채운 사각형 띠를 쓴다. 아래쪽은 카드 모양에 잘린다.
-            Sprite banner = _art ? _art.BuildingBannerOf(era) : null;
-            Color tint = Color.white;
-            if (!banner)
-            {
-                banner = _art ? _art.BuildingBannerOf(2) : null;
-                tint = banner ? new Color(.6f, .6f, .6f) : era >= 0 ? EraFallback[era] : new Color(.45f, .45f, .45f);
-            }
-            Fill("Banner", card.rectTransform, banner, tint, (BuildingCardWidth - BuildingBannerWidth) / 2, BuildingBannerTop,
-                BuildingBannerWidth, BuildingBannerHeight).color = tint;
-
-            TMP_Text name = Label("BuildingName", card.rectTransform, _art ? _art.titleFont : null, building.Name,
-                SpiritNameSize, Color.white, TextAlignmentOptions.Midline, (BuildingCardWidth - BuildingNameWidth) / 2,
-                BuildingNameMid - 32, BuildingNameWidth, 64);
-            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
-            name.richText = false;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 28;
-            name.fontSizeMax = SpiritNameSize;
-            Material outline = _art ? _art.NameOutlineOf(era) : null;
-            if (outline) name.fontSharedMaterial = outline;
-            // 레벨은 카드에 쓰지 않는다(2026-12-06). 카드를 누르면 뜨는 강화 팝업의 별로 보인다.
         }
 
         /// <summary>
@@ -799,7 +742,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>바탕 그림이 비율을 지키며 카드를 덮게 한다.</summary>
-        private static void Envelope(Image image, Sprite sprite)
+        internal static void Envelope(Image image, Sprite sprite)
         {
             var fitter = image.gameObject.AddComponent<AspectRatioFitter>();
             fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
@@ -1135,7 +1078,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DesignUI.Fill(name, parent, sprite, fallback, x, y, width, height);
 
         /// <summary>시안 좌표에 TMP 글자를 놓는다. 글꼴이 없으면 TMP 기본 글꼴을 쓴다.</summary>
-        private static TMP_Text Label(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
+        internal static TMP_Text Label(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
             Color color, TextAlignmentOptions alignment, float x, float y, float width, float height)
         {
             RectTransform rect = Rect(name, parent, x, y, width, height);

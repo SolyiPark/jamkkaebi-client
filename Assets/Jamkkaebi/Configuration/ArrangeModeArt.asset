@@ -23,18 +23,15 @@ MonoBehaviour:
   - {fileID: 21300000, guid: dfa5c8d4292ff494c998a2ddc27bd3ed, type: 3}
   - {fileID: 21300000, guid: 1d5fbe6b87244437590e129793a60944, type: 3}
   - {fileID: 21300000, guid: aad496d6fb2d14b41915b0cb36f00b24, type: 3}
-  _drawer: {fileID: 21300000, guid: f7eff5d20bb744c06ab346d7873a7b81, type: 3}
-  _frame: {fileID: 21300000, guid: 0446eaf0b6a6644b297872d40fb4b552, type: 3}
-  _tab: {fileID: 21300000, guid: d31b0bba7d0bb40b498556a86bd33dd3, type: 3}
-  _card: {fileID: 21300000, guid: 74d00218b31f0482db3294fae2eba918, type: 3}
-  _ribbon: {fileID: 21300000, guid: 52b42511f05f145e991224c6d5037a8d, type: 3}
-  _handle: {fileID: 21300000, guid: c7491a8b587784080939f62658ac4616, type: 3}
   _ring: {fileID: 21300000, guid: 7d2b64905925e47e89881194d1a8ee43, type: 3}
   _button: {fileID: 21300000, guid: 69a0998fdc2cb419dbe9f6190fc8b588, type: 3}
   _confirm: {fileID: 21300000, guid: bad987013c0fb432eba41fbf386da081, type: 3}
   _cancel: {fileID: 21300000, guid: e1ee1f856722e420587e280d56866238, type: 3}
   _rotate: {fileID: 21300000, guid: 28c35975afdd44d21b7461cd5102596d, type: 3}
   _recall: {fileID: 21300000, guid: b4d68113c38224431937a040e4a4ff91, type: 3}
+  _back: {fileID: 21300000, guid: 3aa4777afd06448f08a0c2a80cd94946, type: 3}
   _font: {fileID: 11400000, guid: f49eba15c36944e49ba34c1f014fc26c, type: 2}
   _titleOutline: {fileID: 2100000, guid: ffe224e299d2e4ea08a2385a27847361, type: 2}
+  _tabOnOutline: {fileID: 2100000, guid: 544e1b30933fc402283a10f2d89f4e39, type: 2}
+  _tabOffOutline: {fileID: 2100000, guid: ab86bc5916d3947c883ee3099208d6ea, type: 2}
   _workbench: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}

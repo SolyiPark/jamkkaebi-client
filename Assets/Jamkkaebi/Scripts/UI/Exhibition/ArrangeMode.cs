@@ -433,6 +433,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 : -1;
         }
 
+        /// <summary>도감 카탈로그의 건물 그림(작업대 건물 카드와 같다). 셸이 없거나 모르는 번호면 null.</summary>
+        private static Sprite BuildingIllustrationOf(int buildingId)
+        {
+            var eras = SharedRecords.Current ? SharedRecords.Current.Collection?.Catalog?.Eras : null;
+            return eras != null && buildingId >= 1 && buildingId <= eras.Count ? eras[buildingId - 1]?.BuildingIllustration : null;
+        }
+
         private void RefreshItems()
         {
             if (!IsActive || _view == null) return;
@@ -442,6 +449,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 // 지금 새로 놓는 중인 물건은 서랍에서 뺀다.
                 if (_newItem != null && item.Key == _newItem.Key) continue;
+                if (item.IsBuilding)
+                {
+                    // 건물은 작업대 건물 목록과 같은 카드로, 같은 그림(도감 카탈로그의 건물 그림)을 쓴다.
+                    _items.Add(new ArrangeModeView.Item(item.Key, item.DisplayName, BuildingIllustrationOf(item.ServerId), EraOf(item),
+                        item.ServerId));
+                    continue;
+                }
                 _items.Add(new ArrangeModeView.Item(item.Key, item.DisplayName, _housing.ArrangeSprite(item), EraOf(item)));
             }
             _view.ShowItems(_items, _housing.ArrangeMessage(buildings));

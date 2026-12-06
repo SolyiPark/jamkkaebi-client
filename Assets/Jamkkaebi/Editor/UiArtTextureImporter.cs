@@ -40,18 +40,6 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private const string CardBasePath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchCardBase.png";
     private static readonly Vector4 CardBaseBorder = new Vector4(40, 40, 40, 40);
 
-    // 배치 모드 서랍(시안 HomeArrange.psd 그룹 32). 판은 위쪽 반지름 59에 바깥 획 10, 탭은 위쪽 반지름 13, 카드는 반지름 26,
-    // 장식틀(942×1054)은 위쪽 두 모서리 매듭이 100px 안팎이다. 서랍은 화면 아래로 이어져 아래 테두리가 거의 없다.
-    private static readonly string[] PlacementPaths =
-    {
-        "Assets/Jamkkaebi/Art/Home/Placement/PlacementDrawer.png", "Assets/Jamkkaebi/Art/Home/Placement/PlacementTab.png",
-        "Assets/Jamkkaebi/Art/Home/Placement/PlacementCard.png", "Assets/Jamkkaebi/Art/Home/Placement/PlacementFrame.png"
-    };
-    private static readonly Vector4[] PlacementBorders =
-    {
-        new Vector4(80, 10, 80, 80), new Vector4(20, 0, 20, 20), new Vector4(30, 30, 30, 30), new Vector4(110, 0, 110, 110)
-    };
-
     // 전시관에 작게 놓는 유물·받침대 그림(긴 변 512). 화면에서 100px 안팎으로 줄여 그리므로 밉맵을 쓴다.
     private const string RelicFolder = "Assets/Jamkkaebi/Art/Home/Placement/Relics/";
 
@@ -114,7 +102,6 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     {
         var paths = new System.Collections.Generic.List<string>
             { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath };
-        paths.AddRange(PlacementPaths);
         foreach (string path in paths)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
@@ -132,7 +119,6 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         : path == PopupHeaderPath ? PopupHeaderBorder
         : path == CardBasePath ? CardBaseBorder
         : path == JeongseongPillPath ? JeongseongPillBorder
-        : System.Array.IndexOf(PlacementPaths, path) is int i && i >= 0 ? PlacementBorders[i]
         : Vector4.zero;
 
     private static bool IsMipmapped(string path) =>
