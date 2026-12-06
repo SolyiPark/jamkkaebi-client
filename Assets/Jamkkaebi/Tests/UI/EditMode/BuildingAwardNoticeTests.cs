@@ -499,12 +499,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Transform frame = canvas.GetComponentsInChildren<Transform>(true).Single(t => t.name == "BuildingNoticePopup").Find("Frame");
                 Assert.That(frame.Find("Title").GetComponent<TMP_Text>().text, Is.EqualTo("새 건물을 얻었어요"));
 
-                // 바깥을 눌러서는 닫히지 않는다. 확인과 X는 모두 확인으로 알린다.
+                // 바깥을 눌러서는 닫히지 않는다. '확인'이 X와 같은 일이라 X는 두지 않는다.
                 frame.parent.Find("Dim").GetComponent<Button>().onClick.Invoke();
                 Assert.That(confirmed, Is.EqualTo(0));
+                Assert.That(frame.Find("Close").gameObject.activeSelf, Is.False, "확인과 같은 일을 하는 X는 두지 않는다");
+                Assert.That(view.Buttons.ContainsKey("NoticeClose"), Is.False);
                 view.Buttons["NoticeConfirm"].onClick.Invoke();
-                view.Buttons["NoticeClose"].onClick.Invoke();
-                Assert.That(confirmed, Is.EqualTo(2));
+                Assert.That(confirmed, Is.EqualTo(1));
                 Assert.That(view.Buttons.ContainsKey("SuccessTap"), Is.False, "성공 화면의 누르기와 다른 버튼이다");
                 Assert.Throws<ArgumentNullException>(() => view.RenderBuildingNotice(null));
             }

@@ -71,6 +71,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(dismiss.sizeDelta.x, Is.EqualTo(340).Within(.01f));
             Assert.That(confirm.sizeDelta.x, Is.EqualTo(340).Within(.01f));
             Assert.That(confirm.anchoredPosition.x - dismiss.anchoredPosition.x - 340, Is.EqualTo(40).Within(.01f));
+            Assert.That(Confirmation().transform.Find("Frame/Close").gameObject.activeSelf, Is.False,
+                "'그만두기'와 같은 일을 하는 X는 두지 않는다");
             Assert.That(Confirmation().GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains(friend.Name)), Is.True);
             Assert.That(_presenter.State.Friends, Has.Member(friend));
             // 팝업의 막은 친구 씬 안에만 그려지므로 셸 탭 줄도 같은 세기로 어둡게 하고 탭 이동을 잠근다.

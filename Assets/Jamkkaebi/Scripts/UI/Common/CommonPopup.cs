@@ -30,9 +30,17 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>내용 글자의 양옆 여백. 틀의 겹 테두리(72) 안쪽이다.</summary>
         public const float SideMargin = 72;
 
-        /// <summary>공용 버튼(흰 캡슐) 크기. 그림 크기 그대로다.</summary>
-        public const float ButtonWidth = 325;
+        /// <summary>공용 버튼(흰 알약) 크기. 그림(325×114)을 9칸 경계로 늘려 양 끝을 반원으로 지킨다(친구 탭 확인 창 기준).</summary>
+        public const float ButtonWidth = 340;
         public const float ButtonHeight = 114;
+        /// <summary>나란히 놓은 공용 버튼 사이 간격.</summary>
+        public const float ButtonGap = 40;
+
+        /// <summary>문장형 팝업(<see cref="AddMessage"/>)의 본문 위 끝. 틀 테두리 72 + 138.</summary>
+        public const float MessageTop = 210;
+        /// <summary>문장형 팝업에서 본문이 두 줄 이하일 때 버튼 위 끝과 틀 높이. 더 길면 본문을 재어 아래로 민다.</summary>
+        public const float MessageButtonTop = 354;
+        public const float MessageHeight = 530;
 
         /// <summary>안내 문장 색 #706969(제목 띠와 같은 색).</summary>
         public static readonly Color HintInk = new Color32(112, 105, 105, 255);
@@ -55,6 +63,15 @@ namespace Jamkkaebi.Scripts.UI.Common
         private const float ButtonTextSize = 56;
         private const float ButtonBaseline = 77;
         private const float DisabledTextAlpha = .35f;
+        // 버튼 그림(ResultButton)의 9칸 경계. 높이의 절반으로 맞춰 양 끝을 반원으로 둔다.
+        private const float ButtonBorder = 57;
+        /// <summary>문장형 본문 글자 크기(#383838)와 그 아래 작은 안내의 크기(#706969), 줄 간격.</summary>
+        public const float MessageSize = 40;
+        public const float MessageHintSize = 34;
+        public const float MessageLineSpacing = 18;
+        /// <summary>본문 아래 끝에서 버튼 위 끝까지의 최소 간격과 버튼 아래 여백(틀 아래 끝까지).</summary>
+        public const float MessageButtonGap = 40;
+        public const float MessageBottomMargin = 62;
 
         private static readonly Color FrameFallback = new Color32(244, 243, 243, 255); // #f4f3f3
         private static readonly Color HeaderFallback = new Color32(112, 105, 105, 255); // #706969
@@ -140,7 +157,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         }
 
         /// <summary>
-        /// 공용 버튼(흰 캡슐, <see cref="ButtonWidth"/>×<see cref="ButtonHeight"/>)을 틀 안 (left, top)에 놓는다.
+        /// 공용 버튼(흰 알약, <see cref="ButtonWidth"/>×<see cref="ButtonHeight"/>)을 틀 안 (left, top)에 놓는다.
         /// 글자는 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold다.
         /// </summary>
         /// <param name="panel">버튼을 놓을 틀(<see cref="Panel"/>).</param>
@@ -155,6 +172,12 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (!panel) throw new ArgumentNullException(nameof(panel));
             if (click == null) throw new ArgumentNullException(nameof(click));
             Image image = DesignUI.Fill(id, panel, art ? art.Button : null, Color.white, left, top, ButtonWidth, ButtonHeight);
+            if (image.sprite)
+            {
+                // 그림보다 넓게 늘려도 양 끝이 반원으로 남게 9칸 경계를 높이의 절반에 맞춘다.
+                image.type = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = ButtonBorder / (ButtonHeight / 2);
+            }
             Button button = DesignUI.Button(image, click);
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             TMP_Text label = DesignUI.Text("Caption", image.rectTransform, art ? art.BodyFont : null, caption, ButtonTextSize,
@@ -162,6 +185,58 @@ namespace Jamkkaebi.Scripts.UI.Common
             label.fontWeight = FontWeight.SemiBold;
             return button;
         }
+
+        /// <summary>버튼 count개를 <see cref="ButtonGap"/> 간격으로 틀 가운데에 둘 때 첫 버튼의 왼쪽.</summary>
+        public static float ButtonRowLeft(int count) => (Width - ButtonWidth * count - ButtonGap * (count - 1)) / 2;
+
+        /// <summary>
+        /// 문장형 팝업의 본문을 <see cref="MessageTop"/>부터 가운데 맞춰 쓴다(친구 탭 확인 창 기준).
+        /// body는 본문(40, #383838), hint는 그 아래의 작은 안내(34, #706969)다. 둘 다 여러 줄이어도 되고, 틀 안 너비로 줄을 바꾼다.
+        /// 글자 오브젝트 이름은 "Message"다. 버튼 자리는 <see cref="ButtonTopBelow"/>로 구한다.
+        /// </summary>
+        /// <param name="body">본문. 비우면 안내만 쓴다.</param>
+        /// <param name="hint">작은 안내. 비우면 본문만 쓴다.</param>
+        public static TMP_Text AddMessage(RectTransform panel, CommonPopupArt art, string body, string hint = null)
+        {
+            if (!panel) throw new ArgumentNullException(nameof(panel));
+            bool hasBody = !string.IsNullOrEmpty(body), hasHint = !string.IsNullOrEmpty(hint);
+            string text = hasBody ? body : string.Empty;
+            if (hasHint)
+            {
+                string small = $"<size={MessageHintSize}><color=#{ColorUtility.ToHtmlStringRGB(HintInk)}>{hint}</color></size>";
+                text = hasBody ? text + "\n" + small : small;
+            }
+            float width = Width - SideMargin * 2;
+            TMP_Text message = DesignUI.Text("Message", panel, art ? art.BodyFont : null, text, MessageSize, TextInk, Width / 2,
+                MessageTop, width);
+            // 기준선 맞춤 상자를 위 끝 기준으로 바꿔 여러 줄을 아래로 늘어뜨린다.
+            message.rectTransform.sizeDelta = new Vector2(width, MessageButtonTop - MessageTop);
+            message.rectTransform.anchoredPosition = new Vector2(message.rectTransform.anchoredPosition.x, -MessageTop);
+            message.alignment = TextAlignmentOptions.Top;
+            message.lineSpacing = MessageLineSpacing;
+            message.textWrappingMode = TextWrappingModes.Normal;
+            return message;
+        }
+
+        /// <summary>
+        /// <see cref="AddMessage"/>로 쓴 본문 아래의 버튼 위 끝. 두 줄 이하면 <see cref="MessageButtonTop"/>이고,
+        /// 더 길면 본문 높이를 재어 아래로 민다. 글꼴이 없으면(테스트) 줄 수로 어림한다.
+        /// </summary>
+        public static float ButtonTopBelow(TMP_Text message)
+        {
+            if (!message) throw new ArgumentNullException(nameof(message));
+            float width = message.rectTransform.sizeDelta.x;
+            float height = message.font
+                ? message.GetPreferredValues(message.text, width, 0).y
+                : message.text.Split('\n').Length * MessageSize * 1.5f;
+            return Mathf.Max(MessageButtonTop, MessageTop + Mathf.Ceil(height) + MessageButtonGap);
+        }
+
+        /// <summary>버튼 위 끝이 buttonTop일 때의 틀 높이(버튼 아래 여백 포함). 두 줄 이하면 <see cref="MessageHeight"/>다.</summary>
+        public static float HeightForButtonTop(float buttonTop) => buttonTop + ButtonHeight + MessageBottomMargin;
+
+        /// <summary>틀 높이를 바꾼다. 틀은 가운데 기준이라 위아래로 같이 늘어난다.</summary>
+        public void SetHeight(float height) => Panel.sizeDelta = new Vector2(Width, height);
 
         /// <summary>공용 버튼을 켜고 끈다. 꺼지면 글자도 함께 흐려진다.</summary>
         public static void SetButtonEnabled(Button button, bool enabled)

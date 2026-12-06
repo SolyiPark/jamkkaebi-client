@@ -332,8 +332,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsNull(frame.Find("RenameCancel"), "취소는 X와 같아 따로 두지 않는다");
             Assert.IsFalse(_view.Buttons.ContainsKey("RenameCancel"));
             var save = (RectTransform)frame.Find("RenameSave");
-            Assert.AreEqual(new Vector2(325, 114), save.sizeDelta, "공용 버튼 크기");
-            Assert.AreEqual(CommonPopup.Width / 2, save.anchoredPosition.x + 325f / 2, .01f, "저장 버튼은 가운데");
+            Assert.AreEqual(new Vector2(340, 114), save.sizeDelta, "공용 버튼 크기(친구 탭 확인 창 기준 340×114)");
+            Assert.AreEqual(CommonPopup.Width / 2, save.anchoredPosition.x + 340f / 2, .01f, "저장 버튼은 가운데");
             Assert.AreEqual(WorkbenchText.RenameSave, save.GetComponentInChildren<TMP_Text>().text);
 
             _view.Buttons["RenameDim"].onClick.Invoke();

@@ -53,16 +53,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         // 팝업 안(시안 px, 틀 왼쪽 위 기준).
         private const float DesignWidth = 1080;
         private const float ContentTop = CommonPopup.HeaderHeight + 52;
-        private const float NoticeSize = 34;
-        private const float NoticeGap = 40;
+        // 안내(구매 확인·실패 이유)는 공용 팝업의 문장형 본문과 같다(CommonPopup.AddMessage, 친구 탭 확인 창 기준).
+        // 상자를 고르는 팝업의 띠 안내는 시안대로 작은 SemiBold(ChoiceNoticeSize)다.
+        private const float NoticeGap = CommonPopup.MessageButtonGap;
+        private const float ChoiceNoticeSize = 34;
         private const float OptionTitleSize = 44;
         private const float OptionTitleBaseline = 46;
         private const float OptionCaptionSize = 30;
         private const float OptionCaptionBaseline = 98;
         private const float OptionHeaderHeight = 132;
-        private const float ColumnPitch = 420;
+        // 버튼 줄: 공용 버튼과 간격(340 + 40). 선택지 제목·설명도 이 너비 안에 쓴다.
+        private const float ColumnPitch = CommonPopup.ButtonWidth + CommonPopup.ButtonGap;
         private const float RowGap = 36;
-        private const float BottomMargin = 68;
+        private const float BottomMargin = CommonPopup.MessageBottomMargin;
         private const float ScreenMargin = 60; // 틀이 캔버스 위아래에 남기는 최소 여백(시안 px)
 
         // 상자를 고르는 팝업(시안 HomeGachaPopup_integrated.psd의 px를 틀 왼쪽 위(48, 893.5) 기준으로 옮긴 값).
@@ -303,8 +306,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             // 높이를 먼저 재고 틀을 띄운 뒤 그 안에 놓는다. 안내는 줄 수가 바뀌므로 글자를 지어 잰다.
             float y = ContentTop;
             float noticeTop = y;
-            float noticeHeight = data.Notice.Length > 0 ? MeasureNotice(art, data.Notice) : 0;
-            if (noticeHeight > 0) y += noticeHeight + NoticeGap;
+            float noticeHeight = data.Notice.Length > 0 ? MeasureNotice(art, data.Notice, true) : 0;
+            if (noticeHeight > 0)
+            {
+                // 문장형 확인 창과 같은 자리: 본문 위 끝 210, 두 줄 이하면 버튼 위 끝 354(선택지 제목이 있으면 그 아래로).
+                noticeTop = CommonPopup.MessageTop;
+                y = noticeTop + noticeHeight + NoticeGap;
+                if (!optionHeaders) y = Mathf.Max(y, CommonPopup.MessageButtonTop);
+            }
+            // 선택지 제목이 없으면(구매 확인 등) 안내를 제목 띠 아래 끝과 버튼 줄 위 끝의 가운데에 둔다(위아래 간격이 같게).
+            if (noticeHeight > 0 && !optionHeaders)
+                noticeTop = CommonPopup.HeaderHeight + (y - CommonPopup.HeaderHeight - noticeHeight) / 2;
             float headerTop = y;
             if (optionHeaders) y += OptionHeaderHeight;
             float rowTop = y;
@@ -318,7 +330,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             const float center = CommonPopup.Width / 2;
 
             if (noticeHeight > 0)
-                NoticeLabel = NoticeText(panel, art, data.Notice, noticeTop, noticeHeight);
+                NoticeLabel = NoticeText(panel, art, data.Notice, noticeTop, noticeHeight, true);
 
             int column = 0;
             if (footerInRow) FooterButton = AddFooter(panel, art, data, ColumnLeft(column++, columns), rowTop);
@@ -367,7 +379,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             bool countdown = data.Countdown.Length > 0;
 
             // 안내: 남은 시간이 있으면 시안처럼 두 줄(작은 안내와 큰 시간), 없으면 띠 가운데에 문장을 놓는다.
-            float noticeHeight = !countdown && data.Notice.Length > 0 ? MeasureNotice(art, data.Notice) : 0;
+            float noticeHeight = !countdown && data.Notice.Length > 0 ? MeasureNotice(art, data.Notice, false) : 0;
             float noticeTop = Mathf.Max(NoticeBandTop, NoticeBandCenter - noticeHeight / 2);
             float top = Mathf.Max(ChoiceTop, noticeHeight > 0 ? noticeTop + noticeHeight + ChoiceGap : 0);
             float shift = top - ChoiceTop;
@@ -398,8 +410,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             else if (noticeHeight > 0)
             {
-                NoticeLabel = NoticeText(panel, art, data.Notice, noticeTop, noticeHeight);
-                NoticeLabel.color = CommonPopup.TextInk;
+                NoticeLabel = NoticeText(panel, art, data.Notice, noticeTop, noticeHeight, false);
             }
 
             int options = Mathf.Min(data.Options.Count, OptionCount);
@@ -656,23 +667,24 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             CommonPopup.Width / 2 + (column - (columns - 1) / 2f) * ColumnPitch - CommonPopup.ButtonWidth / 2;
 
         // 안내는 서버가 준 실패 이유를 그대로 실을 수 있어 길이를 모른다. 틀 안 너비로 줄을 바꾸고 높이는 글자가 잰다.
-        private static TMP_Text NoticeText(RectTransform panel, CommonPopupArt art, string text, float top, float height)
+        // message: 문장형 본문(40, 보통 굵기). 아니면 상자를 고르는 팝업의 작은 SemiBold 안내다. 색은 둘 다 본문 색이다.
+        private static TMP_Text NoticeText(RectTransform panel, CommonPopupArt art, string text, float top, float height, bool message)
         {
             const float width = CommonPopup.Width - 2 * CommonPopup.SideMargin;
             RectTransform rect = DesignUI.Rect("Notice", panel, CommonPopup.SideMargin, top, width, height);
             var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            StyleNotice(label, art, text);
+            StyleNotice(label, art, text, message);
             return label;
         }
 
-        private float MeasureNotice(CommonPopupArt art, string text)
+        private float MeasureNotice(CommonPopupArt art, string text, bool message)
         {
             const float width = CommonPopup.Width - 2 * CommonPopup.SideMargin;
             RectTransform probe = UIFactory.Rect("Notice Probe", _window, Vector2.zero, Vector2.zero);
             try
             {
                 var label = probe.gameObject.AddComponent<TextMeshProUGUI>();
-                StyleNotice(label, art, text);
+                StyleNotice(label, art, text, message);
                 return Mathf.Ceil(label.GetPreferredValues(text, width, 0).y);
             }
             finally
@@ -683,15 +695,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
         }
 
-        private static void StyleNotice(TextMeshProUGUI label, CommonPopupArt art, string text)
+        private static void StyleNotice(TextMeshProUGUI label, CommonPopupArt art, string text, bool message)
         {
             if (art && art.BodyFont) label.font = art.BodyFont;
             label.text = text;
-            label.fontSize = NoticeSize;
-            label.fontWeight = FontWeight.SemiBold;
-            label.color = CommonPopup.HintInk;
+            label.fontSize = message ? CommonPopup.MessageSize : ChoiceNoticeSize;
+            label.fontWeight = message ? FontWeight.Regular : FontWeight.SemiBold;
+            label.color = CommonPopup.TextInk;
             label.alignment = TextAlignmentOptions.Top;
-            label.lineSpacing = 18;
+            label.lineSpacing = CommonPopup.MessageLineSpacing;
             label.textWrappingMode = TextWrappingModes.Normal;
             label.overflowMode = TextOverflowModes.Overflow;
             label.richText = false;   // 서버의 실패 이유를 그대로 싣는다

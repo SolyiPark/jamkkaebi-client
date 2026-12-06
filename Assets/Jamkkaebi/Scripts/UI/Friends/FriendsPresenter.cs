@@ -798,7 +798,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
 
         /// <summary>
         /// 공용 팝업으로 한 번 더 묻고, 확인한 경우에만 지정 동작을 실행한다. 메시지의 첫 줄은 본문, 나머지 줄은 작은 안내 글이다.
-        /// 버튼은 방문 관리 패널의 버튼과 같은 340×114 반원 알약을 40 간격으로 가운데에 둔다.
+        /// 본문과 버튼(340×114 반원 알약, 간격 40)은 공용 팝업의 문장형 배치(<see cref="CommonPopup.AddMessage"/>)를 따른다.
         /// </summary>
         private void Confirm(string title, string message, string confirm, Action action)
         {
@@ -811,47 +811,29 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 SyncShellDim();
             }
             _confirmPopup?.Destroy();
-            popup = CommonPopup.Open(_canvas, art, "Confirmation", title, ConfirmHeight, Close);
+            popup = CommonPopup.Open(_canvas, art, "Confirmation", title, CommonPopup.MessageHeight, Close);
             _confirmPopup = popup;
+            // '그만두기'가 X와 같은 일을 하므로 X는 두지 않는다(바깥 누르기는 그대로 닫는다).
+            popup.CloseButton.gameObject.SetActive(false);
             int split = message.IndexOf('\n');
-            string text = split < 0 ? message
-                : message.Substring(0, split) + "\n<size=34><color=#706969>" + message.Substring(split + 1) + "</color></size>";
-            TMP_Text body = DesignUI.Text("Message", popup.Panel, art ? art.BodyFont : null, text, 40, CommonPopup.TextInk,
-                CommonPopup.Width / 2, ConfirmBodyTop, CommonPopup.Width - CommonPopup.SideMargin * 2);
-            // 기준선 맞춤 상자를 위 끝 기준으로 바꿔 여러 줄을 아래로 늘어뜨린다.
-            body.rectTransform.sizeDelta = new Vector2(body.rectTransform.sizeDelta.x, ConfirmButtonTop - ConfirmBodyTop);
-            body.rectTransform.anchoredPosition = new Vector2(body.rectTransform.anchoredPosition.x, -ConfirmBodyTop);
-            body.alignment = TextAlignmentOptions.Top;
-            body.lineSpacing = 18;
-            body.textWrappingMode = TextWrappingModes.Normal;
-            float left = (CommonPopup.Width - ConfirmButtonWidth * 2 - ConfirmButtonGap) / 2;
-            ConfirmButton("Dismiss", popup.Panel, art, "그만두기", CommonPopup.HintInk, left, Close);
+            TMP_Text body = CommonPopup.AddMessage(popup.Panel, art, split < 0 ? message : message.Substring(0, split),
+                split < 0 ? null : message.Substring(split + 1));
+            float top = CommonPopup.ButtonTopBelow(body);
+            popup.SetHeight(CommonPopup.HeightForButtonTop(top));
+            float left = CommonPopup.ButtonRowLeft(2);
+            ConfirmButton("Dismiss", popup.Panel, art, "그만두기", CommonPopup.HintInk, left, top, Close);
             // 확인을 누르면 창부터 닫는다. 요청이 바로 시작되지 못해도(앞 요청 처리 중) 창이 남지 않는다.
-            ConfirmButton("Confirm", popup.Panel, art, confirm, CommonPopup.ConfirmInk, left + ConfirmButtonWidth + ConfirmButtonGap,
-                () => { Close(); action(); });
+            ConfirmButton("Confirm", popup.Panel, art, confirm, CommonPopup.ConfirmInk,
+                left + CommonPopup.ButtonWidth + CommonPopup.ButtonGap, top, () => { Close(); action(); });
             MirrorSceneRoot.SetLayer(popup.Root, gameObject.layer);
             SyncShellDim();
         }
 
-        // 확인 팝업 배치(시안): 틀 높이 530, 본문 위 끝 210(틀 테두리 72 + 138), 버튼 위 끝 354(아래 여백 62).
-        private const float ConfirmHeight = 530;
-        private const float ConfirmBodyTop = 210;
-        private const float ConfirmButtonTop = 354;
-        // 방문 관리 패널의 '친구 삭제'·'차단하기'와 같은 크기와 간격.
-        private const float ConfirmButtonWidth = 340;
-        private const float ConfirmButtonGap = 40;
-
-        /// <summary>확인 팝업의 흰 알약 버튼. 그림을 양 끝 반원으로 늘리고, 글자는 공용 버튼과 같은 Pretendard SemiBold 56이다.</summary>
-        private void ConfirmButton(string id, RectTransform panel, CommonPopupArt art, string caption, Color ink, float left, Action click)
+        /// <summary>확인 팝업의 공용 버튼. 검사용으로 이름을 등록한다.</summary>
+        private void ConfirmButton(string id, RectTransform panel, CommonPopupArt art, string caption, Color ink, float left, float top,
+            Action click)
         {
-            Image image = FriendsListView.Pill(id, panel, art ? art.Button : null, Color.white, left, ConfirmButtonTop,
-                ConfirmButtonWidth, CommonPopup.ButtonHeight);
-            Button button = DesignUI.Button(image, click);
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            TMP_Text label = DesignUI.Text("Caption", image.rectTransform, art ? art.BodyFont : null, caption, 56, ink,
-                ConfirmButtonWidth / 2, 77, ConfirmButtonWidth);
-            label.fontWeight = FontWeight.SemiBold;
-            _buttons[id] = button;
+            _buttons[id] = CommonPopup.AddButton(panel, art, id, caption, ink, left, top, click);
         }
 
         /// <summary>내 친구 코드를 실제 클립보드에 복사하고 완료를 알립니다.</summary>
