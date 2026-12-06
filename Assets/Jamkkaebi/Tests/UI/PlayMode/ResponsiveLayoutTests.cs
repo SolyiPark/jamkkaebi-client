@@ -61,6 +61,15 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             float scale = DesignUI.FitScale(width, height);
             Assert.AreEqual(scale, _host.mirror.canvas.rootCanvas.scaleFactor, .001f, "셸 캔버스는 맞춤 배율이다");
+            // 숨긴 탭(도감·친구)은 처음 미리보기를 그린 뒤로 멈춰 있다. 그 캔버스도 렌더 텍스처 너비로 보정된 배율이어야 한다.
+            foreach (ShellScaledCanvas fit in Object.FindObjectsByType<ShellScaledCanvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                Canvas content = fit.GetComponent<Canvas>();
+                RenderTexture texture = content.worldCamera ? content.worldCamera.targetTexture : null;
+                if (!texture) continue;
+                Assert.AreEqual(ShellScaledCanvas.ScaleFor(width, height, texture.width), fit.GetComponent<UnityEngine.UI.CanvasScaler>().scaleFactor,
+                    .001f, fit.name + "의 처음 배율은 렌더 텍스처 너비로 보정된다");
+            }
             foreach (SafeArea area in _host.profileBar.GetComponentsInParent<SafeArea>(true))
                 Assert.IsFalse(area.enabled, "씬의 안전 영역 부모는 꺼서 TabHost만 여백을 준다(두 번 들어가지 않게)");
 

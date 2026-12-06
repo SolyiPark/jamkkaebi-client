@@ -73,8 +73,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void SafeInsetsTurnNotchPixelsIntoShellUnits()
         {
-            // 1170×2532, 위 노치 141px·아래 홈 표시줄 102px, 셸 배율 1170/1080.
-            float scale = 1170f / 1080;
+            // 1170×2532, 위 노치 141px·아래 홈 표시줄 102px. 셸 배율은 높이가 정하는 맞춤 배율 2532/2400이다.
+            float scale = DesignUI.FitScale(1170, 2532);
+            Assert.That(scale, Is.EqualTo(2532f / 2400).Within(1e-5f));
             Vector2 insets = TabHost.SafeInsets(new Rect(0, 102, 1170, 2532 - 141 - 102), 2532, scale);
 
             Assert.That(insets.x, Is.EqualTo(141 / scale).Within(1e-3f), "위");

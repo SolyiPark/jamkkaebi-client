@@ -163,6 +163,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 try
                 {
                     root.SetPaused(false);
+                    root.ApplyCanvasScales();
                     Canvas.ForceUpdateCanvases();
                     RenderPipeline.SubmitRenderRequest(root.sceneCamera,
                         new RenderPipeline.StandardRequest { destination = root.sceneCamera.targetTexture });
