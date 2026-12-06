@@ -235,6 +235,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 "용량과 모바일 데이터 사용을 알린다");
             foreach (string id in new[] { "Later", "Accept", "Never" })
                 Assert.That(FindDeep(popup, id)?.GetComponent<Button>(), Is.Not.Null, id + " 버튼");
+            Assert.That(FindDeep(popup, "Close").gameObject.activeInHierarchy, Is.False, "셋 중 하나로만 답하게 X는 두지 않는다");
             Assert.That(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>(), Is.Not.Null, "물을 때는 입력을 받는다");
             yield return Shot("loading-ask");
 
