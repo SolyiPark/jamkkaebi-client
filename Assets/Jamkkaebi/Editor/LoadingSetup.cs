@@ -48,6 +48,8 @@ public static class LoadingSetup
     [MenuItem("Jamkkaebi/Loading/Build Scene")]
     public static void Apply()
     {
+        // 앞 씬의 값을 읽기 전에 저장부터 묻는다. 저장 창에서 저장한 값(서버 주소·다운로드 스위치)을 옮겨야 한다.
+        if (!ConfirmReplace("타이틀 씬")) return;
         ConfigureTitleArt();
         string scene = File.Exists(PrototypeSetup.Loading) ? File.ReadAllText(PrototypeSetup.Loading) : "";
         string address = Regex.Match(scene, @"^\s*_serverBaseUrl:[ \t]*(.*)$", RegexOptions.Multiline).Groups[1].Value.Trim();
@@ -72,6 +74,7 @@ public static class LoadingSetup
     [MenuItem("Jamkkaebi/Loading/Build Login Scene")]
     public static void ApplyLogin()
     {
+        if (!ConfirmReplace("로그인 씬")) return;
         ConfigureTitleArt();
         BuildScene<LoginScreen>(PrototypeSetup.Login, "Login Camera", "Login Screen", "로그인 씬", serialized =>
         {
@@ -122,17 +125,20 @@ public static class LoadingSetup
         for (int i = 0; i < sprites.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = sprites[i];
     }
 
+    /// <summary>
+    /// 새 씬을 만들면 열려 있던 씬이 닫힌다. 메뉴로 돌렸을 때 저장하지 않은 작업이 말없이 사라지지 않게 먼저 묻는다.
+    /// 취소하면 false다. 배치 모드에는 물을 사람이 없고 열어 둔 작업도 없다.
+    /// </summary>
+    private static bool ConfirmReplace(string label)
+    {
+        if (Application.isBatchMode || EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return true;
+        Debug.Log($"[LoadingSetup] 열려 있는 씬의 저장을 취소해 {label}을 만들지 않았습니다.");
+        return false;
+    }
+
     private static void BuildScene<T>(string scenePath, string cameraName, string screenName, string label,
         Action<SerializedObject> configure) where T : MonoBehaviour
     {
-        // 새 씬을 만들면 열려 있던 씬이 닫힌다. 메뉴로 돌렸을 때 저장하지 않은 작업이 말없이 사라지지 않게 먼저 묻는다.
-        // 취소하면 아무것도 하지 않는다. 배치 모드에는 물을 사람이 없고 열어 둔 작업도 없다.
-        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-        {
-            Debug.Log($"[LoadingSetup] 열려 있는 씬의 저장을 취소해 {label}을 만들지 않았습니다.");
-            return;
-        }
-
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         // 오버레이 캔버스만으로는 화면을 지우지 않는다. 배경 그림이 덮지 못한 곳이 생겨도 깨진 그림이 남지 않게 카메라를 둔다.

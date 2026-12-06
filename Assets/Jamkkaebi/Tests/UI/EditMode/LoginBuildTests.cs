@@ -233,8 +233,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             foreach (LoginFailure failure in Enum.GetValues(typeof(LoginFailure)))
             {
                 string message = LoginMessages.For(failure, null);
+                // 실패가 없으면 버튼만 보이도록 안내 문구를 비워 둡니다.
+                if (failure == LoginFailure.None)
+                {
+                    Assert.That(message, Is.EqualTo(LoginMessages.Prompt), failure.ToString());
+                    continue;
+                }
+
                 Assert.That(message, Is.Not.Null.And.Not.Empty, failure.ToString());
-                if (failure != LoginFailure.None) Assert.That(message, Is.Not.EqualTo(LoginMessages.Prompt), failure.ToString());
+                Assert.That(message, Is.Not.EqualTo(LoginMessages.Prompt), failure.ToString());
             }
 
             Assert.That(LoginMessages.For(LoginFailure.Rejected, "서버의 안내"), Is.EqualTo("서버의 안내"));

@@ -232,20 +232,27 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 NextScenePath = DecideNextScene(_serverBaseUrl);
             }
 
-            HandleModel();
+            // 추가 파일은 셸로 들어갈 때만 다룬다. 로그인으로 넘기면 로그인 뒤 이 씬이 다시 떠서 그때 한 번 묻는다
+            // (여기서도 물으면 "나중에"를 골라도 한 실행에서 두 번 묻게 된다).
             if (NextScenePath == LoginScenePath) yield return GoToLogin();
-            else yield return EnterShell();
+            else
+            {
+                HandleModel();
+                yield return EnterShell();
+            }
         }
 
         private void Update()
         {
             if (_view == null) return;
             _view.AdvanceTouchPrompt(Time.unscaledDeltaTime);
-            if (!Mathf.Approximately(_view.Progress, _targetProgress))
+            // 근사 비교로 멈추면 0.99999988 같은 값에 머물러 "막대가 다 찼다"(정확히 1)를 기다리는 쪽이 끝나지 않는다.
+            // MoveTowards는 목표에 정확히 닿으므로 같아질 때까지 움직인다.
+            if (_view.Progress != _targetProgress)
                 _view.SetProgress(Mathf.MoveTowards(_view.Progress, _targetProgress, ProgressSpeed * Time.unscaledDeltaTime));
         }
 
-        /// <summary>로그인 씬으로 간다. 물음이 떠 있으면 답을 받은 뒤에 넘어간다.</summary>
+        /// <summary>로그인 씬으로 간다. 추가 파일은 묻지 않는다(로그인 뒤 다시 뜨는 타이틀에서 묻는다).</summary>
         private IEnumerator GoToLogin()
         {
             Stage = TitleStage.LoadingShell;
@@ -256,7 +263,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield break;
             }
             load.allowSceneActivation = false;
-            while (load.progress < LoadedProgress || Asking)
+            while (load.progress < LoadedProgress)
             {
                 _targetProgress = Progress(load.progress, false, false);
                 yield return null;
@@ -302,6 +309,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!host || !host.IsReady)
             {
                 Debug.LogError("타이틀 화면이 셸의 준비를 기다리지 못했습니다. 덮개를 걷어 셸의 안내를 보입니다.", this);
+                // 걷으면 이 씬과 함께 물음 창도 사라진다. 떠 있으면 답을 받은 뒤에 걷는다.
+                if (Asking)
+                {
+                    EnsureInput();
+                    while (Asking) yield return null;
+                }
                 yield return Reveal(null, host);
                 yield break;
             }
