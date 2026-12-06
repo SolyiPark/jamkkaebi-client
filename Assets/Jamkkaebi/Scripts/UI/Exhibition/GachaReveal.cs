@@ -15,8 +15,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item><see cref="Stage.Waiting"/>: 화면 전체가 어두워지고 닫힌 상자가 천천히 흔들리며 누르기를 기다린다. 결과가 오기 전에 누르면
-    /// 상자가 잘게 떨다가 결과가 오는 대로 열린다.</item>
+    /// <item><see cref="Stage.Waiting"/>: 화면 전체가 어두워지고 닫힌 상자가 천천히 흔들리며 누르기를 기다린다(「터치하세요」). 결과가 오기 전에 누르면
+    /// 안내를 거두고 상자가 잘게 떨다가 결과가 오는 대로 열린다.</item>
     /// <item><see cref="Stage.Opening"/>: 위아래 조각이 벌어지며 빛과 빛 조각이 터지고 정체 모를 도깨비 실루엣이 드러난다.
     /// 번쩍이면 결과로 넘어간다. 누르면 바로 결과로 넘어간다(「터치하면 바로 넘어가요」).</item>
     /// <item><see cref="Stage.Result"/>: 실루엣 자리에서 도깨비가 튀어 올라 시안 자리에 앉고 글자와 버튼이 차례로 떠오른다.
@@ -304,7 +304,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 Color.white, NoteCenter, NoteBaseline, 900);
             NoteLabel.fontWeight = FontWeight.Regular;
 
-            Hint = DesignUI.Text("Hint", _frame, bodyFont, GachaDataBuilder.RevealHint, HintSize, Color.white, HintCenter,
+            Hint = DesignUI.Text("Hint", _frame, bodyFont, GachaDataBuilder.RevealTapHint, HintSize, Color.white, HintCenter,
                 HintBaseline, 900);
             Hint.fontWeight = FontWeight.Regular;
             Hint.characterSpacing = Tracking;
@@ -385,7 +385,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 case Stage.Waiting:
                     if (Data != null) Enter(Stage.Opening);
-                    else _openWhenReady = true;
+                    else
+                    {
+                        _openWhenReady = true;
+                        Apply();   // 「터치하세요」를 바로 거둔다
+                    }
                     break;
                 case Stage.Opening:
                     Enter(Stage.Result);
@@ -684,10 +688,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             if (result && Data != null) ApplyJeongseong(t);
 
-            // 안내: 결과 전까지 뜨고 천천히 숨 쉰다.
-            Hint.gameObject.SetActive(!result);
-            if (!result)
+            // 안내: 기다리는 동안 「터치하세요」, 여는 동안 「터치하면 바로 넘어가요」이고 천천히 숨 쉰다.
+            // 결과가 오기 전에 이미 눌렀으면(열기로만 해 둠) 더 누를 일이 없어 거둔다. 결과에서도 거둔다.
+            bool hint = opening || waiting && !_openWhenReady;
+            Hint.gameObject.SetActive(hint);
+            if (hint)
             {
+                string text = opening ? GachaDataBuilder.RevealHint : GachaDataBuilder.RevealTapHint;
+                if (Hint.text != text) Hint.text = text;
                 float shown = waiting ? Smooth((t - .6f) / .3f) : 1;
                 SetAlpha(Hint, shown * (.8f + .2f * Mathf.Sin(t * Mathf.PI * 2 / 1.6f)));
             }

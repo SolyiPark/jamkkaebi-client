@@ -189,6 +189,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public const string BackLabel = "그만두기";
         // 「도깨비 발견!」 화면(시안 HomeGacha.psd).
         public const string RevealTitle = "도깨비 발견!";
+        /// <summary>닫힌 상자가 누르기를 기다리는 동안의 안내.</summary>
+        public const string RevealTapHint = "터치하세요";
+        /// <summary>상자가 열리는 연출 동안의 안내. 누르면 결과로 건너뛴다.</summary>
         public const string RevealHint = "터치하면 바로 넘어가요";
         public const string RevealNote = "중복 도깨비는 정성으로 전환돼요";
         public const string CloseLabel = "닫기";

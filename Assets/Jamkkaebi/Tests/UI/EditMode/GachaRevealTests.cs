@@ -70,7 +70,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(Shown(_reveal.Portrait), Is.False);
             Assert.That(Shown(_reveal.Title), Is.False);
             Assert.That(Shown(_reveal.CloseButton), Is.False, "기다리는 동안에는 닫을 수 없다");
-            Assert.That(_reveal.Hint.text, Is.EqualTo(GachaDataBuilder.RevealHint));
+            Assert.That(_reveal.Hint.text, Is.EqualTo(GachaDataBuilder.RevealTapHint), "기다리는 동안은 「터치하세요」");
             Assert.That(_reveal.TapButton.targetGraphic.raycastTarget, Is.True, "투명한 누르는 자리도 누르기를 받는다");
             Assert.That(((RectTransform)_reveal.TapButton.transform).rect.size, Is.EqualTo(_parent.rect.size), "화면 어디든 누른다");
 
@@ -113,9 +113,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _reveal.Tap();
             Assert.That(_reveal.Current, Is.EqualTo(GachaReveal.Stage.Waiting), "결과 없이는 열 수 없다");
             Assert.That(_reveal.OpenWhenReady, Is.True);
+            Assert.That(Shown(_reveal.Hint), Is.False, "이미 눌렀으면 안내를 거둔다");
 
             _reveal.SetOutcome(Fresh);
             Assert.That(_reveal.Current, Is.EqualTo(GachaReveal.Stage.Opening));
+            Assert.That(Shown(_reveal.Hint), Is.True);
+            Assert.That(_reveal.Hint.text, Is.EqualTo(GachaDataBuilder.RevealHint), "여는 동안은 건너뛸 수 있다고 알린다");
 
             Run(.3f);
             Assert.That(Shown(_reveal.Crystal), Is.False, "상자가 갈라졌다");
@@ -141,9 +144,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _reveal.Begin(Duplicate);
             Run(.2f);
             Assert.That(_reveal.Current, Is.EqualTo(GachaReveal.Stage.Waiting));
+            Assert.That(_reveal.Hint.text, Is.EqualTo(GachaDataBuilder.RevealTapHint));
 
             _reveal.TapButton.onClick.Invoke();
             Assert.That(_reveal.Current, Is.EqualTo(GachaReveal.Stage.Opening));
+            Assert.That(_reveal.Hint.text, Is.EqualTo(GachaDataBuilder.RevealHint));
             _reveal.TapButton.onClick.Invoke();
             Assert.That(_reveal.Current, Is.EqualTo(GachaReveal.Stage.Result), "「터치하면 바로 넘어가요」");
             Assert.That(Shown(_reveal.Hint), Is.False, "결과에서는 안내를 거둔다");
