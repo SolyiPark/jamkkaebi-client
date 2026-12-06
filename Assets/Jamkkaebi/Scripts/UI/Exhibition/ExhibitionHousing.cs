@@ -246,8 +246,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 서버 모드에서 서버 배치를 아직 불러오지 못했는지. 그동안에는 건물을 고르거나 놓지 못한다.
-        /// 먼저 놓은 건물이 서버에 놓여 있던 다른 건물의 자리를 차지하면, 그 건물이 세워지지 못하고 다음 송신에서 회수로 나가기 때문이다.
+        /// 서버 모드에서 서버 배치를 아직 불러오지 못했는지. 그동안에는 건물·유물을 고르거나 놓거나 옮기지 못한다.
+        /// 먼저 놓은 건물·유물이 서버에 놓여 있던 건물의 자리를 차지하면, 그 건물이 세워지지 못하고 다음 송신에서 회수로 나가기 때문이다.
+        /// 도깨비는 자리가 막히면 가까운 빈칸에 세워지므로 막지 않는다.
         /// </summary>
         private bool BuildingsWaitForServer => ServerSync && !ServerSync.Loaded;
 
@@ -779,7 +780,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool BeginPlacement(ExhibitionPlaceable placeable)
         {
             if (!CanEdit || placeable == null || IsPlaced(placeable)) return false;
-            if (placeable.IsBuilding && BuildingsWaitForServer) return false;
+            if ((placeable.IsBuilding || placeable.IsRelic) && BuildingsWaitForServer) return false;
             if (_selectionController) _selectionController.Clear();
             ResetSelection();
             _pendingPlaceable = placeable;
@@ -906,10 +907,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 배치 모드의 확정: 놓인 건물·유물을 기준 칸과 방향으로 옮긴다. 입력 잠금은 보지 않는다(<see cref="CanArrange"/>).
         /// 옮기지 못하면 원래 자리와 방향으로 다시 그린다.
         /// </summary>
-        /// <returns>옮겼으면 true. 자리를 쓸 수 없거나(겹침·도깨비·격자 밖) 고칠 수 없는 화면이면 false.</returns>
+        /// <returns>옮겼으면 true. 자리를 쓸 수 없거나(겹침·도깨비·격자 밖) 고칠 수 없는 화면이거나 서버 배치를 불러오기 전이면 false.</returns>
         public bool ArrangeMove(int placementId, Vector2Int cell, bool flipped)
         {
             if (!CanArrange || !IsArrangeable(placementId)) return false;
+            if (BuildingsWaitForServer)
+            {
+                RefreshArranged(placementId);
+                return false;
+            }
             var placement = Layout.GetPlacement(placementId);
             bool moved = placement.Cell == cell || Layout.TryMove(placementId, cell);
             if (moved && placement.Flipped != flipped) Layout.TryFlip(placementId);
@@ -928,11 +934,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>배치 모드의 확정: 새 건물·유물을 기준 칸에 그 방향으로 놓는다. 입력 잠금은 보지 않는다.</summary>
-        /// <returns>놓았으면 true. 이미 놓였거나, 자리를 쓸 수 없거나, 서버 배치를 불러오기 전의 건물이면 false.</returns>
+        /// <returns>놓았으면 true. 이미 놓였거나, 자리를 쓸 수 없거나, 서버 배치를 불러오기 전이면 false.</returns>
         public bool ArrangePlace(ExhibitionPlaceable item, Vector2Int cell, bool flipped)
         {
-            if (!CanArrange || item == null || IsPlaced(item)) return false;
-            if (item.IsBuilding) return !BuildingsWaitForServer && AddBuilding(item, cell, flipped);
+            if (!CanArrange || item == null || IsPlaced(item) || BuildingsWaitForServer) return false;
+            if (item.IsBuilding) return AddBuilding(item, cell, flipped);
             return item.IsRelic && AddRelic(item, cell, flipped);
         }
 
@@ -993,11 +999,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return "아직 깨어난 도깨비가 없습니다.";
         }
 
-        /// <summary>배치 모드 서랍에 보일, 아직 놓지 않은 유물이나 건물. 서버 배치를 불러오기 전에는 건물이 없다.</summary>
+        /// <summary>배치 모드 서랍에 보일, 아직 놓지 않은 유물이나 건물. 서버 배치를 불러오기 전에는 둘 다 없다.</summary>
         public List<ExhibitionPlaceable> ArrangeOptions(bool buildings)
         {
             var options = new List<ExhibitionPlaceable>();
-            if (!Inventory || (buildings && BuildingsWaitForServer)) return options;
+            if (!Inventory || BuildingsWaitForServer) return options;
             foreach (var item in Inventory.Items)
                 if ((buildings ? item.IsBuilding : item.IsRelic) && !IsPlaced(item)) options.Add(item);
             return options;
@@ -1007,10 +1013,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public string ArrangeMessage(bool buildings)
         {
             if (!Inventory) return null;
-            if (buildings && BuildingsWaitForServer)
+            if (BuildingsWaitForServer)
             {
-                if (!ServerSync.Reachable) return "인터넷에 연결되면 건물 목록을 불러옵니다.";
-                return ServerSync.LastError != null ? "건물 목록을 불러오지 못했습니다." : "건물 목록을 불러오는 중입니다.";
+                // 유물은 기기에만 있지만, 놓을 자리를 서버의 건물 배치를 받은 뒤에야 알 수 있다.
+                string list = buildings ? "건물 목록을" : "홈 배치를";
+                if (!ServerSync.Reachable) return $"인터넷에 연결되면 {list} 불러옵니다.";
+                return ServerSync.LastError != null ? $"{list} 불러오지 못했습니다." : $"{list} 불러오는 중입니다.";
             }
             if (ArrangeOptions(buildings).Count > 0) return null;
             if (!buildings && Inventory.Loading) return "유물 목록을 불러오는 중입니다.";

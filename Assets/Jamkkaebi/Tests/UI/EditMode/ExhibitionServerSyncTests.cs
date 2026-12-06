@@ -678,8 +678,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false;
             Assert.That(changed, Is.EqualTo(1), "실패도 알려 목록이 안내를 바꾸게 한다");
             Assert.That(_housing.TryAddBuilding(owned, new Vector2Int(5, 0)), Is.False, "불러오지 못한 동안에는 놓지 못한다");
-            _housing.Inventory.Set(new[] { owned });
+            var relic = ExhibitionInventory.RelicOf(4, "유물 4");
+            _housing.Inventory.Set(new[] { owned, relic });
             Assert.That(_housing.ArrangeMessage(true), Is.EqualTo("건물 목록을 불러오지 못했습니다."));
+            // 유물도 서버의 건물 자리를 차지할 수 있어 불러오기 전에는 놓지 못한다.
+            Assert.That(_housing.ArrangeOptions(false), Is.Empty);
+            Assert.That(_housing.ArrangeMessage(false), Is.EqualTo("홈 배치를 불러오지 못했습니다."));
+            Assert.That(_housing.ArrangePlace(relic, new Vector2Int(5, 0), false), Is.False, "건물이 설 자리를 먼저 차지하지 못한다");
+            Assert.That(_housing.BeginPlacement(relic), Is.False);
 
             _responses.Enqueue(Ok(Response()));
             Drain(sync.Load());
@@ -689,6 +695,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.ArrangeOptions(true).ConvertAll(option => option.Key), Does.Contain("BUILDING:2"));
             Assert.That(_housing.TryAddBuilding(owned, new Vector2Int(5, 0)), Is.False, "이제는 겹치는 자리라 거부된다");
             Assert.That(_housing.TryAddBuilding(owned, new Vector2Int(2, 5)), Is.True);
+            Assert.That(_housing.ArrangeOptions(false).ConvertAll(option => option.Key), Does.Contain(relic.Key));
+            Assert.That(_housing.ArrangePlace(relic, new Vector2Int(0, 0), false), Is.True, "불러온 뒤에는 유물을 놓는다");
         }
 
         [Test]
