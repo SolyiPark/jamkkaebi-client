@@ -1,25 +1,23 @@
+using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
-    /// 로딩 화면과 로그인 화면이 함께 쓰는 바탕: 오버레이 캔버스, 전시관 배경 그림, 어둡게 덮는 층, 제목.
-    /// 두 화면의 그림과 배치가 한 벌로 움직이게 한곳에서 짓는다.
+    /// 로그인 화면의 바탕: 오버레이 캔버스, 홈 배경 그림, 로고. 어둡게 덮는 층 없이 그 위에 버튼을 올린다.
+    /// 물음 창·버튼처럼 그림이 아직 없는 임시 모양을 짓는 도우미(<see cref="Fill"/>, <see cref="Box"/>, <see cref="Label"/>)는 타이틀 화면도 쓴다.
     /// </summary>
-    /// <remarks>임시 화면이다. 그림·문구는 화면 기획이 정해지면 여기서 함께 바꾼다.</remarks>
+    /// <remarks>
+    /// 캔버스 배율은 셸과 같다(<see cref="DesignUI.FitDesign"/>). 로고는 타이틀 시안의 자리에 노치를 뺀 안전 영역 기준으로 둔다.
+    /// </remarks>
     public static class LoadingBackdrop
     {
-        /// <summary>게임 제목.</summary>
-        public const string Title = "잠깨비";
-
-        private static readonly Color Dim = new Color(0.05f, 0.07f, 0.12f, 0.45f);
-
         /// <summary>
         /// 홈이 배경 그림에 주는 불투명도. 9번과 10번은 화면 앞을 덮는 옅은 층이라 홈에서도 거의 투명하다.
         /// 값은 <c>ExhibitionArtworkSetup</c>과 같게 둔다.
         /// </summary>
-        /// <param name="number">배경 그림 번호. 1부터.</param>
+        /// <param name="number">배경 그림 번호. 0(흰 바탕)부터.</param>
         public static float LayerOpacity(int number)
         {
             switch (number)
@@ -30,26 +28,23 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
         }
 
-        /// <summary>캔버스와 배경, 어둡게 덮는 층, 제목을 짓는다.</summary>
+        /// <summary>캔버스와 배경, 로고를 짓는다.</summary>
         /// <param name="parent">캔버스를 붙일 곳.</param>
         /// <param name="canvasName">캔버스 오브젝트의 이름.</param>
-        /// <param name="layers">전시관 배경 그림. 뒤에서 앞 순서다. 빈 칸은 건너뛴다.</param>
-        /// <param name="font">제목의 글꼴.</param>
+        /// <param name="layers">홈 배경 그림. 칸 번호가 그림 번호(0 흰 바탕, 1~10)다. 빈 칸은 건너뛴다.</param>
+        /// <param name="logo">타이틀 로고. 없으면 그리지 않는다.</param>
         /// <param name="layerCount">화면에 올린 배경 그림 수.</param>
         /// <returns>캔버스의 Transform. 화면마다의 내용을 이 아래에 붙인다.</returns>
-        public static Transform Build(Transform parent, string canvasName, Sprite[] layers, Font font, out int layerCount)
+        public static Transform Build(Transform parent, string canvasName, Sprite[] layers, Sprite logo, out int layerCount)
         {
             var canvasObject = new GameObject(canvasName, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvasObject.transform.SetParent(parent, false);
             var canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight = 0.5f;
+            DesignUI.FitDesign(canvasObject.GetComponent<CanvasScaler>());
             Transform root = canvasObject.transform;
 
-            // 배경: 전시관의 그림을 뒤에서 앞 순서로 겹친다. 화면 비율이 그림과 달라도 빈 곳이 없게 화면을 덮는다.
+            // 배경: 홈의 그림을 뒤에서 앞 순서로 겹친다. 화면 비율이 그림과 달라도 빈 곳이 없게 화면을 덮는다.
             layerCount = 0;
             if (layers != null)
             {
@@ -57,7 +52,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 {
                     Sprite sprite = layers[i];
                     if (!sprite) continue;
-                    Image layer = Fill("Background " + (i + 1).ToString("00"), root, new Color(1f, 1f, 1f, LayerOpacity(i + 1)));
+                    Image layer = Fill("Background " + i.ToString("00"), root, new Color(1f, 1f, 1f, LayerOpacity(i)));
                     layer.sprite = sprite;
                     layer.preserveAspect = false;
                     var fitter = layer.gameObject.AddComponent<AspectRatioFitter>();
@@ -67,9 +62,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 }
             }
 
-            // 글자가 배경에 묻히지 않게 전체를 살짝 어둡게 한다.
-            Fill("Dim", root, Dim);
-            Label("Title", root, font, Title, 120, new Vector2(0.5f, 0.62f), new Vector2(900, 180));
+            if (logo)
+            {
+                RectTransform safe = UIFactory.Rect("Safe Area", root, Vector2.zero, Vector2.one);
+                safe.gameObject.AddComponent<SafeArea>();
+                RectTransform design = UIFactory.Rect("Design", safe, new Vector2(.5f, .5f), new Vector2(.5f, .5f));
+                design.pivot = new Vector2(.5f, .5f);
+                design.sizeDelta = new Vector2(DesignUI.Width, DesignUI.Height);
+                Rect rect = TitleView.LogoRect;
+                DesignUI.Fill("Logo", design, logo, Color.clear, rect.x, rect.y, rect.width, rect.height).preserveAspect = true;
+            }
             return root;
         }
 

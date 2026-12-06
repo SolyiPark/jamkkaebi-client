@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -109,6 +111,37 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LoginScene_ShowsRoundedProviderButtonsWithTheirLogos()
+        {
+            SignedOutClient();
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.LoginScenePath, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            yield return null;
+
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            // 구글: 둥근 흰 버튼에 G 로고와 Pretendard 글자.
+            Transform google = FindDeep(screen.transform, "Google");
+            Assert.That(google.GetComponent<Image>().type, Is.EqualTo(Image.Type.Sliced), "구글 버튼은 꼭짓점이 둥글다");
+            Assert.That(FindDeep(google, "Logo").GetComponent<Image>().sprite, Is.Not.Null, "G 로고");
+            Assert.That(google.GetComponentInChildren<TMP_Text>().font.name, Does.StartWith("Pretendard"));
+            // 카카오: 공식 표준 버튼 그림을 고치지 않고 비율대로 쓴다.
+            Transform kakao = FindDeep(screen.transform, "Kakao");
+            Image kakaoImage = kakao.GetComponent<Image>();
+            Assert.That(kakaoImage.sprite.name, Is.EqualTo("KakaoLoginButton"), "카카오 공식 버튼 그림");
+            Assert.That(kakaoImage.preserveAspect, Is.True, "비율을 바꾸지 않는다");
+            Assert.That(kakaoImage.color, Is.EqualTo(Color.white), "색을 입히지 않는다");
+            Assert.That(kakao.GetComponentInChildren<TMP_Text>(), Is.Null, "글자를 덧씌우지 않는다");
+            Assert.That(((RectTransform)google).rect.size, Is.EqualTo(((RectTransform)kakao).rect.size), "구글 버튼은 카카오 버튼과 같은 크기");
+            Assert.That(FindDeep(google, "Fill"), Is.Null, "구글 버튼에 테두리를 두지 않는다");
+            float gap = ((RectTransform)google).anchoredPosition.y - ((RectTransform)kakao).anchoredPosition.y - ((RectTransform)kakao).rect.height;
+            Assert.That(gap, Is.EqualTo(24).Within(.01f), "두 버튼 사이는 24");
+            Assert.That(screen.Message, Is.Empty, "평소에는 안내 글이 없다");
+            Assert.That(FindDeep(screen.transform, "Guest"), Is.Null, "게스트 로그인은 없다");
+            yield return null;
+            RenderCanvas(screen.GetComponentInChildren<Canvas>(), "login-buttons");
+        }
+
+        [UnityTest]
         public IEnumerator EntryNotice_IsShownOnceInsteadOfThePrompt_UntilALoginStarts()
         {
             SignedOutClient();
@@ -141,8 +174,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
             Assert.That(screen.ProvidersEnabled, Is.True);
             Assert.That(screen.GetComponentInChildren<GraphicRaycaster>(), Is.Not.Null, "버튼을 누를 수 있어야 한다");
-            Assert.That(Array.Exists(screen.GetComponentsInChildren<Text>(), label => label.text == LoadingBackdrop.Title), Is.True,
-                "로딩 화면과 같은 제목이 보인다");
+            Assert.That(screen.transform.Find("Login Canvas/Dim"), Is.Null, "홈 배경 위에 어둡게 덮는 층 없이 버튼을 올린다");
+            Assert.That(screen.GetComponentInChildren<CanvasScaler>().referenceResolution, Is.EqualTo(new Vector2(1080, 2400)),
+                "셸과 같은 배율(시안 1080×2400)로 그린다");
 
             screen.PressGoogle();
             yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
@@ -445,11 +479,64 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(LoadingScreen.LoginScenePath));
             Assert.That(Object.FindFirstObjectByType<LoadingScreen>(), Is.Null, "로딩 화면은 남지 않는다");
             Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "셸은 켜지지 않았다");
-            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(10), "로딩 화면과 같은 배경 10장");
+            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(11), "홈과 같은 배경(흰 바탕과 1~10번)");
+            Image logo = screen.transform.Find("Login Canvas/Safe Area/Design/Logo")?.GetComponent<Image>();
+            Assert.That(logo, Is.Not.Null, "타이틀 로고가 보인다");
+            Assert.That(logo.sprite, Is.Not.Null);
             Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
             Assert.That(screen.ProvidersEnabled, Is.True);
             Assert.That(_sent, Is.Empty, "로그인 전에는 서버에 아무것도 보내지 않는다");
             Assert.That(_entered, Is.Zero);
+        }
+
+        private static Transform FindDeep(Transform parent, string name)
+        {
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+                if (child.name == name) return child;
+            return null;
+        }
+
+        // 로그인 씬은 배치 모드에서 프레임 끝이 오지 않아 화면을 찍지 못한다. 캔버스를 잠깐 카메라에 붙여 렌더 텍스처로 직접 그려 남긴다.
+        private static void RenderCanvas(Canvas canvas, string name)
+        {
+            var texture = new RenderTexture(1080, 2400, 24);
+            var camera = new GameObject("Shot Camera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.orthographic = true;
+            camera.targetTexture = texture;
+            RenderMode mode = canvas.renderMode;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = 1;
+            Canvas.ForceUpdateCanvases();
+            camera.Render();
+
+            RenderTexture.active = texture;
+            var picture = new Texture2D(texture.width, texture.height, TextureFormat.RGB24, false);
+            picture.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            picture.Apply();
+            RenderTexture.active = null;
+            string folder = Path.Combine(Application.dataPath, "..", "Logs", "Loading", "shots");
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
+
+            canvas.renderMode = mode;
+            canvas.worldCamera = null;
+            Object.Destroy(picture);
+            Object.Destroy(camera.gameObject);
+            texture.Release();
+            Object.Destroy(texture);
+        }
+
+        // 화면을 Logs/Loading/shots에 남긴다(눈으로 확인용). 프레임 끝을 기다리지 않고 Unity에 맡긴 뒤 몇 프레임만 기다린다.
+        // 로그인 씬에서는 배치 모드에서 WaitForEndOfFrame이 돌아오지 않아 테스트가 멈췄다. 찍히지 않아도 테스트는 이어 간다.
+        private static IEnumerator Shot(string name)
+        {
+            string folder = Path.Combine(Application.dataPath, "..", "Logs", "Loading", "shots");
+            Directory.CreateDirectory(folder);
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+            for (int i = 0; i < 5; i++) yield return null;
         }
 
         [UnityTest]
@@ -468,6 +555,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(loading.Message, Is.EqualTo(LoadingScreen.UnreachableMessage));
             Assert.That(loading.NextScenePath, Is.EqualTo(LoadingScreen.LoginScenePath), "아직 어느 씬도 읽지 않았다");
             Assert.That(loading.GetComponentInChildren<GraphicRaycaster>(), Is.Not.Null, "버튼을 누를 수 있어야 한다");
+            // 다시 시도는 공용 버튼(그림·Pretendard 글자)으로 진행 막대 자리에 뜬다.
+            Transform retry = FindDeep(loading.transform, LoadingScreen.RetryButtonName);
+            Assert.That(retry.GetComponent<Image>().sprite, Is.Not.Null, "공용 버튼 그림을 쓴다");
+            Assert.That(retry.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(LoadingScreen.RetryCaption));
+            Assert.That(((RectTransform)retry).sizeDelta, Is.EqualTo(new Vector2(CommonPopup.ButtonWidth, CommonPopup.ButtonHeight)));
+            yield return Shot("loading-retry");
             Assert.That(_sent, Is.EqualTo(new[] { "/api/auth/reissue" }), "스스로 다시 보내지 않는다");
             Assert.That(ServerSession.Secrets.Load(ServerSession.RefreshTokenKey), Is.Not.Null, "남긴 로그인은 그대로다");
             Assert.That(Object.FindFirstObjectByType<LoginScreen>(), Is.Null, "로그인 화면으로 넘기지 않는다");

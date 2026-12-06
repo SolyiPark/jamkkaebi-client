@@ -79,6 +79,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 대화 기억은 실제 파일에 남는다. 개발자의 플레이 기록을 건드리지 않게 테스트용 파일로 돌린다.
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
+            // 놓인 도깨비를 테스트가 정한다. 모의 모드가 미리 세우는 도깨비가 누르기를 가로채지 않게 끈다.
+            ExhibitionHousing.DemoSpiritRelicId = 0;
 
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
             _host = Object.FindFirstObjectByType<TabHost>();
@@ -118,6 +120,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             DokkaebiDetailLog.Sink = null;
             SharedRecords.DialogueMemoryPathOverride = null;
+            ExhibitionHousing.DemoSpiritRelicId = ExhibitionHousing.DefaultDemoSpiritRelicId;
             if (!string.IsNullOrEmpty(_memoryPath))
             {
                 File.Delete(_memoryPath);

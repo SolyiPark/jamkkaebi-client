@@ -1,5 +1,7 @@
 using System;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Workbench;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -8,7 +10,8 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
-    /// 로그인 화면. 로딩 화면과 같은 바탕 위에 구글·카카오 버튼과 안내 글을 보이고, 로그인이 끝나면 셸로 넘어간다.
+    /// 로그인 화면. 홈 배경과 타이틀 로고 위에 어둡게 덮는 층 없이 구글·카카오 버튼과 안내 글을 보이고,
+    /// 로그인이 끝나면 타이틀 화면(로딩 씬)으로 돌아가 거기서 셸을 읽는다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
@@ -27,7 +30,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 에디터처럼 메모리에만 두는 곳에서는 앱이 꺼지면 값도 사라져 다시 로그인하라는 안내가 뜬다.
     /// </item>
     /// <item>
-    /// 새로 가입한 계정은 셸로 가기 전에 닉네임을 정한다. 제공자 버튼 자리에 입력 칸과 확인 버튼이 뜨고, 서버가 붙여 준 이름이 먼저 들어 있다.
+    /// 새로 가입한 계정은 타이틀 화면으로 가기 전에 닉네임을 정한다. 제공자 버튼 자리에 입력 칸과 확인 버튼이 뜨고, 서버가 붙여 준 이름이 먼저 들어 있다.
     /// 그대로 시작하면 서버에 보내지 않는다. 거절되면(길이, 글자, 금칙어) 사유를 보이고 고쳐서 다시 누르게 한다.
     /// 이 단계는 가입한 그 로그인에서만 뜬다. 정하기 전에 앱을 끄면 다음 로그인에서는 서버가 붙인 이름으로 들어간다.
     /// </item>
@@ -36,21 +39,38 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// </remarks>
     public sealed class LoginScreen : MonoBehaviour
     {
-        private static readonly Color GoogleBack = new Color(1f, 1f, 1f, 0.95f);
-        private static readonly Color GoogleText = new Color(0.15f, 0.15f, 0.15f);
-        private static readonly Color KakaoBack = new Color(0.996f, 0.898f, 0f, 1f);
-        private static readonly Color KakaoText = new Color(0.1f, 0.1f, 0.1f);
+        // 제공자 버튼은 각 회사의 로그인 버튼 가이드를 따른다.
+        // 카카오: 공식 표준 버튼 그림(완성형 "카카오 로그인")을 그대로 쓴다. 심볼·글자·색·비율을 고치지 않는다.
+        // 구글: 흰 바탕, #1F1F1F 글자, 색을 바꾸지 않은 G 로고. 크기·모서리·배치는 카카오 버튼에 맞춘다.
+        // 테두리는 두지 않는다(2026-12-07 사용자 결정. 구글 가이드의 라이트 테마는 #747775 1px 테두리를 둔다).
+        private static readonly Color GoogleBack = Color.white;
+        private static readonly Color GoogleText = new Color32(0x1F, 0x1F, 0x1F, 255);
+        // 그림이 없을 때(테스트에서 맨 컴포넌트로 띄울 때)만 쓰는 대신 색. 실제 씬은 공식 그림을 쓴다.
+        private static readonly Color KakaoBack = new Color32(0xFE, 0xE5, 0x00, 255);
+        private static readonly Color KakaoText = new Color(0f, 0f, 0f, 0.85f);
         private static readonly Color InputBack = new Color(1f, 1f, 1f, 0.95f);
         private static readonly Color InputText = new Color(0.15f, 0.15f, 0.15f);
         private static readonly Color InputHint = new Color(0.15f, 0.15f, 0.15f, 0.45f);
         private static readonly Color ConfirmBack = new Color(1f, 0.93f, 0.72f, 1f);
         private static readonly Color ConfirmText = new Color(0.15f, 0.13f, 0.1f);
 
-        [Tooltip("전시관 배경 그림 1~10번. 뒤에서 앞 순서다. 로딩 화면과 같은 자산이다.")]
+        [Tooltip("홈 배경 그림. 칸 번호가 그림 번호다(0 흰 바탕, 1~10). 홈과 같은 자산이다.")]
         [SerializeField] private Sprite[] _backgroundLayers;
 
-        [Tooltip("제목과 안내 문구의 글꼴.")]
+        [Tooltip("타이틀 로고. 타이틀 화면과 같은 그림·자리다.")]
+        [SerializeField] private Sprite _logo;
+
+        [Tooltip("안내 문구와 이름 입력 칸의 글꼴.")]
         [SerializeField] private Font _font;
+
+        [Tooltip("구글·시작하기 버튼 글자의 글꼴(Pretendard).")]
+        [SerializeField] private TMP_FontAsset _buttonFont;
+
+        [Tooltip("구글 버튼의 G 로고. 구글 공식 로그인 버튼 자료에서 잘라 낸 그림이다. 색과 모양을 바꾸지 않는다.")]
+        [SerializeField] private Sprite _googleLogo;
+
+        [Tooltip("카카오 표준 로그인 버튼(kakao_login_kr_large). 카카오 디자인 가이드에 따라 그림을 고치거나 늘이지 않고 비율대로 쓴다.")]
+        [SerializeField] private Sprite _kakaoButton;
 
         private Text _message;
         private Button _google;
@@ -72,7 +92,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>검증용. 시스템 브라우저 대신 이것으로 주소를 연다.</summary>
         internal static Action<string> BrowserOverride { get; set; }
 
-        /// <summary>검증용. 셸 씬을 읽는 대신 이것을 부른다.</summary>
+        /// <summary>검증용. 타이틀 화면(로딩 씬)을 다시 읽는 대신 이것을 부른다.</summary>
         internal static Action EnterShellOverride { get; set; }
 
         /// <summary>이 화면의 로그인 왕복. 서버 세션에 클라이언트가 없거나 이미 로그인돼 있으면 null.</summary>
@@ -100,7 +120,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>닉네임 확인 버튼을 누를 수 있는지.</summary>
         public bool ConfirmEnabled => NicknameVisible && _confirm && _confirm.interactable;
 
-        /// <summary>셸로 넘어가기로 했는지.</summary>
+        /// <summary>로그인을 마치고 타이틀 화면으로 넘어가기로 했는지.</summary>
         public bool Entering => _entering;
 
         /// <summary>화면에 올린 배경 그림 수. 검증용.</summary>
@@ -212,9 +232,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 return;
             }
 
-            // 다 읽을 때까지 이 화면이 그대로 보인다.
-            if (SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single) == null)
-                Debug.LogError($"로그인 화면이 셸 씬을 읽지 못했습니다. 빌드 씬 목록에 {LoadingScreen.ShellScenePath}가 있는지 확인합니다.", this);
+            // 타이틀 화면으로 돌아가 거기서 셸을 읽고 전시관을 보이며 시작한다. 토큰이 있으므로 이 화면으로 다시 오지 않는다.
+            if (SceneManager.LoadSceneAsync(AccountPanel.LoadingScenePath, LoadSceneMode.Single) == null)
+                Debug.LogError($"로그인 화면이 타이틀 씬을 읽지 못했습니다. 빌드 씬 목록에 {AccountPanel.LoadingScenePath}가 있는지 확인합니다.", this);
         }
 
         private void Show(string message, bool providersEnabled)
@@ -261,7 +281,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Build()
         {
-            Transform root = LoadingBackdrop.Build(transform, "Login Canvas", _backgroundLayers, _font, out int layerCount);
+            Transform root = LoadingBackdrop.Build(transform, "Login Canvas", _backgroundLayers, _logo, out int layerCount);
             BackgroundLayerCount = layerCount;
             root.gameObject.AddComponent<GraphicRaycaster>();
             if (!FindFirstObjectByType<EventSystem>())
@@ -269,9 +289,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             _message = LoadingBackdrop.Label("Message", root, _font, LoginMessages.Prompt, 40, new Vector2(0.5f, 0.42f), new Vector2(940, 160));
             _message.lineSpacing = 1.2f;
-            _google = AddButton("Google", root, LoginMessages.Google, GoogleBack, GoogleText, new Vector2(0.5f, 0.29f), PressGoogle);
-            _kakao = AddButton("Kakao", root, LoginMessages.Kakao, KakaoBack, KakaoText, new Vector2(0.5f, 0.21f), PressKakao);
-            _nickname = AddInput("Nickname", root, new Vector2(0.5f, 0.29f));
+            _google = AddButton("Google", root, LoginMessages.Google, GoogleBack, GoogleText, new Vector2(0.5f, 0.21f), PressGoogle,
+                _googleLogo);
+            StackAbove(_google);
+            _kakao = _kakaoButton
+                ? AddImageButton("Kakao", root, _kakaoButton, new Vector2(0.5f, 0.21f), PressKakao)
+                : AddButton("Kakao", root, LoginMessages.Kakao, KakaoBack, KakaoText, new Vector2(0.5f, 0.21f), PressKakao);
+            _nickname = AddInput("Nickname", root, new Vector2(0.5f, 0.21f));
+            StackAbove(_nickname);
             _confirm = AddButton("Confirm Nickname", root, LoginMessages.NicknameConfirm, ConfirmBack, ConfirmText, new Vector2(0.5f, 0.21f),
                 PressConfirmNickname);
             Show(LoginMessages.Prompt, false);
@@ -279,7 +304,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private InputField AddInput(string name, Transform parent, Vector2 anchor)
         {
-            Image image = LoadingBackdrop.Box(name, parent, InputBack, anchor, new Vector2(720, 110));
+            Image image = LoadingBackdrop.Box(name, parent, InputBack, anchor, new Vector2(ButtonWidth, ButtonHeight));
+            Round(image, ButtonRadius);
             image.raycastTarget = true;
             var input = image.gameObject.AddComponent<InputField>();
             input.targetGraphic = image;
@@ -301,19 +327,91 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return label;
         }
 
+        // 버튼 크기는 카카오 표준 버튼(kakao_login_kr_large, 336×46)의 비율과 모서리(반지름 8/46)를 따른다.
+        // 다른 버튼도 같은 크기·모서리로 맞춰 어느 한쪽이 더 두드러지지 않게 한다.
+        private const float ButtonWidth = 760;
+        private const float ButtonHeight = ButtonWidth * 46 / 336;
+        private const float ButtonRadius = ButtonHeight * 8 / 46;
+        private const float ButtonStroke = 2;
+        // 글자·로고 크기와 사이 간격도 카카오 표준 버튼 안의 비율(글자 약 15/46, 심볼과 글자 사이 약 7.5/46)에 맞춘다.
+        private const float ButtonTextSize = ButtonHeight * 15 / 46;
+        private const float LogoSize = ButtonHeight * 13 / 46;
+        private const float LogoGap = ButtonHeight * 7.5f / 46;
+
+        /// <summary>
+        /// 둥근 버튼을 놓는다. 로고가 있으면 로고와 글자를 한 묶음으로 가운데에 둔다(카카오 표준 버튼과 같은 배치).
+        /// 테두리 색을 주면 그 색의 판을 테두리 두께만큼 크게 깔고 바탕을 안에 얹는다.
+        /// </summary>
         private Button AddButton(string name, Transform parent, string caption, Color back, Color text, Vector2 anchor,
+            UnityEngine.Events.UnityAction clicked, Sprite logo = null, Color? stroke = null)
+        {
+            var size = new Vector2(ButtonWidth, ButtonHeight);
+            float edge = stroke.HasValue ? ButtonStroke : 0;
+            Image outer = LoadingBackdrop.Box(name, parent, stroke ?? back, anchor, size + Vector2.one * (edge * 2));
+            Round(outer, ButtonRadius + edge);
+            outer.raycastTarget = true;
+            Image fill = outer;
+            if (stroke.HasValue)
+            {
+                fill = LoadingBackdrop.Box("Fill", outer.transform, back, new Vector2(0.5f, 0.5f), size);
+                Round(fill, ButtonRadius);
+            }
+
+            var button = outer.gameObject.AddComponent<Button>();
+            button.targetGraphic = fill;
+            button.onClick.AddListener(clicked);
+
+            var label = new GameObject("Caption", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            label.transform.SetParent(fill.transform, false);
+            if (_buttonFont) label.font = _buttonFont;
+            label.text = caption;
+            label.fontSize = ButtonTextSize;
+            label.color = text;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.raycastTarget = false;
+            float textWidth = label.GetPreferredValues(caption).x;
+            label.rectTransform.sizeDelta = new Vector2(textWidth, ButtonHeight);
+
+            if (logo)
+            {
+                // 로고 + 간격 + 글자 묶음의 가운데를 버튼 가운데에 맞춘다.
+                float group = LogoSize + LogoGap + textWidth;
+                Image mark = LoadingBackdrop.Box("Logo", fill.transform, Color.white, new Vector2(0.5f, 0.5f), Vector2.one * LogoSize);
+                mark.sprite = logo;
+                mark.preserveAspect = true;
+                mark.rectTransform.anchoredPosition = new Vector2(-group / 2 + LogoSize / 2, 0);
+                label.rectTransform.anchoredPosition = new Vector2(group / 2 - textWidth / 2, 0);
+            }
+            return button;
+        }
+
+        /// <summary>공식 버튼 그림을 고치지 않고 그대로 버튼으로 쓴다. 누를 때도 색을 입히지 않고 살짝 어둡게만 한다.</summary>
+        private static Button AddImageButton(string name, Transform parent, Sprite sprite, Vector2 anchor,
             UnityEngine.Events.UnityAction clicked)
         {
-            Image image = LoadingBackdrop.Box(name, parent, back, anchor, new Vector2(720, 110));
+            Image image = LoadingBackdrop.Box(name, parent, Color.white, anchor, new Vector2(ButtonWidth, ButtonHeight));
+            image.sprite = sprite;
+            image.preserveAspect = true;
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(clicked);
-            Text label = LoadingBackdrop.Label("Caption", image.transform, _font, caption, 38, new Vector2(0.5f, 0.5f), new Vector2(700, 100));
-            label.color = text;
-            // 밝은 버튼 위의 어두운 글에는 그림자를 두지 않는다.
-            Destroy(label.GetComponent<Shadow>());
             return button;
+        }
+
+        /// <summary>위 버튼(구글·이름 칸)을 아래 버튼(카카오·시작하기) 바로 위에 간격만 두고 올린다.</summary>
+        private const float ButtonGap = 24;
+
+        private static void StackAbove(Component upper) =>
+            ((RectTransform)upper.transform).anchoredPosition = new Vector2(0, ButtonHeight + ButtonGap);
+
+        // 9-slice 알약 그림(모서리 반지름 31)의 배율을 바꿔 원하는 반지름으로 깎는다.
+        private static void Round(Image image, float radius)
+        {
+            image.sprite = WorkbenchUI.PillSprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = WorkbenchUI.PillRadius / radius;
         }
     }
 }

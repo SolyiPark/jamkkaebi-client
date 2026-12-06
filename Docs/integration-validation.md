@@ -63,3 +63,14 @@ Unity Editor를 닫고 저장소 루트에서 실행합니다.
 - 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, Game 뷰가 Free Aspect인 상태에서 임시 TestRunnerApi 스크립트로 PlayMode 전체): 127개 통과. 준비·정리가 실행 전후 한 번씩 돌았고(로그 `Executing IPrebuildSetup for: Jamkkaebi.Tests.UI.PlayMode.TestScreenSize.`), 도깨비 상세 테스트가 화면 1080×2400을 기록했다. 끝난 뒤 Game 뷰는 Free Aspect로 돌아오고 크기 목록에는 사용자 항목만 남았다.
 - `ResponsiveLayoutTests`(같은 날 추가)는 예외로 테스트 안에서 화면 크기를 여러 번 바꾼다(화면 비율 대응 회귀). 테스트마다 정리에서 1080×2400으로 되돌려, 뒤에 도는 테스트는 실행 기본 크기에서 돈다. 크기 항목은 `TestScreenSize.EntryName` 하나만 쓰고 실행이 끝나면 지워진다.
 - **확인하지 않은 것:** 명령줄 배치 실행(`-batchmode -runTests`). 그때는 Game 뷰가 없어 항목을 고르지 않고 크기만 맞추는데, 그 경로는 실행해 보지 않았다. 이 테스트 클래스들을 뺀 실행은 Game 뷰의 크기를 바꾸지 않는다.
+
+## 2026-12-06 타이틀 화면
+
+- 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 배치 실행, 필터로 관련 테스트만): EditMode `LoadingScreenTests`·`ExhibitionCameraTests`·`LoginBuildTests`·`ModelDownloadTests`·`LoginFlowTests`·`ServerSessionResumeTests`·`WorkbenchSpiritDetailLayoutTests`·`DokkaebiDetailViewTests` 181개 통과. PlayMode `LoadingScreenFlowTests`·`LoginScreenTests`·`SessionExpiryShellFlowTests` 29개 통과(모의 모드의 빈 홈, 1080×2400). 타이틀 시작·홈이 비친 모습·걷은 뒤·모델 묻기 화면을 찍어(`Logs/Loading/shots/`) 눈으로 보았다.
+- **확인하지 않은 것:** 도깨비·유물이 놓인 홈에서 구멍으로 다가가는 장면(모의 모드 홈에는 놓인 것이 없다), 서버 모드의 실제 배치 읽기와 10초 제한, 노치 기기·다른 화면 비율, 기기 빌드와 OAuth 로그인 뒤 타이틀로 돌아오는 길, 필터 밖의 테스트.
+- 위 확인 뒤에 덮는 동안 홈 아이콘·보물상자 아이콘을 숨기고, 모의 모드 홈에 봉이 하나를 세워 두었다. `LoadingScreenFlowTests`가 구멍이 그 도깨비를 비추고 아이콘이 숨었다가 돌아오는지 본다. 같은 날 로컬 체크아웃에서 다시 확인했다(배치 실행):
+  - EditMode `LoadingScreenTests`·`ExhibitionCameraTests`·`ArrangeModeTests`·`HousingSpiritDragTests`·`LoginBuildTests`·`DokkaebiDetailScreenTests` 159개 중 158개 통과. 실패 1개는 `DokkaebiDetailScreenTests.FocusPutsTheSpiritAboveThePanelAndZoomsPastTheViewLimit`(판 위치가 0으로 잡힘)로, 이번 변경이 건드리지 않은 상세 화면 배치를 본다. `main`(c9f1d49)에서도 같은 값(0)으로 실패해 이번 변경 전부터 있던 실패다(`DokkaebiDetailScreenTests` 54개 중 이것만 실패).
+  - PlayMode `LoadingScreenFlowTests`·`DokkaebiDetailShellTests`·`ArrangeModeShellTests`·`GachaShellTests`·`ScreenshotModeShellTests`·`LoginScreenTests` 35개 통과(타이틀 테스트의 단언 순서를 한 번 고친 뒤 `LoadingScreenFlowTests` 4개를 다시 돌림). `title-focus.png`에서 봉이가 구멍 안에 서고 아이콘이 숨은 것을 눈으로 보았다.
+- 2026-12-07: 로딩이 끝나면 저절로 걷지 않고 "화면을 터치하세요"를 띄워 누를 때 걷게 바꿨다(0.5초 머물기는 없앰). 다운로드 안내 문구는 "추가 파일은 뒤에서 받고, 다음 실행부터 적용돼요."로 바꿨다. 확인(배치 실행): EditMode `LoadingScreenTests` 14개, PlayMode `LoadingScreenFlowTests` 4개 통과, `LoginScreenTests`·`SessionExpiryShellFlowTests`는 바꾸지 않았고 같은 실행에서 통과했다. `title-focus.png`에서 막대 자리에 "화면을 터치하세요"가 뜬 것을 보았다. 실제 기기에서 손가락으로 누르는 것은 확인하지 않았다(테스트는 클릭 이벤트를 흉내 낸다).
+- 같은 날 "화면을 터치하세요"를 Pretendard Medium 36pt로 바꾸고 다른 화면의 터치 안내처럼 깜빡이게 했다. 확인(배치 실행): EditMode `LoadingScreenTests` 15개, PlayMode `LoadingScreenFlowTests` 4개 통과. 프레임마다 찍은 영상(`Logs/Loading/title-tap-after-5s.mp4`, 5초 기다린 뒤 터치)에서 나타남·흐려짐·또렷해짐을 보았다.
+- 같은 날 문구를 다른 화면과 같은 "화면을 터치하세요"(`WorkbenchText.TapHint`)로 맞췄다.

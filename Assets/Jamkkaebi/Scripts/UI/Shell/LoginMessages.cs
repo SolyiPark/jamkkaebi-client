@@ -7,7 +7,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// </summary>
     public static class LoginMessages
     {
-        public const string Prompt = "로그인하고 시작해요.";
+        /// <summary>평소에는 안내 글 없이 버튼만 보인다(2026-12-07). 진행·오류 안내만 글로 띄운다.</summary>
+        public const string Prompt = "";
         public const string Starting = "로그인을 준비하는 중이에요…";
         public const string AwaitingReturn = "브라우저에서 로그인을 마치면 돌아와요.";
         public const string Exchanging = "로그인하는 중이에요…";
@@ -15,8 +16,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const string NoServer = "서버 주소가 없어 로그인할 수 없어요.";
         /// <summary>게임을 하던 중에 서버가 로그인을 더 받아 주지 않아 이 화면으로 돌아왔을 때의 안내.</summary>
         public const string SignedOutByServer = "로그인이 풀렸어요.\n다시 로그인해 주세요.";
-        public const string Google = "Google로 로그인";
-        public const string Kakao = "카카오로 로그인";
+        public const string Google = "구글 로그인";
+        public const string Kakao = "카카오 로그인";
 
         public const string NicknamePrompt = "게임에서 쓸 이름을 정해 주세요.\n2~10자로 지을 수 있어요.";
         public const string NicknameSaving = "이름을 정하는 중이에요…";

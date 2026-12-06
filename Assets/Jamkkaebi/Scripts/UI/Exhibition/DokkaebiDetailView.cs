@@ -100,8 +100,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float GaugeScale = GaugeHeight / WorkbenchDetailView.IntimacyFrameHeight;
         private const float GaugeWidth = 755;
         private const float GaugeTop = 250;
-        // 게이지 테두리 그림의 양 끝 반원(반지름 22px)은 늘이지 않는다.
-        private const float GaugeFrameCap = 22;
         // 선택지: 공용 버튼(325×114)을 0.92배로 둘 나란히(사이 40 → 0.92배 약 37). 위 끝은 368.
         private const float ChoicesTop = 368;
         private const float ChoiceScale = .92f;
@@ -244,7 +242,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             // 게이지 테두리는 높이를 키우면서 너비를 따로 정하므로 양 끝 반원을 지키는 9-slice 그림을 만든다.
             Sprite frame = _art ? _art.intimacyFrame : null;
-            if (frame) _gaugeFrame = Slice(frame, "Sliced", 0, frame.rect.width, new Vector4(GaugeFrameCap, 0, GaugeFrameCap, 0));
+            if (frame) _gaugeFrame = WorkbenchDetailView.StretchableGaugeFrame(frame);
 
             // 밝은 판 위라 작업대 책상 위의 어두운 외곽선은 두르지 않는다.
             CountdownLabel = WorkbenchDetailView.CountdownText("Countdown", _panel, _art, "", DesignWidth / 2 - PanelLeft, 0, 900,

@@ -39,6 +39,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private float _savedZoom;
         private bool _captured;
         private bool _transitioning;
+        // 지금 진행 중인 전환의 길이. 보통은 _transitionSeconds이고, 타이틀처럼 길이를 정해 부른 전환만 다르다.
+        private float _transitionLength;
         private float _transitionStarted;
         private Vector3 _transitionPosition;
         private float _transitionSize;
@@ -125,31 +127,55 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor)
         {
             if (!(zoom > 0) || float.IsInfinity(zoom)) throw new System.ArgumentOutOfRangeException(nameof(zoom), "배율은 0보다 커야 합니다.");
-            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor);
+            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, _transitionSeconds);
         }
 
-        private void ApplyFocus(Transform target, float zoom, Vector2 viewportAnchor)
+        /// <summary>
+        /// <see cref="SetFocus(Transform, float, Vector2)"/>와 같되, 지금 시점에서 포커스 시점으로 옮겨 가는 시간을 정한다.
+        /// 타이틀 화면처럼 천천히 다가가는 연출에 쓴다.
+        /// </summary>
+        /// <param name="transitionSeconds">옮겨 가는 시간(초). 0이면 바로 옮긴다.</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우, transitionSeconds가 음수이거나 수가 아닌 경우.</exception>
+        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds)
+        {
+            if (!(zoom > 0) || float.IsInfinity(zoom)) throw new System.ArgumentOutOfRangeException(nameof(zoom), "배율은 0보다 커야 합니다.");
+            if (!(transitionSeconds >= 0) || float.IsInfinity(transitionSeconds))
+                throw new System.ArgumentOutOfRangeException(nameof(transitionSeconds), "전환 시간은 0 이상이어야 합니다.");
+            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, transitionSeconds);
+        }
+
+        private void ApplyFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds = -1)
         {
             if (_focus == target && Mathf.Approximately(_focusZoomOverride, zoom) && _focusAnchor == viewportAnchor) return;
-            BeginTransition();
+            BeginTransition(transitionSeconds < 0 ? _transitionSeconds : transitionSeconds);
             _focus = target; _focusZoomOverride = zoom; _focusAnchor = viewportAnchor;
         }
 
-        public void ClearFocus()
+        public void ClearFocus() => ClearFocus(_transitionSeconds);
+
+        /// <summary>포커스를 풀고 기본 시점으로 돌아가되, 돌아가는 시간을 정한다.</summary>
+        /// <param name="transitionSeconds">돌아가는 시간(초). 0이면 바로 돌아간다.</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">transitionSeconds가 음수이거나 수가 아닌 경우.</exception>
+        public void ClearFocus(float transitionSeconds)
         {
+            if (!(transitionSeconds >= 0) || float.IsInfinity(transitionSeconds))
+                throw new System.ArgumentOutOfRangeException(nameof(transitionSeconds), "전환 시간은 0 이상이어야 합니다.");
             // 파괴된 Unity 객체도 C# 참조는 남으므로 복귀 전환을 시작합니다.
             if (ReferenceEquals(_focus, null)) return;
-            BeginTransition();
+            BeginTransition(transitionSeconds);
             _focus = null;
         }
 
-        private void BeginTransition()
+        private void BeginTransition() => BeginTransition(_transitionSeconds);
+
+        private void BeginTransition(float seconds)
         {
             if (!_camera) return;
             _transitionStarted = Time.unscaledTime;
             _transitionPosition = _camera.transform.localPosition;
             _transitionSize = _camera.orthographicSize;
-            _transitioning = _transitionSeconds > 0;
+            _transitionLength = seconds;
+            _transitioning = seconds > 0;
         }
 
         public void ResetView() { ClearFocus(); SetView(Vector2.zero, 1); _transitioning = false; }
@@ -193,7 +219,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var position = new Vector3(center.x, center.y, -10);
             if (_transitioning)
             {
-                float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01((Time.unscaledTime - _transitionStarted) / _transitionSeconds));
+                float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01((Time.unscaledTime - _transitionStarted) / _transitionLength));
                 position = Vector3.Lerp(_transitionPosition, position, t);
                 size = Mathf.Lerp(_transitionSize, size, t);
                 if (t >= 1) _transitioning = false;
