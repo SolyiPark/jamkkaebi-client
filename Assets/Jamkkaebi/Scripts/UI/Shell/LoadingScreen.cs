@@ -94,7 +94,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("진행 막대 위 안내 글의 글꼴(KingSejongInstitute-Regular SDF).")]
         [SerializeField] private TMP_FontAsset _messageFont;
 
-        [Tooltip("물음 창과 \"다시 시도\" 버튼의 글꼴. 그림이 나오기 전의 임시 모양이다.")]
+        [Tooltip("공용 팝업의 틀·제목 띠·X·버튼 그림과 글꼴(Configuration/CommonPopupArt). 추가 파일을 받을지 묻는 창에 쓴다.")]
+        [SerializeField] private CommonPopupArt _popupArt;
+
+        [Tooltip("\"다시 시도\" 버튼의 글꼴. 그림이 나오기 전의 임시 모양이다.")]
         [SerializeField] private Font _font;
 
         [Tooltip("조건을 채운 기기에서 대사 모델(약 1.5GB)을 받을지 묻는다. 꺼 두면 묻지도 받지도 않는다. " +
@@ -106,7 +109,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [SerializeField] private string _serverBaseUrl = "";
 
         private TitleView _view;
-        private GameObject _askPanel;
+        private CommonPopup _askPopup;
         private Button _retry;
         private bool _retryPressed;
         private float _targetProgress;
@@ -151,7 +154,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public ModelDownloadStep ModelStep { get; private set; }
 
         /// <summary>받을지 묻는 창이 떠 있는지.</summary>
-        public bool Asking => _askPanel && _askPanel.activeSelf;
+        public bool Asking => _askPopup != null && _askPopup.Root;
 
         /// <summary>진행 막대가 찬 정도(0~1). 검증용.</summary>
         public float ShownProgress => _view != null ? _view.Progress : 0;
@@ -526,7 +529,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!Asking) return;
             // "나중에"는 남기지 않는다. 다음에 앱을 켤 때 다시 묻는다.
             if (choice != ModelDownloadChoice.Undecided) ModelDownloadOffer.SaveChoice(choice);
-            _askPanel.SetActive(false);
+            _askPopup.Destroy();
+            _askPopup = null;
             if (choice == ModelDownloadChoice.Accepted) BeginDownload();
         }
 
@@ -539,34 +543,64 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>물음에 "다시 묻지 않기"로 답한다. 그 뒤로 묻지도 받지도 않는다.</summary>
         public void DeclineDownloadForGood() => Answer(ModelDownloadChoice.NeverAsk);
 
+        /// <summary>추가 파일을 받을지 묻는 공용 팝업의 이름(테스트가 찾는다).</summary>
+        public const string AskPopupName = "Ask Popup";
+
+        /// <summary>추가 파일을 받을지 묻는 팝업의 제목.</summary>
+        public const string AskPopupTitle = "추가 파일";
+
+        // 묻는 팝업의 배치(틀 왼쪽 위 기준, 시안 px). 범용 팝업의 건물 알림과 같은 크기의 글(Pretendard SemiBold 34, #706969)을
+        // 가운데 맞춤으로 줄마다 50씩 내려 쓰고, 그 아래에 공용 버튼 둘(나중에·받기)을 40 띄워 나란히, 맨 아래에 "다시 묻지 않기" 글 버튼을 둔다.
+        // "다시 묻지 않기"는 공용 버튼(325px, 56pt)에 들어가지 않아 밑줄 친 글로 둔다.
+        private const float AskLineTop = 250;
+        private const float AskLineGap = 50;
+        private const float AskLineSize = 34;
+        private const float AskButtonGap = 40;
+        private const float AskButtonsBelowText = 60;
+        private const float AskNeverBelowButtons = 80;
+        private const float AskNeverSize = 30;
+        private const float AskBottomMargin = 60;
+
+        /// <summary>
+        /// 추가 파일(대사 모델)을 받을지 묻는다. 공용 팝업(<see cref="CommonPopup"/>)에 묻는 글, "나중에"·"받기" 공용 버튼,
+        /// "다시 묻지 않기" 글 버튼을 놓는다. X는 "나중에"와 같고, 바깥을 눌러서는 닫히지 않는다(잘못 눌러 답이 정해지지 않게).
+        /// </summary>
         private void ShowQuestion(bool mobileData)
         {
             EnsureInput();
 
-            Image shade = LoadingBackdrop.Fill("Ask Shade", _view.Root, new Color(0f, 0f, 0f, 0.55f));
-            shade.raycastTarget = true;
-            _askPanel = shade.gameObject;
-            Image sheet = LoadingBackdrop.Box("Ask Sheet", shade.transform, new Color(0.13f, 0.15f, 0.22f, 0.96f), new Vector2(0.5f, 0.5f),
-                new Vector2(900, 760));
-            Text question = Label("Question", sheet.transform, ModelDownloadOffer.Question(mobileData), 40, new Vector2(0.5f, 0.68f),
-                new Vector2(800, 360));
-            question.lineSpacing = 1.2f;
-            AddButton("Accept", sheet.transform, "받기", ButtonBack, new Color(0.15f, 0.13f, 0.1f), new Vector2(0.5f, 0.36f), AcceptDownload);
-            AddButton("Later", sheet.transform, "나중에", new Color(1f, 1f, 1f, 0.2f), Color.white, new Vector2(0.5f, 0.23f), PostponeDownload);
-            AddButton("Never", sheet.transform, "다시 묻지 않기", new Color(1f, 1f, 1f, 0.08f), new Color(1f, 1f, 1f, 0.8f), new Vector2(0.5f, 0.1f),
-                DeclineDownloadForGood);
-        }
+            string[] lines = ModelDownloadOffer.Question(mobileData).Split('\n');
+            float lastBaseline = AskLineTop + (lines.Length - 1) * AskLineGap;
+            float buttonsTop = lastBaseline + AskButtonsBelowText;
+            float neverBaseline = buttonsTop + CommonPopup.ButtonHeight + AskNeverBelowButtons;
+            float height = neverBaseline + AskBottomMargin;
 
-        private void AddButton(string name, Transform parent, string caption, Color back, Color text, Vector2 anchor,
-            UnityEngine.Events.UnityAction clicked)
-        {
-            Image image = LoadingBackdrop.Box(name, parent, back, anchor, new Vector2(640, 84));
-            image.raycastTarget = true;
-            var button = image.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(clicked);
-            Text label = Label("Caption", image.transform, caption, 36, new Vector2(0.5f, 0.5f), new Vector2(620, 80));
-            label.color = text;
+            _askPopup = CommonPopup.Open((RectTransform)_view.Root, _popupArt, AskPopupName, AskPopupTitle, height, PostponeDownload,
+                closeOnDim: false);
+            RectTransform panel = _askPopup.Panel;
+            TMP_FontAsset body = _popupArt ? _popupArt.BodyFont : null;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i])) continue;
+                TMP_Text line = DesignUI.Text("Line_" + i, panel, body, lines[i], AskLineSize, CommonPopup.HintInk, CommonPopup.Width / 2,
+                    AskLineTop + i * AskLineGap, CommonPopup.Width - 2 * CommonPopup.SideMargin);
+                line.fontWeight = FontWeight.SemiBold;
+            }
+
+            float left = (CommonPopup.Width - 2 * CommonPopup.ButtonWidth - AskButtonGap) / 2;
+            CommonPopup.AddButton(panel, _popupArt, "Later", "나중에", CommonPopup.HintInk, left, buttonsTop, PostponeDownload);
+            CommonPopup.AddButton(panel, _popupArt, "Accept", "받기", CommonPopup.ConfirmInk,
+                left + CommonPopup.ButtonWidth + AskButtonGap, buttonsTop, AcceptDownload);
+
+            // "다시 묻지 않기": 밑줄 친 글. 누르는 자리는 글보다 넉넉히 잡는다.
+            const float neverWidth = 400, neverHeight = 80;
+            Image hit = DesignUI.Fill("Never", panel, null, Color.clear, (CommonPopup.Width - neverWidth) / 2,
+                neverBaseline - neverHeight / 2 - 10, neverWidth, neverHeight);
+            Button never = DesignUI.Button(hit, DeclineDownloadForGood);
+            never.navigation = new Navigation { mode = Navigation.Mode.None };
+            TMP_Text neverLabel = DesignUI.Text("Caption", hit.rectTransform, body, "다시 묻지 않기", AskNeverSize, CommonPopup.HintInk,
+                neverWidth / 2, neverHeight / 2 + 10, neverWidth);
+            neverLabel.fontStyle = FontStyles.Underline;
         }
 
         // "화면을 터치하세요"를 띄운 뒤에 화면을 눌렀는지. 띄우기 전에 누른 것은 세지 않는다.

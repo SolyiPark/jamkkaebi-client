@@ -198,7 +198,7 @@
 - 틀·제목 띠·X·공용 버튼(미니게임 결과 팝업의 `Art/Common/ResultPanel/ResultButton`)과 글꼴(제목 국립박물관문화재단클래식 Bold와 #303030 외곽선, 이름 세종학당체 Bold, 본문 Pretendard Medium)을 그림 묶음 `CommonPopupArt`(`Configuration/CommonPopupArt.asset`)에 모았다. 메뉴 `Jamkkaebi/UI/Build Common Popup Art`(`Editor/CommonPopupArtSetup.cs`)가 이 자산을 만들고 작업대(`WorkbenchHomeArt.popup`)와 홈(`HomeHudArt.Popup`)에 잇는다. 작업대 그림 메뉴와 `Jamkkaebi/Home/Apply Home Design`도 이 도구를 부른다. 씬은 바꾸지 않는다.
 - `WorkbenchHomeArt`의 `popupFrame`·`popupHeader`·`popupClose`·`commonButton` 필드는 없앴다.
 - 공용 버튼(325×114, 글자 56pt SemiBold)은 `CommonPopup.AddButton`·`SetButtonEnabled`로, 시안 좌표 사각형·그림·글자·버튼 눌림 색은 `DesignUI`로 옮겨 다른 화면도 쓸 수 있다.
-- 새 팝업은 `CommonPopup.Open(부모, CommonPopupArt, 이름, 제목, 틀 높이, 닫기, closeOnDim)`으로 띄운다. 그림 묶음이 없으면 단색 판과 TMP 기본 글꼴로 그린다. 홈의 상자 팝업이 처음 쓰는 다른 화면이다(`exhibition-design.md`의 "상자 아이콘과 상자 팝업 (2026-12-06)").
+- 새 팝업은 `CommonPopup.Open(부모, CommonPopupArt, 이름, 제목, 틀 높이, 닫기, closeOnDim)`으로 띄운다. 그림 묶음이 없으면 단색 판과 TMP 기본 글꼴로 그린다. 홈의 상자 팝업이 처음 쓰는 다른 화면이다(`exhibition-design.md`의 "상자 아이콘과 상자 팝업 (2026-12-06)"). 타이틀의 추가 파일 물음 창도 이것으로 띄운다(2026-12-07, 부모는 타이틀 덮개 캔버스).
 
 ## 2026-12-06 셸의 바 어둡게 하기
 

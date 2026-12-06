@@ -5,6 +5,7 @@ using System.IO;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -42,6 +43,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         /// <summary>지금 화면을 <c>Logs/Loading/shots/</c>에 그림으로 남긴다. 사람이 눈으로 볼 자료이며 통과 조건이 아니다.</summary>
         /// <summary>"터치하세요"가 뜨기를 기다렸다가, 입력을 막는 판을 누른 것처럼 클릭 이벤트를 보낸다.</summary>
+        private static Transform FindDeep(Transform parent, string name)
+        {
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+                if (child.name == name) return child;
+            return null;
+        }
+
         private static IEnumerator TapToStart(LoadingScreen screen)
         {
             yield return WaitFor(() => !screen || screen.Stage == TitleStage.WaitingForTouch, "터치하세요");
@@ -219,10 +227,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Ask));
             Assert.That(screen.Asking, Is.True, "받을지 묻는 창이 뜬다");
-            Text[] labels = screen.GetComponentsInChildren<Text>();
-            Assert.That(Array.Exists(labels, label => label.text.Contains("1.5GB") && label.text.Contains("모바일 데이터")), Is.True,
+            // 공용 팝업(CommonPopup)으로 묻는다: 제목·X·공용 버튼 두 개와 글 버튼 하나.
+            Transform popup = screen.View.Root.Find(LoadingScreen.AskPopupName);
+            Assert.That(popup, Is.Not.Null, "공용 팝업으로 묻는다");
+            string text = string.Join("\n", Array.ConvertAll(popup.GetComponentsInChildren<TMP_Text>(), label => label.text));
+            Assert.That(text, Does.Contain("1.5GB").And.Contain("모바일 데이터").And.Contain(LoadingScreen.AskPopupTitle),
                 "용량과 모바일 데이터 사용을 알린다");
-            Assert.That(screen.View.Root.Find("Ask Shade").GetComponentsInChildren<Button>().Length, Is.EqualTo(3), "받기, 나중에, 다시 묻지 않기");
+            foreach (string id in new[] { "Later", "Accept", "Never" })
+                Assert.That(FindDeep(popup, id)?.GetComponent<Button>(), Is.Not.Null, id + " 버튼");
             Assert.That(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>(), Is.Not.Null, "물을 때는 입력을 받는다");
             yield return Shot("loading-ask");
 

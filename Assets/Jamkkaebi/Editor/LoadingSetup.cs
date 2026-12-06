@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -25,6 +26,7 @@ public static class LoadingSetup
 {
     private const string FontPath = "Assets/Jamkkaebi/Fonts/NotoSansCJKkr-Regular.otf";
     private const string MessageFontPath = "Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Regular SDF.asset";
+    private const string PopupArtPath = "Assets/Jamkkaebi/Configuration/CommonPopupArt.asset";
     private const string GaugeArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string TitleArtFolder = "Assets/Jamkkaebi/Art/Title";
     private const string CoverPath = TitleArtFolder + "/TitleCover.png";
@@ -54,6 +56,7 @@ public static class LoadingSetup
             serialized.FindProperty("_logo").objectReferenceValue = Load<Sprite>(LogoPath);
             serialized.FindProperty("_gaugeArt").objectReferenceValue = gaugeArt;
             serialized.FindProperty("_messageFont").objectReferenceValue = messageFont;
+            serialized.FindProperty("_popupArt").objectReferenceValue = Load<CommonPopupArt>(PopupArtPath);
             serialized.FindProperty("_serverBaseUrl").stringValue = address.Trim('"', '\'');
             serialized.FindProperty("_offerModelDownload").boolValue = offer;
         });
