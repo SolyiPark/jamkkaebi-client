@@ -1,6 +1,6 @@
 # 사운드 시스템
 
-효과음·배경음을 내는 구조와, 소리 파일이 오면 연결하는 순서를 정리한다. 코드는 `Assets/Jamkkaebi/Scripts/UI/Common/Audio/`에 있다.
+효과음·배경음을 내는 구조와, 소리 파일이 오면 연결하는 순서를 정리한다. 필요한 소리 목록은 팀의 사운드 에셋 시트에 있고, 시트의 ID가 코드의 이름(`SoundEffect`·`MusicTrack`)과 같다. 코드는 `Assets/Jamkkaebi/Scripts/UI/Common/Audio/`에 있다.
 
 ## 한눈에 보기
 
@@ -68,14 +68,20 @@ SoundManager.StopMusic();                        // 배경음 끄기
 | `TabSwitch` | `TabHost`가 탭을 바꿀 때 |
 | `Toggle` | `SettingsPanel.AddSwitch`의 누르기 |
 | `DigDamage` | `ScreenEdgeFlash.OnDamageTaken` (진동과 같은 자리) |
-| `DigTile`, `DigReveal`, `DigFound`, `MinigameClear`, `MinigameFail` | 미니게임 어댑터 이벤트를 받는 UI(`Scripts/UI/Minigame/`) |
+| `DigTile`, `DigReinforced`, `DigFound`, `DigThreat`, `DigHelper`, `DigBonus` | 어댑터 `TileBroken`. 깨진 칸의 내용물로 고른다(`MinigameHaptics.ForBreak`과 같은 갈래) |
+| `DigScout`, `DigRejected`, `ToolSelect` | 어댑터 `ScoutRevealed`, `TileActionRejected`, `ToolSelectionChanged` |
+| `MinigameStart`, `MinigameClear`, `MinigameFail` | 어댑터 `SessionBegan`, `SessionEnded`(성공·실패) |
+| `PurifyStart`, `PurifyDone`, `BuildingUpgrade` | 작업대 화면(`WorkbenchScreenController`)의 정화 시작·결과·건물 강화 |
+| `CollectionRegister`, `CollectionPageTurn` | 도감 등록(`CollectionRecorder`)과 도감 넘김 |
+| `GachaStart`, `GachaReveal`, `JeongseongGain` | 뽑기 화면(`GachaScreen`·`GachaReveal`), 정성 숫자(`JeongseongGainFloat`) |
+| `HousingPickUp`, `HousingPlace`, `HousingRotate`, `DokkaebiTap` | 전시관 배치(`ExhibitionHousing`)와 도깨비 누르기 |
 | 배경음 | 탭 씬(Home·Workbench·Collection·Friends·Minigame)의 뿌리에 `SceneMusic`, 타이틀은 `LoadingScreen` |
 
 ## 이름 덧붙이기
 
 1. `SoundEffect` 또는 `MusicTrack`에 이름을 덧붙인다. 숫자는 **비어 있는 값**으로 정한다.
    - 이미 쓴 숫자를 바꾸거나 다시 쓰면, 에셋에 넣어 둔 파일이 다른 이름에 붙는다.
-   - 효과음 숫자는 무리별로 나눠 두었다: 화면 공통 1~, 발굴 20~, 작업대·도감 40~, 뽑기·보상 60~, 기타 80~.
+   - 효과음 숫자는 무리별로 나눠 두었다: 화면 공통 1~, 발굴 20~, 작업대·도감 40~, 뽑기·보상 60~, 전시관 70~, 기타 80~.
 2. 라이브러리를 열거나 Setup 메뉴를 실행하면 줄이 생긴다.
 
 코드에서 지운 이름의 줄은 넣어 둔 파일을 잃지 않게 지우지 않는다. 맨 아래에 "(없는 이름 n)"으로 남으니 필요 없으면 손으로 지운다.

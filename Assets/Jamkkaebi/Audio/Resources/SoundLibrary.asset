@@ -61,7 +61,7 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
-  - _name: DigReveal
+  - _name: DigScout
     _id: 21
     _clips: []
     _volume: 1
@@ -91,6 +91,48 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
+  - _name: DigReinforced
+    _id: 26
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DigThreat
+    _id: 27
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DigHelper
+    _id: 28
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DigBonus
+    _id: 29
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DigRejected
+    _id: 30
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: ToolSelect
+    _id: 31
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: MinigameStart
+    _id: 32
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
   - _name: PurifyStart
     _id: 40
     _clips: []
@@ -109,6 +151,18 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
+  - _name: BuildingUpgrade
+    _id: 43
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: CollectionPageTurn
+    _id: 44
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
   - _name: GachaReveal
     _id: 60
     _clips: []
@@ -117,6 +171,42 @@ MonoBehaviour:
     _minInterval: 0.05
   - _name: Reward
     _id: 61
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: GachaStart
+    _id: 62
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: JeongseongGain
+    _id: 63
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: HousingPlace
+    _id: 70
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: HousingRotate
+    _id: 71
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: HousingPickUp
+    _id: 72
+    _clips: []
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DokkaebiTap
+    _id: 73
     _clips: []
     _volume: 1
     _pitchJitter: 0
@@ -160,5 +250,9 @@ MonoBehaviour:
     _volume: 1
   - _name: Visit
     _id: 7
+    _clip: {fileID: 0}
+    _volume: 1
+  - _name: Gacha
+    _id: 8
     _clip: {fileID: 0}
     _volume: 1
