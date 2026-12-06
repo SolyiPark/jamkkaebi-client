@@ -11,7 +11,7 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <item>값을 바꾸면 곧바로 기기에 쓰고 <see cref="Apply"/>로 적용한 뒤 <see cref="Changed"/>로 알린다.</item>
     /// <item>소리는 전체·배경음·효과음마다 음량(0~1)과 켜기/끄기가 따로 있다. 끄면 음량은 그대로 두고 소리만 낸다/안 낸다.</item>
     /// <item>전체는 <see cref="AudioListener.volume"/>에 적용한다(끄면 0). 배경음·효과음은 값만 남긴다.
-    /// 지금 게임에는 소리가 없다. 소리를 넣는 쪽이 배경음은 <see cref="MusicOutput"/>, 효과음은 <see cref="EffectsOutput"/>를 음량으로 쓴다.</item>
+    /// 배경음·효과음은 <see cref="Audio.SoundManager"/>가 <see cref="MusicOutput"/>·<see cref="EffectsOutput"/>를 음량으로 쓴다.</item>
     /// <item>절전 모드는 목표 프레임을 <see cref="NormalFrameRate"/>에서 <see cref="PowerSaveFrameRate"/>로 낮춘다.</item>
     /// <item>AI 대화와 Wi-Fi에서만 받기는 대사 모델(LLMUnity)을 다루는 셸·로딩 화면이 읽는다. AI 대화는 다음에 앱을 켤 때부터 적용된다.</item>
     /// <item>진동은 <see cref="Haptics"/>가 읽는다.</item>
