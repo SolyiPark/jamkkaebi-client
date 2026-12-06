@@ -104,6 +104,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         public event Action<Vector2Int, bool> HelperChainStarted;
         /// <summary>누른 칸에서 도구를 쓰지 못했을 때. 누른 칸 좌표와 이유를 전달한다. 화면 안내에 쓴다.</summary>
         public event Action<Vector2Int, TileActionRejectReason> TileActionRejected;
+        /// <summary>
+        /// 판이 성공·실패로 끝난 순간 한 번 알린다. 끝난 상태를 전달한다. 남은 타일을 보여 주는 연출과 결과 화면보다 먼저 온다.
+        /// 포기는 판이 끝난 것이 아니므로 알리지 않는다.
+        /// </summary>
+        public event Action<SessionState> SessionEnded;
         /// <summary>이번 판이 끝나 결과 화면을 띄울 때 한 번 알린다. 포기하면 바로 알린다.</summary>
         public event Action<PlayReport> PlayFinished;
         
@@ -620,6 +625,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             if (_hasHandledEnd || _session.State == SessionState.InProgress) return;
             _hasHandledEnd = true;
             Debug.Log($"세션 종료: {_session.State} (손상도: {_session.DamageGauge:P0}, 정성 보너스: {_session.RevealedBonusTileCount})");
+            SessionEnded?.Invoke(_session.State);
             _endRevealRoutine = StartCoroutine(RevealRemainingTiles());
         }
 
