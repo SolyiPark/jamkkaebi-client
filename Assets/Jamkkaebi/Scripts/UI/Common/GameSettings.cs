@@ -8,7 +8,8 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>값을 바꾸면 곧바로 기기에 쓰고 <see cref="Apply"/>로 적용한 뒤 <see cref="Changed"/>로 알린다.</item>
+    /// <item>값을 바꾸면 곧바로 <see cref="Apply"/>로 적용한 뒤 <see cref="Changed"/>로 알린다. 켜기/끄기는 곧바로 기기에 저장한다.
+    /// 음량은 슬라이더를 끄는 동안 자주 바뀌므로 디스크 저장은 <see cref="Save"/>(설정창을 닫을 때·앱이 뒤로 갈 때)로 미룬다.</item>
     /// <item>소리는 전체·배경음·효과음마다 음량(0~1)과 켜기/끄기가 따로 있다. 끄면 음량은 그대로 두고 소리만 낸다/안 낸다.</item>
     /// <item>전체는 <see cref="AudioListener.volume"/>에 적용한다(끄면 0). 배경음·효과음은 값만 남긴다.
     /// 배경음·효과음은 <see cref="Audio.SoundManager"/>가 <see cref="MusicOutput"/>·<see cref="EffectsOutput"/>를 음량으로 쓴다.</item>
@@ -39,9 +40,22 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         private static GameSettings _current;
         private readonly IPreferenceStore _store;
+        private bool _unsaved;
 
-        /// <summary>앱 전체가 함께 쓰는 설정. 처음 읽을 때 기기의 PlayerPrefs에서 읽는다.</summary>
-        public static GameSettings Current => _current ?? (_current = new GameSettings(new PlayerPrefsStore()));
+        /// <summary>
+        /// 앱 전체가 함께 쓰는 설정. 처음 읽을 때 기기의 PlayerPrefs에서 읽고 곧바로 적용한다.
+        /// 그래서 셸보다 먼저 뜨는 화면(타이틀)에서 소리를 내도 저장된 전체 음량·끄기를 따른다.
+        /// </summary>
+        public static GameSettings Current
+        {
+            get
+            {
+                if (_current != null) return _current;
+                _current = new GameSettings(new PlayerPrefsStore());
+                _current.Apply();
+                return _current;
+            }
+        }
 
         /// <summary>검증용. 앱 전체가 쓸 설정을 바꿔 끼운다. null이면 다음에 읽을 때 기기에서 다시 읽는다.</summary>
         internal static void UseForTests(GameSettings settings) => _current = settings;
@@ -108,7 +122,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         {
             if (TryChangeVolume(MasterVolumeKey, MasterVolume, ref volume)) MasterVolume = volume;
             else return;
-            Commit();
+            CommitVolume();
         }
 
         public void SetMaster(bool on)
@@ -122,14 +136,14 @@ namespace Jamkkaebi.Scripts.UI.Common
         {
             if (TryChangeVolume(MusicVolumeKey, MusicVolume, ref volume)) MusicVolume = volume;
             else return;
-            Commit();
+            CommitVolume();
         }
 
         public void SetEffectsVolume(float volume)
         {
             if (TryChangeVolume(EffectsVolumeKey, EffectsVolume, ref volume)) EffectsVolume = volume;
             else return;
-            Commit();
+            CommitVolume();
         }
 
         public void SetMusic(bool on)
@@ -205,9 +219,26 @@ namespace Jamkkaebi.Scripts.UI.Common
             Commit();
         }
 
+        /// <summary>아직 디스크에 쓰지 않은 값(음량)을 저장한다. 쓸 것이 없으면 아무 일도 하지 않는다.</summary>
+        public void Save()
+        {
+            if (!_unsaved) return;
+            _store.Save();
+            _unsaved = false;
+        }
+
         private void Commit()
         {
             _store.Save();
+            _unsaved = false;
+            Apply();
+            Changed?.Invoke();
+        }
+
+        // 음량은 적용·알림만 바로 하고 디스크 저장은 Save로 미룬다.
+        private void CommitVolume()
+        {
+            _unsaved = true;
             Apply();
             Changed?.Invoke();
         }

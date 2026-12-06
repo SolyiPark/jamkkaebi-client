@@ -188,6 +188,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>이만큼(초) 한 바이트도 더 오지 않으면 끊긴 것으로 보고 그만둔다. 받던 파일은 남아 다음에 이어 받는다.</summary>
         public const float StallSeconds = 30f;
 
+        /// <summary>
+        /// 받는 동안 매 프레임 묻는 그만둘 이유. null이 아니면 그 이유로 그만두고 받던 파일은 남겨 다음에 이어 받는다.
+        /// 없으면 묻지 않는다.
+        /// </summary>
+        public Func<string> StopReason { get; set; }
+
+        /// <summary>Wi-Fi에서만 받기 설정을 지키는 전송. 설정이 켜져 있고 모바일 데이터로 닿아 있으면 받던 것을 멈춘다.</summary>
+        public static UnityWebRequestModelTransport FollowingWifiSetting() => new UnityWebRequestModelTransport
+        {
+            StopReason = () => ModelDownloadOffer.WifiOnlyStop(Jamkkaebi.Scripts.UI.Common.GameSettings.Current.ModelWifiOnly,
+                Application.internetReachability)
+        };
+
         public IEnumerator Download(string url, string partPath, long resumeFrom, Action<long> received,
             Action<ModelTransferResult> done)
         {
@@ -214,6 +227,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
                     kind = Classify(resume, request.responseCode);
                     if (kind != ModelResponseKind.Unknown && kind != ModelResponseKind.Content)
                     {
+                        request.Abort();
+                        break;
+                    }
+                    // 설정이나 연결이 바뀌어 더 받으면 안 되면(Wi-Fi에서만 받기인데 모바일 데이터) 멈춘다. 받던 파일은 남는다.
+                    string stop = StopReason?.Invoke();
+                    if (stop != null)
+                    {
+                        stalled = stop;
                         request.Abort();
                         break;
                     }
@@ -364,18 +385,18 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>받는 일. 진행률과 결과를 여기서 본다.</summary>
         public ModelDownloadJob Job { get; private set; }
 
-        /// <summary>받기를 시작한다. 이미 받고 있으면 그것을 돌려준다. 앞서 받다 실패한 것이 남아 있으면 그것을 치우고 새로 받는다.</summary>
+        /// <summary>받기를 시작한다. 이미 받고 있으면 그것을 돌려준다. 앞서 끝난 것(실패했거나, 받은 뒤 설정창에서 지운 것)이 남아 있으면 치우고 새로 받는다.</summary>
         /// <exception cref="ArgumentNullException">인자가 null인 경우.</exception>
         public static ModelDownloader Begin(ModelDownloadJob job)
         {
             if (job == null) throw new ArgumentNullException(nameof(job));
-            if (Current && !(Current.Job.Finished && !Current.Job.Succeeded)) return Current;
+            if (Current && !Current.Job.Finished) return Current;
             if (Current)
             {
-                // 설정창에서 다시 받을 때다. 실패한 것은 지금 치운다(파괴는 프레임 끝이라 Current를 먼저 비운다).
-                ModelDownloader failed = Current;
+                // 설정창에서 다시 받을 때다. 끝난 것은 성공 여부와 상관없이 지금 치운다(파괴는 프레임 끝이라 Current를 먼저 비운다).
+                ModelDownloader finished = Current;
                 Current = null;
-                Destroy(failed.gameObject);
+                Destroy(finished.gameObject);
             }
             var holder = new GameObject("Model Downloader");
             DontDestroyOnLoad(holder);

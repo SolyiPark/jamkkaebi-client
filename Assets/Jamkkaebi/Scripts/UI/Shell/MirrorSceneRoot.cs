@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,7 +9,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 {
     // Keep all scene content under this root. A pause deactivates this root only;
     // Time.timeScale and the other scenes are deliberately unaffected.
-    public class MirrorSceneRoot : MonoBehaviour
+    public class MirrorSceneRoot : MonoBehaviour, ISceneMusicHost
     {
         public Camera sceneCamera;
         public GraphicRaycaster[] uiRaycasters;

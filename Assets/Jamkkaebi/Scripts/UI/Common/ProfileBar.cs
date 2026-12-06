@@ -63,8 +63,9 @@ namespace Jamkkaebi.Scripts.UI.Common
         }
 
         /// <summary>
-        /// 프로필 그림을 누를 투명한 버튼을 바의 맨 위에 놓는다. 그림은 원 모양 마스크 안에 있고 그 위로 둥근 테가 덮여 있어,
-        /// 그림 자체에 버튼을 붙이면 테에 가려 눌리지 않는다. 그래서 마스크(그림의 부모)와 같은 자리에 바의 자식으로 둔다.
+        /// 프로필 그림을 누를 투명한 버튼을 놓는다. 그림은 원 모양 마스크 안에 있고 그 위로 둥근 테가 덮여 있어,
+        /// 그림 자체에 버튼을 붙이면 테에 가려 눌리지 않는다. 그래서 마스크(그림의 부모)의 형제로 맨 위에 두고,
+        /// 마스크의 앵커·피벗·자리·크기를 그대로 따라 화면 비율이 바뀌어도 그림 자리만 덮게 한다.
         /// </summary>
         private Button BuildProfileButton()
         {
@@ -72,8 +73,13 @@ namespace Jamkkaebi.Scripts.UI.Common
             // 그림의 부모가 바 자신이면(마스크 없이 바로 놓은 경우) 바 전체가 아니라 그림 자리만 덮는다.
             RectTransform frame = avatar.transform.parent is RectTransform parent && parent != transform
                 ? parent : avatar.rectTransform;
-            RectTransform hit = UIFactory.Rect("Profile Button", frame, Vector2.zero, Vector2.one);
-            hit.SetParent(transform, true);
+            Transform holder = frame.parent ? frame.parent : transform;
+            RectTransform hit = UIFactory.Rect("Profile Button", holder, frame.anchorMin, frame.anchorMax);
+            hit.pivot = frame.pivot;
+            hit.anchoredPosition = frame.anchoredPosition;
+            hit.sizeDelta = frame.sizeDelta;
+            hit.localRotation = frame.localRotation;
+            hit.localScale = frame.localScale;
             hit.SetAsLastSibling();
             Image image = hit.gameObject.AddComponent<Image>();
             image.color = Color.clear;

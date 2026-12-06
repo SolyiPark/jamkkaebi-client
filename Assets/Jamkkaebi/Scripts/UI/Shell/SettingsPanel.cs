@@ -218,7 +218,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (_bar) Subscribe();
         }
 
-        private void OnDisable() => Unsubscribe();
+        private void OnDisable()
+        {
+            Unsubscribe();
+            GameSettings.Current.Save();
+        }
 
         private void OnDestroy()
         {
@@ -288,6 +292,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!IsOpen || SigningOut) return;
             CloseDialog();
             _root.SetActive(false);
+            // 끄는 동안 미뤄 둔 음량을 저장한다.
+            GameSettings.Current.Save();
+        }
+
+        // 창을 닫지 않고 앱이 뒤로 가거나 꺼져도 음량을 잃지 않게 저장한다.
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) GameSettings.Current.Save();
         }
 
         /// <summary>탭을 바꾼다. 바꾼 탭은 맨 위부터 보인다.</summary>
@@ -392,7 +404,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 받기로 했다고 남긴다. 다 받기 전에 앱을 껐다 켜면 로딩 화면이 묻지 않고 이어 받는다.
             ModelDownloadOffer.SaveChoice(ModelDownloadChoice.Accepted);
             ModelDownloader.Begin(new ModelDownloadJob(NpcDeviceSlm.ModelUrl, ModelPath(), NpcDeviceSlm.ModelSizeBytes,
-                new UnityWebRequestModelTransport()));
+                UnityWebRequestModelTransport.FollowingWifiSetting()));
             Notice = ModelStartedNotice;
             Render();
         }

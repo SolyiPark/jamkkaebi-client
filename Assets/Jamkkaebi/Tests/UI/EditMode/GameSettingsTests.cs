@@ -67,7 +67,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             settings.SetAiDialogue(false);
             settings.SetModelWifiOnly(false);
             Assert.That(changed, Is.EqualTo(10));
-            Assert.That(store.SaveCount, Is.EqualTo(10), "바꿀 때마다 기기에 쓴다");
+            Assert.That(store.SaveCount, Is.EqualTo(7), "켜기/끄기는 바꿀 때마다 기기에 쓴다(앞서 바꾼 음량도 함께 쓴다)");
 
             // 같은 값은 다시 쓰거나 알리지 않는다.
             settings.SetMusic(false);
@@ -86,6 +86,25 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(reread.PowerSave, Is.True);
             Assert.That(reread.AiDialogue, Is.False);
             Assert.That(reread.ModelWifiOnly, Is.False);
+        }
+
+        [Test]
+        public void VolumeIsAppliedAtOnceButWrittenToDiskOnSave()
+        {
+            var store = new MemoryPreferenceStore();
+            var settings = new GameSettings(store);
+            int changed = 0;
+            settings.Changed += () => changed++;
+
+            for (int i = 1; i <= 5; i++) settings.SetMusicVolume(i / 10f);
+            Assert.That(changed, Is.EqualTo(5), "끄는 동안에도 바로 알린다");
+            Assert.That(store.SaveCount, Is.EqualTo(0), "슬라이더를 끄는 동안 디스크에 쓰지 않는다");
+
+            settings.Save();
+            Assert.That(store.SaveCount, Is.EqualTo(1));
+            settings.Save();
+            Assert.That(store.SaveCount, Is.EqualTo(1), "쓸 것이 없으면 다시 쓰지 않는다");
+            Assert.That(new GameSettings(store).MusicVolume, Is.EqualTo(.5f).Within(.0001f));
         }
 
         [Test]

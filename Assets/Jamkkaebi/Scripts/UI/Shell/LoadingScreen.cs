@@ -487,9 +487,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 대사 모델을 받을지 정한다. 대상 기기가 아니면 아무 일도 하지 않고, 대상이면 묻거나(처음) 이어 받는다(앞서 받기로 함).
         /// 물음의 답을 기다리는 동안에도 셸은 뒤에서 읽는다.
         /// </summary>
-        private void HandleModel()
+        private void HandleModel() => HandleModel(CurrentSituation());
+
+        private ModelDownloadSituation CurrentSituation() => SituationOverride != null ? SituationOverride() : ReadSituation();
+
+        private void HandleModel(ModelDownloadSituation situation)
         {
-            ModelDownloadSituation situation = SituationOverride != null ? SituationOverride() : ReadSituation();
             ModelStep = ModelDownloadOffer.Decide(situation);
             switch (ModelStep)
             {
@@ -536,7 +539,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void BeginDownload()
         {
             var job = new ModelDownloadJob(NpcDeviceSlm.ModelUrl, ModelPath(), ModelSizeOverride ?? NpcDeviceSlm.ModelSizeBytes,
-                TransportOverride ?? new UnityWebRequestModelTransport());
+                TransportOverride ?? UnityWebRequestModelTransport.FollowingWifiSetting());
             ModelDownloader.Begin(job);
             _view.Message.text = DownloadingMessage;
         }
@@ -548,7 +551,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (choice != ModelDownloadChoice.Undecided) ModelDownloadOffer.SaveChoice(choice);
             _askPopup.Destroy();
             _askPopup = null;
-            if (choice == ModelDownloadChoice.Accepted) BeginDownload();
+            if (choice != ModelDownloadChoice.Accepted) return;
+            // 묻는 동안 연결이 바뀌었을 수 있다(Wi-Fi → 모바일 데이터). 받기 직전에 다시 판정해, 막히면 선택만 남기고 받지 않는다.
+            ModelDownloadSituation now = CurrentSituation();
+            now.Choice = ModelDownloadChoice.Accepted;
+            HandleModel(now);
         }
 
         /// <summary>물음에 "받기"로 답한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>

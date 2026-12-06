@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
@@ -141,6 +142,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             situation.MobileData = true;
             situation.Online = false;
             Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Offline));
+
+            // 받는 도중에도 같은 조건으로 멈춘다.
+            Assert.That(ModelDownloadOffer.WifiOnlyStop(true, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Not.Null);
+            Assert.That(ModelDownloadOffer.WifiOnlyStop(true, NetworkReachability.ReachableViaLocalAreaNetwork), Is.Null);
+            Assert.That(ModelDownloadOffer.WifiOnlyStop(false, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Null);
         }
 
         [Test]

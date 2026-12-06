@@ -98,6 +98,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return situation.Choice == ModelDownloadChoice.Accepted ? ModelDownloadStep.Resume : ModelDownloadStep.Ask;
         }
 
+        /// <summary>받는 도중에 멈출 이유. Wi-Fi에서만 받기인데 모바일 데이터로 닿아 있으면 그 이유를, 아니면 null을 돌려준다.</summary>
+        public static string WifiOnlyStop(bool wifiOnly, NetworkReachability reach) =>
+            wifiOnly && reach == NetworkReachability.ReachableViaCarrierDataNetwork
+                ? "Wi-Fi에서만 받기로 해서 모바일 데이터로는 받지 않고 멈췄습니다. Wi-Fi에서 이어 받습니다."
+                : null;
+
         /// <summary>이미 받은 만큼은 빼고, 지금 있어야 하는 여유 공간(바이트).</summary>
         public static long RequiredFreeBytes(long partBytes) => MinFreeBytes - Math.Max(0, Math.Min(partBytes, NpcDeviceSlm.ModelSizeBytes));
 

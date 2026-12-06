@@ -54,6 +54,7 @@ SoundManager.StopMusic();                        // 배경음 끄기
 - 코드로 짓는 버튼에는 `ButtonSound.Attach(button)`, 또는 `ButtonSound.Attach(button, SoundEffect.UiBack)`.
 - 씬·프리팹의 버튼에는 `ButtonSound` 컴포넌트를 붙이고 소리를 고른다.
 - 탭 씬이나 화면 뿌리에 `SceneMusic`을 붙이고 배경음을 고르면, 그 화면이 켜질 때 바뀐다.
+  - 셸의 탭 씬은 숨어도 켜진 채 남거나 미리 읽히므로, 켜질 때가 아니라 탭이 실제로 보일 때(`TabHost.Show`) 셸이 튼다.
 
 `SoundManager`는 `Jamkkaebi.UI` 어셈블리에 있다. `Jamkkaebi.Gameplay`(발굴 규칙 등)는 UI를 참조하지 않으므로 직접 부르지 못한다. 미니게임처럼 규칙 쪽에서 생기는 일은 지금처럼 어댑터 이벤트를 받는 UI 쪽(예: `ScreenEdgeFlash.OnDamageTaken`)에서 부른다.
 

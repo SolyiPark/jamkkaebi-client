@@ -81,6 +81,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 화면의 누르기가 가는 길(IPointerClickHandler)로 프로필 그림 위의 버튼을 누른다.
             Assert.That(_bar.ProfileButton, Is.Not.Null, "프로필 그림 위에 버튼을 놓는다");
             ExecuteEvents.Execute(_bar.ProfileButton.gameObject, new PointerEventData(null), ExecuteEvents.pointerClickHandler);
+            // 버튼은 그림 틀의 형제로 같은 자리·크기를 따라, 바의 너비가 바뀌어도 그림 자리만 덮는다.
+            var hit = (RectTransform)_bar.ProfileButton.transform;
+            var frame = _bar.avatar.transform.parent != _bar.transform
+                ? (RectTransform)_bar.avatar.transform.parent : _bar.avatar.rectTransform;
+            Assert.That(hit.parent, Is.SameAs(frame.parent));
+            Assert.That(hit.anchorMin, Is.EqualTo(frame.anchorMin));
+            Assert.That(hit.anchorMax, Is.EqualTo(frame.anchorMax));
+            Assert.That(hit.rect.size, Is.EqualTo(frame.rect.size));
 
             Assert.That(_panel.IsOpen, Is.True);
             Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.Info));

@@ -14,7 +14,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
     /// <item>위협 타일을 찾았다: 강한 쿵쿵(<see cref="HapticPattern.Warning"/>).</item>
     /// <item>도움 타일을 찾았다: 올라가는 두 박자(<see cref="HapticPattern.Success"/>).</item>
     /// <item>판을 실패했다: 세 번 떨며 잦아든다(<see cref="HapticPattern.Failure"/>).</item>
-    /// <item>타일이 깨지는 화면 시점(<see cref="MinigameSessionAdapter.TileBroken"/>)에 떤다. 판이 끝난 뒤 정답을 보여 주며 깨지는 타일은 떨지 않는다.</item>
+    /// <item>타일이 깨지는 화면 시점(<see cref="MinigameSessionAdapter.TileBroken"/>)에 떤다. 판이 끝난 뒤에 깨지는 타일(정답 보여 주기, 늦게 도착한 연쇄)은 떨지 않는다.</item>
     /// <item>몰린 진동은 <see cref="HapticThrottle"/>이 거른다. 설정에서 진동을 끄면 <see cref="Haptics"/>가 떨지 않는다.</item>
     /// </list>
     /// </remarks>
@@ -23,6 +23,9 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         [SerializeField] private MinigameSessionAdapter _adapter;
 
         private readonly HapticThrottle _throttle = new HapticThrottle();
+
+        // 판이 끝났는지. 끝난 뒤 늦게 도착한 타일(도움 연쇄 등)이 실패 진동을 끊지 않게 그 진동은 거른다.
+        private bool _ended;
 
         /// <summary>타일이 깨졌을 때 떨 진동. 떨지 않으면 null.</summary>
         public static HapticPattern? ForBreak(TileBreakInfo info)
@@ -58,11 +61,22 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             _adapter.SessionEnded -= OnSessionEnded;
         }
 
-        private void OnSessionBegan() => _throttle.Reset();
+        private void OnSessionBegan()
+        {
+            _throttle.Reset();
+            _ended = false;
+        }
 
-        private void OnTileBroken(TileBreakInfo info) => Play(ForBreak(info));
+        private void OnTileBroken(TileBreakInfo info)
+        {
+            if (!_ended) Play(ForBreak(info));
+        }
 
-        private void OnSessionEnded(SessionState state) => Play(ForSessionEnd(state));
+        private void OnSessionEnded(SessionState state)
+        {
+            _ended = true;
+            Play(ForSessionEnd(state));
+        }
 
         private void Play(HapticPattern? pattern)
         {

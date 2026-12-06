@@ -735,6 +735,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 도감은 숨어 있어도 꺼지지 않아 OnEnable이 다시 불리지 않는다. 다시 보일 때 읽을 것은 여기서 알린다.
             var collection = roots[index].GetComponent<Jamkkaebi.Scripts.UI.Collection.CollectionPresenter>();
             if (collection) collection.NotifyVisible();
+            // 숨은 탭은 켜진 채 남거나 미리 읽혀 있어 SceneMusic이 켜질 때 틀지 않는다. 보일 때 그 탭의 배경음을 튼다.
+            var music = roots[index].GetComponentInChildren<Jamkkaebi.Scripts.UI.Common.Audio.SceneMusic>();
+            if (music) music.Play();
             RefreshStyles();
         }
         /// <summary>

@@ -176,17 +176,25 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
 
         private void SwitchMusic(MusicTrack track, float fade)
         {
-            if (track == Current) return;
+            // 멈추기는 이미 멈추는 중이어도 다시 받는다(더 빨리 멈추게 할 수 있다).
+            if (track == Current && track != MusicTrack.None) return;
             MusicEntry entry = track == MusicTrack.None || !_library ? null : _library.Find(track);
             fade = Mathf.Max(0f, fade);
 
-            // 흐르던 것은 잦아든다.
-            FadeTo(_activeMusic, 0f, fade);
             if (entry == null || !entry.Clip)
             {
+                // 멈추거나 파일이 없는 곡이면, 바꾸는 중이라 잦아들던 앞의 곡까지 두 소리통 모두 새 시간으로 잦아들게 한다.
+                for (int i = 0; i < _music.Length; i++)
+                {
+                    if (_musicTarget[i] > 0f || _musicLevel[i] > 0f || fade <= 0f) FadeTo(i, 0f, fade);
+                    if (fade <= 0f) Silence(i);
+                }
                 Current = MusicTrack.None;
                 return;
             }
+
+            // 흐르던 것은 잦아든다.
+            FadeTo(_activeMusic, 0f, fade);
 
             // 쉬던 소리통에서 새 배경음을 0부터 키운다.
             _activeMusic = 1 - _activeMusic;
@@ -199,6 +207,15 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
             Current = track;
             ApplyMusicVolume(_activeMusic);
             source.Play();
+        }
+
+        // 바로 멈추고 소리통을 비운다.
+        private void Silence(int index)
+        {
+            _musicLevel[index] = 0f;
+            _music[index].Stop();
+            _music[index].clip = null;
+            ApplyMusicVolume(index);
         }
 
         private void FadeTo(int index, float target, float fade)

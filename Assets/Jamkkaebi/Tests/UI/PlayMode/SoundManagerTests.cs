@@ -135,6 +135,54 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StoppingDuringACrossfadeSilencesBothTracksAtOnce()
+        {
+            SoundManager.PlayMusic(MusicTrack.MainTheme, 0f);
+            SoundManager manager = SoundManager.InstanceForTests;
+            AudioSource home = manager.ActiveMusicForTests;
+            SoundManager.PlayMusic(MusicTrack.Workbench, 1f);
+            AudioSource workbench = manager.ActiveMusicForTests;
+            yield return null;
+            Assume.That(home.clip, Is.Not.Null, "앞의 곡은 아직 잦아드는 중");
+
+            SoundManager.StopMusic(0f);
+            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.None));
+            Assert.That(home.clip, Is.Null, "잦아들던 앞의 곡도 바로 멈춘다");
+            Assert.That(workbench.clip, Is.Null);
+
+            // 잦아들며 멈추는 중에 바로 멈추기를 부르면 그것을 따른다.
+            SoundManager.PlayMusic(MusicTrack.MainTheme, 0f);
+            AudioSource again = manager.ActiveMusicForTests;
+            SoundManager.StopMusic(1f);
+            yield return null;
+            Assume.That(again.clip, Is.Not.Null);
+            SoundManager.StopMusic(0f);
+            Assert.That(again.clip, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator SceneMusicInsideATabWaitsForTheShellToShowIt()
+        {
+            var tab = new GameObject("Tab", typeof(TabHostStandIn));
+            _created.Add(tab);
+            tab.SetActive(false);
+            var child = new GameObject("Root");
+            child.transform.SetParent(tab.transform, false);
+            var music = child.AddComponent<SceneMusic>();
+            SetField(music, "_track", MusicTrack.Workbench);
+            tab.SetActive(true);
+            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.None), "숨은 채 켜진 탭은 곡을 바꾸지 않는다");
+
+            music.Play();
+            Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.Workbench), "셸이 보일 때 부른다");
+            yield return null;
+        }
+
+        private sealed class TabHostStandIn : MonoBehaviour, ISceneMusicHost
+        {
+        }
+
+        [UnityTest]
         public IEnumerator Components_PlayTheirSounds()
         {
             var buttonObject = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button));
