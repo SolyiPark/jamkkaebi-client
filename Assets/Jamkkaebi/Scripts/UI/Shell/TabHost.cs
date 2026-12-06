@@ -113,6 +113,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Canvas canvas = mirror && mirror.canvas ? mirror.canvas.rootCanvas : GetComponentInParent<Canvas>();
             if (!canvas || !canvas.TryGetComponent(out CanvasScaler scaler)) return;
             DesignUI.FitDesign(scaler);
+            ReleaseParentSafeArea();
             // 다음 프레임을 기다리지 않고 지금 배율을 다시 계산해, Start의 첫 배치와 렌더 텍스처 크기가 새 배율을 쓰게 한다.
             if (scaler.enabled) { scaler.enabled = false; scaler.enabled = true; }
         }
@@ -285,6 +286,24 @@ namespace Jamkkaebi.Scripts.UI.Shell
             float top = Mathf.Clamp(screenHeight - safeArea.yMax, 0, screenHeight / 2f);
             float bottom = Mathf.Clamp(safeArea.yMin, 0, screenHeight / 2f);
             return new Vector2(top, bottom) / canvasScale;
+        }
+
+        /// <summary>
+        /// 바와 탭 화면을 감싼 씬의 <see cref="SafeArea"/>를 끄고 전체 화면으로 펼친다. 안전 영역은 TabHost가 바에만 적용하고
+        /// 탭 화면은 노치 밑까지 그린다. 둘 다 켜 두면 실제 노치 기기에서 바가 여백의 두 배만큼 들어간다.
+        /// </summary>
+        private void ReleaseParentSafeArea()
+        {
+            Transform start = profileBar ? profileBar.transform : transform;
+            foreach (SafeArea area in start.GetComponentsInParent<SafeArea>(true))
+            {
+                area.enabled = false;
+                var rect = (RectTransform)area.transform;
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+            }
         }
 
         /// <summary>안전 영역을 다시 읽는다. 여백이 바뀌었으면 true.</summary>

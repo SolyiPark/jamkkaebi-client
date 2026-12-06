@@ -198,6 +198,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (size == _laidOutWindow && _laidOutScale > 0) return;
             _laidOutWindow = size;
             float panelScale = size.x > 0 ? size.x / DesignWidth : 1;
+            // 넓은 화면에서는 창이 시안보다 넓어도 팝업을 시안 배율(캔버스의 맞춤 배율)보다 키우지 않는다.
+            Canvas canvas = _window.GetComponentInParent<Canvas>();
+            if (canvas && canvas.rootCanvas.transform is RectTransform root && root.rect.width > 0 && root.rect.height > 0)
+                panelScale = Mathf.Min(panelScale, root.rect.width / DesignUI.Width, root.rect.height / DesignUI.Height);
             float fit = size.y > 0 ? size.y / (_popupHeight + 2 * ScreenMargin) : panelScale;
             _laidOutScale = Mathf.Min(panelScale, fit);
             _popup.Panel.localScale = new Vector3(_laidOutScale, _laidOutScale, 1);

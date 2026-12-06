@@ -26,6 +26,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     /// </list>
     /// </remarks>
     [PrebuildSetup(typeof(TestScreenSize)), PostBuildCleanup(typeof(TestScreenSize))]
+    // 화면 크기를 에디터 API(PlayModeWindow)로 바꾸므로 에디터에서만 돈다.
+    [UnityPlatform(RuntimePlatform.OSXEditor, RuntimePlatform.WindowsEditor, RuntimePlatform.LinuxEditor)]
     public sealed class ResponsiveLayoutTests
     {
         private const string ShellScene = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
@@ -59,6 +61,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             float scale = DesignUI.FitScale(width, height);
             Assert.AreEqual(scale, _host.mirror.canvas.rootCanvas.scaleFactor, .001f, "셸 캔버스는 맞춤 배율이다");
+            foreach (SafeArea area in _host.profileBar.GetComponentsInParent<SafeArea>(true))
+                Assert.IsFalse(area.enabled, "씬의 안전 영역 부모는 꺼서 TabHost만 여백을 준다(두 번 들어가지 않게)");
 
             // 상단 바는 노치 아래에서 250배, 하단 탭 줄은 홈 표시줄 위에서 264배 높이다.
             float barBottom = height - notch - 250 * scale;
@@ -90,6 +94,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 작업대: 슬롯이 상단 바와 탭 줄 사이에 다 보인다.
             yield return Select("Workbench");
             MirrorSceneRoot workbench = _host.ActiveRoot;
+            WorkbenchScreenController controller = workbench.GetComponentInChildren<WorkbenchScreenController>(true);
+            // 슬롯 검사는 모의 기록을 전제로 한다. 서버 주소·로컬 세션으로 서버 백엔드면 배치와 상관없이 실패하므로 건너뛴다.
+            if (!(controller.Backend is MockWorkbenchBackend))
+                Assert.Ignore("작업대가 서버 백엔드를 써서 모의 슬롯이 없다. 서버 설정 없이 돌린다.");
             // 작업대 홈은 모의 기록을 읽은 뒤에 그린다.
             RectTransform[] slots = Array.Empty<RectTransform>();
             yield return WaitFor(() => (slots = Slots()).Length > 0, 10, "작업대 슬롯");
@@ -106,7 +114,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Shot($"{name}-2-workbench");
 
             // 목록 패널을 펼치면 커진 슬롯 칸과 말풍선까지 덮고, 패널은 화면 양옆 여백(15·14 × 배율)만 둔다.
-            WorkbenchHomeView view = workbench.GetComponentInChildren<WorkbenchScreenController>(true).Home;
+            WorkbenchHomeView view = controller.Home;
             view.Sheet.SetExpanded(true, true);
             yield return Frames(5);
             Rect panel = ContentRect(workbench, (RectTransform)Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
@@ -121,7 +129,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Frames(2);
 
             // 최초 정화 중인 유물 상세와 정령 상세도 찍는다(눈으로 보는 용도).
-            WorkbenchScreenController controller = workbench.GetComponentInChildren<WorkbenchScreenController>(true);
             // 상세를 열면 홈 목록이 꺼지므로 정령 카드는 먼저 찾아 둔다.
             RectTransform spiritCard = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
                 .FirstOrDefault(rect => rect.name.StartsWith("Spirit_", System.StringComparison.Ordinal) && rect.GetComponentInParent<WorkbenchScreenController>(true));
@@ -151,6 +158,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Rect band = ContentRect(root, column);
                 Assert.AreEqual(1080 * scale, band.width, Tolerance, tab + " 본문 띠 너비는 1080 × 배율");
                 Assert.AreEqual(width / 2f, band.center.x, Tolerance, tab + " 본문 띠는 가운데");
+                if (tab == "Friends")
+                    Assert.AreEqual("Toast Column", canvas.transform.GetChild(canvas.transform.childCount - 1).name,
+                        "알림 띠는 캔버스의 마지막 자식(방문 HUD·친구 추가 가리개보다 위)");
                 yield return Shot($"{name}-3-{tab}");
             }
         }

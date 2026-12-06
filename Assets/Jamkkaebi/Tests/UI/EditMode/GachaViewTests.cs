@@ -80,6 +80,18 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.Panel.localScale.x, Is.EqualTo(CanvasWidth / 1080).Within(.0001f), "시안 px로 짓고 캔버스 너비에 맞춰 줄인다");
         }
 
+        /// <summary>시안보다 넓은 캔버스(태블릿)에서도 팝업은 캔버스의 시안 맞춤 배율보다 커지지 않는지 검사합니다.</summary>
+        [Test]
+        public void TheFrameDoesNotGrowPastTheDesignScaleOnWideCanvases()
+        {
+            ((RectTransform)_root.transform).sizeDelta = new Vector2(900, CanvasHeight);
+            _view.Render(List(Status()));
+            _view.Relayout();
+
+            // 맞춤 배율 = min(900/1080, 1200/2400) = 0.5. 너비 기준(900/1080)으로 키우지 않는다.
+            Assert.That(_view.Panel.localScale.x, Is.EqualTo(.5f).Within(.0001f));
+        }
+
         [Test]
         public void AThirdButtonGoesToItsOwnRowUnderTheChoices()
         {
