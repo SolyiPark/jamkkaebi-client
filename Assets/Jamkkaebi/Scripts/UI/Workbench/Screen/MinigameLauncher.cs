@@ -44,6 +44,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private PlayReport _report;
         private bool _exitRequested;
         private bool _closing;
+        // 내리고 있는 앞 판의 씬. 작업대가 꺼져 Close가 멈춰도 Unity가 끝까지 내리므로, 다음 판은 이것이 끝날 때까지 기다린다.
+        private AsyncOperation _unloading;
         // 로딩 화면이 다 찰 때까지 꺼 두는 미니게임의 카메라·HUD 캔버스·HUD 표시기.
         private readonly List<Behaviour> _visibleParts = new List<Behaviour>();
 
@@ -72,7 +74,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!_root) throw new InvalidOperationException("Initialize를 먼저 불러야 합니다.");
             loading ??= LoadingOverlay.Begin(this);
             // 앞 판을 내리는 중이면(로딩 화면이 내리기보다 먼저 사라질 수 있다) 다 내릴 때까지 기다린 뒤에 본다.
-            while (_closing) yield return null;
+            while (_closing || (_unloading != null && !_unloading.isDone)) yield return null;
+            _unloading = null;
             if (IsRunning)
             {
                 Fail(loading, failed, "미니게임이 이미 열려 있어요.");
@@ -221,8 +224,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Unsubscribe();
             SetSceneVisible(false);
             _visibleParts.Clear();
-            // 이미 내리는 중(Close)이면 그 내리기가 이어서 끝난다. 다시 내리라고 하지 않는다.
-            if (!_closing && _scene.IsValid() && _scene.isLoaded) SceneManager.UnloadSceneAsync(_scene);
+            // 이미 내리는 중(Close)이면 그 내리기가 이어서 끝난다(_unloading에 남아 있다). 다시 내리라고 하지 않는다.
+            if (!_closing && _scene.IsValid() && _scene.isLoaded) _unloading = SceneManager.UnloadSceneAsync(_scene);
             _scene = default;
             if (_root) _root.SetCoverShell(false);
             IsRunning = false;
@@ -301,8 +304,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Unsubscribe();
             if (_scene.IsValid() && _scene.isLoaded)
             {
-                AsyncOperation unload = SceneManager.UnloadSceneAsync(_scene);
-                if (unload != null) yield return unload;
+                _unloading = SceneManager.UnloadSceneAsync(_scene);
+                if (_unloading != null) yield return _unloading;
+                _unloading = null;
             }
             _scene = default;
             _visibleParts.Clear();
