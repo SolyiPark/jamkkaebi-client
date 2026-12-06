@@ -88,7 +88,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             public Material Original;   // 글자에 원래 걸려 있던 공유 재질(자산). 고치지 않는다.
             public Material Dimmed;     // 어둡게 하는 동안 대신 거는 복사본
-            public float Scale;         // 복사본에 지금 곱해 둔 배율
+            public float Scale;         // 복사본에 지금 남겨 둔 밝기(UnderDim의 keep)
         }
 
         /// <summary>
@@ -333,14 +333,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
             ApplyBarDim(_shellCovered ? 0 : dim);
         }
         /// <summary>
-        /// 상단 바와 하단 바의 그래픽 색을 (1 - dim)배로 어둡게 합니다. 알파는 그대로라 반투명한 곳도 그 아래 화면이 어두워진 만큼만 어둡습니다.
+        /// 상단 바와 하단 바의 그래픽 색을 그 위에 알파 dim의 검은 막을 덮은 색으로 바꿉니다(<see cref="UnderDim"/>). 탭 화면을 덮은 막과 밝기가 같습니다.
+        /// 알파는 그대로라 반투명한 곳도 그 아래 화면이 어두워진 만큼만 어둡습니다.
         /// 어둡게 하는 동안 바는 누르기를 받지 않아, 그 자리를 눌러도 탭 화면(연출)이 받습니다. 0이 되면 원래 색과 누르기를 되돌립니다.
+        /// 탭 화면이 정성 칸을 밝게 두라고 하면(<see cref="MirrorSceneRoot.ShellDimKeepsJeongseong"/>) 그 칸만 원래 색으로 둡니다.
         /// </summary>
         private void ApplyBarDim(float dim)
         {
             if (dim <= 0 && _barDim <= 0) return;
             _barDim = dim;
             float k = 1 - dim;
+            // 재화를 쓰는 창은 정성 칸을 밝게 둬, 어두운 막 위에 가진 정성만 덧그린 것처럼 보이게 한다.
+            Transform kept = dim > 0 && ActiveRoot && ActiveRoot.ShellDimKeepsJeongseong
+                && profileBar.TryGetComponent(out ProfileBar profile) ? profile.JeongseongSlot : null;
             _barGraphics.Clear();
             profileBar.GetComponentsInChildren(true, _barScratch);
             _barGraphics.AddRange(_barScratch);
@@ -350,10 +355,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             {
                 if (!_barTints.TryGetValue(graphic, out BarTint tint) || graphic.color != tint.Applied) tint.Original = graphic.color;
                 Color original = tint.Original;
-                tint.Applied = dim > 0 ? new Color(original.r * k, original.g * k, original.b * k, original.a) : original;
+                float scale = kept && graphic.transform.IsChildOf(kept) ? 1 : k;
+                tint.Applied = dim > 0 ? UnderDim(original, scale) : original;
                 graphic.color = tint.Applied;
                 _barTints[graphic] = tint;
-                if (dim > 0 && graphic is TMP_Text text) DimOutline(text, k);
+                if (dim > 0 && graphic is TMP_Text text) DimOutline(text, scale);
             }
             if (dim <= 0)
             {
@@ -365,7 +371,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             BarGroup(toolbar.parent.gameObject).blocksRaycasts = dim <= 0;
         }
         /// <summary>
-        /// 외곽선·밑그림·빛이 있는 TMP 글자의 그 색들을 k배로 어둡게 한다. 원래 재질(자산)은 고치지 않고 복사본을 건다.
+        /// 외곽선·밑그림·빛이 있는 TMP 글자의 그 색들을 밝기 k만 남게 어둡게 한다(<see cref="UnderDim"/>). 원래 재질(자산)은 고치지 않고 복사본을 건다.
         /// 그 사이 다른 코드가 재질을 바꿨으면 그 재질을 새 원래 재질로 삼는다.
         /// </summary>
         private void DimOutline(TMP_Text text, float k)
@@ -406,7 +412,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!tint.Original.HasProperty(id)) return;
             Color color = tint.Original.GetColor(id);
-            tint.Dimmed.SetColor(id, new Color(color.r * k, color.g * k, color.b * k, color.a));
+            tint.Dimmed.SetColor(id, UnderDim(color, k));
+        }
+
+        /// <summary>
+        /// 색 위에 알파 (1 - keep)의 검은 막을 덮은 색. 알파는 그대로다. Linear 색 공간에서는 막이 선형 값으로 섞이므로 선형 값에 keep을 곱한다.
+        /// 감마(sRGB) 값에 그대로 곱하면 막을 덮은 탭 화면보다 훨씬 어둡다(알파 0.7이면 흰색이 0.3배, 막 아래는 약 0.58배).
+        /// </summary>
+        /// <param name="keep">남길 밝기(0~1). 1이면 그대로다.</param>
+        public static Color UnderDim(Color color, float keep)
+        {
+            if (keep >= 1) return color;
+            if (QualitySettings.activeColorSpace != ColorSpace.Linear)
+                return new Color(color.r * keep, color.g * keep, color.b * keep, color.a);
+            Color linear = color.linear;
+            return new Color(linear.r * keep, linear.g * keep, linear.b * keep, color.a).gamma;
         }
 
         /// <summary>어둡게 하려고 건 재질 복사본을 떼고 원래 재질로 되돌린다. 그 사이 다른 재질로 바뀐 글자는 그대로 둔다.</summary>

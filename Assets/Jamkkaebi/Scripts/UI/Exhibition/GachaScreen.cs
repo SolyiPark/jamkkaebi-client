@@ -1,6 +1,7 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -21,7 +22,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>상자를 열면(무료·선물·구매·결과 다시 확인) 팝업을 닫고 상자를 여는 연출(<see cref="GachaReveal"/>)을 띄운다.
     /// 흔들리는 상자를 누르면 열리고 「도깨비 발견!」 화면으로 끝난다. 연출 중에는 셸의 바도 같은 세기로 어둡게 한다
     /// (<see cref="MirrorSceneRoot.SetShellDim"/>). 열기가 실패하면 연출을 닫고 팝업에 이유를 보인다.</item>
-    /// <item>팝업이 떠 있는 동안 홈의 입력을 잠그고(<see cref="ExhibitionHousing.SetInteractionLocked"/>) 하단 탭 줄을 숨긴다.
+    /// <item>팝업이 떠 있는 동안 홈의 입력을 잠근다(<see cref="ExhibitionHousing.SetInteractionLocked"/>). 팝업의 어두운 막은 셸의 바 아래까지
+    /// 화면 전체를 덮고, 셸의 바도 막과 같은 세기로 어둡게 하되 상단 바의 정성 칸만 밝게 둔다(가진 정성을 보며 고른다). 그래서 하단 탭 줄은
+    /// 숨기지 않고 어둡게 보인다.
     /// 나가는 길은 X다(가득 찼을 때의 "작업대로"도 닫는다). 연출은 결과 화면의 닫기로만 닫는다.</item>
     /// <item>상자 요청은 셸의 상자 창구(<see cref="BoxDesk"/>)가 보낸다. 팝업을 닫거나 탭이 꺼져도 요청은 끝까지 가고,
     /// 그때 온 결과는 다음에 아이콘을 누를 때 먼저 보인다. 이 화면은 요청 번호를 들지 않는다.</item>
@@ -419,14 +422,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 연출의 어두운 막과 같은 세기로 셸의 바를 어둡게 한다. 막이 걷히면 0으로 돌린다.
+        /// 창의 어두운 막과 같은 세기로 셸의 바를 어둡게 한다. 연출은 연출의 막을, 팝업은 공용 팝업의 막(<see cref="CommonPopup.DimAlpha"/>)을 따른다.
+        /// 팝업은 재화를 쓰는 창이라 상단 바의 정성 칸만 밝게 둔다. 막이 걷히면 0으로 돌린다.
         /// 이 창이 건 것만 풀어, 다른 화면이 건 요청은 건드리지 않는다.
         /// </summary>
         private void SyncShellDim()
         {
-            float dim = IsOpen && _mode == Mode.Reveal && _view != null ? _view.Reveal.DimLevel : 0;
+            bool reveal = IsOpen && _mode == Mode.Reveal && _view != null;
+            bool popup = IsOpen && !reveal && _view != null && _view.WindowVisible;
+            float dim = reveal ? _view.Reveal.DimLevel : popup ? CommonPopup.DimAlpha : 0;
             if (!_root || (dim <= 0 && !_dimmedShell)) return;
-            _root.SetShellDim(dim);
+            _root.SetShellDim(dim, popup);
             _dimmedShell = dim > 0;
         }
 
