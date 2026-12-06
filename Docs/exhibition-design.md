@@ -831,3 +831,8 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 같은 날 후속 요청으로 건물·유물·전시물의 길게 누르기 메뉴(이동·회수·회전)도 없앴다. 길게 눌러도 아무것도 하지 않으며, 옮기기·뒤집기·회수는 배치 모드가 맡는다. `ExhibitionHousing.ShowHoldMenu`를 지웠다. `HousingRadialMenu`는 안내 글자(`SetMessage`)를 위해 남아 있고 버튼 메뉴(`Show`·`TryChoose`)는 더 이상 쓰이지 않는다.
 - 같은 날 후속 요청으로 도깨비의 이동·회수 메뉴도 없앴다. 도깨비를 길게 누르면 메뉴 없이 바로 집어 들어(`BeginSpiritDrag`) 끌고, 손을 뗀 칸에 놓는다. 세울 수 없는 곳이면 원래 자리로 돌아간다. 도깨비 회수는 도깨비 배치 모드에서 카드를 다시 눌러 한다.
 - 예전 목록(`RequestPlacement`·`OpenPlacementPicker`)은 배치 모드가 없을 때의 대체 경로로 코드에 남아 있다.
+
+## 건물 상세 화면 제거 (2026-12-06 사용자 요청)
+
+- 홈의 건물을 누르면 열리던 건물 상세 화면(`BuildingDetailScreen`·`BuildingDetailView`·`BuildingDetail`·`BuildingDetailData`·`BuildingDetailDataBuilder`)과 그 테스트(`BuildingDetailScreenTests`·`BuildingDetailDataTests`·`BuildingDetailShellTests`)를 지웠다. 위 단락들의 건물 상세 설명은 더 이상 유효하지 않다. 화면은 하우징이 실행 중에 붙이던 것이라 씬·프리팹은 바뀌지 않는다. 작업대의 건물 강화 팝업은 그대로다.
+- `ExhibitionHousing.TryFlipBuilding`·`BeginBuildingMove`는 테스트와 서버 동기화 검사가 쓰므로 남겼다.

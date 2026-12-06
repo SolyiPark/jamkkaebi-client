@@ -94,19 +94,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool IsDraggingSpirit => _draggedId != 0;
         public bool IsPicking => Picker && Picker.IsVisible;
         /// <summary>
-        /// 편집할 수 있는지. 화면 정책이 막았거나 도깨비 상세·건물 상세·가챠 창이 열려 있으면(<see cref="InteractionLocked"/>) false다.
+        /// 편집할 수 있는지. 화면 정책이 막았거나 도깨비 상세·가챠 창이 열려 있으면(<see cref="InteractionLocked"/>) false다.
         /// 저장된 배치의 복원은 이 값과 무관하게 한다.
         /// </summary>
         public bool CanEdit => !InteractionLocked && (!_policy || _policy.AllowLayoutEditing);
 
-        /// <summary>도깨비 상세·건물 상세·가챠 창이 열려 있어 선택·길게 누르기·목록·끌기를 모두 받지 않는 상태인지.</summary>
+        /// <summary>도깨비 상세·가챠 창이 열려 있어 선택·길게 누르기·목록·끌기를 모두 받지 않는 상태인지.</summary>
         public bool InteractionLocked { get; private set; }
 
         /// <summary>도깨비 상세 화면. 홈의 도깨비를 탭하면 열린다.</summary>
         public DokkaebiDetailScreen DetailScreen { get; private set; }
-
-        /// <summary>건물 상세 화면. 홈의 건물을 탭하면 열린다.</summary>
-        public BuildingDetailScreen BuildingScreen { get; private set; }
 
         /// <summary>보물상자 아이콘과 가챠 창. 내 홈에서만 아이콘이 보인다.</summary>
         public GachaScreen Gacha { get; private set; }
@@ -120,7 +117,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 셸의 상단 바·하단 탭이 덮지 않는 곳. 홈은 바 아래까지 화면 전체에 그리므로(탭 설정의 overlayBars)
-        /// 배치 목록·도깨비 상세·건물 상세·가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
+        /// 배치 목록·도깨비 상세·가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
         /// <see cref="MirrorSceneRoot.BottomInset"/>)가 바뀌면 따라 바뀐다. 셸 없이 열면 화면 전체다.
         /// </summary>
         public RectTransform SafeArea { get; private set; }
@@ -449,7 +446,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 놓인 건물의 좌우를 뒤집는다. 차지하는 칸은 그대로다. 다음 송신에서 서버에 저장된다.
         /// </summary>
         /// <remarks>
-        /// 입력 잠금(<see cref="InteractionLocked"/>)은 보지 않는다. 건물 상세 화면이 잠금을 건 채로 부르기 때문이다.
+        /// 입력 잠금(<see cref="InteractionLocked"/>)은 보지 않는다.
         /// 화면 정책이 배치 편집을 막은 곳(친구 방문 등)에서는 뒤집지 않는다.
         /// </remarks>
         /// <returns>편집할 수 없는 화면이거나 그 건물이 놓여 있지 않으면 false.</returns>
@@ -463,7 +460,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 놓인 건물을 집어 옮길 자리의 터치를 기다린다. 길게 눌러 "이동"을 고른 것과 같다. 건물 상세 화면의 배치 버튼이 닫은 뒤에 부른다.
+        /// 놓인 건물을 집어 옮길 자리의 터치를 기다린다. 예전 길게 누르기 메뉴의 "이동"과 같다.
         /// </summary>
         /// <returns>편집할 수 없거나 그 건물이 놓여 있지 않으면 false.</returns>
         public bool BeginBuildingMove(int buildingId)
@@ -1184,12 +1181,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             int id = ItemAtTexturePoint(texturePoint);
             if (_wanderers.TryGetValue(id, out var wanderer))
                 _selectionController.Select(new ExhibitionSelectionTarget("home-npc:" + wanderer.RelicId, wanderer.transform));
+            // 건물 상세 화면은 없앴다(2026-12-06). 건물은 선택만 한다.
             else if (_buildings.TryGetValue(id, out var building))
-            {
-                // 건물은 탭하면 상세 화면이 열린다. 열지 못하면(화면이 꺼져 있음) 선택만 한다.
-                if (!BuildingScreen || !BuildingScreen.Open(building))
-                    _selectionController.Select(new ExhibitionSelectionTarget("home-building:" + building.BuildingId, building.transform));
-            }
+                _selectionController.Select(new ExhibitionSelectionTarget("home-building:" + building.BuildingId, building.transform));
             else if (id != 0)
                 _selectionController.Select(new ExhibitionSelectionTarget("housing:" + id, _objects[id].transform));
             else _selectionController.Clear();
@@ -1230,8 +1224,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Picker.Cancelled += ClosePicker;
             DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
             DetailScreen.Configure(this, SafeArea, _font);
-            BuildingScreen = gameObject.AddComponent<BuildingDetailScreen>();
-            BuildingScreen.Configure(this, SafeArea, _font);
             // 도깨비 상세보다 나중에 만들어 가챠 창이 위에 그려진다. 둘이 함께 뜨는 일은 없다(서로 입력 잠금을 본다).
             Gacha = gameObject.AddComponent<GachaScreen>();
             // 상자를 여는 연출은 셸의 바 아래까지 화면 전체에 그린다(시안 HomeGacha.psd).
