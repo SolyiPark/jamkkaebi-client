@@ -401,8 +401,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_view.CostLabels[1].text, Is.EqualTo($"{MockWorkbenchBackend.PurchasePrice}"), "모의 백엔드의 구매 가격");
             Assert.That(_view.GiftCountLabel.text, Is.EqualTo("1"), "모의 선물 상자는 하나");
             Assert.That(_view.JeongseongLabel.text, Is.EqualTo(profile.jeongseong.text), "가진 정성은 상단 바와 같다");
-            Assert.That(_view.OptionButtons[0].interactable, Is.True);
-            Assert.That(_view.OptionButtons[1].interactable, Is.True);
+            Assert.That(_view.OptionEnabled(0), Is.True);
+            Assert.That(_view.OptionEnabled(1), Is.True);
             Assert.That(_view.FooterButton, Is.Null, "선택지는 두 가지뿐이다");
             Assert.That(_view.NoticeLabel.text, Is.EqualTo(GachaDataBuilder.NextFreeLabel));
             Assert.That(_view.CountdownLabel.text, Does.Match(@"^(24:00|23:5\d)$"), "다음 무료 상자까지 하루");
@@ -431,10 +431,16 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Capture("5b-home-icon-purchase-only");
 
             yield return OpenPopup();
-            Assert.That(_view.OptionButtons[0].interactable, Is.False, "쓴 선물 상자는 잠긴다");
+            Assert.That(_view.OptionEnabled(0), Is.False, "쓴 선물 상자는 잠긴다");
             Assert.That(_view.RowCaption(0), Is.EqualTo(GachaDataBuilder.GiftNone));
             Assert.That(_view.GiftCountLabel.text, Is.EqualTo("0"), "쓴 선물 상자는 0으로 센다");
-            Assert.That(_view.OptionButtons[1].interactable, Is.True, "흐린 아이콘도 눌러 구매할 수 있다");
+            yield return Press(_view.OptionButtons[0]);
+            Assert.That(_view.WindowVisible, Is.True, "잠긴 선택지는 열지 않는다");
+            Assert.That(_desk.Opening, Is.False);
+            Assert.That(_view.FloatingReason, Is.EqualTo(GachaDataBuilder.GiftNone), "누르면 이유를 띄운다");
+            yield return Capture("5c-popup-locked-reason");
+            yield return WaitFor(() => _view.FloatingReason == null, "이유가 떠올라 사라짐");
+            Assert.That(_view.OptionEnabled(1), Is.True, "흐린 아이콘도 눌러 구매할 수 있다");
             yield return Press(_view.CloseButton);
             Assert.That(_screen.IsOpen, Is.False);
         }
@@ -615,7 +621,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             yield return OpenPopup();
             Assert.That(_desk.Opening, Is.False, "가득 찼으면 무료 상자를 바로 열지 않는다");
-            for (int i = 0; i < GachaView.OptionCount; i++) Assert.That(_view.OptionButtons[i].interactable, Is.False, "선택지 " + i);
+            for (int i = 0; i < GachaView.OptionCount; i++) Assert.That(_view.OptionEnabled(i), Is.False, "선택지 " + i);
             Assert.That(_view.NoticeLabel.text, Is.EqualTo(GachaDataBuilder.WorkbenchFull));
             Assert.That(ViewportRect(_view.FooterButton).center.y, Is.LessThan(ViewportRect(_view.OptionButtons[0]).center.y),
                 "작업대로 가는 버튼은 아래 줄");

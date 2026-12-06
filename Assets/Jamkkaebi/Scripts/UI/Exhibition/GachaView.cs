@@ -23,7 +23,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 그릴 때마다 팝업을 새로 짓는다. 틀은 시안 px로 짓고 캔버스 너비(시안 1080)에 맞춰 줄인다.</item>
     /// <item>상자를 고르는 팝업(<see cref="GachaData.Choices"/>)은 시안 HomeGachaPopup_integrated.psd 그대로다. 제목 띠 왼쪽에 선물 상자 수와
     /// 가진 정성 알약, 그 아래 안내(「다음 무료 상자까지」와 크게 쓴 남은 시간), 선물·카트 그림 버튼과 그 이름 글자 그림, 쓰는 값 알약이다.
-    /// 그림 버튼은 그림·이름·알약을 한 덩어리로 누른다. 열 수 없으면 덩어리 전체를 꺼진 버튼처럼 흐리게 그린다.
+    /// 그림 버튼은 그림·이름·알약을 한 덩어리로 누른다. 열 수 없으면 덩어리 전체를 꺼진 버튼처럼 흐리게 그리되 누르기는 받아,
+    /// 누르면 열지 않고 이유(<see cref="GachaOption.Reason"/>, 정성이 부족해요 등)를 그 위에 흰 알약으로 잠깐 띄운다(작업대 건물 강화 버튼과 같은 안내).
     /// 선택지의 덧붙임(열 수 없는 이유·오늘 산 수)은 그리지 않는다.</item>
     /// <item>그 밖의 팝업(구매 확인, 결과 확인, 묻는 중)은 위에서부터 안내 문장, 선택지(이름·덧붙임·공용 버튼)와 따로 놓는 버튼이다.
     /// 버튼이 둘 이하면 한 줄에 나란히(따로 놓는 버튼이 왼쪽), 셋이면 따로 놓는 버튼을 아래 줄 가운데에 둔다.</item>
@@ -104,6 +105,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private static readonly Color CostInk = new Color32(189, 63, 62, 255);
         private static readonly Color GiftFallback = new Color32(205, 58, 52, 255);
         private static readonly Color CartFallback = new Color32(52, 128, 205, 255);
+        // 잠긴 선택지를 누르면 뜨는 안내: 작업대 상세의 안내(WorkbenchDetailView.ShowNotice)와 같은 모양·시간이다.
+        private const float FloatHeight = 96;
+        private const float FloatTextSize = 34;
+        private const float FloatGap = 12;            // 그림 위에서 안내 아래까지
+        private const float FloatRise = 40;
+        private const float FloatDuration = 1.2f;
+        private const float FloatHoldRatio = .5f;     // 이만큼 지난 뒤 서서히 투명해진다
+        private static readonly Color FloatColor = new Color(1, 1, 1, .85f);
 
         private static readonly Color IconFallback = new Color(.75f, .49f, .19f, .96f);
         private static readonly Color DotColor = new Color32(219, 56, 51, 255);
@@ -121,6 +130,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private float _laidOutScale = -1;
         private Vector2 _laidOutWindow;
         private int? _timerMinutes;
+        private readonly bool[] _optionEnabled = new bool[OptionCount];
+        private RectTransform _float;
+        private CanvasGroup _floatGroup;
+        private Vector2 _floatStart;
+        private float _floatElapsed;
 
         public Button IconButton { get; }
         /// <summary>아이콘 그림. 열 것이 없으면 흐리게 칠한다.</summary>
@@ -150,6 +164,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public TMP_Text JeongseongLabel { get; private set; }
         /// <summary>그림 선택지의 값 알약 숫자. 그리지 않은 칸은 null.</summary>
         public TMP_Text[] CostLabels { get; } = new TMP_Text[OptionCount];
+        /// <summary>잠긴 그림 선택지를 눌러 띄운 이유. 떠 있지 않으면 null.</summary>
+        public string FloatingReason => _float ? _float.GetComponentInChildren<TMP_Text>(true).text : null;
         /// <summary>팝업 틀. 팝업이 없으면 null.</summary>
         public RectTransform Panel => _popup?.Panel;
         /// <summary>상자를 여는 연출과 결과 화면.</summary>
@@ -327,6 +343,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     rowTop, () => OptionClicked?.Invoke(index));
                 CommonPopup.SetButtonEnabled(button, option.Enabled);
                 OptionButtons[i] = button;
+                _optionEnabled[i] = option.Enabled;
             }
             if (footer && !footerInRow)
                 FooterButton = AddFooter(panel, art, data, center - CommonPopup.ButtonWidth / 2, secondRowTop);
@@ -388,7 +405,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 GachaOption option = data.Options[i];
                 _optionTitles[i] = option.Title;
                 _optionCaptions[i] = option.Caption;
-                OptionButtons[i] = ChoiceButton(panel, art, choiceArt, i, option, top, () => OptionClicked?.Invoke(index));
+                _optionEnabled[i] = option.Enabled;
+                float middle = ArtLeft[i] + ArtWidth[i] / 2;
+                string reason = option.Reason;
+                OptionButtons[i] = ChoiceButton(panel, art, choiceArt, i, option, top, () =>
+                {
+                    if (_optionEnabled[index]) OptionClicked?.Invoke(index);
+                    else ShowFloat(panel, art, reason, middle, top - FloatGap);
+                });
             }
             if (footer)
                 FooterButton = AddFooter(panel, art, data, center - CommonPopup.ButtonWidth / 2, footerTop);
@@ -446,12 +470,65 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             PillIcon(pill.rectTransform, choiceArt, gift);
             CostLabels[column] = PillNumber(pill.rectTransform, art, option.Cost, CostInk);
 
-            // 그림은 버튼의 꺼진 색(DisabledTint)이 칠한다. 이름과 알약은 같은 색을 곱해 덩어리 전체를 흐리게 한다.
-            button.interactable = option.Enabled;
+            // 잠겨도 누르기는 받아 이유를 띄운다(interactable을 끄면 누르기를 받지 못한다). 그래서 꺼진 버튼의 색을
+            // 그림·이름·알약에 직접 곱해 덩어리 전체를 흐리게 한다.
             if (!option.Enabled)
                 foreach (Graphic graphic in root.GetComponentsInChildren<Graphic>(true))
-                    if (graphic != hit && graphic != picture) graphic.color *= DesignUI.DisabledTint;
+                    if (graphic != hit) graphic.color *= DesignUI.DisabledTint;
             return button;
+        }
+
+        /// <summary>
+        /// (x, bottom) 위에 반투명한 흰 알약 안내를 띄운다. 떠오르며 사라지고, 다시 부르면 이전 것을 지우고 새로 띄운다. 틀 밖으로 나가지 않게 가운데를 옮긴다.
+        /// </summary>
+        private void ShowFloat(RectTransform panel, CommonPopupArt art, string message, float x, float bottom)
+        {
+            if (!panel || string.IsNullOrEmpty(message)) return;
+            RemoveFloat();
+            Image box = DesignUI.Fill("Reason", panel, WorkbenchUI.PillSprite, FloatColor, 0, 0, 10, FloatHeight);
+            box.color = FloatColor;
+            box.type = Image.Type.Sliced;
+            // 알약 그림의 둥근 테두리를 높이의 절반까지 키워 양 끝이 반원인 캡슐로 만든다.
+            if (WorkbenchUI.PillSprite) box.pixelsPerUnitMultiplier = WorkbenchUI.PillSprite.border.x / (FloatHeight / 2);
+            _float = box.rectTransform;
+
+            RectTransform textRect = UIFactory.Rect("Text", _float, Vector2.zero, Vector2.one);
+            var text = textRect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (art && art.BodyFont) text.font = art.BodyFont;
+            text.text = message;
+            text.fontSize = FloatTextSize;
+            text.fontWeight = FontWeight.Bold;
+            text.color = CommonPopup.TextInk;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.richText = false;
+            text.raycastTarget = false;
+
+            const float area = CommonPopup.Width;
+            float width = Mathf.Clamp(text.GetPreferredValues(message).x + 80, 300, area - 40);
+            float center = Mathf.Clamp(x, 20 + width / 2, area - 20 - width / 2);
+            _float.pivot = new Vector2(.5f, 0);
+            _float.sizeDelta = new Vector2(width, FloatHeight);
+            _floatStart = new Vector2(center, -bottom);
+            _float.anchoredPosition = _floatStart;
+            _floatGroup = _float.gameObject.AddComponent<CanvasGroup>();
+            _floatGroup.blocksRaycasts = false;
+            _floatElapsed = 0;
+            // 화면을 다 그린 뒤에 생기므로, 콘텐츠 카메라가 비추는 레이어를 직접 맞춘다.
+            foreach (Transform child in _float.GetComponentsInChildren<Transform>(true))
+                child.gameObject.layer = panel.gameObject.layer;
+        }
+
+        private void RemoveFloat()
+        {
+            if (_float)
+            {
+                _float.gameObject.SetActive(false);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(_float.gameObject);
+                else UnityEngine.Object.DestroyImmediate(_float.gameObject);
+            }
+            _float = null;
+            _floatGroup = null;
         }
 
         private static Image Pill(RectTransform parent, string id, float left, float top, Color color)
@@ -509,6 +586,28 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_window) _window.gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// 선택지를 열 수 있는지. 그림 선택지는 잠겨도 이유를 띄우려고 누르기를 받으므로(<see cref="Button.interactable"/>은 켜져 있다)
+        /// 열 수 있는지는 이것으로 본다. 그리지 않은 칸이면 false.
+        /// </summary>
+        public bool OptionEnabled(int index) => OptionButtons[index] && _optionEnabled[index];
+
+        /// <summary>떠 있는 안내를 움직이고 다 지나면 없앤다. 매 프레임 부른다.</summary>
+        public void Tick(float deltaTime)
+        {
+            if (!_float) return;
+            _floatElapsed += Mathf.Max(0, deltaTime);
+            float t = _floatElapsed / FloatDuration;
+            if (t >= 1)
+            {
+                RemoveFloat();
+                return;
+            }
+            float eased = 1 - (1 - t) * (1 - t);
+            _float.anchoredPosition = _floatStart + new Vector2(0, FloatRise * eased);
+            _floatGroup.alpha = t < FloatHoldRatio ? 1 : 1 - (t - FloatHoldRatio) / (1 - FloatHoldRatio);
+        }
+
         /// <summary>선택지의 이름. 그리지 않은 칸이면 null. 검증에서 무엇이 그려졌는지 볼 때 쓴다.</summary>
         public string RowTitle(int index) => OptionButtons[index] ? _optionTitles[index] : null;
 
@@ -526,6 +625,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void ClearPopup()
         {
+            RemoveFloat();
             _popup?.Destroy();
             _popup = null;
             NoticeLabel = null;
@@ -537,6 +637,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 OptionButtons[i] = null;
                 CostLabels[i] = null;
+                _optionEnabled[i] = false;
                 _optionTitles[i] = null;
                 _optionCaptions[i] = null;
             }

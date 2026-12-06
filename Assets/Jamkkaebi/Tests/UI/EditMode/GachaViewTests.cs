@@ -104,8 +104,42 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(footer.y, Is.GreaterThan(gift.y + RectOf(_view.OptionButtons[0]).sizeDelta.y), "아래 줄");
             Assert.That(footer.x + CommonPopup.ButtonWidth / 2, Is.EqualTo(CommonPopup.Width / 2).Within(.01f), "가운데");
             Assert.That(footer.y + CommonPopup.ButtonHeight, Is.LessThan(_view.Panel.sizeDelta.y), "틀 안");
-            Assert.That(_view.OptionButtons[0].interactable, Is.False);
+            Assert.That(_view.OptionEnabled(0), Is.False);
             Assert.That(_view.CostLabels[0].color.a, Is.LessThan(1), "잠긴 선택지는 알약 숫자도 흐리다");
+        }
+
+        /// <summary>
+        /// 잠긴 그림 선택지는 눌러도 열지 않고 그 위에 이유를 흰 알약으로 띄우며, 알약은 떠오르다 사라지는지 확인한다.
+        /// 열 수 있는 선택지는 이유를 띄우지 않고 고른 것을 알린다.
+        /// </summary>
+        [Test]
+        public void PressingALockedChoiceFloatsTheReason()
+        {
+            var picked = new System.Collections.Generic.List<int>();
+            _view.OptionClicked += picked.Add;
+            // 가격 50, 가진 정성 10: 구매가 잠긴다. 선물은 열 수 있다.
+            _view.Render(GachaDataBuilder.List(Status(), false, false, false, BoxSource.Free, Now, null, 10));
+            Assert.That(_view.OptionEnabled(0), Is.True);
+            Assert.That(_view.OptionEnabled(1), Is.False);
+            Assert.That(_view.OptionButtons[1].interactable, Is.True, "잠겨도 누르기는 받는다");
+
+            _view.OptionButtons[1].onClick.Invoke();
+
+            Assert.That(picked, Is.Empty, "잠긴 선택지는 고르지 않는다");
+            Assert.That(_view.FloatingReason, Is.EqualTo(GachaDataBuilder.NotEnoughJeongseong));
+            Transform reason = _view.Panel.Find("Reason");
+            Vector2 at = TopLeft(reason), cart = TopLeft(_view.OptionButtons[1]);
+            Assert.That(at.y, Is.LessThan(cart.y), "선택지 위에 뜬다");
+            Assert.That(at.x, Is.GreaterThan(CommonPopup.Width / 2), "누른 선택지(오른쪽) 쪽");
+
+            _view.Tick(.6f);
+            Assert.That(TopLeft(reason).y, Is.LessThan(at.y), "떠오른다");
+            _view.Tick(1);
+            Assert.That(_view.FloatingReason, Is.Null, "시간이 지나면 사라진다");
+
+            _view.OptionButtons[0].onClick.Invoke();
+            Assert.That(picked, Is.EqualTo(new[] { 0 }));
+            Assert.That(_view.FloatingReason, Is.Null);
         }
 
         [Test]
