@@ -28,6 +28,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var placedKinds = new HashSet<string>();
             foreach (var placement in housing.Layout.Placements)
             {
+                // 유물은 서버 배치에 없는 종류라 보내지 않는다(클라이언트 전용).
+                if (ExhibitionHousing.IsRelicItem(placement.ItemId)) continue;
                 buildingIds.TryGetValue(placement.ItemId, out int serverId);
                 objects.Add(new ExhibitionBuildingData(placement.ItemId + "/" + placement.Id, serverId,
                     true, placement.Cell, placement.BaseSize, placement.QuarterTurns, placement.Flipped));

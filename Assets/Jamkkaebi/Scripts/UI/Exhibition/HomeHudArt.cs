@@ -27,6 +27,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [SerializeField] private CommonPopupArt _popup;
         [Tooltip("상자를 여는 연출과 「도깨비 발견!」 화면의 그림(Configuration/GachaRevealArt). 글꼴은 공용 팝업 그림의 것을 쓴다.")]
         [SerializeField] private GachaRevealArt _reveal;
+        [Tooltip("배치 모드의 서랍·동그란 메뉴·받침대·유물 그림(Configuration/ArrangeModeArt).")]
+        [SerializeField] private ArrangeModeArt _arrange;
 
         public Sprite DokkaebiPlacement => _dokkaebiPlacement;
         public Sprite BuildingPlacement => _buildingPlacement;
@@ -36,6 +38,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Material TimerOutline => _timerOutline;
         public CommonPopupArt Popup => _popup;
         public GachaRevealArt Reveal => _reveal;
+        public ArrangeModeArt Arrange => _arrange;
 
         /// <summary>왼쪽 아래 세 그림을 한꺼번에 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void Configure(Sprite dokkaebiPlacement, Sprite buildingPlacement, Sprite screenshot)
@@ -58,5 +61,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>상자를 여는 연출의 그림을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void ConfigureReveal(GachaRevealArt reveal) => _reveal = reveal;
+
+        /// <summary>배치 모드 그림을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        public void ConfigureArrange(ArrangeModeArt arrange) => _arrange = arrange;
     }
 }

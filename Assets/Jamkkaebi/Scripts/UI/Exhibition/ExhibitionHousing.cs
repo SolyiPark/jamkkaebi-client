@@ -28,6 +28,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Dictionary<int, DokkaebiWanderer> _wanderers = new Dictionary<int, DokkaebiWanderer>();
         // 놓인 건물. 키는 하우징 배치 인스턴스 ID다. 그림 오브젝트는 전시물과 함께 _objects에도 들어 있다.
         private readonly Dictionary<int, ExhibitionBuilding> _buildings = new Dictionary<int, ExhibitionBuilding>();
+        // 놓인 유물(받침대). 키는 하우징 배치 인스턴스 ID다. 그림 오브젝트는 _objects에도 들어 있다. 서버로 보내지 않는다.
+        private readonly Dictionary<int, ExhibitionRelic> _relics = new Dictionary<int, ExhibitionRelic>();
         // 놓을 때 받은 도깨비 이름. 키는 relicId다. 보유 목록을 아직 읽지 못했을 때 상세 화면이 쓴다.
         private readonly Dictionary<int, string> _spiritNames = new Dictionary<int, string>();
         private HousingItemDefinition _pendingItem;
@@ -45,6 +47,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>놓인 건물 전부. 순서는 정하지 않는다.</summary>
         public IReadOnlyCollection<ExhibitionBuilding> Buildings => _buildings.Values;
+        /// <summary>놓인 유물. 서버 배치에 없는 클라이언트 전용 종류다.</summary>
+        public IReadOnlyCollection<ExhibitionRelic> Relics => _relics.Values;
 
         public HousingRadialMenu Menu { get; private set; }
 
@@ -110,6 +114,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public HomeHud Hud { get; private set; }
         /// <summary>홈 촬영 모드. 홈 아이콘의 카메라로 켠다.</summary>
         public ScreenshotMode Screenshot { get; private set; }
+        /// <summary>건물·유물 배치 모드. 홈 왼쪽 아래 유물/건물 배치 아이콘으로 켠다.</summary>
+        public ArrangeMode Arrange { get; private set; }
 
         /// <summary>
         /// 셸의 상단 바·하단 탭이 덮지 않는 곳. 홈은 바 아래까지 화면 전체에 그리므로(탭 설정의 overlayBars)
@@ -157,7 +163,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             bool floorMenu = itemId == 0;
             Menu.SetMessage(floorMenu ? "배치·취소 방향으로 밀어주세요." : "원하는 버튼 방향으로 밀어 선택하세요.");
             // 도깨비는 회전이 없어 이동·회수만 보인다. 건물의 회전은 좌우 뒤집기다.
-            Menu.Show(texturePoint, floorMenu, floorMenu || _definitions.ContainsKey(itemId) || _buildings.ContainsKey(itemId));
+            Menu.Show(texturePoint, floorMenu,
+                floorMenu || _definitions.ContainsKey(itemId) || _buildings.ContainsKey(itemId) || _relics.ContainsKey(itemId));
         }
 
         public void HideHoldMenu()
@@ -303,29 +310,145 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 !Layout.TryPlace(building.Key, cell, building.Footprint, out var placement)) return false;
             if (flipped) Layout.TryFlip(placement.Id);
 
-            var obj = ContentObject("Building " + building.ServerId);
-            var visual = new GameObject("Visual");
-            visual.transform.SetParent(obj.transform, false);
-            var touch = ExhibitionDummyVisuals.BuildingTouchRect;
-            if (_visualCatalog && _visualCatalog.TryGet(true, building.ServerId, out var definition) && definition.Prefab)
-            {
-                var art = Instantiate(definition.Prefab, visual.transform, false);
-                art.transform.localScale = definition.Scale;
-                art.transform.localPosition = definition.FootOffset;
-                touch = definition.TouchRect;
-            }
-            else _visuals.Building(visual.transform);
-            var hitArea = obj.AddComponent<BoxCollider2D>();
-            hitArea.size = touch.size; hitArea.offset = touch.center;
-            MirrorSceneRoot.SetLayer(obj.transform, _root.RenderLayer);
+            var obj = CreateBuildingObject(building, "", out var visual);
             obj.transform.position = _surface.FootprintWorldPosition(placement.Cell, placement.Size);
 
             var view = obj.AddComponent<ExhibitionBuilding>();
-            view.Configure(building, placement, visual.transform);
+            view.Configure(building, placement, visual);
             _objects.Add(placement.Id, obj);
             _buildings.Add(placement.Id, view);
             PlacementAdded?.Invoke(placement);
             return true;
+        }
+
+        /// <summary>건물 그림과 터치 영역을 만든다. 격자에는 놓지 않는다(자리는 부르는 쪽이 정한다).</summary>
+        private GameObject CreateBuildingObject(ExhibitionPlaceable building, string prefix, out Transform visual)
+        {
+            var obj = ContentObject(prefix + "Building " + building.ServerId);
+            visual = new GameObject("Visual").transform;
+            visual.SetParent(obj.transform, false);
+            var touch = ExhibitionDummyVisuals.BuildingTouchRect;
+            if (_visualCatalog && _visualCatalog.TryGet(true, building.ServerId, out var definition) && definition.Prefab)
+            {
+                var art = Instantiate(definition.Prefab, visual, false);
+                art.transform.localScale = definition.Scale;
+                art.transform.localPosition = definition.FootOffset;
+                touch = definition.TouchRect;
+            }
+            else _visuals.Building(visual);
+            var hitArea = obj.AddComponent<BoxCollider2D>();
+            hitArea.size = touch.size; hitArea.offset = touch.center;
+            MirrorSceneRoot.SetLayer(obj.transform, _root.RenderLayer);
+            return obj;
+        }
+
+        /// <summary>이 relicId의 유물이 전시관에 놓여 있는지.</summary>
+        public bool IsRelicPlaced(int relicId) => FindRelic(relicId);
+
+        /// <summary>이 relicId의 놓인 유물. 없으면 null.</summary>
+        public ExhibitionRelic FindRelic(int relicId)
+        {
+            foreach (var relic in _relics.Values)
+                if (relic && relic.RelicId == relicId) return relic;
+            return null;
+        }
+
+        /// <summary>격자 배치의 항목 ID(<see cref="ExhibitionPlaceable.Key"/>)가 유물인지. 서버로 보낼 배치에서 뺄 때 쓴다.</summary>
+        public static bool IsRelicItem(string itemId) =>
+            itemId != null && itemId.StartsWith(ExhibitionPlaceable.RelicType + ":", StringComparison.Ordinal);
+
+        // 유물 그림 크기(한 칸 마름모 너비에 대한 비). 시안 HomeArrange.psd: 칸 185px에 받침대 너비 131px, 매병 71×121px.
+        private const float PedestalWidth = .71f;
+        private const float RelicMaxWidth = .6f;
+        private const float RelicMaxHeight = .66f;
+        // 받침대 윗면의 가운데에서 유물 밑단까지(칸 너비 비). 받침대 그림의 윗면 가운데가 그림 한가운데와 거의 같다.
+        private const float RelicLift = .02f;
+
+        /// <summary>편집 가능 여부를 보지 않고 유물을 받침대에 올려 놓는다.</summary>
+        private bool AddRelic(ExhibitionPlaceable relic, Vector2Int cell, bool flipped)
+        {
+            if (IsRelicPlaced(relic.ServerId) || !Layout.TryPlace(relic.Key, cell, relic.Footprint, out var placement)) return false;
+            if (flipped) Layout.TryFlip(placement.Id);
+            var obj = CreateRelicObject(relic, "", out var visual);
+            obj.transform.position = _surface.FootprintWorldPosition(placement.Cell, placement.Size);
+            var view = obj.AddComponent<ExhibitionRelic>();
+            view.Configure(relic, placement, visual);
+            _objects.Add(placement.Id, obj);
+            _relics.Add(placement.Id, view);
+            PlacementAdded?.Invoke(placement);
+            return true;
+        }
+
+        /// <summary>
+        /// 받침대와 유물 그림, 터치 영역을 만든다. 격자에는 놓지 않는다. 원점은 칸의 한가운데이고 받침대가 그 위에 가운데 맞춰 앉는다.
+        /// 그림 묶음이 없으면 임시 전시대 그림으로 그린다.
+        /// </summary>
+        private GameObject CreateRelicObject(ExhibitionPlaceable relic, string prefix, out Transform visual)
+        {
+            var obj = ContentObject(prefix + "Relic " + relic.ServerId);
+            visual = new GameObject("Visual").transform;
+            visual.SetParent(obj.transform, false);
+            var art = _hudArt ? _hudArt.Arrange : null;
+            Sprite pedestal = art ? art.Pedestal : null;
+            Sprite picture = art ? art.Relic(relic.ServerId) : null;
+            Rect touch;
+            if (pedestal || picture)
+            {
+                float cell = CellLocalWidth();
+                float half = cell * RelicMaxWidth / 2, bottom = 0, top = cell * RelicLift;
+                if (pedestal)
+                {
+                    var size = AddSprite(visual, "Pedestal", pedestal, new Vector2(cell * PedestalWidth, cell * 4), 0, Vector2.zero);
+                    half = Mathf.Max(half, size.x / 2); bottom = -size.y / 2;
+                }
+                if (picture)
+                {
+                    var box = new Vector2(cell * RelicMaxWidth, cell * RelicMaxHeight);
+                    var size = AddSprite(visual, "Relic", picture, box, 1, Vector2.zero);
+                    visual.Find("Relic").localPosition = new Vector3(0, cell * RelicLift + size.y / 2, 0);
+                    top = cell * RelicLift + size.y;
+                }
+                touch = new Rect(-half, bottom, half * 2, top - bottom);
+            }
+            else
+            {
+                _visuals.ExhibitionStand(visual);
+                touch = new Rect(-.18f, 0, .36f, .42f);
+            }
+            var hitArea = obj.AddComponent<BoxCollider2D>();
+            hitArea.size = touch.size; hitArea.offset = touch.center;
+            MirrorSceneRoot.SetLayer(obj.transform, _root.RenderLayer);
+            return obj;
+        }
+
+        /// <summary>그림을 상자(maxSize) 안에 비율을 지켜 넣는다. 가운데가 position에 온다.</summary>
+        /// <returns>그린 크기.</returns>
+        private Vector2 AddSprite(Transform parent, string name, Sprite sprite, Vector2 maxSize, int order, Vector2 position)
+        {
+            var part = new GameObject(name, typeof(SpriteRenderer));
+            part.transform.SetParent(parent, false);
+            var renderer = part.GetComponent<SpriteRenderer>();
+            renderer.sprite = sprite; renderer.sortingOrder = order;
+            if (_material) renderer.sharedMaterial = _material;
+            Vector2 native = sprite.bounds.size;
+            float scale = Mathf.Min(maxSize.x / Mathf.Max(.0001f, native.x), maxSize.y / Mathf.Max(.0001f, native.y));
+            part.transform.localScale = new Vector3(scale, scale, 1);
+            part.transform.localPosition = (Vector3)(position - (Vector2)sprite.bounds.center * scale);
+            return native * scale;
+        }
+
+        /// <summary>격자 한 칸 마름모의 가로 너비. 배치물 그림의 좌표(내용 묶음의 로컬)로 잰다.</summary>
+        private float CellLocalWidth()
+        {
+            var grid = _surface.Grid;
+            Transform space = _content ? _content : transform;
+            float min = float.MaxValue, max = float.MinValue;
+            foreach (var corner in new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one })
+            {
+                float x = space.InverseTransformPoint(_surface.transform.TransformPoint(grid.ToLocal(corner))).x;
+                min = Mathf.Min(min, x); max = Mathf.Max(max, x);
+            }
+            return Mathf.Max(.01f, max - min);
         }
 
         /// <summary>
@@ -547,6 +670,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     break;
                 case HousingAction.Rotate:
                     // 건물의 회전은 좌우 뒤집기다. 서버가 건물의 방향을 좌우 두 가지로 가진다.
+                    if (_relics.TryGetValue(id, out var relic))
+                    {
+                        Layout.TryFlip(id);
+                        relic.RefreshFacing();
+                        ResetSelection();
+                        Menu.SetMessage("유물을 좌우로 뒤집었습니다.");
+                        break;
+                    }
                     if (_buildings.TryGetValue(id, out var flippable))
                     {
                         bool flipped = TryFlipBuilding(flippable.BuildingId);
@@ -667,7 +798,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         private bool IsPlaced(ExhibitionPlaceable placeable) =>
-            placeable.IsSpirit ? IsSpiritPlaced(placeable.ServerId) : IsBuildingPlaced(placeable.ServerId);
+            placeable.IsSpirit ? IsSpiritPlaced(placeable.ServerId)
+            : placeable.IsRelic ? IsRelicPlaced(placeable.ServerId)
+            : IsBuildingPlaced(placeable.ServerId);
 
         /// <summary>
         /// 놓을 대상을 고르는 목록을 그 탭으로 연다. 홈 왼쪽 아래의 도깨비 배치·유물/건물 배치 아이콘이 부른다.
@@ -716,7 +849,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var options = new List<HousingPlacementOption>();
             if (Inventory)
                 foreach (var item in Inventory.Items)
-                    if (!IsPlaced(item) && !(item.IsBuilding && BuildingsWaitForServer))
+                    // 유물은 배치 모드의 서랍에서만 놓는다.
+                    if (!item.IsRelic && !IsPlaced(item) && !(item.IsBuilding && BuildingsWaitForServer))
                         options.Add(new HousingPlacementOption(item.Key, item.DisplayName, item.IsBuilding ? BuildingTab : SpiritTab));
             return options;
         }
@@ -735,7 +869,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!buildings && Inventory.Loading) return "도깨비 목록을 불러오는 중입니다.";
             if (!buildings && Inventory.Error != null) return "도깨비 목록을 불러오지 못했습니다.";
             foreach (var item in Inventory.Items)
-                if (item.IsBuilding == buildings && !IsPlaced(item)) return null;
+                if (!item.IsRelic && item.IsBuilding == buildings && !IsPlaced(item)) return null;
             return buildings ? "놓을 수 있는 건물이 없습니다." : "놓을 수 있는 도깨비가 없습니다.";
         }
 
@@ -795,14 +929,149 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 SpiritRecalled?.Invoke(relicId);
                 return;
             }
-            var removed = Layout.GetPlacement(_selectedId);
-            if (!Layout.Remove(_selectedId)) return;
-            Discard(_objects[_selectedId]);
-            _objects.Remove(_selectedId);
-            _definitions.Remove(_selectedId);
-            _buildings.Remove(_selectedId);
-            ResetSelection();
+            RemovePlacedObject(_selectedId);
+        }
+
+        /// <summary>격자에 놓인 배치물(전시물·건물·유물)을 걷는다. 편집 가능 여부는 부르는 쪽이 본다.</summary>
+        private void RemovePlacedObject(int id)
+        {
+            var removed = Layout.GetPlacement(id);
+            if (!Layout.Remove(id)) return;
+            Discard(_objects[id]);
+            _objects.Remove(id);
+            _definitions.Remove(id);
+            _buildings.Remove(id);
+            _relics.Remove(id);
+            if (_selectedId == id) ResetSelection();
             PlacementRemoved?.Invoke(removed);
+        }
+
+        /// <summary>
+        /// 배치 모드가 고칠 수 있는 화면인지(내 홈). 입력 잠금(<see cref="InteractionLocked"/>)은 보지 않는다.
+        /// 배치 모드가 홈 입력을 잠근 채 이 경로로만 고치기 때문이다.
+        /// </summary>
+        public bool CanArrange => !_policy || _policy.AllowLayoutEditing;
+
+        /// <summary>배치 모드로 옮기거나 회수할 수 있는 배치물(건물·유물)인지.</summary>
+        public bool IsArrangeable(int placementId) => _buildings.ContainsKey(placementId) || _relics.ContainsKey(placementId);
+
+        /// <summary>RT 좌표에서 가장 앞에 보이는 건물·유물의 배치 인스턴스 ID. 도깨비와 전시물은 보지 않는다. 없으면 0.</summary>
+        public int ArrangeableAt(Vector2 texturePoint)
+        {
+            var ray = SceneCamera.ScreenPointToRay(texturePoint);
+            int id = 0, frontOrder = int.MinValue;
+            foreach (var pair in _objects)
+                if (IsArrangeable(pair.Key) && Hits(ray, pair.Value, ref frontOrder)) id = pair.Key;
+            return id;
+        }
+
+        /// <summary>배치물의 그림 오브젝트. 없으면 null.</summary>
+        public GameObject PlacedObject(int placementId) => _objects.TryGetValue(placementId, out var obj) ? obj : null;
+
+        /// <summary>RT 좌표가 이 오브젝트의 터치 영역 안인지.</summary>
+        public bool HitsObject(GameObject obj, Vector2 texturePoint)
+        {
+            if (!obj || !obj.GetComponent<BoxCollider2D>()) return false;
+            int frontOrder = int.MinValue;
+            return Hits(SceneCamera.ScreenPointToRay(texturePoint), obj, ref frontOrder);
+        }
+
+        /// <summary>
+        /// 격자에 놓지 않고 건물·유물 그림만 만든다. 배치 모드가 새 물건의 자리를 고르는 동안 미리 보인다. 다 쓰면 부르는 쪽이 지운다.
+        /// </summary>
+        /// <param name="visual">좌우로 뒤집을 그림의 뿌리.</param>
+        /// <exception cref="ArgumentException">item이 건물이나 유물이 아닌 경우.</exception>
+        public GameObject CreateArrangePreview(ExhibitionPlaceable item, out Transform visual)
+        {
+            if (item == null) throw new ArgumentNullException(nameof(item));
+            if (item.IsBuilding) return CreateBuildingObject(item, "Preview ", out visual);
+            if (item.IsRelic) return CreateRelicObject(item, "Preview ", out visual);
+            throw new ArgumentException("건물과 유물만 미리 볼 수 있습니다: " + item.Key, nameof(item));
+        }
+
+        /// <summary>
+        /// 배치 모드의 확정: 놓인 건물·유물을 기준 칸과 방향으로 옮긴다. 입력 잠금은 보지 않는다(<see cref="CanArrange"/>).
+        /// 옮기지 못하면 원래 자리와 방향으로 다시 그린다.
+        /// </summary>
+        /// <returns>옮겼으면 true. 자리를 쓸 수 없거나(겹침·도깨비·격자 밖) 고칠 수 없는 화면이면 false.</returns>
+        public bool ArrangeMove(int placementId, Vector2Int cell, bool flipped)
+        {
+            if (!CanArrange || !IsArrangeable(placementId)) return false;
+            var placement = Layout.GetPlacement(placementId);
+            bool moved = placement.Cell == cell || Layout.TryMove(placementId, cell);
+            if (moved && placement.Flipped != flipped) Layout.TryFlip(placementId);
+            RefreshArranged(placementId);
+            return moved;
+        }
+
+        /// <summary>놓인 건물·유물을 격자 모델의 자리와 방향대로 다시 그린다. 배치 모드가 미리 보기를 되돌릴 때 쓴다.</summary>
+        public void RefreshArranged(int placementId)
+        {
+            var placement = Layout.GetPlacement(placementId);
+            if (placement == null || !_objects.TryGetValue(placementId, out var obj)) return;
+            obj.transform.position = _surface.FootprintWorldPosition(placement.Cell, placement.Size);
+            if (_buildings.TryGetValue(placementId, out var building)) building.RefreshFacing();
+            if (_relics.TryGetValue(placementId, out var relic)) relic.RefreshFacing();
+        }
+
+        /// <summary>배치 모드의 확정: 새 건물·유물을 기준 칸에 그 방향으로 놓는다. 입력 잠금은 보지 않는다.</summary>
+        /// <returns>놓았으면 true. 이미 놓였거나, 자리를 쓸 수 없거나, 서버 배치를 불러오기 전의 건물이면 false.</returns>
+        public bool ArrangePlace(ExhibitionPlaceable item, Vector2Int cell, bool flipped)
+        {
+            if (!CanArrange || item == null || IsPlaced(item)) return false;
+            if (item.IsBuilding) return !BuildingsWaitForServer && AddBuilding(item, cell, flipped);
+            return item.IsRelic && AddRelic(item, cell, flipped);
+        }
+
+        /// <summary>배치 모드의 회수: 놓인 건물·유물을 걷어 보유 목록으로 돌린다. 입력 잠금은 보지 않는다.</summary>
+        public bool ArrangeRecall(int placementId)
+        {
+            if (!CanArrange || !IsArrangeable(placementId)) return false;
+            RemovePlacedObject(placementId);
+            return true;
+        }
+
+        /// <summary>배치 모드 서랍에 보일, 아직 놓지 않은 유물이나 건물. 서버 배치를 불러오기 전에는 건물이 없다.</summary>
+        public List<ExhibitionPlaceable> ArrangeOptions(bool buildings)
+        {
+            var options = new List<ExhibitionPlaceable>();
+            if (!Inventory || (buildings && BuildingsWaitForServer)) return options;
+            foreach (var item in Inventory.Items)
+                if ((buildings ? item.IsBuilding : item.IsRelic) && !IsPlaced(item)) options.Add(item);
+            return options;
+        }
+
+        /// <summary>배치 모드 서랍의 안내(불러오는 중·실패·없음). 보일 물건이 있으면 null.</summary>
+        public string ArrangeMessage(bool buildings)
+        {
+            if (!Inventory) return null;
+            if (buildings && BuildingsWaitForServer)
+            {
+                if (!ServerSync.Reachable) return "인터넷에 연결되면 건물 목록을 불러옵니다.";
+                return ServerSync.LastError != null ? "건물 목록을 불러오지 못했습니다." : "건물 목록을 불러오는 중입니다.";
+            }
+            if (ArrangeOptions(buildings).Count > 0) return null;
+            if (!buildings && Inventory.Loading) return "유물 목록을 불러오는 중입니다.";
+            if (!buildings && Inventory.Error != null) return "유물 목록을 불러오지 못했습니다.";
+            return buildings ? "놓을 수 있는 건물이 없습니다." : "놓을 수 있는 유물이 없습니다.";
+        }
+
+        /// <summary>서랍 카드에 그릴 그림. 유물은 유물 그림, 건물은 표현 카탈로그 프리팹의 첫 그림이다. 없으면 null.</summary>
+        public Sprite ArrangeSprite(ExhibitionPlaceable item)
+        {
+            if (item == null) return null;
+            if (item.IsRelic) return _hudArt && _hudArt.Arrange ? _hudArt.Arrange.Relic(item.ServerId) : null;
+            if (!item.IsBuilding || !_visualCatalog || !_visualCatalog.TryGet(true, item.ServerId, out var definition) ||
+                !definition.Prefab) return null;
+            var renderer = definition.Prefab.GetComponentInChildren<SpriteRenderer>(true);
+            return renderer ? renderer.sprite : null;
+        }
+
+        /// <summary>서버 모드에서 보유 건물을 다시 읽는다. 배치 모드가 서랍을 열 때 부른다.</summary>
+        public void RefreshArrangeInventory()
+        {
+            if (Inventory) Inventory.Refresh();
+            if (ServerSync) ServerSync.RefreshOwned();
         }
 
         // 에디터 테스트에서는 Destroy를 쓸 수 없다.
@@ -905,6 +1174,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             // 촬영 모드는 화면 전체에 띠·셔터·결과 팝업을 그린다. 다른 창 위에 오도록 마지막에 만든다.
             Screenshot = gameObject.AddComponent<ScreenshotMode>();
             Screenshot.Configure(this, screen, Hud, _hudArt);
+            // 배치 모드도 화면 전체에 제목·서랍·동그란 메뉴를 그린다. 촬영 모드와 함께 켜지는 일은 없다(서로 입력 잠금을 본다).
+            Arrange = gameObject.AddComponent<ArrangeMode>();
+            Arrange.Configure(this, screen, Hud, _hudArt, _material);
             MirrorSceneRoot.SetLayer(canvas.transform, _root.RenderLayer);
             // Configure may have run before Start. Register the new raycaster either way.
             _root.uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);

@@ -6,7 +6,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
     /// 홈 상판의 논리 격자(<see cref="ExhibitionGrid"/>, 7×7)를 흰 선으로 그린다.
-    /// 놓을 칸을 고르거나(배치, 건물 이동) 도깨비를 끄는 동안에만 보이고, 평소와 입력이 잠긴 동안(상세 창·가챠·촬영 모드)에는 숨긴다.
+    /// 놓을 칸을 고르거나(배치, 건물 이동) 도깨비를 끄는 동안과 배치 모드에서만 보이고, 평소와 입력이 잠긴 동안(상세 창·가챠·촬영 모드)에는 숨긴다.
     /// </summary>
     /// <remarks>
     /// 선은 상판(<see cref="ExhibitionSurface"/>)의 자식이라 상판의 시차·등장 위치를 그대로 따르고, 투명도도 상판 그림을 따른다.
@@ -85,13 +85,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 편집할 수 있고(<see cref="ExhibitionHousing.CanEdit"/>) 놓을 칸을 고르는 중이거나 도깨비를 끄는 중일 때만 선을 보인다.
+        /// 편집할 수 있고(<see cref="ExhibitionHousing.CanEdit"/>) 놓을 칸을 고르는 중이거나 도깨비를 끄는 중일 때, 그리고 배치 모드가 켜져 있는 동안 선을 보인다.
         /// 보일 때는 상판 그림의 투명도를 곱해 등장 연출과 함께 옅어진다.
         /// </summary>
         public void Refresh()
         {
             if (!_lines) return;
-            bool show = _housing && _housing.CanEdit && (_housing.IsEditingCell || _housing.IsDraggingSpirit);
+            bool arranging = _housing && _housing.Arrange && _housing.Arrange.IsActive;
+            bool show = _housing && (arranging || (_housing.CanEdit && (_housing.IsEditingCell || _housing.IsDraggingSpirit)));
             if (_lines.gameObject.activeSelf != show) _lines.gameObject.SetActive(show);
             if (!show) return;
             float alpha = LineColor.a * (_floor ? _floor.color.a : 1);

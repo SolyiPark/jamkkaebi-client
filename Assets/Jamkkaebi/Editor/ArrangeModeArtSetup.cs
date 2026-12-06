@@ -1,0 +1,72 @@
+using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Workbench;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// 홈 배치 모드의 그림 묶음(<see cref="ArrangeModeArt"/>)을 만들어 Art/Home/Placement의 그림으로 채우는 에디터 도구.
+/// 홈 시안 적용 메뉴(<see cref="HomeScreenSetup"/>)가 부른다.
+/// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>서랍 판·탭·카드·손잡이·고리·버튼·아이콘은 시안 HomeArrange.psd의 벡터 도형을 같은 크기로 다시 그린 그림이고,
+/// 장식틀(레이어 29)과 이름 띠(레이어 31)는 시안에서 그대로 내보낸 그림이다.</item>
+/// <item>유물 그림은 받은 원본을 투명 여백을 잘라 긴 변 512로 줄인 것이다. 파일 이름의 번호가 relicId(서버 시드 순서)다.</item>
+/// <item>여러 번 실행해도 결과가 같다.</item>
+/// </list>
+/// </remarks>
+public static class ArrangeModeArtSetup
+{
+    public const string AssetPath = "Assets/Jamkkaebi/Configuration/ArrangeModeArt.asset";
+    private const string ArtFolder = "Assets/Jamkkaebi/Art/Home/Placement";
+    private const string RelicFolder = ArtFolder + "/Relics";
+    // 시안의 글자(제목·탭·이름)는 모두 세종학당체 Bold다.
+    // 카드 이름표의 시대별 띠·외곽선은 작업대 정령 카드의 것을 그대로 쓴다.
+    private const string WorkbenchArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
+    private const string FontPath = "Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Bold SDF.asset";
+    private static readonly Color TitleOutlineColor = new Color32(48, 48, 48, 255); // #303030, 공용 팝업 제목과 같은 먹색
+
+    // relicId 순서(1~9). 작업대 유물 목록(WorkbenchRelicSeed)과 같다.
+    private static readonly string[] RelicFiles =
+    {
+        "Relic01_TurtleWaterDropper", "Relic02_GiltBronzeIncenseBurner", "Relic03_FrogClayFigure",
+        "Relic04_CeladonPomegranateDropper", "Relic05_InlaidCeladonMaebyeong", "Relic06_MotherOfPearlLacquer",
+        "Relic07_PhoenixHairpin", "Relic08_Mapae", "Relic09_CatAndSparrow"
+    };
+
+    /// <summary>배치 모드 그림 묶음을 만들거나 찾아 채우고 저장한다. 그림은 미리 UI 스프라이트로 가져와 있어야 한다.</summary>
+    public static ArrangeModeArt Build()
+    {
+        var art = AssetDatabase.LoadAssetAtPath<ArrangeModeArt>(AssetPath);
+        if (!art)
+        {
+            art = ScriptableObject.CreateInstance<ArrangeModeArt>();
+            AssetDatabase.CreateAsset(art, AssetPath);
+        }
+        Undo.RecordObject(art, "Build Arrange Mode Art");
+        var relics = new Sprite[RelicFiles.Length];
+        for (int i = 0; i < relics.Length; i++) relics[i] = Load(RelicFolder, RelicFiles[i]);
+        art.ConfigureRelics(Load(RelicFolder, "RelicPedestal"), relics);
+        art.ConfigureDrawer(Load(ArtFolder, "PlacementDrawer"), Load(ArtFolder, "PlacementFrame"), Load(ArtFolder, "PlacementTab"),
+            Load(ArtFolder, "PlacementCard"), Load(ArtFolder, "PlacementRibbon"), Load(ArtFolder, "PlacementHandle"));
+        art.ConfigureMenu(Load(ArtFolder, "PlacementRing"), Load(ArtFolder, "PlacementButton"), Load(ArtFolder, "PlacementIconConfirm"),
+            Load(ArtFolder, "PlacementIconCancel"), Load(ArtFolder, "PlacementIconRotate"), Load(ArtFolder, "PlacementIconRecall"));
+        var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+        if (!font) Debug.LogWarning($"[ArrangeModeArtSetup] 글꼴을 찾지 못했습니다: {FontPath}");
+        art.ConfigureFonts(font, TmpOutlineMaterials.GetOrCreate(font, "Outline Ink", TitleOutlineColor));
+        var workbench = AssetDatabase.LoadAssetAtPath<WorkbenchHomeArt>(WorkbenchArtPath);
+        if (!workbench) Debug.LogWarning($"[ArrangeModeArtSetup] 작업대 그림 묶음을 찾지 못했습니다: {WorkbenchArtPath}");
+        art.ConfigureWorkbench(workbench);
+        EditorUtility.SetDirty(art);
+        AssetDatabase.SaveAssetIfDirty(art);
+        return art;
+    }
+
+    private static Sprite Load(string folder, string name)
+    {
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{folder}/{name}.png");
+        if (!sprite) Debug.LogWarning($"[ArrangeModeArtSetup] 그림을 찾지 못했습니다: {folder}/{name}.png");
+        return sprite;
+    }
+}

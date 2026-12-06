@@ -177,12 +177,16 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void PlacementIconOpensThePickerOnTheBuildingTab()
+        public void PlacementIconTurnsOnArrangeMode()
         {
+            int requested = 0;
+            _housing.Hud.ArrangeRequested += () => requested++;
+
             _housing.Hud.View.BuildingButton.onClick.Invoke();
 
-            Assert.That(_housing.IsPicking, Is.True);
-            Assert.That(_housing.Picker.SelectedTab, Is.EqualTo(ExhibitionHousing.BuildingTab));
+            Assert.That(requested, Is.EqualTo(1));
+            Assert.That(_housing.Arrange.IsActive, Is.True);
+            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
         }
 
         [Test]

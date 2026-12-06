@@ -20,3 +20,4 @@ MonoBehaviour:
   _timerOutline: {fileID: 2100000, guid: b9cb86349626b40cbb7a8b1b2c22de63, type: 2}
   _popup: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
   _reveal: {fileID: 11400000, guid: 33d2b6c5aaeca48dfa08fa30673d760e, type: 2}
+  _arrange: {fileID: 11400000, guid: 4d28a6c69a55d442182060e5e3b9628c, type: 2}

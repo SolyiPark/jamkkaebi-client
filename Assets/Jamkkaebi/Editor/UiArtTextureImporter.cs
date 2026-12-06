@@ -40,6 +40,21 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private const string CardBasePath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchCardBase.png";
     private static readonly Vector4 CardBaseBorder = new Vector4(40, 40, 40, 40);
 
+    // 배치 모드 서랍(시안 HomeArrange.psd 그룹 32). 판은 위쪽 반지름 59에 바깥 획 10, 탭은 위쪽 반지름 13, 카드는 반지름 26,
+    // 장식틀(942×1054)은 위쪽 두 모서리 매듭이 100px 안팎이다. 서랍은 화면 아래로 이어져 아래 테두리가 거의 없다.
+    private static readonly string[] PlacementPaths =
+    {
+        "Assets/Jamkkaebi/Art/Home/Placement/PlacementDrawer.png", "Assets/Jamkkaebi/Art/Home/Placement/PlacementTab.png",
+        "Assets/Jamkkaebi/Art/Home/Placement/PlacementCard.png", "Assets/Jamkkaebi/Art/Home/Placement/PlacementFrame.png"
+    };
+    private static readonly Vector4[] PlacementBorders =
+    {
+        new Vector4(80, 10, 80, 80), new Vector4(20, 0, 20, 20), new Vector4(30, 30, 30, 30), new Vector4(110, 0, 110, 110)
+    };
+
+    // 전시관에 작게 놓는 유물·받침대 그림(긴 변 512). 화면에서 100px 안팎으로 줄여 그리므로 밉맵을 쓴다.
+    private const string RelicFolder = "Assets/Jamkkaebi/Art/Home/Placement/Relics/";
+
     // 원본보다 훨씬 작게 그려 가는 선이 끊겨 보이는 그림. 밉맵을 켜고 밉맵 사이도 섞어(Trilinear) 줄였을 때 선을 이어 보이게 한다.
     // 完 도장은 512px 그림을 65 크기로, 연필 아이콘은 512px 그림을 36 크기로 그린다.
     private static readonly string[] MipmappedPaths =
@@ -97,7 +112,10 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     /// </summary>
     private static void ApplyBorders()
     {
-        foreach (string path in new[] { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath })
+        var paths = new System.Collections.Generic.List<string>
+            { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath };
+        paths.AddRange(PlacementPaths);
+        foreach (string path in paths)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
             Vector4 border = BorderOf(path);
@@ -114,7 +132,11 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         : path == PopupHeaderPath ? PopupHeaderBorder
         : path == CardBasePath ? CardBaseBorder
         : path == JeongseongPillPath ? JeongseongPillBorder
+        : System.Array.IndexOf(PlacementPaths, path) is int i && i >= 0 ? PlacementBorders[i]
         : Vector4.zero;
+
+    private static bool IsMipmapped(string path) =>
+        System.Array.IndexOf(MipmappedPaths, path) >= 0 || path.StartsWith(RelicFolder);
 
     private static bool IsTarget(string path)
     {
@@ -128,7 +150,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         importer.textureType = TextureImporterType.Sprite;
         importer.spriteImportMode = SpriteImportMode.Single;
         importer.spritePixelsPerUnit = 100;
-        bool mipmapped = System.Array.IndexOf(MipmappedPaths, path) >= 0;
+        bool mipmapped = IsMipmapped(path);
         importer.mipmapEnabled = mipmapped;
         importer.alphaIsTransparency = true;
         importer.wrapMode = TextureWrapMode.Clamp;

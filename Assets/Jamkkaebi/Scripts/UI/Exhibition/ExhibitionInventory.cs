@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
@@ -10,6 +11,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <summary>
     /// 전시관에 놓을 수 있는 보유 객체 목록. 도깨비는 셸 공유 기록의 작업대 조회(최초 정화를 마친 정령)에서 읽는다.
     /// 건물은 서버 모드에서는 내 전시관 조회의 보유 건물이고, 모의 모드에서는 도감 기록에서 건물을 받은 시대다.
+    /// 유물은 도깨비와 같은 조회에서 정령이 깨어난 유물마다 하나씩 만든다(클라이언트 전용, <see cref="ExhibitionPlaceable.RelicType"/>).
     /// </summary>
     /// <remarks>
     /// 조회에 실패해도 모의 데이터로 바꾸지 않고 이전 목록을 그대로 둔다. 숨겨지거나 다시 조회하면 앞선 조회의 늦은 응답은 버린다.
@@ -67,7 +69,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Set(next);
         }
 
-        /// <summary>건물은 그대로 두고 도깨비만 통째로 바꾼다.</summary>
+        /// <summary>
+        /// 복원한 유물 하나. 이름은 작업대 유물 목록(서버 시드와 같은 relicId)의 실제 유물 이름이고, 목록에 없으면 fallbackName이다.
+        /// </summary>
+        public static ExhibitionPlaceable RelicOf(int relicId, string fallbackName)
+        {
+            string name = WorkbenchRelicSeed.Instance.TryFind(relicId, out var info) ? info.RealName : fallbackName;
+            return new ExhibitionPlaceable(ExhibitionPlaceable.RelicType, relicId, name);
+        }
+
+        /// <summary>건물은 그대로 두고 도깨비·유물만 통째로 바꾼다.</summary>
         private void SetSpirits(List<ExhibitionPlaceable> spirits)
         {
             foreach (var item in _items)
@@ -115,6 +126,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     var spirits = new List<ExhibitionPlaceable>();
                     foreach (var spirit in snapshot.Spirits)
                         spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, spirit.RelicId, spirit.SpiritName));
+                    // 복원을 마친 유물(정령이 깨어난 유물)은 받침대에 올려 전시관에 놓을 수 있다.
+                    foreach (var spirit in snapshot.Spirits) spirits.Add(RelicOf(spirit.RelicId, spirit.SpiritName));
                     SetSpirits(spirits);
                 },
                 error =>

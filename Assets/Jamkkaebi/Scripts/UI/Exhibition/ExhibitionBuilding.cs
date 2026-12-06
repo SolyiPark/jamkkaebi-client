@@ -54,15 +54,24 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>
         /// 배치의 방향대로 그림을 다시 맞춘다. 원점(차지하는 칸의 한가운데)을 축으로 그림과 터치 영역을 함께 좌우로 뒤집는다.
         /// </summary>
-        public void RefreshFacing()
+        public void RefreshFacing() => ShowFacing(Flipped);
+
+        /// <summary>
+        /// 배치는 그대로 두고 그림과 터치 영역만 이 방향으로 그린다. 배치 모드가 확정 전에 미리 보일 때 쓰고,
+        /// 취소하면 <see cref="RefreshFacing"/>로 배치의 방향에 되돌린다.
+        /// </summary>
+        public void ShowFacing(bool flipped)
         {
-            float sign = Flipped ? -1 : 1;
-            if (_visual)
-            {
-                var scale = _visual.localScale;
-                _visual.localScale = new Vector3(Mathf.Abs(scale.x) * sign, scale.y, scale.z);
-            }
-            if (_hitArea) _hitArea.offset = new Vector2(_hitOffsetX * sign, _hitArea.offset.y);
+            FlipVisual(_visual, flipped);
+            if (_hitArea) _hitArea.offset = new Vector2(_hitOffsetX * (flipped ? -1 : 1), _hitArea.offset.y);
+        }
+
+        /// <summary>그림의 뿌리를 좌우로 뒤집거나 되돌린다. 없으면 아무것도 하지 않는다.</summary>
+        public static void FlipVisual(Transform visual, bool flipped)
+        {
+            if (!visual) return;
+            var scale = visual.localScale;
+            visual.localScale = new Vector3(Mathf.Abs(scale.x) * (flipped ? -1 : 1), scale.y, scale.z);
         }
     }
 }

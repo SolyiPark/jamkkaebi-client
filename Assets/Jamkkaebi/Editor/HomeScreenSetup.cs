@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 /// <remarks>
 /// <list type="bullet">
 /// <item>홈 아이콘 그림 묶음(<see cref="HomeHudArt"/>)을 만들어 Art/Home의 아이콘(상자 아이콘 포함)과 남은 시간 글꼴·외곽선,
-/// 공용 팝업 그림(<see cref="CommonPopupArtSetup"/>)을 넣고 하우징에 잇는다.</item>
+/// 공용 팝업 그림(<see cref="CommonPopupArtSetup"/>), 배치 모드 그림(<see cref="ArrangeModeArtSetup"/>)을 넣고 하우징에 잇는다.</item>
 /// <item>배경에 흰 바탕(Artwork 00)이 없으면 만들고, 0~10번을 원본 합성대로 맞춘다(<see cref="ExhibitionArtworkSetup.ConfigureHome"/>).</item>
 /// <item>홈 카메라가 배경 그림으로 화면을 덮게 한다(<see cref="ExhibitionCameraController.CoverArtwork"/>).</item>
 /// <item>여러 번 실행해도 결과가 같다. 친구 방문 스테이지와 로딩 화면은 건드리지 않는다.</item>
@@ -81,6 +81,7 @@ public static class HomeScreenSetup
             TmpOutlineMaterials.GetOrCreateFullPadding(timerFont, "Outline Timer", TimerOutlineColor, TimerOutline));
         art.ConfigurePopup(CommonPopupArtSetup.Build());
         art.ConfigureReveal(GachaRevealArtSetup.Build());
+        art.ConfigureArrange(ArrangeModeArtSetup.Build());
         EditorUtility.SetDirty(art);
         AssetDatabase.SaveAssetIfDirty(art);
         return art;

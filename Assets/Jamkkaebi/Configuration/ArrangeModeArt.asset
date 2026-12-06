@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d05c90b2d86747f1a441f0a9b9f10d5, type: 3}
+  m_Name: ArrangeModeArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ArrangeModeArt
+  _pedestal: {fileID: 21300000, guid: 856a0eda1286b4a12910e6edb990b13d, type: 3}
+  _relics:
+  - {fileID: 21300000, guid: a8de6e95c8b294fc5a1ca4b2d18bb512, type: 3}
+  - {fileID: 21300000, guid: c883da04cae4541b7b9b12d76e4b41ce, type: 3}
+  - {fileID: 21300000, guid: 593e3f3346064441588005d49b144878, type: 3}
+  - {fileID: 21300000, guid: cd36c3612d66e4f759ed40d0ba909ff9, type: 3}
+  - {fileID: 21300000, guid: 6c48b30980aca4e8f91a85e7d251f31f, type: 3}
+  - {fileID: 21300000, guid: 1e57b3ac1a7424d278d10c0f1a0f8b28, type: 3}
+  - {fileID: 21300000, guid: dfa5c8d4292ff494c998a2ddc27bd3ed, type: 3}
+  - {fileID: 21300000, guid: 1d5fbe6b87244437590e129793a60944, type: 3}
+  - {fileID: 21300000, guid: aad496d6fb2d14b41915b0cb36f00b24, type: 3}
+  _drawer: {fileID: 21300000, guid: f7eff5d20bb744c06ab346d7873a7b81, type: 3}
+  _frame: {fileID: 21300000, guid: 0446eaf0b6a6644b297872d40fb4b552, type: 3}
+  _tab: {fileID: 21300000, guid: d31b0bba7d0bb40b498556a86bd33dd3, type: 3}
+  _card: {fileID: 21300000, guid: 74d00218b31f0482db3294fae2eba918, type: 3}
+  _ribbon: {fileID: 21300000, guid: 52b42511f05f145e991224c6d5037a8d, type: 3}
+  _handle: {fileID: 21300000, guid: c7491a8b587784080939f62658ac4616, type: 3}
+  _ring: {fileID: 21300000, guid: 7d2b64905925e47e89881194d1a8ee43, type: 3}
+  _button: {fileID: 21300000, guid: 69a0998fdc2cb419dbe9f6190fc8b588, type: 3}
+  _confirm: {fileID: 21300000, guid: bad987013c0fb432eba41fbf386da081, type: 3}
+  _cancel: {fileID: 21300000, guid: e1ee1f856722e420587e280d56866238, type: 3}
+  _rotate: {fileID: 21300000, guid: 28c35975afdd44d21b7461cd5102596d, type: 3}
+  _recall: {fileID: 21300000, guid: b4d68113c38224431937a040e4a4ff91, type: 3}
+  _font: {fileID: 11400000, guid: f49eba15c36944e49ba34c1f014fc26c, type: 2}
+  _titleOutline: {fileID: 2100000, guid: ffe224e299d2e4ea08a2385a27847361, type: 2}
+  _workbench: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}

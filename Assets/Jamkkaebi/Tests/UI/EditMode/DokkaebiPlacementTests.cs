@@ -217,7 +217,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(spirit.IsSpirit, Is.True);
             Assert.That(building.IsSpirit, Is.False);
             Assert.That(building.DisplayName, Is.EqualTo(building.Key));
-            Assert.Throws<ArgumentException>(() => new ExhibitionPlaceable("RELIC", 1, "x"));
+            // 유물(RELIC)은 배치 모드가 쓰는 클라이언트 전용 종류라 받는다. 그 밖의 종류는 받지 않는다.
+            Assert.That(new ExhibitionPlaceable(ExhibitionPlaceable.RelicType, 1, "x").IsRelic, Is.True);
+            Assert.Throws<ArgumentException>(() => new ExhibitionPlaceable("HOUSE", 1, "x"));
             Assert.Throws<ArgumentException>(() => new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 0, "x"));
         }
 

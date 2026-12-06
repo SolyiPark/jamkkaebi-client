@@ -88,6 +88,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
+        /// 배율은 그대로 두고 월드 위치 worldPoint가 화면 가운데에 오도록 시점을 부드럽게 옮긴다. 배치 모드가 고른 물건을 비출 때 쓴다.
+        /// 배경 그림 밖이 보이지 않게 가운데를 막으므로 가장자리 근처의 대상은 가운데에서 조금 비켜 보일 수 있다. 포커스는 푼다.
+        /// </summary>
+        public void MoveTo(Vector3 worldPoint)
+        {
+            if (!_camera) return;
+            var parent = _camera.transform.parent;
+            Vector2 local = parent ? parent.InverseTransformPoint(worldPoint) : worldPoint;
+            _focus = null;
+            BeginTransition();
+            _center = ClampCenter(local, ViewSize(_camera.aspect, _zoom), _camera.aspect);
+        }
+
+        /// <summary>
         /// 크기 size(카메라 절반 높이)·비율 aspect의 화면이 배경 그림(<see cref="ArtworkHalfWidth"/>×<see cref="ArtworkHalfHeight"/>) 밖을
         /// 보이지 않도록 가운데를 막는다. 화면이 그림보다 넓은 축은 가운데(0)에 둔다.
         /// </summary>
