@@ -14,7 +14,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// Android의 NativeShare는 복사본이 아니라 그 경로를 열므로, 받는 앱이 읽기 전에 다음 공유가 덮어쓰지 않게 하기 위해서다.
     /// 받는 앱이 늦게 읽을 수 있어 바로 지우지 않고, 공유할 때마다 <see cref="KeepHours"/>보다 오래된 파일만 지운다.</item>
     /// <item>에디터에는 공유 시트가 없어 아무것도 띄우지 않고 로그만 남긴다. 테스트는 <see cref="ScreenshotMode.ShareToApps"/>를 대역으로 바꾼다.</item>
-    /// <item>공유 시트는 결과(어느 앱으로 보냈는지)를 믿을 만하게 알려 주지 않으므로 결과를 받지 않는다.</item>
+    /// <item>공유 시트를 띄운 뒤의 결과는 받지 않는다. NativeShare의 <c>NotShared</c>는 사용자가 시트를 그냥 닫은 것과 구분되지 않고
+    /// Android에서는 대개 <c>Unknown</c>이라, 「공유하지 못했어요」의 근거가 되지 못한다. 그 안내는 시트를 띄우기 전의 실패(파일 쓰기, 호출 예외)에만 쓴다.</item>
     /// </list>
     /// </remarks>
     public static class ScreenshotShare
