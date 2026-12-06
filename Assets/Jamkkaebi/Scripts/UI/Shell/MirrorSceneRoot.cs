@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -68,6 +69,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
             uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);
             // Only the mirror input bridge may raycast these canvases.
             foreach (var raycaster in uiRaycasters) raycaster.enabled = false;
+            ApplyCanvasScales();
+        }
+
+        /// <summary>
+        /// 셸 배율을 따르는 캔버스(<see cref="ShellScaledCanvas"/>)를 지금 렌더 텍스처 크기로 다시 맞춘다.
+        /// 멈춘 탭은 LateUpdate가 돌지 않으므로, 렌더 텍스처를 연결한 직후와 미리보기를 그리기 직전에 부른다.
+        /// </summary>
+        public void ApplyCanvasScales()
+        {
+            foreach (var fit in GetComponentsInChildren<ShellScaledCanvas>(true)) fit.Apply();
         }
         
         public void RegisterSpawnedObject(GameObject obj)
