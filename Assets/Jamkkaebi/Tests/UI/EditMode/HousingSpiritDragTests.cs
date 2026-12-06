@@ -189,22 +189,26 @@ namespace Jamkkaebi.Tests.UI.EditMode
             typeof(HousingSurfaceInput).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(Input, null);
         }
 
-        /// <summary>떠 있는 메뉴에서 그 동작 버튼이 있는 쪽으로 미는 좌표.</summary>
-        private Vector2 Toward(HousingAction action) => _camera.WorldToScreenPoint(_housing.Menu.ActionWorldPosition(action));
 
         [Test]
-        public void HoldThenMoveDirectionDragsTheSpiritInTheSamePressAndDropsOnRelease()
+        public void HoldingTheEmptyFloorShowsNothing()
+        {
+            PressAndHold(PointOf(Empty));
+
+            Assert.That(Input.OwnsGesture, Is.False, "빈 바닥은 길게 눌러도 제스처를 갖지 않는다");
+            Assert.That(_housing.Menu.IsVisible, Is.False, "바닥 메뉴(배치·취소)는 없다");
+            Assert.That(_housing.IsPicking, Is.False);
+            Input.OnPointerUp(At(PointOf(Empty)));
+        }
+
+        [Test]
+        public void HoldingTheSpiritPicksItUpWithoutAMenuAndDropsOnRelease()
         {
             PressAndHold(BodyOf(Start));
             Assert.That(Input.OwnsGesture, Is.True, "길게 누르면 하우징이 제스처를 갖는다");
-            Assert.That(_housing.Menu.IsVisible, Is.True);
-            Assert.That(_housing.Menu.VisibleActionCount, Is.EqualTo(2), "도깨비 메뉴는 이동·회수뿐이다");
-            Assert.That(_housing.IsDraggingSpirit, Is.False, "방향을 고르기 전에는 끌지 않는다");
-
-            Input.OnDrag(At(Toward(HousingAction.Move)));
-            Assert.That(_housing.IsDraggingSpirit, Is.True, "이동 방향으로 밀면 같은 누름으로 끌기가 시작된다");
+            Assert.That(_housing.Menu.IsVisible, Is.False, "도깨비에는 이동·회수 메뉴가 없다");
+            Assert.That(_housing.IsDraggingSpirit, Is.True, "길게 누르면 바로 집어 든다");
             Assert.That(_spirit.Paused, Is.True);
-            Assert.That(_housing.Menu.IsVisible, Is.False, "끄는 동안 메뉴는 닫힌다");
             Assert.That(_housing.IsEditingCell, Is.False, "도깨비는 빈칸 터치 이동 모드로 들어가지 않는다");
 
             Input.OnDrag(At(PointOf(Empty)));
@@ -224,11 +228,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void DragStartedFromTheMenuIsUndoneWhenInputIsCancelled()
+        public void DragStartedByHoldingIsUndoneWhenInputIsCancelled()
         {
             Vector3 origin = _spirit.transform.position;
             PressAndHold(BodyOf(Start));
-            Input.OnDrag(At(Toward(HousingAction.Move)));
             Input.OnDrag(At(PointOf(Empty)));
             Assert.That(_housing.IsDraggingSpirit, Is.True);
 
@@ -253,18 +256,18 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void MoveDirectionNeverRecallsTheSpirit()
+        public void HoldingNeverRecallsTheSpirit()
         {
-            // 이동 방향으로 민 누름이 회수로 처리되지 않는다.
+            // 길게 눌렀다가 어디로 밀든 회수되지 않는다(도깨비 회수는 배치 모드가 맡는다).
             PressAndHold(BodyOf(Start));
-            Input.OnDrag(At(Toward(HousingAction.Move)));
+            Input.OnDrag(At(PointOf(Start) + new Vector2(-200, -120)));
             Input.OnPointerUp(At(PointOf(Start)));
             Assert.That(_housing.FindWanderer(2), Is.Not.Null);
             Assert.That(_housing.Wanderers, Has.Count.EqualTo(2));
         }
 
         [Test]
-        public void ExhibitKeepsTapToMoveAfterChoosingMove()
+        public void HoldingAnExhibitShowsNoMenuAndMovesNothing()
         {
             var exhibitCell = new Vector2Int(5, 1); var target = new Vector2Int(0, 6);
             var definition = ScriptableObject.CreateInstance<HousingItemDefinition>();
@@ -277,24 +280,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(exhibit, Is.Not.Null);
 
                 PressAndHold(BodyOf(exhibitCell));
-                Assert.That(_housing.Menu.VisibleActionCount, Is.EqualTo(3), "전시물 메뉴는 이동·회수·회전이다");
-                Input.OnDrag(At(Toward(HousingAction.Move)));
-                Assert.That(_housing.IsDraggingSpirit, Is.False, "전시물은 끌지 않는다");
-                Assert.That(_housing.IsEditingCell, Is.True, "전시물은 빈칸 터치를 기다린다");
-
-                // 누른 채 움직여도 전시물은 따라오지 않고 자리도 그대로다.
-                Input.OnDrag(At(PointOf(target)));
-                Assert.That(exhibit.Cell, Is.EqualTo(exhibitCell));
-                Input.OnPointerUp(At(PointOf(target)));
-                Assert.That(exhibit.Cell, Is.EqualTo(exhibitCell), "손을 떼는 것만으로는 옮겨지지 않는다");
-                Assert.That(_housing.IsEditingCell, Is.True);
-
-                // 빈칸을 터치하면 옮겨진다.
-                Input.OnPointerDown(At(PointOf(target)));
-                Input.OnPointerUp(At(PointOf(target)));
-                Input.OnPointerClick(At(PointOf(target)));
-                Assert.That(exhibit.Cell, Is.EqualTo(target));
+                Assert.That(Input.OwnsGesture, Is.False, "건물·유물·전시물은 길게 눌러도 제스처를 갖지 않는다");
+                Assert.That(_housing.Menu.IsVisible, Is.False, "길게 누르기 메뉴는 없다");
                 Assert.That(_housing.IsEditingCell, Is.False);
+                Input.OnDrag(At(PointOf(target)));
+                Input.OnPointerUp(At(PointOf(target)));
+                Assert.That(exhibit.Cell, Is.EqualTo(exhibitCell));
                 Assert.That(_spirit.PlacementCell, Is.EqualTo(Start), "도깨비는 영향을 받지 않는다");
             }
             finally { Object.DestroyImmediate(definition); }

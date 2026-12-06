@@ -156,17 +156,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             InteractionLocked = locked;
         }
 
-        public void ShowHoldMenu(Vector2 texturePoint, int itemId)
-        {
-            if (!CanEdit) return;
-            ClosePicker();
-            if (_selectionController) _selectionController.Clear();
-            bool floorMenu = itemId == 0;
-            Menu.SetMessage(floorMenu ? "배치·취소 방향으로 밀어주세요." : "원하는 버튼 방향으로 밀어 선택하세요.");
-            // 도깨비는 회전이 없어 이동·회수만 보인다. 건물의 회전은 좌우 뒤집기다.
-            Menu.Show(texturePoint, floorMenu,
-                floorMenu || _definitions.ContainsKey(itemId) || _buildings.ContainsKey(itemId) || _relics.ContainsKey(itemId));
-        }
+        /// <summary>이 배치 인스턴스 ID가 놓인 도깨비인지. 길게 누르기(집어 들기)가 이것만 받는다.</summary>
+        public bool IsSpiritPlacement(int placementId) => _wanderers.ContainsKey(placementId);
 
         public void HideHoldMenu()
         {
@@ -677,10 +668,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         public void ExecuteAction(int id, HousingAction action)
         {
-            if (action == HousingAction.Cancel) { ResetSelection(); return; }
             if (!CanEdit) return;
             if (_selectionController) _selectionController.Clear();
-            if (action == HousingAction.Place) { RequestPlacement(); return; }
             // 다른 대상을 편집하던 중이면 먼저 끝낸다.
             if (_selectedId != 0 && _selectedId != id) ResetSelection();
             if (_wanderers.ContainsKey(id)) { ExecuteSpiritAction(id, action); return; }

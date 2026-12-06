@@ -301,10 +301,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(building.Flipped, Is.False, "새로 놓은 건물은 기본 방향이다");
             Assert.That(visual.localScale.x, Is.EqualTo(1f));
 
-            _housing.ShowHoldMenu(PointOf(building.transform.position), building.PlacementId);
-            Assert.That(_housing.Menu.AllowsRotate, Is.True, "건물의 회전은 좌우 뒤집기다");
-            Assert.That(_housing.Menu.VisibleActionCount, Is.EqualTo(3));
-
             _housing.ExecuteAction(building.PlacementId, HousingAction.Rotate);
             Assert.That(building.Flipped, Is.True);
             Assert.That(placement.Flipped, Is.True);

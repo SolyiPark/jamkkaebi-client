@@ -151,7 +151,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_housing.BeginPlacement(Building(3)), Is.True);
             Assert.That(VisibleAfterRefresh(), Is.True);
-            _housing.ExecuteAction(0, HousingAction.Cancel);
+            _housing.ResetSelection();
             Assert.That(VisibleAfterRefresh(), Is.False, "취소하면 숨긴다");
         }
 

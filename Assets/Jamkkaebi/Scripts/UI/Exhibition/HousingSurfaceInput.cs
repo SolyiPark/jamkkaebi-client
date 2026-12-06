@@ -5,7 +5,10 @@ using UnityEngine.EventSystems;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 홈 전시관의 누름 입력. 누르기는 선택, 길게 누르기는 메뉴(도깨비 끌기 포함)이고, 길게 누르기 전에 끌면 시점을 옮긴다.
+    /// 홈 전시관의 누름 입력. 누르기는 선택이고, 길게 누르기 전에 끌면 시점을 옮긴다.
+    /// 도깨비를 길게 누르면 바로 집어 들어 끌고, 손을 뗀 칸에 놓는다(2026-12-06 사용자 요청: 꾹 누르면 무조건 이동).
+    /// 길게 누르기 메뉴는 없다. 빈 바닥·건물·유물·전시물은 길게 눌러도 아무것도 하지 않는다(놓기·옮기기·회수는 배치 모드가 맡는다).
+    /// 빈 바닥을 길게 눌러도 아무것도 뜨지 않는다(2026-12-06 사용자 요청으로 바닥 메뉴를 없앰. 놓기는 배치 모드가 맡는다).
     /// 두 손가락은 모으기·벌리기로 확대·축소하며 함께 옮기고, 마우스 휠은 그 자리를 붙박고 확대·축소한다.
     /// 시점 이동은 <see cref="ExhibitionHousing.CanMoveCamera"/>일 때만 한다.
     /// 배치 모드(<see cref="ArrangeMode"/>)가 켜져 있으면 누르기는 편집할 물건 고르기이고, 편집 대상을 끌면 옮기며, 그 밖을 끌면 시점을 옮긴다.
@@ -23,7 +26,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private Vector2 _press;
         private float _pressedAt;
         private int _itemId;
-        private bool _chosen;
         private bool _validPress;
         private bool _holding;
         private bool _cancelClick;
@@ -40,7 +42,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_dragging) CancelHold();
             _cancelClick = false;
             _panning = false;
-            _pointer = data; _press = data.position; _pressedAt = Time.unscaledTime; _chosen = false;
+            _pointer = data; _press = data.position; _pressedAt = Time.unscaledTime;
             _itemId = _housing.ItemAtTexturePoint(data.position);
             if (ArrangeActive)
             {
@@ -49,17 +51,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 _arranging = _housing.Arrange.BeginDrag(data.position);
                 return;
             }
-            _validPress = _housing.CanEdit && (_itemId != 0 || _housing.Surface.TryGetCell(_housing.SceneCamera, data.position, out _));
+            // 길게 누르기는 도깨비 집어 들기뿐이다.
+            _validPress = _housing.CanEdit && _housing.IsSpiritPlacement(_itemId);
         }
 
         private void Update()
         {
             if (_pointer == null || !_validPress || OwnsGesture || !_housing.CanEdit) return;
             if (Time.unscaledTime - _pressedAt < _holdSeconds) return;
+            _validPress = false;
+            if (!_housing.BeginSpiritDrag(_itemId, _press)) return;
             _pointer.eligibleForClick = false;
             _cancelClick = true;
             _holding = true;
-            _housing.ShowHoldMenu(_press, _itemId);
+            _dragging = true;
         }
 
         public void OnDrag(PointerEventData data)
@@ -79,13 +84,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (_panning && _housing && _housing.CanMoveCamera) _housing.CameraController.Pan(data.position - data.delta, data.position);
                 return;
             }
-            // 도깨비의 이동을 고르면 같은 누름으로 끌고 다니다가 손을 뗀 칸에 놓는다.
-            if (_dragging) { _housing.DragSpiritTo(data.position); return; }
-            if (_chosen) return;
-            if (!_housing.Menu.TryChoose(data.position, out var action)) return;
-            _chosen = true;
-            if (action == HousingAction.Move && _housing.BeginSpiritDrag(_itemId, data.position)) { _dragging = true; return; }
-            _housing.ExecuteAction(_itemId, action);
+            // 길게 누른 도깨비는 같은 누름으로 끌고 다니다가 손을 뗀 칸에 놓는다.
+            if (_dragging) _housing.DragSpiritTo(data.position);
         }
 
         /// <summary>
@@ -135,7 +135,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_arranging && _housing && _housing.Arrange) _housing.Arrange.EndDrag();
             _arranging = false;
             _panning = false;
-            _pointer = null; _itemId = 0; _chosen = false; _validPress = false; _holding = false;
+            _pointer = null; _itemId = 0; _validPress = false; _holding = false;
             if (_housing) _housing.HideHoldMenu();
         }
         private void OnDisable() { _cancelClick = true; CancelHold(); }

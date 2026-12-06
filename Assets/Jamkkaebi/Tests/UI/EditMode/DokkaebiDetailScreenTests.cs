@@ -211,8 +211,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.BeginSpiritDrag(_faded.WalkerId, PointOf(FadedCell)), Is.False, "다른 도깨비도 끌 수 없다");
             Assert.That(_housing.IsDraggingSpirit, Is.False);
 
-            _housing.ShowHoldMenu(PointOf(FadedCell), _faded.WalkerId);
-            Assert.That(_housing.Menu.IsVisible, Is.False);
             _housing.RequestPlacement();
             Assert.That(_housing.IsPicking, Is.False);
             Assert.That(_housing.BeginPlacement(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 5, "넷")), Is.False);

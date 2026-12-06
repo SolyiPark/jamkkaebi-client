@@ -390,12 +390,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             menu.Configure((RectTransform)canvas.transform, null, null);
             menu.Show(Vector2.zero);
             Assert.That(menu.VisibleActionCount, Is.EqualTo(3));
-            menu.Show(Vector2.zero, false, false);
+            menu.Show(Vector2.zero, false);
             Assert.That(menu.VisibleActionCount, Is.EqualTo(2));
             Assert.That(menu.TryChoose(new Vector2(200, -116), out _), Is.False, "숨긴 회전 방향은 고를 수 없다");
-            menu.Show(Vector2.zero, true);
-            Assert.That(menu.VisibleActionCount, Is.EqualTo(2));
-            Assert.That(menu.IsFloorMenu, Is.True);
         }
 
         private static void Click(Canvas canvas, string label)
