@@ -72,10 +72,14 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             Text.text = message ?? "";
             float maxWidth = DesignUI.Width - ScreenMargin * 2;
-            Vector2 preferred = Text.GetPreferredValues(Text.text, maxWidth - Padding * 2, 0);
-            float width = Mathf.Min(maxWidth, preferred.x + Padding * 2);
-            float height = Mathf.Max(Height, preferred.y + TextSize);
-            Text.textWrappingMode = preferred.x + Padding * 2 > maxWidth ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            // 한 줄로 쓸 때의 너비를 먼저 재서 줄을 바꿀지 정하고, 그 줄바꿈 방식과 최종 너비로 높이를 다시 잰다.
+            // 줄바꿈 방식을 바꾸기 전에 높이를 재면 앞 알림의 방식이 남아 긴 알림이 한 줄 높이로 재진다.
+            Text.textWrappingMode = TextWrappingModes.NoWrap;
+            float lineWidth = Text.GetPreferredValues(Text.text, float.PositiveInfinity, 0).x;
+            bool wrap = lineWidth + Padding * 2 > maxWidth;
+            float width = wrap ? maxWidth : lineWidth + Padding * 2;
+            Text.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            float height = Mathf.Max(Height, Text.GetPreferredValues(Text.text, width - Padding * 2, 0).y + TextSize);
             _toast.sizeDelta = new Vector2(width, height);
             _toast.anchoredPosition = new Vector2(0, bottom);
             _left = Seconds;

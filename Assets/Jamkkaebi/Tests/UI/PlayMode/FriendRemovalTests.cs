@@ -38,6 +38,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private bool _holdDelete;
         // 켜 두면 친구 전시 조회가 답하지 않는다. 전시를 받는 사이를 흉내 낸다.
         private bool _holdExhibition;
+        // 켜 두면 친구 목록 조회와 친구 전시 조회가 실패한다.
+        private bool _failFriends;
+        private bool _failExhibition;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -47,6 +50,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _sent.Clear();
             _holdDelete = false;
             _holdExhibition = false;
+            _failFriends = false;
+            _failExhibition = false;
             _deleteAnswer = new ServerApiResult(true, "FRIEND_REMOVED", "친구를 삭제했습니다.", null, 200);
             _friends = Fixture("friends");
             yield return SceneManager.LoadSceneAsync(FriendsScene, LoadSceneMode.Single);
@@ -237,6 +242,67 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_presenter.Buttons.ContainsKey("VisitReward"), Is.False);
         }
 
+        /// <summary>
+        /// 첫 친구 목록 조회가 실패하면 '불러오는 중'에 머물지 않고 다시 불러오는 법을 알리고,
+        /// 위 탭을 누르면 목록을 다시 조회하는지 확인한다(새로고침 버튼 대신).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ServerMode_FailedLoadSaysHowToRetryAndATabTapLoadsAgain()
+        {
+            _failFriends = true;
+            _presenter.ConnectServer(new JamkkaebiApiClient("https://example.invalid", Token("5NQ54SE2"), Transport));
+            yield return WaitFor(() => _sent.Contains("GET /api/friends") && !_presenter.ServerBusy, "첫 조회 실패");
+            string empty = string.Join("\n", _presenter.GetComponentsInChildren<TMP_Text>().Select(text => text.text));
+            Assert.That(empty, Does.Contain("불러오지 못했어요").And.Not.Contain("불러오는 중"), "실패하면 불러오는 중 안내를 남기지 않는다");
+
+            _failFriends = false;
+            Press("Tab_Friends");
+            yield return WaitFor(() => _presenter.State.Friends.Count == 3 && !_presenter.ServerBusy, "다시 조회한 친구 목록");
+            Assert.That(_sent.Count(request => request == "GET /api/friends"), Is.EqualTo(2), "탭을 누르면 한 번 더 조회한다");
+        }
+
+        /// <summary>전시를 받지 못해도 방문 화면에 들어가 ··· 관리 패널에서 친구를 지울 수 있는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator ServerMode_FailedExhibitionStillOffersRemoval()
+        {
+            yield return Connect();
+            FriendProfile friend = _presenter.State.Friends[0];
+            _failExhibition = true;
+            _presenter.Visit(friend);
+            yield return WaitFor(() => _presenter.Page == "Visit", "전시를 못 받아도 방문 화면");
+            Assert.That(_presenter.Buttons.ContainsKey("VisitRetry"), Is.True, "가운데에 다시 시도를 둔다");
+            Assert.That(!_presenter.Buttons.TryGetValue("VisitReward", out Button reward) || !reward.interactable, Is.True,
+                "전시 없이 보상을 받을 수 없다");
+
+            Press("VisitMenu");
+            Press("VisitRemove");
+            Press("Confirm");
+            yield return WaitFor(() => _sent.Any(request => request.StartsWith("DELETE /api/friends/")), "삭제 요청");
+            yield return WaitFor(() => _presenter.Page == "Friends", "지운 친구의 전시관에서 나옴");
+            yield return WaitFor(() => LoadingOverlay.CurrentStage == LoadingOverlayStage.Hidden, "로딩 화면이 사라짐");
+        }
+
+        /// <summary>셸 바가 덮는 높이가 바뀌어도 다시 그리지 않아 떠 있는 확인 팝업과 스크롤 위치가 남는지 확인한다.</summary>
+        [UnityTest]
+        public IEnumerator InsetChangeKeepsThePopupAndTheScroll()
+        {
+            var root = _presenter.GetComponent<MirrorSceneRoot>();
+            _presenter.Scroll.verticalNormalizedPosition = .5f;
+            yield return null;
+            float scrolled = _presenter.Scroll.content.anchoredPosition.y;
+            float height = _presenter.Scroll.content.sizeDelta.y;
+            _presenter.ConfirmRemoval(_presenter.State.Friends[0]);
+            GameObject popup = Confirmation();
+
+            root.SetShellInsets(.05f, .1f);
+            yield return null;
+            Assert.That(Confirmation(), Is.SameAs(popup), "확인 팝업이 그대로다");
+            Assert.That(_presenter.Scroll.content.anchoredPosition.y, Is.EqualTo(scrolled).Within(.5f), "스크롤 위치가 그대로다");
+            Assert.That(_presenter.Scroll.content.sizeDelta.y, Is.GreaterThan(height), "목록 끝에 늘어난 아래 여백을 더한다");
+            Press("Dismiss");
+            root.SetShellInsets(0, 0);
+        }
+
         // ---------- 도우미 ----------
 
         private IEnumerator Connect()
@@ -275,13 +341,18 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (path.StartsWith(friendsPath) && path.EndsWith(exhibitionPath))
             {
                 while (_holdExhibition) yield return null;
+                if (_failExhibition)
+                {
+                    completed(new ServerApiResult(false, "NETWORK_ERROR", "전시를 받지 못했습니다."));
+                    yield break;
+                }
                 // 로컬 서버가 준 방문 응답의 주인만 요청한 친구로 바꾼다. 다른 친구의 전시는 방문 화면이 받지 않는다.
                 JToken visit = Fixture("visit_a");
                 visit["owner"]["friendCode"] = path.Substring(friendsPath.Length, path.Length - friendsPath.Length - exhibitionPath.Length);
                 completed(new ServerApiResult(true, "OK", "성공", visit, 200));
                 yield break;
             }
-            JToken data = path == "/api/friends" ? _friends?.DeepClone()
+            JToken data = path == "/api/friends" ? (_failFriends ? null : _friends?.DeepClone())
                 : path == "/api/friend-requests?direction=RECEIVED" ? Fixture("received")
                 : path == "/api/friend-requests?direction=SENT" ? Fixture("sent")
                 : path == "/api/friends/recommendations" ? Fixture("recommendations")

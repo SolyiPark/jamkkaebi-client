@@ -27,6 +27,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private JamkkaebiApiClient _server;
         private Coroutine _socialRequest;
         private bool _serverBusy;
+        // 친구 목록 전체 조회(ReloadServer)가 도는 중인지와, 마지막 조회가 실패했는지. 빈 목록 안내를 고르는 데 쓴다.
+        // _serverBusy는 조회를 품은 최상위 요청이 끝나야 풀려, 조회 결과를 그리는 순간에는 아직 true다.
+        private bool _reloading;
+        private bool _reloadFailed;
         private int _serverRevision;
         // 요청을 보낸 순서. 지금 화면에 반영된 친구 목록과 방문 스냅샷이 각각 몇 번째로 보낸 요청의 응답인지 적어 둔다.
         // 응답이 도착한 순서가 아니라 보낸 순서로 비교해야, 두 요청이 겹쳐도 더 늦게 물어본 쪽을 새 값으로 본다.
@@ -114,6 +118,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             CancelVisit();
             if (_socialRequest != null) StopCoroutine(_socialRequest);
             _socialRequest = null; _serverBusy = false;
+            _reloading = false; _reloadFailed = false;
             _server = client;
             State.ClearForServer(); _lookup = null; Page = "Friends"; Render();
             StartSocialRequest(ReloadServer());
@@ -139,19 +144,26 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var server = _server;
             string[] paths = { "/api/friends", "/api/friend-requests?direction=RECEIVED", "/api/friend-requests?direction=SENT", "/api/friends/recommendations", "/api/blocks" };
             var data = new JToken[paths.Length];
+            _reloading = true;
             for (int i = 0; i < paths.Length; i++)
             {
                 ServerApiResult result = null;
                 yield return server.Send("GET", paths[i], null, value => result = value);
                 if (revision != _serverRevision) yield break;
-                if (!result.Success) { Render(); Notify(result.Code + ": " + result.Message); completed?.Invoke(false); yield break; }
+                if (!result.Success)
+                {
+                    _reloading = false; _reloadFailed = true;
+                    Render(); Notify(result.Code + ": " + result.Message); completed?.Invoke(false); yield break;
+                }
                 data[i] = result.Data;
             }
             FriendsPreviewState mapped = null;
+            _reloading = false;
             try { mapped = FriendsServerMapper.Create(data[0], data[1], data[2], data[3], data[4]); }
-            catch (Exception) { Render(); Notify("친구 응답 형식이 올바르지 않아요."); }
+            catch (Exception) { _reloadFailed = true; Render(); Notify("친구 응답 형식이 올바르지 않아요."); }
             if (mapped != null)
             {
+                _reloadFailed = false;
                 State = mapped;
                 _listRequestedAt = requestedAt;
                 if (_visitor != null)
@@ -302,6 +314,24 @@ namespace Jamkkaebi.Scripts.UI.Friends
             Page = page; Render();
         }
 
+        /// <summary>
+        /// 위 탭(친구·추가·요청·차단)을 눌렀다. 그 화면으로 가고, 서버 모드면 친구 상태를 다시 조회한다.
+        /// 지금 탭을 다시 눌러도 조회하므로 첫 조회 실패·새 요청·날이 바뀐 보상 상태를 직접 새로 고칠 수 있다(다른 요청 중이면 건너뜀).
+        /// </summary>
+        private void SelectPage(string page)
+        {
+            Show(page);
+            RefreshServer();
+        }
+
+        /// <summary>서버 모드의 빈 목록 안내. 조회 중이면 loading, 마지막 조회가 실패했으면 다시 불러오는 법, 아니면 empty다.</summary>
+        private string EmptyText(string loading, string empty)
+        {
+            if (!UsesServer) return empty;
+            if (_reloading) return loading;
+            return _reloadFailed ? "목록을 불러오지 못했어요.\n위 탭을 눌러 다시 불러와 주세요." : empty;
+        }
+
         /// <summary>방문 조회·보상 코루틴을 취소하고 응답 세대와 방문 화면 데이터를 초기화합니다.</summary>
         private void CancelVisit()
         {
@@ -388,15 +418,20 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     });
                     return;
                 }
-                // 받지 못했다. 방문 화면에 들어가 있지 않았으면 넘어가지 않고 지금 화면에 이유를 알린다.
+                // 받지 못했다. 아직 친구면 방문 화면에 들어가 가운데에 이유와 '다시 시도'를 보인다.
+                // 전시를 못 받아도 ··· 관리 패널(친구 삭제·차단)은 쓸 수 있어야 하기 때문이다. 친구가 아니면 들어가지 않는다.
                 loading.Cancel();
                 _enteringVisit = false;
                 if (Page != "Visit")
                 {
-                    string error = VisitSession.Error;
-                    CancelVisit();
-                    Render(); Notify(error);
-                    return;
+                    if (!IsFriend(_visitor))
+                    {
+                        string error = VisitSession.Error;
+                        CancelVisit();
+                        Render(); Notify(error);
+                        return;
+                    }
+                    Page = "Visit";
                 }
             }
             if (Page != "Visit") return;
@@ -487,7 +522,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// </summary>
         private void BuildFriendList()
         {
-            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), Show, Register);
+            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), SelectPage, Register);
             _content = MakeScroll(_column, 0, FriendsListView.HeaderHeight, 0);
             float y = 0;
             foreach (var profile in State.Friends)
@@ -497,8 +532,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     () => Visit(profile), () => Gift(profile), Register);
                 y += FriendsListView.RowStep;
             }
-            if (State.Friends.Count == 0) FriendsListView.BuildEmpty(_content, _art, UsesServer && _serverBusy ? "친구 목록을 불러오는 중이에요." : "아직 친구가 없어요.\n추가 탭에서 친구 코드로 요청해 보세요.");
-            Height(FriendsListView.ContentHeight(State.Friends.Count) + BottomInsetPx);
+            if (State.Friends.Count == 0) FriendsListView.BuildEmpty(_content, _art, EmptyText("친구 목록을 불러오는 중이에요.", "아직 친구가 없어요.\n추가 탭에서 친구 코드로 요청해 보세요."));
+            Height(FriendsListView.ContentHeight(State.Friends.Count));
         }
 
         /// <summary>목록 머리(칩·위 탭·오늘 현황)에 그릴 값.</summary>
@@ -515,10 +550,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// </summary>
         private void BuildPage()
         {
-            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), Show, Register, false);
+            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), SelectPage, Register, false);
             _content = MakeScroll(_column, 0, FriendsListView.CompactHeaderHeight, 0);
             float height = Page == "Add" ? BuildAdd() : Page == "Requests" ? BuildRequests() : BuildBlocked();
-            Height(height + BottomInsetPx);
+            Height(height);
         }
 
         /// <summary>목록 뷰가 만든 버튼을 이름으로 찾을 수 있게 적어 둔다.</summary>
@@ -584,7 +619,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             y += FriendsPagesView.SectionGap;
             if (State.Recommendations.Count == 0)
                 return y + FriendsPagesView.Empty(_content, _art,
-                    UsesServer && _serverBusy ? "추천을 불러오는 중이에요." : "오늘의 추천을 모두 확인했어요.", y) + FriendsPagesView.BottomMargin;
+                    EmptyText("추천을 불러오는 중이에요.", "오늘의 추천을 모두 확인했어요."), y) + FriendsPagesView.BottomMargin;
             foreach (var profile in State.Recommendations)
             {
                 RectTransform row = FriendsPagesView.PersonRow(_content, _art, AvatarLookOf, profile, y, null);
@@ -639,10 +674,15 @@ namespace Jamkkaebi.Scripts.UI.Friends
             return y + FriendsPagesView.BottomMargin;
         }
 
+        // 서버 시각(KST, UTC+9)의 시차.
+        private const int KstOffsetHours = 9;
+
         /// <summary>"13일 후 만료". 사라지는 시각을 모르면 받은 그대로의 안내를 쓴다.</summary>
         private string ExpiryOf(FriendProfile profile)
         {
-            string label = FriendsPreviewState.ExpiryLabel(State.RequestExpiry(profile), DateTime.Now);
+            // 서버의 만료 시각은 오프셋 없는 KST라 서버 모드는 지금도 KST로 맞춰 날짜를 센다. 모의 모드는 기기 현지 날짜다.
+            DateTime now = UsesServer ? DateTime.UtcNow.AddHours(KstOffsetHours) : DateTime.Now;
+            string label = FriendsPreviewState.ExpiryLabel(State.RequestExpiry(profile), now);
             return label.Length > 0 ? label : profile.LastSeen;
         }
 
@@ -852,12 +892,27 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>셸 하단 탭 줄(홈 표시줄 포함)이 아래쪽을 덮는 높이(캔버스 단위). 방문 중 탭 줄을 숨기면 홈 표시줄 높이뿐이다.</summary>
         private float BottomInsetPx => _root && _canvas ? _root.BottomInset * _canvas.rect.height : 0;
 
+        /// <summary>
+        /// 안전 영역·화면 크기가 바뀌어 셸 바가 덮는 높이가 달라졌다. 다시 그리지 않고 띠의 여백과 목록 끝의 여백만 고친다.
+        /// 다시 그리면 스크롤 위치·입력칸 초점·떠 있는 확인 팝업이 사라지기 때문이다.
+        /// </summary>
         private void OnInsetsChanged()
         {
-            if (_canvas && State != null) Render();
+            if (!_canvas || State == null || !_column) return;
+            bool visiting = Page == "Visit";
+            _column.offsetMax = new Vector2(_column.offsetMax.x, -TopInsetPx);
+            _column.offsetMin = new Vector2(_column.offsetMin.x, visiting ? BottomInsetPx : 0);
+            if (!visiting && _content) Height(_contentHeight);
         }
 
-        /// <summary>내부 목록의 콘텐츠 높이를 설정해 세로 스크롤 범위를 조정합니다.</summary>
-        private void Height(float height) => _content.sizeDelta = new Vector2(0, height);
+        // 목록 내용 높이(아래 탭 줄 여백 제외). 여백이 바뀌면 이 값에 새 여백을 더해 다시 맞춘다.
+        private float _contentHeight;
+
+        /// <summary>내부 목록의 콘텐츠 높이를 설정해 세로 스크롤 범위를 조정합니다. 탭 줄이 덮는 아래 여백을 더한다.</summary>
+        private void Height(float height)
+        {
+            _contentHeight = height;
+            _content.sizeDelta = new Vector2(0, height + BottomInsetPx);
+        }
     }
 }

@@ -63,6 +63,7 @@ Unity 6000.3.23f1에서 `Assets/Jamkkaebi/Scenes/UIPrototype.unity`를 열고 Pl
   - **추가:** 내 친구 코드 카드와 복사, '코드로 찾기' 입력칸(TMP, 대문자로 받음)과 찾기, 찾은 사람 줄(코드와 요청/보냄/친구), '오늘의 추천'(친구 목록처럼 연속 출석·수집률, 남은 추천 수는 쓰지 않음). 시대별 복원 표시는 없앴다. 이전의 아래에서 올라오는 추가 시트와 링크·QR 공유 버튼, 따로 있던 추천 화면은 지웠다.
   - **요청:** 받은 요청(거절·수락)과 보낸 요청(취소)을 한 화면에 두 구역으로 둔다. 이름 아래에 'N일 후 만료'를 쓴다. 서버 모드는 `expiresAt`을 날짜로 읽어 세고(`FriendsPreviewState.RequestExpiry`·`ExpiryLabel`), 모의 모드는 요청한 날 + 14일이다.
   - **차단:** 차단한 사람과 친구 코드만 쓴다(차단 날짜는 쓰지 않는다). 해제는 확인 팝업 'OO의 차단을 풀까요?'로 한 번 더 묻는다.
+- **PR #115 리뷰 반영(2026-12-07):** 서버 모드는 위 탭(친구·추가·요청·차단)을 누를 때마다 친구 상태를 다시 조회한다(새로고침 버튼 대신, 지금 탭을 다시 눌러도 된다). 빈 목록 안내는 조회 중·조회 실패('위 탭을 눌러 다시 불러와 주세요')·정말 빈 경우를 나눈다. 요청 만료일은 서버 모드에서 KST 현재 날짜로 센다. 전시를 받지 못해도 아직 친구면 방문 화면에 들어가 '다시 시도'와 ··· 관리 패널(삭제·차단)을 쓸 수 있다. 셸 바 높이가 바뀌면 다시 그리지 않고 여백만 고쳐 스크롤·입력·확인 팝업을 지킨다. 알림은 한 줄 너비를 먼저 재서 줄바꿈을 정한 뒤 높이를 잰다.
 - **코드:** `FriendsListView.cs`(목록), `FriendsPagesView.cs`(추가·요청·차단 탭의 구역·줄·버튼·입력칸), `FriendsVisitView.cs`(방문 HUD·관리 패널), `FriendsToast.cs`(알림), `FriendsArt.cs`(그림 묶음), `FriendProfile.SpiritId`, `FriendsServerMapper`의 spiritId 읽기.
 - **하단 탭 줄 흐림:** `MainTabs.asset`의 친구 탭은 `overlayBars`=1, `toolbarBlur`=1, `toolbarGradient`=0이다. 목록이 상단 바·하단 탭 아래까지 그려지고, 친구 화면은 `MirrorSceneRoot.TopInset`·`BottomInset`만큼 위를 비우고 목록 끝과 알림 위치에 아래 여백을 더한다(`InsetsChanged`에서 다시 그림). 방문 화면은 탭 줄이 숨으므로 아래를 비우지 않는다.
   - 셸 `TabHost`가 하단 그라데이션 자리에 'Toolbar Blur' RawImage를 두고, 활성 탭의 렌더 텍스처 중 그 자리 조각을 `uvRect`로 받아 `Shaders/UIToolbarBlur.shader`(5×5 가우스, 반경 16px)로 흐리게 다시 그린다. 화면 복사가 필요 없고 셸 바는 흐림에 섞이지 않는다.
