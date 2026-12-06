@@ -13,6 +13,8 @@ Shader "Jamkkaebi/UI/ToolbarBlur"
         _Tint ("Gradient Color", Color) = (0.922, 0.918, 0.918, 1)
         // 흐림 반경(렌더 텍스처 px). 시안의 blur(16px)에 해당한다.
         _Radius ("Blur Radius", Float) = 16
+        // 셸(TabHost)이 매 프레임 RawImage.uvRect를 넣는다. 프로퍼티로 선언해야 머티리얼 복사(마스크 등) 때도 값이 따라간다.
+        [HideInInspector] _UVRect ("Tab UV Rect", Vector) = (0,0,1,1)
         _Color ("Tint", Color) = (1,1,1,1)
 
         _StencilComp ("Stencil Comparison", Float) = 8
