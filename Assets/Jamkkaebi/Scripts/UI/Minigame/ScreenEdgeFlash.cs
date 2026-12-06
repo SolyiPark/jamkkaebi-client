@@ -7,6 +7,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 {
     /// <summary>
     /// 화면 가장자리를 잠깐 빛나게 한다. 손상도가 오르면 붉게, 도움 타일 연쇄가 시작되면 노랗게 빛난다.
+    /// 진동은 <see cref="MinigameHaptics"/>가 따로 맡는다.
     /// </summary>
     /// <remarks>
     /// 캔버스 루트에 붙이면 화면 전체를 덮는 이미지를 스스로 만든다. SafeArea 밖(노치 영역)까지 덮기 위해서다.

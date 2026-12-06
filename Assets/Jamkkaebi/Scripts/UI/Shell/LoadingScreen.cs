@@ -487,9 +487,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 대사 모델을 받을지 정한다. 대상 기기가 아니면 아무 일도 하지 않고, 대상이면 묻거나(처음) 이어 받는다(앞서 받기로 함).
         /// 물음의 답을 기다리는 동안에도 셸은 뒤에서 읽는다.
         /// </summary>
-        private void HandleModel()
+        private void HandleModel() => HandleModel(CurrentSituation());
+
+        private ModelDownloadSituation CurrentSituation() => SituationOverride != null ? SituationOverride() : ReadSituation();
+
+        private void HandleModel(ModelDownloadSituation situation)
         {
-            ModelDownloadSituation situation = SituationOverride != null ? SituationOverride() : ReadSituation();
             ModelStep = ModelDownloadOffer.Decide(situation);
             switch (ModelStep)
             {
@@ -498,6 +501,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
                     break;
                 case ModelDownloadStep.Resume:
                     BeginDownload();
+                    break;
+                case ModelDownloadStep.WaitForWifi:
+                    // 받기로 한 플레이어에게만 알린다. 아직 묻지 않은 플레이어에게는 Wi-Fi에 닿았을 때 묻는다.
+                    if (situation.Choice == ModelDownloadChoice.Accepted)
+                        _view.Message.text = "Wi-Fi에 연결되면 추가 파일을 이어 받아요.";
                     break;
                 case ModelDownloadStep.NoSpace:
                     // 받기로 한 플레이어에게만 알린다. 아직 묻지 않은 플레이어에게는 공간이 생긴 뒤에 묻는다.
@@ -513,12 +521,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             NetworkReachability reach = Application.internetReachability;
             return new ModelDownloadSituation
             {
-                Verdict = NpcDeviceSlm.Decide(NpcDeviceSlm.Read(_offerModelDownload)),
+                // 설정에서 AI 대화를 껐으면 스위치가 꺼진 것과 같다. 묻지도 받지도 않는다.
+                Verdict = NpcDeviceSlm.Decide(NpcDeviceSlm.Read(_offerModelDownload && GameSettings.Current.AiDialogue)),
                 Choice = ModelDownloadOffer.LoadChoice(),
                 FreeBytes = DeviceStorage.FreeBytes(Path.GetDirectoryName(modelPath)),
                 PartBytes = ModelDownloadJob.PartBytesOf(modelPath),
                 Online = reach != NetworkReachability.NotReachable,
-                MobileData = reach == NetworkReachability.ReachableViaCarrierDataNetwork
+                MobileData = reach == NetworkReachability.ReachableViaCarrierDataNetwork,
+                WifiOnly = GameSettings.Current.ModelWifiOnly
             };
         }
 
@@ -529,7 +539,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void BeginDownload()
         {
             var job = new ModelDownloadJob(NpcDeviceSlm.ModelUrl, ModelPath(), ModelSizeOverride ?? NpcDeviceSlm.ModelSizeBytes,
-                TransportOverride ?? new UnityWebRequestModelTransport());
+                TransportOverride ?? UnityWebRequestModelTransport.FollowingSettings());
             ModelDownloader.Begin(job);
             _view.Message.text = DownloadingMessage;
         }
@@ -541,7 +551,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (choice != ModelDownloadChoice.Undecided) ModelDownloadOffer.SaveChoice(choice);
             _askPopup.Destroy();
             _askPopup = null;
-            if (choice == ModelDownloadChoice.Accepted) BeginDownload();
+            if (choice != ModelDownloadChoice.Accepted) return;
+            // 묻는 동안 연결이 바뀌었을 수 있다(Wi-Fi → 모바일 데이터). 받기 직전에 다시 판정해, 막히면 선택만 남기고 받지 않는다.
+            ModelDownloadSituation now = CurrentSituation();
+            now.Choice = ModelDownloadChoice.Accepted;
+            HandleModel(now);
         }
 
         /// <summary>물음에 "받기"로 답한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>

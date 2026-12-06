@@ -14,12 +14,12 @@ using Object = UnityEngine.Object;
 namespace Jamkkaebi.Tests.UI.PlayMode
 {
     /// <summary>
-    /// 실제 셸 씬(UIPrototype)에서 프로필 바가 화면의 누르기를 받는지, 설정 버튼을 누르면 계정 창이 셸 화면 맨 위에 떠
-    /// 아래의 탭 화면과 하단 탭을 가리는지 확인한다.
+    /// 실제 셸 씬(UIPrototype)에서 프로필 바가 화면의 누르기를 받는지, 설정 버튼을 누르면 설정창이, 프로필 그림을 누르면 계정 창이
+    /// 셸 화면 맨 위에 떠 아래의 탭 화면과 하단 탭을 가리는지 확인한다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>서버 주소가 없는 모의 모드에서만 돈다. 그래서 로그아웃은 감춰져 있다. 로그아웃의 흐름은 <see cref="AccountPanelTests"/>가 본다.</item>
+    /// <item>서버 주소가 없는 모의 모드에서만 돈다. 그래서 로그아웃은 감춰져 있다. 로그아웃의 흐름은 <see cref="SettingsPanelTests"/>가 본다.</item>
     /// <item>누르기는 셸의 EventSystem이 화면 좌표에서 찾은 맨 위 객체로 보낸다. 실제 손가락 입력과 기기의 화면 비율을 대신하지 않는다.</item>
     /// </list>
     /// </remarks>
@@ -54,13 +54,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Shell_ProfileBarOpensThePanelOverTheTabs()
+        public IEnumerator Shell_SettingsButtonOpensTheSettingsPanelOverTheTabs()
         {
             yield return LoadShell();
             var host = Object.FindFirstObjectByType<TabHost>();
 
-            var panel = host.GetComponent<AccountPanel>();
-            Assert.That(panel, Is.Not.Null, "셸이 계정 창을 붙인다");
+            var settings = host.GetComponent<SettingsPanel>();
+            Assert.That(settings, Is.Not.Null, "셸이 설정창을 붙인다");
             Assert.That(host.GetComponent<SessionExpiryWatcher>(), Is.Not.Null, "셸이 로그인이 풀리는 것을 지켜보는 컴포넌트를 붙인다");
             var bar = host.profileBar.GetComponent<ProfileBar>();
             Assert.That(bar.isActiveAndEnabled, Is.True, "시작 탭(홈)에는 프로필 바가 보인다");
@@ -68,7 +68,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 탭 화면이 상태를 바꾸는 요청(정화 시작 등)의 응답을 기다리는 동안에는 눌러도 뜨지 않는다.
             host.ActiveRoot.SetCommandPending(true);
             bar.Click();
-            Assert.That(panel.IsOpen, Is.False, "응답으로 판이 시작된 뒤 로그아웃이 그 판을 끊지 않게 한다");
+            Assert.That(settings.IsOpen, Is.False, "응답으로 판이 시작된 뒤 로그아웃이 그 판을 끊지 않게 한다");
             host.ActiveRoot.SetCommandPending(false);
 
             // 프로필 바 자리의 누르기는 바가 받는다. 바가 탭 화면 위에 겹쳐도 그 아래로 가지 않는다.
@@ -79,34 +79,66 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             // 설정 버튼 한가운데의 맨 위 객체가 설정 버튼(또는 그 자식)이어야 누르기가 바로 간다.
             Assert.That(bar.settings, Is.Not.Null, "프로필 바에 설정 버튼이 있다");
-            Vector2 settingsPoint = Center((RectTransform)bar.settings.transform);
-            GameObject top = TopAt(settingsPoint);
-            Assert.That(top, Is.Not.Null, "설정 버튼 자리에서 누르기를 받는 것이 없다");
-            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(top), Is.SameAs(bar.settings.gameObject),
-                "설정 버튼 자리의 맨 위: " + top.name);
+            yield return ClickAt(bar.settings.gameObject);
 
-            ExecuteEvents.ExecuteHierarchy(top, new PointerEventData(EventSystem.current) { position = settingsPoint }, ExecuteEvents.pointerClickHandler);
+            Assert.That(settings.IsOpen, Is.True);
+            Assert.That(host.GetComponent<AccountPanel>().IsOpen, Is.False, "설정 버튼은 계정 창을 열지 않는다");
+            Assert.That(settings.Shown.CanSignOut, Is.False, "모의 모드에서는 로그아웃을 감춘다");
+            yield return AssertCovers(host, bar, "Settings Panel");
+
+            settings.Close();
+            Assert.That(settings.IsOpen, Is.False);
+            yield return null;
+            Assert.That(TopAt(barPoint).transform.IsChildOf(bar.transform), Is.True, "닫으면 프로필 바가 다시 눌린다");
+        }
+
+        [UnityTest]
+        public IEnumerator Shell_ProfilePictureOpensTheAccountPanelOverTheTabs()
+        {
+            yield return LoadShell();
+            var host = Object.FindFirstObjectByType<TabHost>();
+            var panel = host.GetComponent<AccountPanel>();
+            Assert.That(panel, Is.Not.Null, "셸이 계정 창을 붙인다");
+            var bar = host.profileBar.GetComponent<ProfileBar>();
+
+            // 프로필 그림은 둥근 테 아래에 있다. 그 자리의 맨 위가 프로필 버튼이어야 누르기가 간다.
+            Assert.That(bar.ProfileButton, Is.Not.Null, "프로필 바가 프로필 그림 위에 버튼을 놓는다");
+            yield return ClickAt(bar.ProfileButton.gameObject);
 
             Assert.That(panel.IsOpen, Is.True);
+            Assert.That(host.GetComponent<SettingsPanel>().IsOpen, Is.False, "프로필 그림은 설정창을 열지 않는다");
             Assert.That(panel.Shown.Nickname, Is.EqualTo(bar.nickname.text), "프로필 바와 같은 닉네임을 보인다");
-            Assert.That(panel.Shown.CanSignOut, Is.False, "모의 모드에서는 로그아웃을 감춘다");
+            yield return AssertCovers(host, bar, "Account Panel");
 
+            panel.Close();
+            Assert.That(panel.IsOpen, Is.False);
+        }
+
+        /// <summary>화면 좌표로 그 버튼 한가운데를 누른다. 그 자리의 맨 위 객체가 그 버튼이어야 한다.</summary>
+        private static IEnumerator ClickAt(GameObject button)
+        {
+            Vector2 point = Center((RectTransform)button.transform);
+            GameObject top = TopAt(point);
+            Assert.That(top, Is.Not.Null, button.name + " 자리에서 누르기를 받는 것이 없다");
+            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(top), Is.SameAs(button),
+                button.name + " 자리의 맨 위: " + top.name);
+            ExecuteEvents.ExecuteHierarchy(top, new PointerEventData(EventSystem.current) { position = point },
+                ExecuteEvents.pointerClickHandler);
+            yield return null;
+        }
+
+        /// <summary>창이 떠 있는 동안 탭 화면·하단 탭·프로필 바 자리의 누르기를 창이 받는지 본다.</summary>
+        private static IEnumerator AssertCovers(TabHost host, ProfileBar bar, string panelName)
+        {
             // 새로 켠 UI는 캔버스가 한 번 그려진 뒤부터 누르기를 받는다(그리기 전에는 깊이가 정해지지 않는다).
             yield return null;
             yield return null;
-
-            // 창이 떠 있는 동안 탭 화면과 하단 탭 자리의 누르기는 창의 바탕이 받는다.
             foreach (RectTransform below in new[] { host.DisplayRect, host.toolbar, (RectTransform)bar.transform })
             {
                 GameObject hit = TopAt(Center(below));
                 Assert.That(hit, Is.Not.Null, below.name + " 자리에서 누르기를 받는 것이 없다");
-                Assert.That(HasAncestorNamed(hit.transform, "Account Panel"), Is.True, below.name + " 자리의 맨 위: " + hit.name);
+                Assert.That(HasAncestorNamed(hit.transform, panelName), Is.True, below.name + " 자리의 맨 위: " + hit.name);
             }
-
-            panel.Close();
-            Assert.That(panel.IsOpen, Is.False);
-            yield return null;
-            Assert.That(TopAt(barPoint).transform.IsChildOf(bar.transform), Is.True, "닫으면 프로필 바가 다시 눌린다");
         }
 
         /// <summary>

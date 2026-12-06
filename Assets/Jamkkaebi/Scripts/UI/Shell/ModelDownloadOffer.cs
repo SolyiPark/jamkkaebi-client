@@ -33,7 +33,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         NoSpace = 3,
 
         /// <summary>인터넷에 닿지 않아 이번에는 받지 않는다.</summary>
-        Offline = 4
+        Offline = 4,
+
+        /// <summary>Wi-Fi에서만 받기로 했는데 모바일 데이터로 닿아 있어 이번에는 묻지도 받지도 않는다.</summary>
+        WaitForWifi = 5
     }
 
     /// <summary>판정에 쓰는 지금 상황. 테스트가 값을 정해 넣을 수 있게 판정과 읽기를 나눴다.</summary>
@@ -55,6 +58,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         /// <summary>모바일 데이터로 닿는지. 물을 때 그 사실을 함께 알린다.</summary>
         public bool MobileData { get; set; }
+
+        /// <summary>Wi-Fi에서만 받기로 했는지(<see cref="Jamkkaebi.Scripts.UI.Common.GameSettings.ModelWifiOnly"/>).</summary>
+        public bool WifiOnly { get; set; }
     }
 
     /// <summary>
@@ -88,8 +94,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (situation.FreeBytes.HasValue && situation.FreeBytes.Value < RequiredFreeBytes(situation.PartBytes))
                 return ModelDownloadStep.NoSpace;
             if (!situation.Online) return ModelDownloadStep.Offline;
+            if (situation.WifiOnly && situation.MobileData) return ModelDownloadStep.WaitForWifi;
             return situation.Choice == ModelDownloadChoice.Accepted ? ModelDownloadStep.Resume : ModelDownloadStep.Ask;
         }
+
+        /// <summary>받는 도중에 멈출 이유. AI 대화를 껐으면 그 이유를, 아니면 <see cref="WifiOnlyStop"/>를 돌려준다.</summary>
+        public static string SettingsStop(bool aiDialogue, bool wifiOnly, NetworkReachability reach) =>
+            aiDialogue ? WifiOnlyStop(wifiOnly, reach) : "AI 대화를 꺼서 받던 것을 멈췄습니다. 다시 켜면 이어 받습니다.";
+
+        /// <summary>받는 도중에 멈출 이유. Wi-Fi에서만 받기인데 모바일 데이터로 닿아 있으면 그 이유를, 아니면 null을 돌려준다.</summary>
+        public static string WifiOnlyStop(bool wifiOnly, NetworkReachability reach) =>
+            wifiOnly && reach == NetworkReachability.ReachableViaCarrierDataNetwork
+                ? "Wi-Fi에서만 받기로 해서 모바일 데이터로는 받지 않고 멈췄습니다. Wi-Fi에서 이어 받습니다."
+                : null;
 
         /// <summary>이미 받은 만큼은 빼고, 지금 있어야 하는 여유 공간(바이트).</summary>
         public static long RequiredFreeBytes(long partBytes) => MinFreeBytes - Math.Max(0, Math.Min(partBytes, NpcDeviceSlm.ModelSizeBytes));

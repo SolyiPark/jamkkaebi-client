@@ -193,11 +193,15 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         private ModelDownloadChoice _savedChoice;
         private string _modelFolder;
+        private bool _mobileData;
+        private bool _wifiOnly;
 
         /// <summary>조건을 채운 기기인 것처럼 꾸민다. 선택은 기기 대신 테스트가 들고, 받는 길은 네트워크 없이 파일만 쓴다.</summary>
         private FileTransport OfferOnEligibleDevice(ModelDownloadChoice choice, bool mobileData = false)
         {
             _savedChoice = choice;
+            _mobileData = mobileData;
+            _wifiOnly = false;
             ModelDownloadOffer.ChoiceReader = () => _savedChoice;
             ModelDownloadOffer.ChoiceWriter = value => _savedChoice = value;
             LoadingScreen.SituationOverride = () => new ModelDownloadSituation
@@ -206,7 +210,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Choice = _savedChoice,
                 FreeBytes = null,
                 Online = true,
-                MobileData = mobileData
+                MobileData = _mobileData,
+                WifiOnly = _wifiOnly
             };
             _modelFolder = Path.Combine(Application.temporaryCachePath, "model-test-" + Guid.NewGuid().ToString("N"));
             LoadingScreen.ModelPathOverride = Path.Combine(_modelFolder, "model.gguf");
@@ -299,6 +304,46 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(ModelDownloader.Current, Is.Not.Null, "묻지 않고 이어 받는다");
             yield return TapToStart(screen);
             yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+        }
+
+        [UnityTest]
+        public IEnumerator AcceptingAfterSwitchingToMobileDataWaitsForWifi()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided);
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return null;
+            Assume.That(screen.Asking, Is.True);
+
+            // 묻는 동안 Wi-Fi에서 모바일 데이터로 바뀌었고, Wi-Fi에서만 받기가 켜져 있다.
+            _mobileData = true;
+            _wifiOnly = true;
+            screen.AcceptDownload();
+
+            Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Accepted), "받기로 한 선택은 남겨 Wi-Fi에서 이어 받는다");
+            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.WaitForWifi));
+            Assert.That(ModelDownloader.Current, Is.Null, "모바일 데이터로는 받기 시작하지 않는다");
+            Assert.That(transport.Calls, Is.EqualTo(0));
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+        }
+
+        [UnityTest]
+        public IEnumerator FinishedDownloadIsReplacedWhenStartedAgain()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Accepted);
+            string path = LoadingScreen.ModelPathOverride;
+            ModelDownloader first = ModelDownloader.Begin(new ModelDownloadJob("http://test/model", path, FileTransport.Bytes, transport));
+            yield return WaitFor(() => first.Job.Finished, "처음 받기 끝");
+            Assume.That(first.Job.Succeeded, Is.True, first.Job.Failure);
+
+            // 설정창에서 받은 파일을 지우고 다시 받는다.
+            File.Delete(path);
+            ModelDownloader second = ModelDownloader.Begin(new ModelDownloadJob("http://test/model", path, FileTransport.Bytes, transport));
+            Assert.That(second, Is.Not.SameAs(first), "끝난 일을 돌려주지 않고 새로 받는다");
+            yield return WaitFor(() => second.Job.Finished, "다시 받기 끝");
+            Assert.That(transport.Calls, Is.EqualTo(2));
+            Assert.That(File.Exists(path), Is.True);
         }
 
         /// <summary>네트워크 없이 파일에 조금 써 주는 대역. 붙잡아 두면 놓을 때까지 끝나지 않는다.</summary>

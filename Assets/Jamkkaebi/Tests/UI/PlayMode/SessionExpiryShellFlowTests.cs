@@ -39,7 +39,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     public sealed class SessionExpiryShellFlowTests
     {
         private const string Account = "AAAA1111";
-        private const string LoadingScene = AccountPanel.LoadingScenePath;
+        private const string LoadingScene = SettingsPanel.LoadingScenePath;
         private const string HeldPath = "/api/relics/1";
         private const int RelicId = 8;
         private const float Timeout = 60f;

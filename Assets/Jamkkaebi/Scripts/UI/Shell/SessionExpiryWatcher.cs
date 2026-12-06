@@ -13,7 +13,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// <item>씬에 두지 않는다. 셸(<see cref="TabHost"/>)이 붙인다. 모의 모드(세션에 클라이언트가 없음)에서는 아무것도 하지 않는다.</item>
     /// <item>로그인돼 있다가 풀린 때만 움직인다. 처음부터 토큰 없이 뜬 셸은 건드리지 않는다.</item>
     /// <item>서버에 닿지 못한 것(네트워크 실패, 5xx)은 토큰을 지우지 않으므로 여기까지 오지 않는다.</item>
-    /// <item>계정 창의 로그아웃은 그 창이 로딩 씬을 다시 부른다. 그동안에는 여기서 부르지 않는다.</item>
+    /// <item>설정창의 로그아웃은 그 창이 로딩 씬을 다시 부른다. 그동안에는 여기서 부르지 않는다.</item>
     /// <item>
     /// 하던 일을 기다려 주지 않는다. 로그인이 풀리면 서버 요청이 모두 실패하므로 머물러도 할 수 있는 것이 없다.
     /// 보고하지 못한 정화 결과는 씬과 함께 사라진다(그 판의 토큰이 메모리에만 있다).
@@ -37,7 +37,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         /// <summary>사용자가 고른 로그아웃이 진행 중인지 알려 줄 것을 잇는다.</summary>
         /// <param name="signingOut">
-        /// 계정 창이 로그아웃을 보내고 있으면 true. 그때 토큰이 지워지는 것은 로그인이 풀린 것이 아니고, 씬은 그 창이 다시 부른다.
+        /// 설정창이 로그아웃을 보내고 있으면 true. 그때 토큰이 지워지는 것은 로그인이 풀린 것이 아니고, 씬은 그 창이 다시 부른다.
         /// null이면 토큰이 지워질 때마다 돌아간다.
         /// </param>
         public void Initialize(Func<bool> signingOut) => _signingOut = signingOut;
@@ -74,7 +74,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!Returning || _reloaded) return;
             _reloaded = true;
             if (ReloadOverride != null) ReloadOverride();
-            else SceneManager.LoadScene(AccountPanel.LoadingScenePath, LoadSceneMode.Single);
+            else SceneManager.LoadScene(SettingsPanel.LoadingScenePath, LoadSceneMode.Single);
         }
     }
 }

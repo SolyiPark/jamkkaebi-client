@@ -233,8 +233,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
 
             // 타이틀 화면으로 돌아가 거기서 셸을 읽고 전시관을 보이며 시작한다. 토큰이 있으므로 이 화면으로 다시 오지 않는다.
-            if (SceneManager.LoadSceneAsync(AccountPanel.LoadingScenePath, LoadSceneMode.Single) == null)
-                Debug.LogError($"로그인 화면이 타이틀 씬을 읽지 못했습니다. 빌드 씬 목록에 {AccountPanel.LoadingScenePath}가 있는지 확인합니다.", this);
+            if (SceneManager.LoadSceneAsync(SettingsPanel.LoadingScenePath, LoadSceneMode.Single) == null)
+                Debug.LogError($"로그인 화면이 타이틀 씬을 읽지 못했습니다. 빌드 씬 목록에 {SettingsPanel.LoadingScenePath}가 있는지 확인합니다.", this);
         }
 
         private void Show(string message, bool providersEnabled)

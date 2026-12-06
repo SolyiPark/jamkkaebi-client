@@ -21,6 +21,10 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     // 9-slice로 늘이는 그림의 테두리(왼쪽, 아래, 오른쪽, 위). 모서리 장식이 150px 안팎이라 여유를 둔다.
     private const string PanelPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchPanel.png";
     private static readonly Vector4 PanelBorder = new Vector4(160, 10, 160, 160);
+    // 작업대 도깨비 상세의 정보 패널(909×642, 위아래 가운데가 볼록). 상세 화면은 원래 크기 그대로(Simple) 그리고,
+    // 설정창은 볼록한 곳과 둥근 모서리(위아래 110)를 지키며 세로로 늘인다. 좌우는 늘이지 않지만 모서리를 지키도록 60을 둔다.
+    private const string DetailPanelPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchDetailPanel.png";
+    private static readonly Vector4 DetailPanelBorder = new Vector4(60, 110, 60, 110);
     // 친밀도 게이지 채움(493×39, 양 끝이 반원). 친밀도만큼 가로로 늘이고 줄여도 양 끝의 반원(반지름 약 19.5)을 지킨다.
     private const string IntimacyFillPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchIntimacyFill.png";
     private static readonly Vector4 IntimacyFillBorder = new Vector4(20, 0, 20, 0);
@@ -101,7 +105,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private static void ApplyBorders()
     {
         var paths = new System.Collections.Generic.List<string>
-            { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath };
+            { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath, DetailPanelPath };
         foreach (string path in paths)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
@@ -119,6 +123,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         : path == PopupHeaderPath ? PopupHeaderBorder
         : path == CardBasePath ? CardBaseBorder
         : path == JeongseongPillPath ? JeongseongPillBorder
+        : path == DetailPanelPath ? DetailPanelBorder
         : Vector4.zero;
 
     private static bool IsMipmapped(string path) =>

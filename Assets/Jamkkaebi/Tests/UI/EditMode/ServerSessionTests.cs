@@ -732,6 +732,47 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
+        [Test]
+        public void AccountProfile_FindLook_PairsThePortraitWithItsSealMediumsAwakenedBackground()
+        {
+            Sprite portrait = NewSprite();
+            Sprite fogTile = NewSprite();
+            Sprite fogAwakened = NewSprite();
+            WorkbenchHomeArt art = ScriptableObject.CreateInstance<WorkbenchHomeArt>();
+            art.portraits.Add(new WorkbenchHomeArt.Portrait { relicId = 5, sprite = portrait });
+            SealMediumData fog = ScriptableObject.CreateInstance<SealMediumData>();
+            SetPrivateField(fog, "_sealMedium", SealMedium.Fog);
+            SetPrivateField(fog, "_tileSprite", fogTile);
+            SetPrivateField(fog, "_awakenedBackgroundSprite", fogAwakened);
+            SealMediumCatalog mediums = ScriptableObject.CreateInstance<SealMediumCatalog>();
+            SetPrivateField(mediums, "_sealMediums", new[] { fog });
+            try
+            {
+                // 유물 5번(goryeo-celadon)의 매개체는 안개다.
+                AvatarLook look = AccountProfile.FindLook(5, art, WorkbenchRelicSeed.Instance, mediums);
+                Assert.That(look.HasPortrait, Is.True);
+                Assert.That(look.Portrait.sprite, Is.SameAs(portrait));
+                Assert.That(look.Backdrop, Is.SameAs(fogAwakened), "타일이 아니라 미니게임의 깨어난 배경을 깐다");
+
+                AvatarLook noPortrait = AccountProfile.FindLook(2, art, WorkbenchRelicSeed.Instance, mediums);
+                Assert.That(noPortrait.HasPortrait, Is.False, "그림 묶음에 없는 도깨비");
+                Assert.That(AccountProfile.FindLook(5, null, WorkbenchRelicSeed.Instance, null).HasPortrait, Is.False, "그림 묶음이 없음");
+                Assert.That(AccountProfile.FindLook(5, null, WorkbenchRelicSeed.Instance, null).Backdrop, Is.Null);
+                AvatarLook none = AccountProfile.FindLook(null, art, WorkbenchRelicSeed.Instance, mediums);
+                Assert.That(none.HasPortrait, Is.False, "기본 그림은 재료가 없다");
+                Assert.That(none.Backdrop, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mediums);
+                Object.DestroyImmediate(fog);
+                Object.DestroyImmediate(art);
+                DestroySprite(portrait);
+                DestroySprite(fogTile);
+                DestroySprite(fogAwakened);
+            }
+        }
+
         // ---------- 도구 ----------
 
         private JamkkaebiApiClient Client(string accessToken) =>

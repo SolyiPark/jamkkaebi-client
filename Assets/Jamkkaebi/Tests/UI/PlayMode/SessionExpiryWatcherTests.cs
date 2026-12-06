@@ -147,7 +147,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SignOutTheUserChose_IsLeftToTheAccountPanel()
+        public IEnumerator SignOutTheUserChose_IsLeftToTheSettingsPanel()
         {
             JamkkaebiApiClient client = SignedInClient();
             bool signingOut = false;
@@ -160,7 +160,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             for (int i = 0; i < 5; i++) yield return null;
 
             Assert.That(watcher.Returning, Is.False);
-            Assert.That(_reloads, Is.EqualTo(0), "로그아웃의 씬 전환은 계정 창이 한다");
+            Assert.That(_reloads, Is.EqualTo(0), "로그아웃의 씬 전환은 설정창이 한다");
             Assert.That(LoginScreen.EntryNotice, Is.Null, "스스로 로그아웃한 사람에게 풀렸다고 알리지 않는다");
         }
 

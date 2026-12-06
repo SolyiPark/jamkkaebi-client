@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,6 +19,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public RawImage mirror;
         public MirrorInput input;
         public GameObject profileBar;
+        [Tooltip("설정창의 그림·글꼴·크레딧(Configuration/SettingsPanelArt). Jamkkaebi/UI/Setup Settings Panel 메뉴가 넣습니다. 비우면 단색 상자로 그립니다.")]
+        public SettingsPanelArt settingsArt;
         public RectTransform toolbar;
         public Text status;
         [Tooltip("하단 탭 아래에 까는 그라데이션. 탭마다 TabDefinition.toolbarGradient로 켜고 끕니다.")]
@@ -99,7 +102,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 탭 씬을 배경 실행 정책에 따라 로드하고 동기 렌더링으로 초기 미리보기를 캡처한 뒤 시작 탭을 표시합니다.
         /// </summary>
         /// <summary>
-        /// 지금 계정 창(로그아웃 포함)을 열 수 없는지. 탭 전환 중, 활성 탭이 잠겼거나 명령 응답을 기다리는 중,
+        /// 지금 설정창(로그아웃 포함)과 계정 창을 열 수 없는지. 탭 전환 중, 활성 탭이 잠겼거나 명령 응답을 기다리는 중,
         /// 그리고 셸의 상자 창구가 열기 응답을 기다리는 중이면 true다. 상자 요청은 가챠 창을 닫아도 나가 있고,
         /// 그때 로그아웃하면 요청 번호가 셸과 함께 사라져 결과를 같은 번호로 확인할 수 없다.
         /// </summary>
@@ -124,7 +127,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private IEnumerator Start()
         {
-            Application.targetFrameRate = 60;
+            // 목표 프레임(절전 모드)과 전체 음량은 설정을 따른다.
+            GameSettings.Current.Apply();
             if (!ValidateCatalog(out var error)) { status.text = error; Debug.LogError(error); yield break; }
             roots = new MirrorSceneRoot[catalog.tabs.Count];
             textures = new RenderTexture[roots.Length];
@@ -135,18 +139,27 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _transition = gameObject.AddComponent<TabTransition>();
             _transition.Initialize(this);
             input.ConfigureHost(this);
-            // 프로필 바를 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
-            AccountPanel account = null;
+            // 프로필 바의 설정 버튼을 누르면 설정창이, 프로필 그림을 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
+            SettingsPanel settings = null;
             if (profileBar.TryGetComponent(out ProfileBar bar))
             {
-                account = gameObject.AddComponent<AccountPanel>();
+                settings = gameObject.AddComponent<SettingsPanel>();
+                settings.Initialize(bar, settingsArt, () => AccountBlocked, input.Cancel);
+                AccountPanel account = gameObject.AddComponent<AccountPanel>();
+                // 계정 창도 설정창과 같은 공용 팝업 그림으로 짓는다.
+                account.PopupArt = settingsArt ? settingsArt.Popup : null;
+                // 프로필 그림은 도깨비 portrait를 동그랗게 잘라 그 도깨비 봉인 매개체의 깨어난 배경 위에 그린다. 기본 그림은 기본 도깨비 실루엣이다.
+                account.DefaultAvatar = settingsArt ? settingsArt.DefaultAvatar : null;
+                WorkbenchHomeArt portraits = settingsArt ? settingsArt.Portraits : null;
+                account.AvatarLooks = spiritId => AccountProfile.FindLook(spiritId, portraits, WorkbenchRelicSeed.Instance,
+                    SharedRecords.Current ? SharedRecords.Current.SealMediums : null);
                 account.Initialize(bar, () => AccountBlocked, input.Cancel);
                 // 프로필 그림으로 고를 도깨비는 셸의 작업대 조회에서 읽는다. 셸의 공유 기록이 없으면 고르기를 감춘다.
                 account.AvatarChoices = (loaded, failed) =>
                     SharedRecords.Current ? SharedRecords.Current.LoadAvatarChoices(loaded, failed) : null;
             }
-            // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 계정 창의 로그아웃은 그 창이 부른다.
-            gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => account && account.Step == AccountPanelStep.SigningOut);
+            // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 설정창의 로그아웃은 그 창이 부른다.
+            gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => settings && settings.SigningOut);
             BuildToolbar();
             IsBusy = true;
             int first = Mathf.Clamp(catalog.initialTab, 0, roots.Length - 1);
@@ -722,6 +735,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 도감은 숨어 있어도 꺼지지 않아 OnEnable이 다시 불리지 않는다. 다시 보일 때 읽을 것은 여기서 알린다.
             var collection = roots[index].GetComponent<Jamkkaebi.Scripts.UI.Collection.CollectionPresenter>();
             if (collection) collection.NotifyVisible();
+            // 숨은 탭은 켜진 채 남거나 미리 읽혀 있어 SceneMusic이 켜질 때 틀지 않는다. 보일 때 그 탭의 배경음을 튼다.
+            var music = roots[index].GetComponentInChildren<Jamkkaebi.Scripts.UI.Common.Audio.SceneMusic>();
+            if (music) music.Play();
             RefreshStyles();
         }
         /// <summary>

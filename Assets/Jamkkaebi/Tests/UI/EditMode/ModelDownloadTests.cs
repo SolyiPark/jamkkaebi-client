@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
@@ -120,6 +121,37 @@ namespace Jamkkaebi.Tests.UI.EditMode
             situation.Online = false;
             Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Offline));
             Assert.Throws<ArgumentNullException>(() => ModelDownloadOffer.Decide(null));
+        }
+
+        [Test]
+        public void WifiOnlyWaitsForWifiOnMobileData()
+        {
+            ModelDownloadSituation situation = Eligible();
+            situation.MobileData = true;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Ask), "Wi-Fi에서만 받기가 꺼져 있으면 모바일 데이터로도 묻는다");
+
+            situation.WifiOnly = true;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.WaitForWifi), "묻지도 받지도 않는다");
+            situation.Choice = ModelDownloadChoice.Accepted;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.WaitForWifi), "받기로 했어도 이어 받지 않는다");
+
+            situation.MobileData = false;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Resume), "Wi-Fi에서는 이어 받는다");
+
+            // 공간이 모자라거나 인터넷이 없으면 그 이유가 앞선다.
+            situation.MobileData = true;
+            situation.Online = false;
+            Assert.That(ModelDownloadOffer.Decide(situation), Is.EqualTo(ModelDownloadStep.Offline));
+
+            // 받는 도중에도 같은 조건으로 멈춘다.
+            Assert.That(ModelDownloadOffer.WifiOnlyStop(true, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Not.Null);
+            Assert.That(ModelDownloadOffer.WifiOnlyStop(true, NetworkReachability.ReachableViaLocalAreaNetwork), Is.Null);
+            Assert.That(ModelDownloadOffer.WifiOnlyStop(false, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Null);
+
+            // AI 대화를 끄면 연결과 상관없이 멈춘다.
+            Assert.That(ModelDownloadOffer.SettingsStop(false, false, NetworkReachability.ReachableViaLocalAreaNetwork), Is.Not.Null);
+            Assert.That(ModelDownloadOffer.SettingsStop(true, false, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Null);
+            Assert.That(ModelDownloadOffer.SettingsStop(true, true, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Not.Null);
         }
 
         [Test]

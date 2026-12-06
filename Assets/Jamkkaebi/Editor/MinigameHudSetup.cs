@@ -529,6 +529,8 @@ public static class MinigameHudSetup
         flashSo.FindProperty("_adapter").objectReferenceValue = adapter;
         flashSo.ApplyModifiedProperties();
 
+        ConnectHaptics(adapter, canvas);
+
         var flyer = GetOrAddComponent<BonusCurrencyFlyer>(hud.gameObject);
         var flyerSo = new SerializedObject(flyer);
         flyerSo.FindProperty("_adapter").objectReferenceValue = adapter;
@@ -603,6 +605,37 @@ public static class MinigameHudSetup
         scaler.referenceResolution = ReferenceResolution;
         scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
         scaler.matchWidthOrHeight = 0f;   // 가로를 고정하고, 기기마다 세로 길이만 달라진다
+    }
+
+    /// <summary>
+    /// 진동(<see cref="MinigameHaptics"/>)만 캔버스 루트에 붙이고 어댑터에 잇는다. HUD를 다시 만들지 않는다. 여러 번 실행해도 결과가 같다.
+    /// </summary>
+    [MenuItem("Jamkkaebi/Minigame/Setup Haptics")]
+    public static void SetupHapticsMenu()
+    {
+        if (EditorSceneManager.GetActiveScene().path != ScenePath)
+        {
+            EditorUtility.DisplayDialog("Minigame HUD", $"{ScenePath}를 열고 실행해주세요.", "확인");
+            return;
+        }
+        var adapter = Object.FindFirstObjectByType<MinigameSessionAdapter>();
+        var canvas = Object.FindFirstObjectByType<Canvas>();
+        if (adapter == null || canvas == null)
+        {
+            EditorUtility.DisplayDialog("Minigame HUD", "씬에서 MinigameSessionAdapter와 Canvas를 찾지 못했습니다.", "확인");
+            return;
+        }
+        ConnectHaptics(adapter, canvas);
+        EditorSceneManager.MarkSceneDirty(adapter.gameObject.scene);
+        Debug.Log("[MinigameHudSetup] 미니게임 진동을 이었습니다. 씬을 저장해주세요.");
+    }
+
+    private static void ConnectHaptics(MinigameSessionAdapter adapter, Canvas canvas)
+    {
+        var haptics = GetOrAddComponent<MinigameHaptics>(canvas.rootCanvas.gameObject);
+        var so = new SerializedObject(haptics);
+        so.FindProperty("_adapter").objectReferenceValue = adapter;
+        so.ApplyModifiedProperties();
     }
 
     /// <summary>

@@ -2225,6 +2225,7 @@ MonoBehaviour:
   mirror: {fileID: 758032029}
   input: {fileID: 758032027}
   profileBar: {fileID: 2009447628}
+  settingsArt: {fileID: 11400000, guid: 36007092991c743198e432bd6c735543, type: 2}
   toolbar: {fileID: 1512589689}
   status: {fileID: 1380570770}
   toolbarShade: {fileID: 468374959}

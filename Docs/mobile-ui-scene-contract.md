@@ -308,3 +308,17 @@
 - **그림:** `Art/Title/TitleCover.png`(시안 "레이어 23")와 `TitleLogo.png`(시안 "그룹 1", 효과가 합쳐진 것)를 시안에서 그대로 내보냈다. 진행 막대는 작업대 그림 자산(`WorkbenchHomeArt`)의 게이지 그림을 쓴다.
 - **씬:** `LoadingSetup.Apply`·`ApplyLogin`(메뉴 `Jamkkaebi > Loading > Build Scene`·`Build Login Scene`)이 다시 만든다. 타이틀 그림을 Sprite로 가져오게 맞추고, 앞 씬 파일의 서버 기본 주소와 대사 모델 묻기 스위치를 옮겨 둔다.
 - **확인한 것과 하지 않은 것:** [통합 검증](integration-validation.md)의 "2026-12-06 타이틀 화면".
+
+## 2026-12-07 계정 창을 공용 팝업으로
+
+- 계정 창(`AccountPanel`)을 공용 팝업(`CommonPopup`)의 틀·제목 띠("계정")·X·흰 캡슐 버튼으로 다시 지었다. 그림과 글꼴은 설정창과 같은 `SettingsPanelArt.Popup`을 셸(`TabHost`)이 `AccountPanel.PopupArt`로 넣는다. 씬과 프리팹은 바꾸지 않았다.
+- 정보 단계: 왼쪽에 동그란 프로필 그림, 오른쪽에 닉네임(세종학당체)과 "이름 바꾸기"·"그림 바꾸기"(묶음이 그림과 세로 가운데), 아래에 친구 코드(복사)와 최고 연속. 틀 높이는 단계마다 맞춘다(정보는 마지막 줄 아래 여백만, 이름 바꾸기 780, 그림 고르기 880).
+- "복사했어요"·"바꿨어요" 같은 안내는 틀 아래의 검은 캡슐 토스트로 2.5초 띄운다(촬영 모드 토스트와 같은 모양). 단계를 바꾸거나 다시 열면 걷는다.
+- 이름 바꾸기는 안내 두 줄, 흰 둥근 입력칸(TMP), 저장·취소다. 그림 고르기는 한 줄에 다섯 칸이고, 많으면 위아래로 넘긴다. 지금 쓰는 그림의 칸은 옅은 초록으로 칠한다.
+- 예전의 "닫기" 버튼은 없애고 X와 어두운 바탕으로 닫는다. X는 바꾸는 중에도 남아 창을 닫고, 답을 기다리는 동안에만 감춘다.
+- 프로필 그림은 동그랗게 자른다(원 모양 Mask, 흰 테두리: 큰 칸 10px·목록 칸 6px). 정보 단계의 큰 칸과 고르기 목록의 칸이 같은 방식이다.
+  - 도깨비: 작업대 그림 묶음(`WorkbenchHomeArt`)의 portrait를 발 자리 기준으로 같은 몸통 크기로 놓고(`AccountPanel.PortraitFeetWidth`·`PortraitFeetY`), 바탕에 그 도깨비 봉인 매개체의 미니게임 깨어난 배경(`AwakenedBackgroundSprite`)을 깐다(`AccountProfile.FindLook`). 타일은 그을음만 유난히 어두워(평균 밝기 170, 나머지 238~241) 매개체끼리 더 고른 깨어난 배경(120~156)으로 바꿨다.
+  - 기본 그림: 로딩 화면·타이틀 구멍과 같은 기본 도깨비 실루엣(`Art/Common/Loading/LoadingDokkaebi`)을 #bcbcbc로 칠해 팝업 바탕색(#f4f3f3) 위에 둔다.
+  - 재료는 설정창 그림 묶음(`SettingsPanelArt`)의 `_portraits`·`_defaultAvatar`이고, 메뉴 **Jamkkaebi/UI/Setup Settings Panel**이 채운다. 매개체 목록은 공유 기록(`SharedRecords.SealMediums`)의 것을 쓴다.
+  - 상단 프로필 바의 그림은 이번에 바꾸지 않았다(여전히 도감 카탈로그의 `SpiritIllustration`을 찾는데, 지금은 비어 있다).
+- `ProfileBar.panelFont`는 이제 쓰지 않는다(씬 연결은 그대로 둠).
