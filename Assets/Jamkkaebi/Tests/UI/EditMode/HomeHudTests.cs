@@ -169,7 +169,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void ScreenshotIconOnlyAnnouncesTheRequest()
+        public void ScreenshotIconTurnsOnScreenshotMode()
         {
             int requested = 0;
             _housing.Hud.ScreenshotRequested += () => requested++;
@@ -178,6 +178,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(requested, Is.EqualTo(1));
             Assert.That(_housing.IsPicking, Is.False);
+            Assert.That(_housing.Screenshot.IsActive, Is.True, "촬영 모드가 켜진다");
         }
 
         [Test]

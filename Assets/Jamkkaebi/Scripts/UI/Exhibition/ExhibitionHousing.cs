@@ -82,6 +82,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>홈 왼쪽 아래의 도깨비 배치·유물/건물 배치·스크린샷 모드 아이콘.</summary>
         public HomeHud Hud { get; private set; }
+        /// <summary>홈 촬영 모드. 홈 아이콘의 카메라로 켠다.</summary>
+        public ScreenshotMode Screenshot { get; private set; }
 
         /// <summary>
         /// 셸의 상단 바·하단 탭이 덮지 않는 곳. 홈은 바 아래까지 화면 전체에 그리므로(탭 설정의 overlayBars)
@@ -872,6 +874,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Gacha = gameObject.AddComponent<GachaScreen>();
             // 상자를 여는 연출은 셸의 바 아래까지 화면 전체에 그린다(시안 HomeGacha.psd).
             Gacha.Configure(this, SafeArea, _font, Hud.View.GachaSlot, _hudArt, screen);
+            // 촬영 모드는 화면 전체에 띠·셔터·결과 팝업을 그린다. 다른 창 위에 오도록 마지막에 만든다.
+            Screenshot = gameObject.AddComponent<ScreenshotMode>();
+            Screenshot.Configure(this, screen, Hud, _hudArt);
             MirrorSceneRoot.SetLayer(canvas.transform, _root.RenderLayer);
             // Configure may have run before Start. Register the new raycaster either way.
             _root.uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);

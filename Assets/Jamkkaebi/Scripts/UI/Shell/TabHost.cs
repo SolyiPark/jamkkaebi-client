@@ -61,6 +61,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const int UnlockWaitFrames = 30;
         private Coroutine _unlockedSelect;
         private bool _shellCovered;
+        // 활성 탭이 프로필 바를 숨겨 달라고 했는지(MirrorSceneRoot.HideShellBars, 촬영 모드).
+        private bool _barsHidden;
         // 셸 장면의 카메라. 콘텐츠가 화면 전체를 직접 그리는 동안(CoverShell) 끈다.
         private Camera _shellCamera;
         // 셸 Overlay 캔버스(배경·미러·바를 담음). 미러를 끈 뒤에는 부모 캔버스를 찾지 못하므로 시작할 때 기억한다.
@@ -217,7 +219,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private void Layout(int index)
         {
-            profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered);
+            profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered && !_barsHidden);
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
             // 콘텐츠가 바까지 어둡게 덮는 동안(상자 연출)은 잠겨도 탭 줄을 어둡게 보인다.
             bool showToolbar = (!locked || _shellDimmed) && !_shellCovered;
@@ -290,11 +292,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!IsReady || IsBusy) return;
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
             float dim = ActiveRoot ? ActiveRoot.ShellDim : 0;
-            if (_navigationLocked != locked || _shellDimmed != dim > 0)
+            bool barsHidden = ActiveRoot && ActiveRoot.HideShellBars;
+            if (_navigationLocked != locked || _shellDimmed != dim > 0 || _barsHidden != barsHidden)
             {
                 if (locked && !_navigationLocked) pendingTab = -1;
                 _navigationLocked = locked;
                 _shellDimmed = dim > 0;
+                _barsHidden = barsHidden;
                 Layout(ActiveIndex);
                 Canvas.ForceUpdateCanvases();
             }
@@ -460,7 +464,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void ApplyShellCover()
         {
             mirror.gameObject.SetActive(!_shellCovered);
-            profileBar.SetActive(!_shellCovered && catalog.tabs[ActiveIndex].showProfile);
+            profileBar.SetActive(!_shellCovered && !_barsHidden && catalog.tabs[ActiveIndex].showProfile);
             bool showToolbar = !_shellCovered && (!_navigationLocked || _shellDimmed);
             toolbar.gameObject.SetActive(showToolbar);
             toolbar.parent.gameObject.SetActive(showToolbar);

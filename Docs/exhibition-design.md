@@ -734,3 +734,20 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - `DuplicateLook_FollowsTheWorkbench`를 `DuplicateLookAndName_FollowTheWorkbench`로 바꿔 슬롯 단계별 이름(봉인 중·봉인을 푼 뒤 별칭, 기억을 되찾은 뒤 실제 이름), 정령 이름(흐려짐·재봉인 포함), 유물 정보를 모르는 슬롯, 작업대에 없거나 모를 때를 함께 본다. `Reveal_NewSpiritShowsTheAliasAndDuplicateCountsTheBalance`는 작업대를 모를 때의 별칭, 새 도깨비가 작업대를 받아도 별칭인 것, 지어 준 이름, 앞뒤 공백, 이름이 모두 빈 경우를 본다.
 - `GachaShellTests`: 유물 4(봉인 해제 전)가 별칭으로, 모의 백엔드로 「작은 묘작이」라고 이름을 지어 준 정령 9가 그 이름으로 나오는지 본다. `Logs/Gacha/shots/3e-reveal-duplicate-in-purification.png`(「고려, 석류를 끌어안은 원숭이」)와 `3d-reveal-duplicate.png`(「작은 묘작이」)를 눈으로 확인했다.
 - **확인하지 않은 것:** 기억을 되찾은 슬롯 유물이 실제로 중복으로 나와 실제 유물 이름이 보이는 화면(모의 계정에 그 상태의 유물이 없어 EditMode 테스트로만 봤다)과 긴 실제 이름의 줄 맞춤, 서버 모드, 기기 화면.
+
+## 촬영 모드 (2026-12-06 사용자 요청)
+
+- 홈 왼쪽 아래 카메라 아이콘(`HomeHud.ScreenshotRequested`)으로 켠다(`ScreenshotMode`, `ExhibitionHousing.Screenshot`). 다른 창이 열려 있거나(`HomeHud.CanShow`가 거짓) 홈 입력이 잠겨 있으면 켜지지 않는다.
+- 켜면 홈 입력을 잠가(`SetInteractionLocked`) 홈 아이콘·보물상자 아이콘·선택 표시를 걷고, 탭 이동을 잠가 하단 탭 줄을, `MirrorSceneRoot.SetHideShellBars`로 상단 프로필 바를 숨긴다. 도깨비는 계속 돌아다닌다.
+- 화면 위쪽 가운데에 주황(255,84,52) 알약 띠 「촬영 모드가 켜져 있어요」(깜빡이는 흰 점), 오른쪽 위에 나가기 X, 아래 가운데에 흰 원 셔터(카메라 그림 `HomeHudArt.Screenshot`)를 그린다(`ScreenshotModeView`, 1080 폭 기준 실행 중 생성).
+- 셔터를 누르면 띠·X·셔터를 끄고 홈 카메라를 같은 프레임에 한 번 더 그려(`ScreenshotMode.CaptureCamera`, `RenderPipeline.SubmitRenderRequest`) 렌더 텍스처 크기 그대로 읽은 뒤 바로 다시 켠다. 그래서 사진에는 전시관만 담긴다. 셸의 바는 홈 카메라 그림 밖이라 처음부터 담기지 않는다. 찍을 때 흰 빛이 0.35초 번진다.
+- 결과 팝업은 공용 팝업 틀을 쓰지 않는다(같은 날 사용자 요청으로 바꿈). 어두운 바탕(`CommonPopup.DimAlpha`) 위에 흰 테두리(20px)를 두른 사진(비율 유지, 최대 900×1540 시안 px), 사진 오른쪽 위의 어두운 원 X, 사진 아래 흰 글자 「저장할까요?」, 공용 버튼 모양의 「취소」·「저장」이다. 묶음은 노치·홈 표시줄 안쪽 가운데에 두고 높이가 모자라면 줄인다.
+- 「취소」와 X는 사진을 버리고 촬영으로 돌아간다. 바깥을 눌러서는 닫지 않는다(실수로 사진을 버리지 않게). 저장 결과(저장하는 중…, 갤러리에 저장했어요, 권한·실패 이유)는 「저장할까요?」 자리에 쓴다. 저장 중과 저장한 뒤에는 「저장」을 끄고, 권한이 없거나 실패하면 다시 누를 수 있다. 팝업을 닫은 뒤 도착한 늦은 저장 결과는 버린다.
+- 뒤로 가기(Escape)는 팝업이 있으면 팝업만, 없으면 촬영 모드를 닫는다. 홈 씬이 꺼지면 잠근 것을 모두 푼다.
+- 갤러리 저장은 NativeGallery 1.9.5 패키지(`Packages/manifest.json`의 git 주소, `Jamkkaebi.UI.asmdef`가 `NativeGallery.Runtime` 참조)로 「잠깨비」 앨범에 PNG를 저장한다(`ScreenshotGallery`). 에디터에서는 NativeGallery가 파일을 쓰지 않으므로 `persistentDataPath/Screenshots`에 `Jamkkaebi_yyyyMMdd_HHmmss.png`로 쓴다. iOS 14부터는 기본 사진 보관함에 들어간다.
+
+### 확인 (2026-12-06, 이 PC, Unity 6000.3.23f1 에디터)
+
+- 컴파일 오류 없음. EditMode 1903개 중 1900 통과·3 생략(앞과 같은 `WorkbenchServerContractTests`, 팝업을 바꾼 뒤). `ScreenshotModeTests` 10개(사진 X로 닫기 추가): 켜기·잠긴 때, 찍기·닫기, 빛, 저장 결과별 문구·재시도, 늦은 결과, 나가면 모두 복원, 실제 카메라로 찍은 크기와 띠 다시 켜짐.
+- PlayMode는 `ScreenshotModeShellTests` 하나만 돌려 통과했다(전체 PlayMode는 돌리지 않음). 바·아이콘이 숨고, 띠 색이 화면에는 있고 사진에는 없으며, 사진 폭이 렌더 텍스처 폭과 같고, 저장하면 파일 하나가 생기고, 나가면 바가 돌아오는지 본다. `Logs/Screenshot/shots/1-mode.png`·`2-photo.png`·`3-popup.png`·`4-saved.png`를 눈으로 확인했다(새 팝업 포함).
+- **확인하지 않은 것:** 기기에서 실제 갤러리 저장과 권한 창(Android·iOS), iOS 권한 안내 문구(NativeGallery 기본값은 영어, `ProjectSettings/NativeGallery.json` 미설정), 전시물·도깨비가 많이 놓인 홈에서의 사진, 전체 PlayMode 회귀.

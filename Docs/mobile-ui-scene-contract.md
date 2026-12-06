@@ -210,6 +210,11 @@
 - 탭 이동을 잠가도(`NavigationLocked`) 어둡게 하는 동안은 하단 탭 줄을 숨기지 않고, 바가 겹치는 탭에 알리는 아래 여백도 줄이지 않는다.
 - 콘텐츠 쪽 막은 시안과 같은 어둡기로 보이게 Linear 색 공간에 맞춘 투명도로 그린다(`exhibition-design.md`의 "상자 여는 연출과 「도깨비 발견!」 (2026-12-06)").
 
+## 2026-12-06 셸의 바 숨기기
+
+- 콘텐츠가 화면 전체를 쓸 때(홈의 촬영 모드) `MirrorSceneRoot.SetHideShellBars(true)`로 상단 프로필 바를 숨겨 달라고 알린다. 하단 탭 줄은 같이 거는 `SetNavigationLocked(true)`로 숨는다. 건 쪽이 false로 되돌린다.
+- `TabHost`는 활성 탭의 `HideShellBars`가 바뀌면 탭 잠금·어둡게 하기와 같은 자리에서 알아채 배치를 다시 한다(`Layout`, `ApplyShellCover`).
+
 ## 2026-12-03 로그인 씬
 
 - 빌드 씬은 8개가 됐다: `Loading`, `Login`, `UIPrototype`(셸), 탭 넷, `Minigame`. 순서는 `PrototypeSetup.SyncBuildScenes`가 맞춘다.

@@ -9,7 +9,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <remarks>
     /// <list type="bullet">
     /// <item>도깨비 배치는 놓을 대상 목록을 도깨비 탭으로, 유물·건물 배치는 건물 탭으로 연다. 고른 뒤 빈칸을 터치해 놓는 흐름은 하우징의 것 그대로다.</item>
-    /// <item>스크린샷 모드는 아직 동작이 없다. 누르면 <see cref="ScreenshotRequested"/>만 알린다.</item>
+    /// <item>스크린샷 모드는 누르면 <see cref="ScreenshotRequested"/>를 알리고, 촬영 모드(<see cref="ScreenshotMode"/>)가 켜진다.</item>
     /// <item>내 홈에서만 보이고(배치를 고칠 수 있는 정책), 등장 연출 중·도깨비 상세·건물 상세·가챠 창·배치 목록·끌기·편집 중에는 숨긴다.
     /// 보물상자 아이콘과 같은 규칙이다.</item>
     /// </list>
@@ -23,7 +23,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         public HomeHudView View => _view;
 
-        /// <summary>스크린샷 모드 아이콘을 눌렀다. 스크린샷 모드가 생기기 전까지 듣는 곳이 없다.</summary>
+        /// <summary>스크린샷 모드 아이콘을 눌렀다. 촬영 모드(<see cref="ScreenshotMode"/>)가 듣는다.</summary>
         public event Action ScreenshotRequested;
 
         /// <summary>하우징이 화면을 만들 때 한 번 부른다.</summary>
