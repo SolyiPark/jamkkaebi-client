@@ -147,14 +147,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var settings = new GameSettings(new MemoryPreferenceStore());
             GameSettings.UseForTests(settings);
             int pulses = 0;
-            Haptics.VibrateOverride = () => pulses++;
+            HapticPattern? last = null;
+            Haptics.VibrateOverride = pattern =>
+            {
+                pulses++;
+                last = pattern;
+            };
 
             Assert.That(Haptics.Pulse(), Is.True);
             Assert.That(pulses, Is.EqualTo(1));
+            Assert.That(last, Is.EqualTo(HapticPattern.Medium), "Pulse는 보통 세기로 떤다");
+            Assert.That(Haptics.Play(HapticPattern.Warning), Is.True);
+            Assert.That(last, Is.EqualTo(HapticPattern.Warning), "고른 종류로 떤다");
+            Assert.That(pulses, Is.EqualTo(2));
 
             settings.SetVibration(false);
             Assert.That(Haptics.Pulse(), Is.False);
-            Assert.That(pulses, Is.EqualTo(1), "진동을 끄면 떨지 않는다");
+            Assert.That(Haptics.Play(HapticPattern.Failure), Is.False);
+            Assert.That(pulses, Is.EqualTo(2), "진동을 끄면 떨지 않는다");
         }
     }
 }
