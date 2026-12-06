@@ -117,7 +117,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 셸의 상단 바·하단 탭이 덮지 않는 곳. 홈은 바 아래까지 화면 전체에 그리므로(탭 설정의 overlayBars)
-        /// 배치 목록·도깨비 상세·가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
+        /// 배치 목록·가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
         /// <see cref="MirrorSceneRoot.BottomInset"/>)가 바뀌면 따라 바뀐다. 셸 없이 열면 화면 전체다.
         /// </summary>
         public RectTransform SafeArea { get; private set; }
@@ -1213,7 +1213,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Menu = gameObject.AddComponent<HousingRadialMenu>();
             Menu.Configure(screen, SceneCamera, _font);
             HideHoldMenu();
-            // 목록·상세·가챠 창은 셸의 바가 덮지 않는 곳에 둔다. 바가 있던 시절의 화면과 같은 자리다.
+            // 목록·가챠 창은 셸의 바가 덮지 않는 곳에 둔다. 바가 있던 시절의 화면과 같은 자리다.
             SafeArea = UIFactory.Rect("Safe Area", screen, Vector2.zero, Vector2.one);
             ApplyInsets();
             _root.InsetsChanged += ApplyInsets;
@@ -1222,8 +1222,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Picker.Chosen += OnPickerChosen;
             Picker.TabChanged += OnInventoryChanged;
             Picker.Cancelled += ClosePicker;
+            // 도깨비 상세는 셸의 바를 숨기고 화면 전체에 그린다(배치 모드와 같다).
             DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
-            DetailScreen.Configure(this, SafeArea, _font);
+            DetailScreen.Configure(this, screen, _hudArt);
             // 도깨비 상세보다 나중에 만들어 가챠 창이 위에 그려진다. 둘이 함께 뜨는 일은 없다(서로 입력 잠금을 본다).
             Gacha = gameObject.AddComponent<GachaScreen>();
             // 상자를 여는 연출은 셸의 바 아래까지 화면 전체에 그린다(시안 HomeGacha.psd).
@@ -1258,7 +1259,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 안전 영역 안의 비율 위치(왼쪽 아래 (0,0), 오른쪽 위 (1,1))를 카메라 화면 전체의 비율 위치로 바꾼다.
-        /// 상세 화면이 대상을 창의 무대 자리에 맞출 때 쓴다. 바가 겹치지 않으면 그대로다.
+        /// 안전 영역 안의 자리를 카메라 시점에 맞출 때 쓴다. 바가 겹치지 않으면 그대로다.
         /// </summary>
         public Vector2 SafeAreaToViewport(Vector2 point) => new Vector2(point.x, BottomInset + point.y * SafeAreaHeight);
 

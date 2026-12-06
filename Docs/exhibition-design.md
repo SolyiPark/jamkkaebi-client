@@ -837,3 +837,20 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 홈의 건물을 누르면 열리던 건물 상세 화면(`BuildingDetailScreen`·`BuildingDetailView`·`BuildingDetail`·`BuildingDetailData`·`BuildingDetailDataBuilder`)과 그 테스트(`BuildingDetailScreenTests`·`BuildingDetailDataTests`·`BuildingDetailShellTests`)를 지웠다. 위 단락들의 건물 상세 설명은 더 이상 유효하지 않다. 화면은 하우징이 실행 중에 붙이던 것이라 씬·프리팹은 바뀌지 않는다. 작업대의 건물 강화 팝업은 그대로다.
 - 누르면 흐려지던 것은 공용 선택(`ExhibitionSelectionController`)의 강조(고른 대상의 모든 스프라이트 불투명도 × 0.75)였다. 같은 날 후속 요청으로 이 강조를 통째로 없앴다. 홈·친구 방문 모두 건물·유물·도깨비·전시물을 눌러도 그림은 그대로다(선택·카메라 초점·도깨비 상세 열기는 그대로). 씬에 남은 `_selectedOpacity` 값은 쓰이지 않으며 씬을 다음에 저장할 때 빠진다.
 - `ExhibitionHousing.TryFlipBuilding`·`BeginBuildingMove`는 테스트와 서버 동기화 검사가 쓰므로 남겼다.
+
+## 도깨비 상세 화면을 기존 그림으로 다시 짓기 (2026-12-06 사용자 요청)
+
+새 그림 없이 작업대·홈 HUD의 그림으로 `DokkaebiDetailView`를 다시 만들었다. 위 "도깨비 상세 화면 뼈대"의 화면 배치(떠 있는 요소만, 패널 배경 없음, 수치 요약 한 줄)와 "마지막 관리 N일 전" 설명은 더 이상 유효하지 않다. 열고 닫는 흐름·잠금·대사·작업대 이동은 그대로다.
+
+- 셸의 바: 배치 모드처럼 위쪽 프로필 바(`SetHideShellBars`)와 하단 탭 줄(`SetNavigationLocked`)을 모두 숨기고 카메라 화면 전체에 그린다. 기기의 노치·홈 표시줄은 `Screen.safeArea`로 피한다. 카메라 초점도 안전 영역 변환 없이 화면 전체 비율(`DokkaebiDetailView.FeetFromTop`)로 맞춘다.
+- 머리띠: 배치 모드의 뒤로 가기 화살표, 시대 외곽선 색의 이름(`ArrangeModeArt.NameOutlineOf`), 작업대 홈과 같은 색·굵기의 선명도 칩(`WorkbenchHomeView.ClarityChipStyle`). 상세 조회 전에는 회색 칩에 "–".
+- 도깨비: 전시관의 도깨비를 카메라로 확대해 세운다. 키는 화면 높이의 27%(`BodyFraction`)다. 머리 위의 가장 작은 말풍선과 몸통을 한 덩이로 보고 칩 아래 무대와 아래 판 사이 가운데에 둔다.
+- 말풍선: 작업대 말풍선(`WorkbenchBubble`, 274×156)을 꼬리 중심(x 131)에서 두 장으로 나눠 각각 9-slice한다. 왼쪽은 왼쪽 몸통만, 오른쪽은 오른쪽 몸통만 늘어나 꼬리는 원본 비율 그대로 가운데에 남는다. 테두리·꼬리는 2배로 고르게 키운다. 너비 760, 높이는 대사에 맞춰 200부터 위로(칩 아래까지) 늘고, 그래도 넘치면 글자를 30까지 줄인다. 리치 텍스트는 끈다.
+- 아래 판: 작업대 패널(`WorkbenchPanel`)을 x 15, 너비 1051로 화면 아래에 붙인다. 보이는 높이는 864px(`PanelHeight`, 1080×2400에서 위 끝이 위에서 1536)다. 같은 날 후속 요청 두 번으로 620px에서 올리고, 판 안의 크기와 세로 자리를 사용자가 캡처로 정해 준 대로 맞췄다(가로는 모두 화면 가운데). 내용은 판의 회색 장식선(안쪽 54~64px)에서 40px 이상 떨어진다. 판 위 끝 기준으로 위에서부터:
+  1. 친밀도 게이지(테두리 위 끝 250): 작업대 정령 상세의 게이지(`WorkbenchDetailView.BuildIntimacyGauge`를 함께 쓴다)를 높이·글자만 키워 그린다. 작업대는 798×44에 글자 25pt, 여기는 755×57에 글자 약 32pt. 테두리 그림은 9-slice가 없어 양 끝 반원(반지름 22px)을 지키는 9-slice 그림을 실행 중에 만들고, 테두리·채움의 양 끝은 높이와 같은 배율로 키운다. "친밀도"·"관리 정화 횟수", "N단계"·"현재/최대". 관리 횟수 글은 따로 쓰지 않는다. 모르면 채움 없이 "–".
+  2. 안부 묻기·이야기 듣기(위 끝 368): 공용 팝업 버튼 0.92배를 나란히. 하나만 있으면 가운데.
+  3. 남은 시간 줄(기준선 568): 작업대의 "흐릿 상태까지 2일 03:15"(`WorkbenchText.ClarityCountdown`, `WorkbenchDetailView.CountdownText`)를 작업대와 같은 33.33pt로, 작업대처럼 작업대 버튼 바로 위에 둔다. 밝은 판 위라 작업대의 어두운 외곽선은 두르지 않는다. 재봉인이거나 모르면 비운다. 시각은 작업대처럼 기기 UTC다.
+  4. 작업대 버튼(가운데 664): 정화 버튼 그림 0.98배에 "작업대에서 돌보기". 흐림·재봉인이면 4% 크기로 1.4초마다 맥박친다. 선택지도 남은 시간도 없으면(재봉인) 게이지 아래 빈칸의 가운데로 올린다.
+- 값(`DokkaebiDetailData`): 요약 글(`Summary`)과 기준 날짜를 없애고 시대(`Era`), 친밀도 게이지(`Intimacy`), 선명도가 바뀌는 때(`ClarityChangesAt`)를 담는다. `DokkaebiDetailDataBuilder.EraOf`는 작업대 유물 정보의 시대 이름으로 정한다.
+- 작업대와 함께 쓰는 코드(`ClarityChipStyle`·`BuildIntimacyGauge`·`CountdownText`)는 작업대 화면에서 꺼낸 것이며 작업대 화면의 그림은 바뀌지 않는다(게이지는 배율 1, 남은 시간은 외곽선 있음). 화면은 하우징이 실행 중에 만들므로 씬·프리팹은 바뀌지 않는다.
+- 검증(Unity 6000.3.23f1 에디터, 모의 모드): 컴파일 오류 없음. EditMode는 `DokkaebiDetailDataTests`·`DokkaebiDetailViewTests`·`DokkaebiDetailScreenTests`·`WorkbenchDetailViewTests`·`WorkbenchSpiritDetailLayoutTests`·`WorkbenchHomeViewTests`만 필터로 돌려 139개 중 138개 통과, 실패한 말풍선 꺾쇠 검사(테스트 캔버스에 Canvas가 없어 글자가 배치되지 않음)를 고친 뒤 `DokkaebiDetailViewTests` 12개 통과. PlayMode는 `DokkaebiDetailShellTests` 3개 통과(실제 셸 씬 1080×2400 캡처로 바 숨김, 도깨비가 판 위·칩 아래, 판 안 요소, 가장자리로 전시관이 보이는지 확인). 확인하지 않은 것: 나머지 EditMode·PlayMode 전체, `ExhibitionChecks.Run` 등 씬 검사, 실기기의 노치·홈 표시줄 위치, 서버 모드.

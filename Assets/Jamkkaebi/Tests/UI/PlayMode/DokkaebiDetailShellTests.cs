@@ -267,52 +267,51 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(spirit.Held, Is.True);
             Assert.That(_housing.SelectionController.Current, Is.Null, "반투명 강조를 남기지 않는다");
 
-            // 도깨비는 무대에, 버튼보다 위에 선다.
+            // 배치 모드처럼 셸의 위아래 바를 모두 걷고 화면 전체에 그린다.
+            Assert.That(_home.HideShellBars, Is.True);
+            Assert.That(_host.profileBar.activeInHierarchy, Is.False, "위쪽 프로필 바가 걷힌다");
+
+            // 도깨비는 칩과 아래 판 사이 가운데에 서고, 말풍선은 그 머리 위에 뜬다.
             Vector3 feet = _camera.WorldToViewportPoint(spirit.transform.position);
             Rect body = BodyViewportRect(spirit);
-            Rect ask = ViewportRect(_view.AskStatusButton), listen = ViewportRect(_view.ListenStoryButton),
-                workbench = ViewportRect(_view.WorkbenchButton), summary = ViewportRect(_view.SummaryLabel),
-                bubble = ViewportRect(_view.BubbleLabel.transform.parent), close = ViewportRect(_view.CloseButton);
+            Rect panel = ViewportRect(_view.Panel), bubble = ViewportRect(_view.Bubble),
+                chip = ViewportRect(_view.ClarityLabel.transform.parent),
+                ask = ViewportRect(_view.AskStatusButton), listen = ViewportRect(_view.ListenStoryButton),
+                workbench = ViewportRect(_view.WorkbenchButton);
             Debug.Log($"{DokkaebiDetailLog.Tag} 배치 feet={feet.y:F3} body={body.yMin:F3}~{body.yMax:F3} x={body.xMin:F3}~{body.xMax:F3} " +
-                $"bubble={bubble.yMin:F3}~{bubble.yMax:F3} summary={summary.yMin:F3}~{summary.yMax:F3} " +
+                $"bubble={bubble.yMin:F3}~{bubble.yMax:F3} chip={chip.yMin:F3} panel={panel.yMin:F3}~{panel.yMax:F3} " +
                 $"ask={ask.yMin:F3}~{ask.yMax:F3} listen={listen.yMin:F3}~{listen.yMax:F3} workbench={workbench.yMin:F3}~{workbench.yMax:F3} " +
                 $"zoom={baseSize / _camera.orthographicSize:F2}");
             Assert.That(feet.x, Is.EqualTo(.5f).Within(.01f), "도깨비는 가로 가운데에 선다");
-            // 홈은 셸의 바 아래까지 그린다. 자리는 바가 덮지 않는 안전 영역 기준이다.
-            float feetY = _housing.SafeAreaToViewport(new Vector2(.5f, 1 - DokkaebiDetailScreen.FeetFromTop)).y;
-            Assert.That(feet.y, Is.EqualTo(feetY).Within(.01f), "바닥 접점은 무대 아래쪽에 온다");
-            Assert.That(body.yMin, Is.GreaterThan(ask.yMax), "도깨비 그림이 선택지 버튼에 가려지면 안 된다");
-            Assert.That(body.yMin, Is.GreaterThanOrEqualTo(summary.yMax - .01f), "도깨비 그림이 수치 요약 글과 겹치면 안 된다");
-            Assert.That(body.yMax, Is.LessThan(close.yMin + .02f), "도깨비 그림이 머리띠까지 올라가면 안 된다");
+            Assert.That(feet.y, Is.EqualTo(1 - _view.FeetFromTop).Within(.01f), "바닥 접점은 화면 배치가 정한 자리다");
+            Assert.That(feet.y, Is.GreaterThan(panel.yMax), "바닥 접점이 아래 판보다 위에 있다");
+            Assert.That(body.yMax, Is.LessThan(chip.yMin), "도깨비 그림이 머리띠의 칩까지 올라가면 안 된다");
+            Assert.That(bubble.yMin, Is.GreaterThan(feet.y), "말풍선은 도깨비 머리 쪽에 뜬다");
+            Assert.That(bubble.yMax, Is.LessThan(chip.yMin + .005f), "말풍선이 칩을 덮지 않는다");
             Assert.That(body.xMin, Is.GreaterThan(0).And.LessThan(.5f));
             Assert.That(body.xMax, Is.LessThan(1).And.GreaterThan(.5f));
             Assert.That(_camera.orthographicSize, Is.LessThan(baseSize / ExhibitionCameraController.MaximumViewZoom),
                 "기본 시점의 2배 상한보다 더 확대한다");
 
-            // 떠 있는 요소뿐이다: 그림은 버튼·배지·말풍선에만 있고, 버튼 사이로 전시관이 보인다.
-            var allowed = new HashSet<Transform>
+            // 교감 요소는 아래 판 안에 모인다. 판 위 무대의 양옆은 비어 있어 전시관이 보인다.
+            foreach (var rect in new[] { ask, listen, workbench })
             {
-                _view.CloseButton.transform, _view.AskStatusButton.transform, _view.ListenStoryButton.transform,
-                _view.WorkbenchButton.transform, _view.ClarityLabel.transform.parent, _view.BubbleLabel.transform.parent
-            };
+                Assert.That(rect.yMin, Is.GreaterThanOrEqualTo(panel.yMin));
+                Assert.That(rect.yMax, Is.LessThan(panel.yMax));
+            }
+            Assert.That(ask.xMax, Is.LessThan(listen.xMin), "두 선택지는 한 줄에 나란하다");
+            Assert.That(workbench.yMax, Is.LessThan(Mathf.Min(ask.yMin, listen.yMin)), "작업대 버튼은 선택지 아래 줄이다");
             var images = DetailImages();
-            foreach (var image in images)
-                Assert.That(allowed.Contains(image.transform), Is.True, $"배경을 가리는 판이 있으면 안 된다: {image.name}");
-            float[] gaps =
-            {
-                (summary.yMin + ask.yMax) * .5f, (ask.yMin + listen.yMax) * .5f, (listen.yMin + workbench.yMax) * .5f,
-                workbench.yMin * .5f, (bubble.yMin + summary.yMax) * .5f
-            };
-            foreach (float y in gaps)
+            for (float y = panel.yMax + .02f; y < chip.yMin - .02f; y += .05f)
                 foreach (var image in images)
-                    Assert.That(ViewportRect(image).Contains(new Vector2(.5f, y)), Is.False,
-                        $"화면 높이 {y:F2} 자리는 비어 있어 전시관이 보여야 한다: {image.name}");
-            Assert.That(ask.yMin, Is.GreaterThan(listen.yMax), "버튼 사이에 틈이 있다");
+                    Assert.That(ViewportRect(image).Contains(new Vector2(.06f, y)), Is.False,
+                        $"화면 높이 {y:F2}의 가장자리는 비어 있어 전시관이 보여야 한다: {image.name}");
 
-            // 내용
+            // 내용: 작업대 정령 상세와 같은 칩·게이지·남은 시간 줄
             Assert.That(_view.ClarityLabel.text, Is.EqualTo("흐릿"));
             Assert.That(_view.WorkbenchEmphasized, Is.True);
-            Assert.That(_view.SummaryLabel.text, Does.StartWith("Lv.1 · 관리 0회"));
+            Assert.That(_view.IntimacyLevelLabel.text, Does.EndWith("단계"));
+            Assert.That(_view.CountdownLabel.text, Does.Contain("상태까지 "));
             Assert.That(_view.BubbleVisible, Is.True);
             Assert.That(Logged("열림 relicId=8"), Is.True);
             Assert.That(Logged("대사 요청 relicId=8 입력=Tap"), Is.True, "흐려진 도깨비의 첫 대사는 탭 인사다");
@@ -339,6 +338,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => !_screen.IsOpen, "닫힘");
             yield return WaitFor(() => ToolbarVisible, "하단 탭 줄 복귀");
             yield return Seconds(.5f);
+            Assert.That(_host.profileBar.activeInHierarchy, Is.True, "위쪽 프로필 바가 돌아온다");
             Assert.That(_home.NavigationLocked, Is.False);
             Assert.That(_housing.InteractionLocked, Is.False);
             Assert.That(spirit.Held, Is.False);
