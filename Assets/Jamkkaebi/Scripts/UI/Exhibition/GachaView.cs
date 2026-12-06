@@ -64,7 +64,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private static readonly Color DotColor = new Color32(219, 56, 51, 255);
 
         private readonly RectTransform _window;
+        private readonly RectTransform _stage;
         private readonly RectTransform _iconDesign;
+        private readonly Vector3[] _corners = new Vector3[4];
         private readonly Color _iconColor;
         private readonly HomeHudArt _art;
         private readonly string[] _optionTitles = new string[OptionCount];
@@ -156,7 +158,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             _window = UIFactory.Rect("Gacha Window", canvas, Vector2.zero, Vector2.one);
             _window.gameObject.SetActive(false);
-            Reveal = new GachaReveal(stage ? stage : canvas, art ? art.Reveal : null, PopupArt);
+            _stage = stage ? stage : canvas;
+            Reveal = new GachaReveal(_stage, art ? art.Reveal : null, PopupArt);
             Relayout();
         }
 
@@ -190,6 +193,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (!Mathf.Approximately(_iconDesign.localScale.x, scale)) _iconDesign.localScale = new Vector3(scale, scale, 1);
             }
             if (_popup == null || !_popup.Panel || !_window) return;
+            CoverStage((RectTransform)_popup.DimButton.transform);
             Vector2 size = _window.rect.size;
             if (size == _laidOutWindow && _laidOutScale > 0) return;
             _laidOutWindow = size;
@@ -270,6 +274,25 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             _laidOutScale = -1;
             Relayout();
+        }
+
+        /// <summary>
+        /// 팝업의 어두운 막을 셸의 바 아래까지 화면 전체(<see cref="_stage"/>)로 늘린다. 틀은 바 사이(창 자리)에 그대로 둔다.
+        /// 셸의 바는 막과 같은 세기로 어두워져, 바가 반투명한 곳도 고르게 어둡다.
+        /// </summary>
+        private void CoverStage(RectTransform dim)
+        {
+            if (!dim || !_stage || dim.parent is not RectTransform parent) return;
+            _stage.GetWorldCorners(_corners);
+            Vector2 min = parent.InverseTransformPoint(_corners[0]);
+            Vector2 max = parent.InverseTransformPoint(_corners[2]);
+            Rect rect = parent.rect;
+            Vector2 offsetMin = min - rect.min, offsetMax = max - rect.max;
+            if (dim.offsetMin == offsetMin && dim.offsetMax == offsetMax) return;
+            dim.anchorMin = Vector2.zero;
+            dim.anchorMax = Vector2.one;
+            dim.offsetMin = offsetMin;
+            dim.offsetMax = offsetMax;
         }
 
         public void HideWindow()

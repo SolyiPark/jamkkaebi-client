@@ -41,7 +41,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>하겠다는 버튼의 글자 색 #2b806e(미니게임 결과 팝업의 '다음 단계').</summary>
         public static readonly Color ConfirmInk = new Color32(43, 128, 110, 255);
 
-        private const float DimAlpha = .7f;
+        /// <summary>어두운 바깥의 투명도. 셸의 바를 같은 세기로 어둡게 할 때도 쓴다.</summary>
+        public const float DimAlpha = .7f;
         private const float TitleSize = 62.5f;
         // 글자(외곽선 포함)의 위아래 가운데가 어두운 띠(틀의 어두운 테 위 끝 7 ~ 띠 아래 150)의 가운데 78.5에 오는 기준선.
         private const float TitleBaseline = 107.5f;
