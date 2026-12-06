@@ -31,7 +31,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public bool IsReady { get; private set; }
         private bool _loading;
         private TabTransition _transition;
-        public bool IsBusy { get => _loading || (_transition && _transition.IsActive); private set => _loading = value; }
+        public bool IsBusy { get => _loading; private set => _loading = value; }
         public TabTransition Transition => _transition;
         public MirrorSceneRoot ActiveRoot => ActiveIndex >= 0 ? roots[ActiveIndex] : null;
         /// <summary>
