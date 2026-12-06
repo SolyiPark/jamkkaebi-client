@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &218818547
+--- !u!1 &992622440
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 218818550}
-  - component: {fileID: 218818549}
-  - component: {fileID: 218818548}
+  - component: {fileID: 992622443}
+  - component: {fileID: 992622442}
+  - component: {fileID: 992622441}
   m_Layer: 0
   m_Name: Login Camera
   m_TagString: MainCamera
@@ -137,21 +137,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &218818548
+--- !u!81 &992622441
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 218818547}
+  m_GameObject: {fileID: 992622440}
   m_Enabled: 1
---- !u!20 &218818549
+--- !u!20 &992622442
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 218818547}
+  m_GameObject: {fileID: 992622440}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -196,13 +196,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &218818550
+--- !u!4 &992622443
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 218818547}
+  m_GameObject: {fileID: 992622440}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -211,7 +211,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1203765213
+--- !u!1 &1802168864
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -219,8 +219,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1203765215}
-  - component: {fileID: 1203765214}
+  - component: {fileID: 1802168866}
+  - component: {fileID: 1802168865}
   m_Layer: 0
   m_Name: Login Screen
   m_TagString: Untagged
@@ -228,19 +228,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1203765214
+--- !u!114 &1802168865
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203765213}
+  m_GameObject: {fileID: 1802168864}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c04ab7c205e5478498431450a1c9411f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.LoginScreen
   _backgroundLayers:
+  - {fileID: 21300000, guid: b034870f56a9f49b09b19c4f5eee8350, type: 3}
   - {fileID: 21300000, guid: 6590f870996f401488bd63afe3a72a39, type: 3}
   - {fileID: 21300000, guid: 55102fa02918262418a35ec609760fc0, type: 3}
   - {fileID: 21300000, guid: d7bbaf0f16a19b44d9e6f0be4c5ea3c9, type: 3}
@@ -251,14 +252,15 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 97621575bcf52874c8cd1addf835c3de, type: 3}
   - {fileID: 21300000, guid: 470957da8c8900545a1b8a1aa9450ff5, type: 3}
   - {fileID: 21300000, guid: a3ffe0e70b4a8cc4b9d1905f235dbc2f, type: 3}
+  _logo: {fileID: 21300000, guid: dc92ad66321e24ab5a22b06a5b841e5f, type: 3}
   _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
---- !u!4 &1203765215
+--- !u!4 &1802168866
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203765213}
+  m_GameObject: {fileID: 1802168864}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -271,5 +273,5 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 218818550}
-  - {fileID: 1203765215}
+  - {fileID: 992622443}
+  - {fileID: 1802168866}

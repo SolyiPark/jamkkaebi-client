@@ -61,6 +61,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var policy = _housing.BehaviorPolicy;
             if (policy && !policy.AllowLayoutEditing) return false;
             if (_intro && !_intro.IsComplete) return false;
+            if (_root && _root.ShellBarsHeld) return false;
             return !_housing.InteractionLocked && !_housing.IsDraggingSpirit && !_housing.IsEditingCell;
         }
 

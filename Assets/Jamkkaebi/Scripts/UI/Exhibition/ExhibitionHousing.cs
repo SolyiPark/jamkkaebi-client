@@ -185,7 +185,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Inventory.Changed += OnInventoryChanged;
             CreateControls();
             ResetSelection();
-            // 도깨비는 처음부터 놓여 있지 않다. 플레이어가 목록에서 골라 놓는다.
+            // 도깨비는 플레이어가 목록에서 골라 놓는다. 모의 모드만 목록을 처음 읽을 때 하나를 세워 둔다(PlaceDemoSpirit).
             Inventory.Refresh();
             // 서버 주소가 있으면 저장된 배치를 불러오고 주기적으로 보낸다. 모의 모드에서는 Play 세션 동안만 남는다.
             var records = SharedRecords.Current;
@@ -814,7 +814,37 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             : placeable.IsRelic ? IsRelicPlaced(placeable.ServerId)
             : IsBuildingPlaced(placeable.ServerId);
 
-        private void OnInventoryChanged() => RefreshSpiritClarity();
+        private void OnInventoryChanged()
+        {
+            RefreshSpiritClarity();
+            PlaceDemoSpirit();
+        }
+
+        /// <summary>모의 모드의 내 홈에 처음부터 세워 둘 도깨비(정령 relicId). 7은 모의 작업대의 봉이다.</summary>
+        public const int DefaultDemoSpiritRelicId = 7;
+
+        /// <summary>
+        /// 모의 모드에서 홈을 열 때 세워 둘 도깨비. 0이면 세우지 않는다. 놓인 도깨비 수·자리를 직접 정하는 테스트가 0으로 둔다.
+        /// </summary>
+        internal static int DemoSpiritRelicId { get; set; } = DefaultDemoSpiritRelicId;
+
+        private bool _demoSpiritTried;
+
+        /// <summary>
+        /// 서버 없이 도는 모의 모드의 내 홈에, 보유 목록을 처음 읽었을 때 도깨비 하나를 가운데 가까이 세운다.
+        /// 홈이 빈 채로 시작하지 않게 하려는 것이다(타이틀 화면이 비출 대상). 한 번만 하며, 플레이어가 치운 뒤에는 다시 세우지 않는다.
+        /// </summary>
+        private void PlaceDemoSpirit()
+        {
+            if (_demoSpiritTried || DemoSpiritRelicId <= 0 || ServerSync || !CanArrange) return;
+            var records = SharedRecords.Current;
+            if (records == null || records.UsesServer) return;
+            var spirit = Inventory ? Inventory.Find(ExhibitionPlaceable.SpiritType + ":" + DemoSpiritRelicId) : null;
+            if (spirit == null) return;
+            _demoSpiritTried = true;
+            var size = _surface.Grid.Size;
+            TryAddSpiritNear(spirit, new Vector2Int(size.x / 2, size.y / 2));
+        }
 
         public void SelectCell(Vector2Int cell)
         {

@@ -141,8 +141,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
             Assert.That(screen.ProvidersEnabled, Is.True);
             Assert.That(screen.GetComponentInChildren<GraphicRaycaster>(), Is.Not.Null, "버튼을 누를 수 있어야 한다");
-            Assert.That(Array.Exists(screen.GetComponentsInChildren<Text>(), label => label.text == LoadingBackdrop.Title), Is.True,
-                "로딩 화면과 같은 제목이 보인다");
+            Assert.That(screen.transform.Find("Login Canvas/Dim"), Is.Null, "홈 배경 위에 어둡게 덮는 층 없이 버튼을 올린다");
+            Assert.That(screen.GetComponentInChildren<CanvasScaler>().referenceResolution, Is.EqualTo(new Vector2(1080, 2400)),
+                "셸과 같은 배율(시안 1080×2400)로 그린다");
 
             screen.PressGoogle();
             yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
@@ -445,7 +446,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(LoadingScreen.LoginScenePath));
             Assert.That(Object.FindFirstObjectByType<LoadingScreen>(), Is.Null, "로딩 화면은 남지 않는다");
             Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "셸은 켜지지 않았다");
-            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(10), "로딩 화면과 같은 배경 10장");
+            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(11), "홈과 같은 배경(흰 바탕과 1~10번)");
+            Image logo = screen.transform.Find("Login Canvas/Safe Area/Design/Logo")?.GetComponent<Image>();
+            Assert.That(logo, Is.Not.Null, "타이틀 로고가 보인다");
+            Assert.That(logo.sprite, Is.Not.Null);
             Assert.That(screen.Message, Is.EqualTo(LoginMessages.Prompt));
             Assert.That(screen.ProvidersEnabled, Is.True);
             Assert.That(_sent, Is.Empty, "로그인 전에는 서버에 아무것도 보내지 않는다");

@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
-    /// 로그인 화면. 로딩 화면과 같은 바탕 위에 구글·카카오 버튼과 안내 글을 보이고, 로그인이 끝나면 셸로 넘어간다.
+    /// 로그인 화면. 홈 배경과 타이틀 로고 위에 어둡게 덮는 층 없이 구글·카카오 버튼과 안내 글을 보이고,
+    /// 로그인이 끝나면 타이틀 화면(로딩 씬)으로 돌아가 거기서 셸을 읽는다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
@@ -27,7 +28,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 에디터처럼 메모리에만 두는 곳에서는 앱이 꺼지면 값도 사라져 다시 로그인하라는 안내가 뜬다.
     /// </item>
     /// <item>
-    /// 새로 가입한 계정은 셸로 가기 전에 닉네임을 정한다. 제공자 버튼 자리에 입력 칸과 확인 버튼이 뜨고, 서버가 붙여 준 이름이 먼저 들어 있다.
+    /// 새로 가입한 계정은 타이틀 화면으로 가기 전에 닉네임을 정한다. 제공자 버튼 자리에 입력 칸과 확인 버튼이 뜨고, 서버가 붙여 준 이름이 먼저 들어 있다.
     /// 그대로 시작하면 서버에 보내지 않는다. 거절되면(길이, 글자, 금칙어) 사유를 보이고 고쳐서 다시 누르게 한다.
     /// 이 단계는 가입한 그 로그인에서만 뜬다. 정하기 전에 앱을 끄면 다음 로그인에서는 서버가 붙인 이름으로 들어간다.
     /// </item>
@@ -46,10 +47,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private static readonly Color ConfirmBack = new Color(1f, 0.93f, 0.72f, 1f);
         private static readonly Color ConfirmText = new Color(0.15f, 0.13f, 0.1f);
 
-        [Tooltip("전시관 배경 그림 1~10번. 뒤에서 앞 순서다. 로딩 화면과 같은 자산이다.")]
+        [Tooltip("홈 배경 그림. 칸 번호가 그림 번호다(0 흰 바탕, 1~10). 홈과 같은 자산이다.")]
         [SerializeField] private Sprite[] _backgroundLayers;
 
-        [Tooltip("제목과 안내 문구의 글꼴.")]
+        [Tooltip("타이틀 로고. 타이틀 화면과 같은 그림·자리다.")]
+        [SerializeField] private Sprite _logo;
+
+        [Tooltip("안내 문구와 버튼 글자의 글꼴.")]
         [SerializeField] private Font _font;
 
         private Text _message;
@@ -72,7 +76,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>검증용. 시스템 브라우저 대신 이것으로 주소를 연다.</summary>
         internal static Action<string> BrowserOverride { get; set; }
 
-        /// <summary>검증용. 셸 씬을 읽는 대신 이것을 부른다.</summary>
+        /// <summary>검증용. 타이틀 화면(로딩 씬)을 다시 읽는 대신 이것을 부른다.</summary>
         internal static Action EnterShellOverride { get; set; }
 
         /// <summary>이 화면의 로그인 왕복. 서버 세션에 클라이언트가 없거나 이미 로그인돼 있으면 null.</summary>
@@ -100,7 +104,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>닉네임 확인 버튼을 누를 수 있는지.</summary>
         public bool ConfirmEnabled => NicknameVisible && _confirm && _confirm.interactable;
 
-        /// <summary>셸로 넘어가기로 했는지.</summary>
+        /// <summary>로그인을 마치고 타이틀 화면으로 넘어가기로 했는지.</summary>
         public bool Entering => _entering;
 
         /// <summary>화면에 올린 배경 그림 수. 검증용.</summary>
@@ -212,9 +216,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 return;
             }
 
-            // 다 읽을 때까지 이 화면이 그대로 보인다.
-            if (SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single) == null)
-                Debug.LogError($"로그인 화면이 셸 씬을 읽지 못했습니다. 빌드 씬 목록에 {LoadingScreen.ShellScenePath}가 있는지 확인합니다.", this);
+            // 타이틀 화면으로 돌아가 거기서 셸을 읽고 전시관을 보이며 시작한다. 토큰이 있으므로 이 화면으로 다시 오지 않는다.
+            if (SceneManager.LoadSceneAsync(AccountPanel.LoadingScenePath, LoadSceneMode.Single) == null)
+                Debug.LogError($"로그인 화면이 타이틀 씬을 읽지 못했습니다. 빌드 씬 목록에 {AccountPanel.LoadingScenePath}가 있는지 확인합니다.", this);
         }
 
         private void Show(string message, bool providersEnabled)
@@ -261,7 +265,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Build()
         {
-            Transform root = LoadingBackdrop.Build(transform, "Login Canvas", _backgroundLayers, _font, out int layerCount);
+            Transform root = LoadingBackdrop.Build(transform, "Login Canvas", _backgroundLayers, _logo, out int layerCount);
             BackgroundLayerCount = layerCount;
             root.gameObject.AddComponent<GraphicRaycaster>();
             if (!FindFirstObjectByType<EventSystem>())

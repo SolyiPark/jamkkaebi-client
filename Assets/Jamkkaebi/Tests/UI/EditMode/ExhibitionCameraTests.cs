@@ -126,6 +126,37 @@ namespace Jamkkaebi.Tests.UI
         }
 
         [Test]
+        public void FocusWithItsOwnTransitionTimeOverridesTheDefault()
+        {
+            var root = new GameObject("Camera root"); var target = new GameObject("Target");
+            try
+            {
+                var camera = root.AddComponent<Camera>(); camera.orthographic = true;
+                var controller = root.AddComponent<ExhibitionCameraController>(); controller.Configure(camera);
+                // 기본 전환 시간을 아주 길게 두어, 정한 시간이 그것을 대신하는지 본다.
+                JsonUtility.FromJsonOverwrite("{\"_transitionSeconds\":100}", controller);
+                controller.Apply();
+                Vector3 baseline = camera.transform.localPosition; float baseSize = camera.orthographicSize;
+                target.transform.position = new Vector3(1, 2, 0);
+
+                controller.SetFocus(target.transform, 4, new Vector2(.5f, .4f), 0); controller.Apply();
+                Assert.AreEqual(baseSize / 4, camera.orthographicSize, .0001f, "0초면 바로 옮긴다");
+                Assert.AreEqual(.4f, camera.WorldToViewportPoint(target.transform.position).y, .0001f);
+
+                controller.ClearFocus(0); controller.Apply();
+                Assert.AreEqual(baseline, camera.transform.localPosition, "0초면 바로 돌아간다");
+                Assert.AreEqual(baseSize, camera.orthographicSize, .0001f);
+
+                controller.SetFocus(target.transform, 4, new Vector2(.5f, .4f), 50); controller.Apply();
+                Assert.AreEqual(baseSize, camera.orthographicSize, .01f, "긴 전환은 아직 거의 움직이지 않았다");
+
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.SetFocus(target.transform, 4, Vector2.one * .5f, -1));
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.SetFocus(target.transform, 4, Vector2.one * .5f, float.NaN));
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
+        }
+
+        [Test]
         public void AnchoredFocusRejectsANonPositiveZoom()
         {
             var root = new GameObject("Camera root");

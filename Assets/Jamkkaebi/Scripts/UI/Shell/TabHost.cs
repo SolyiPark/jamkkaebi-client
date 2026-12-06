@@ -63,6 +63,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private bool _shellCovered;
         // 활성 탭이 프로필 바를 숨겨 달라고 했는지(MirrorSceneRoot.HideShellBars, 촬영 모드).
         private bool _barsHidden;
+        // 타이틀 화면이 셸을 덮고 있어 두 바를 숨겼는지(HoldBars). 탭 화면에 알리는 여백은 바꾸지 않는다.
+        private bool _barsHeld;
         // 셸 장면의 카메라. 콘텐츠가 화면 전체를 직접 그리는 동안(CoverShell) 끈다.
         private Camera _shellCamera;
         // 셸 Overlay 캔버스(배경·미러·바를 담음). 미러를 끈 뒤에는 부모 캔버스를 찾지 못하므로 시작할 때 기억한다.
@@ -203,7 +205,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 new LoadSceneParameters(LoadSceneMode.Additive, LocalPhysicsMode.Physics2D));
             var scene = SceneManager.GetSceneByPath(definition.scenePath);
             foreach (var obj in scene.GetRootGameObjects())
-                if (obj.TryGetComponent<MirrorSceneRoot>(out var root)) { roots[index] = root; break; }
+                if (obj.TryGetComponent<MirrorSceneRoot>(out var root)) { roots[index] = root; root.SetShellBarsHeld(_barsHeld); break; }
             if (!roots[index] || !roots[index].sceneCamera)
             {
                 status.gameObject.SetActive(true);
@@ -235,10 +237,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private void Layout(int index)
         {
-            profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered && !_barsHidden);
+            profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered && !_barsHidden && !_barsHeld);
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
             // 콘텐츠가 바까지 어둡게 덮는 동안(상자 연출)은 잠겨도 탭 줄을 어둡게 보인다.
-            bool showToolbar = (!locked || _shellDimmed) && !_shellCovered;
+            bool showToolbar = (!locked || _shellDimmed) && !_shellCovered && !_barsHeld;
             toolbar.gameObject.SetActive(showToolbar);
             // Tabs의 부모가 바탕·그라데이션을 포함한 하단 바입니다.
             toolbar.parent.gameObject.SetActive(showToolbar);
@@ -276,6 +278,25 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// null이면 실제 안전 영역을 쓴다.
         /// </summary>
         public static Rect? SafeAreaOverride { get; set; }
+
+        /// <summary>타이틀 화면이 두 바를 숨겨 두었는지(<see cref="HoldBars"/>).</summary>
+        public bool BarsHeld => _barsHeld;
+
+        /// <summary>
+        /// 프로필 바와 하단 탭 줄을 숨기거나 되돌린다. 앱을 켤 때 타이틀 화면이 셸을 덮는 동안 쓴다.
+        /// 탭 화면에 알리는 여백(바가 덮는 높이)과 렌더 텍스처 크기는 그대로 두어, 바가 돌아와도 홈의 배치가 움직이지 않는다.
+        /// </summary>
+        public void HoldBars(bool held)
+        {
+            if (_barsHeld == held) return;
+            _barsHeld = held;
+            if (roots == null) return;
+            foreach (var root in roots)
+                if (root) root.SetShellBarsHeld(held);
+            if (ActiveIndex < 0) return;
+            Layout(ActiveIndex);
+            Canvas.ForceUpdateCanvases();
+        }
 
         /// <summary>노치가 덮는 위쪽 높이(셸 캔버스 단위).</summary>
         public float SafeTop => _safeTop;
@@ -561,8 +582,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void ApplyShellCover()
         {
             mirror.gameObject.SetActive(!_shellCovered);
-            profileBar.SetActive(!_shellCovered && !_barsHidden && catalog.tabs[ActiveIndex].showProfile);
-            bool showToolbar = !_shellCovered && (!_navigationLocked || _shellDimmed);
+            profileBar.SetActive(!_shellCovered && !_barsHidden && !_barsHeld && catalog.tabs[ActiveIndex].showProfile);
+            bool showToolbar = !_shellCovered && !_barsHeld && (!_navigationLocked || _shellDimmed);
             toolbar.gameObject.SetActive(showToolbar);
             toolbar.parent.gameObject.SetActive(showToolbar);
             if (_shellCamera) _shellCamera.enabled = !_shellCovered;

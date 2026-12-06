@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1192424928
+--- !u!1 &373357388
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1192424931}
-  - component: {fileID: 1192424930}
-  - component: {fileID: 1192424929}
+  - component: {fileID: 373357391}
+  - component: {fileID: 373357390}
+  - component: {fileID: 373357389}
   m_Layer: 0
   m_Name: Loading Camera
   m_TagString: MainCamera
@@ -137,21 +137,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &1192424929
+--- !u!81 &373357389
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1192424928}
+  m_GameObject: {fileID: 373357388}
   m_Enabled: 1
---- !u!20 &1192424930
+--- !u!20 &373357390
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1192424928}
+  m_GameObject: {fileID: 373357388}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -196,13 +196,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &1192424931
+--- !u!4 &373357391
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1192424928}
+  m_GameObject: {fileID: 373357388}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -211,7 +211,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1948836114
+--- !u!1 &1822569573
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -219,8 +219,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1948836116}
-  - component: {fileID: 1948836115}
+  - component: {fileID: 1822569575}
+  - component: {fileID: 1822569574}
   m_Layer: 0
   m_Name: Loading Screen
   m_TagString: Untagged
@@ -228,37 +228,36 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1948836115
+--- !u!114 &1822569574
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1948836114}
+  m_GameObject: {fileID: 1822569573}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dea2fe063a78436fb853a7dde08a8871, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.LoadingScreen
   _backgroundLayers:
+  - {fileID: 21300000, guid: b034870f56a9f49b09b19c4f5eee8350, type: 3}
   - {fileID: 21300000, guid: 6590f870996f401488bd63afe3a72a39, type: 3}
-  - {fileID: 21300000, guid: 55102fa02918262418a35ec609760fc0, type: 3}
   - {fileID: 21300000, guid: d7bbaf0f16a19b44d9e6f0be4c5ea3c9, type: 3}
-  - {fileID: 21300000, guid: fea02815b7f9d414fa32402911dc2e55, type: 3}
-  - {fileID: 21300000, guid: d930acda77e60df4fbe8f0b970d6c2e7, type: 3}
-  - {fileID: 21300000, guid: 1438704d52ee9274ca7361e890314e82, type: 3}
-  - {fileID: 21300000, guid: a9bcec631b3dc85488f9e7bf398da3a1, type: 3}
-  - {fileID: 21300000, guid: 97621575bcf52874c8cd1addf835c3de, type: 3}
-  - {fileID: 21300000, guid: 470957da8c8900545a1b8a1aa9450ff5, type: 3}
-  - {fileID: 21300000, guid: a3ffe0e70b4a8cc4b9d1905f235dbc2f, type: 3}
+  _cover: {fileID: 21300000, guid: ce03b0e43421b415aa0b28102aaafe29, type: 3}
+  _logo: {fileID: 21300000, guid: dc92ad66321e24ab5a22b06a5b841e5f, type: 3}
+  _gaugeArt: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}
+  _messageFont: {fileID: 11400000, guid: 26d0f40ea05ee407593da9eb99c556c5, type: 2}
   _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
---- !u!4 &1948836116
+  _offerModelDownload: 0
+  _serverBaseUrl: 
+--- !u!4 &1822569575
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1948836114}
+  m_GameObject: {fileID: 1822569573}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -271,5 +270,5 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1192424931}
-  - {fileID: 1948836116}
+  - {fileID: 373357391}
+  - {fileID: 1822569575}

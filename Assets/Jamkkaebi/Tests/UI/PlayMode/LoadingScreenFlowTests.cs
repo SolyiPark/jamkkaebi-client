@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using UnityEngine;
@@ -13,12 +14,12 @@ using Object = UnityEngine.Object;
 namespace Jamkkaebi.Tests.UI.PlayMode
 {
     /// <summary>
-    /// 로딩 씬을 실제로 띄워 셸로 넘어가는 흐름을 확인한다: 전시관 배경이 깔리는지, 가장 짧은 표시 시간을 지키는지,
-    /// 넘어간 뒤 로딩 화면이 남지 않고 셸이 평소처럼 준비되는지.
+    /// 타이틀 씬을 실제로 띄워 셸 위에서 도는 흐름을 확인한다: 홈의 첫 바탕과 덮개·로고·게이지가 깔리는지, 셸을 더해 읽고 덮는 동안
+    /// 바를 숨기는지, 다 걷은 뒤 타이틀 씬이 내려가고 셸이 평소처럼 남는지, 물음에 답하기 전에는 걷지 않는지.
     /// </summary>
     /// <remarks>
     /// 에디터에서 도는 테스트다. 기기의 실제 읽기 시간, 화면 비율, 첫 실행의 모습을 대신하지 않는다.
-    /// 서버 주소가 없는 모의 모드에서만 돈다.
+    /// 서버 주소가 없는 모의 모드에서만 돈다. 모의 모드의 홈에는 놓인 것이 없어 구멍으로 대상에게 다가가는 장면은 보지 않는다.
     /// </remarks>
     // 실행 전체의 게임 화면을 시안 크기(1080×2400 세로)로 맞추고, 끝나면 되돌리며 테스트가 더한 크기 항목을 지운다.
     [PrebuildSetup(typeof(TestScreenSize)), PostBuildCleanup(typeof(TestScreenSize))]
@@ -40,6 +41,19 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>지금 화면을 <c>Logs/Loading/shots/</c>에 그림으로 남긴다. 사람이 눈으로 볼 자료이며 통과 조건이 아니다.</summary>
+        /// <summary>"터치하세요"가 뜨기를 기다렸다가, 입력을 막는 판을 누른 것처럼 클릭 이벤트를 보낸다.</summary>
+        private static IEnumerator TapToStart(LoadingScreen screen)
+        {
+            yield return WaitFor(() => !screen || screen.Stage == TitleStage.WaitingForTouch, "터치하세요");
+            if (!screen) yield break;
+            Transform blocker = screen.View.Root.Find("Input Blocker");
+            Assert.That(blocker, Is.Not.Null);
+            var eventData = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(blocker.gameObject, eventData,
+                UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            yield return null;
+        }
+
         private static IEnumerator Shot(string name)
         {
             yield return new WaitForEndOfFrame();
@@ -98,46 +112,73 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator LoadingScreenShowsTheExhibitionBackgroundThenHandsOverToTheShell()
+        public IEnumerator TitleCoversTheShellWhileTheHomeAppearsThenStepsAside()
         {
-            float started = Time.realtimeSinceStartup;
             yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
 
             var screen = Object.FindFirstObjectByType<LoadingScreen>();
-            Assert.That(screen, Is.Not.Null, "로딩 씬에 로딩 화면이 있어야 한다");
-            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(10), "전시관 배경 10장을 모두 깐다");
-            Assert.That(screen.GetComponentInChildren<Canvas>(), Is.Not.Null);
-            Text[] labels = screen.GetComponentsInChildren<Text>();
-            Assert.That(Array.Exists(labels, label => label.text == "잠깨비"), Is.True, "제목이 보인다");
+            Assert.That(screen, Is.Not.Null, "타이틀 씬에 타이틀 화면이 있어야 한다");
+            Assert.That(screen.BackgroundLayerCount, Is.EqualTo(3), "홈 등장 연출의 첫 모습(흰 바탕·하늘·달)을 깐다");
+            Assert.That(screen.View.Design.Find("Chrome/Logo").GetComponent<Image>().sprite, Is.Not.Null, "로고가 보인다");
+            Assert.That(screen.View.Design.Find("Cover/Cover Art").GetComponent<Image>().sprite, Is.Not.Null, "구멍이 뚫린 덮개가 보인다");
+            Assert.That(screen.View.Design.Find("Chrome/Progress/IntimacyFrame").GetComponent<Image>().sprite, Is.Not.Null,
+                "진행 막대는 친밀도 게이지 그림이다");
+            Assert.That(screen.Message, Is.EqualTo(LoadingScreen.LoadingMessage));
             Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "셸은 아직 켜지지 않았다");
+            yield return Shot("title-start");
 
-            // 진행 막대는 넘어가기 전에는 다 차지 않는다.
-            yield return null;
-            Assert.That(screen.ShownProgress, Is.LessThan(1f));
-            Image fill = Array.Find(screen.GetComponentsInChildren<Image>(), image => image.type == Image.Type.Filled);
-            Assert.That(fill, Is.Not.Null);
-            Assert.That(fill.sprite, Is.Not.Null, "그림이 없으면 채우기가 듣지 않아 막대가 처음부터 가득 차 보인다");
-            Assert.That(fill.fillAmount, Is.EqualTo(screen.ShownProgress).Within(0.001f));
-            // 가장 짧은 표시 시간의 가운데쯤에서 화면을 남긴다.
-            yield return WaitFor(() => screen.ShownProgress >= 0.4f, "진행 막대가 차오름");
-            yield return Shot("loading");
-
-            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
-            float elapsed = Time.realtimeSinceStartup - started;
-
-            Assert.That(elapsed, Is.GreaterThanOrEqualTo(LoadingScreen.MinimumSeconds - 0.05f),
-                "셸을 빨리 읽어도 가장 짧은 표시 시간은 지킨다");
-            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(LoadingScreen.ShellScenePath));
-            // 씬을 통째로 바꿔 읽었으므로 로딩 화면은 다음 프레임이면 사라져 있다.
-            yield return null;
-            Assert.That(Object.FindFirstObjectByType<LoadingScreen>(), Is.Null, "넘어간 뒤 로딩 화면이 남지 않는다");
-
+            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸을 더해 읽기");
             var host = Object.FindFirstObjectByType<TabHost>();
-            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
-            Assert.That(SharedRecords.Current, Is.Not.Null, "셸이 평소처럼 공유 기록을 만든다");
+            Assert.That(Object.FindFirstObjectByType<LoadingScreen>(), Is.Not.Null, "타이틀은 셸 위에 남는다");
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(LoadingScreen.ShellScenePath), "셸이 활성 씬이다");
             Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.EqualTo(1),
-                "로딩 씬의 AudioListener가 셸의 것과 겹쳐 남지 않는다");
+                "타이틀 씬의 AudioListener가 셸의 것과 겹치지 않는다");
+
+            yield return WaitFor(() => host.IsReady && screen.Stage >= TitleStage.ShowingHome, "셸 준비");
+            Assert.That(host.BarsHeld, Is.True, "덮는 동안 바를 숨긴다");
+            Assert.That(host.profileBar.activeSelf, Is.False);
+            Assert.That(host.toolbar.gameObject.activeSelf, Is.False);
+            yield return WaitFor(() => !screen.View.BaseVisible, "바탕을 걷어 홈 등장 연출을 보이기");
+            yield return Shot("title-home");
+
+            var housing = Object.FindFirstObjectByType<ExhibitionHousing>();
+            Assert.That(housing, Is.Not.Null);
+            yield return WaitFor(() => screen.Stage >= TitleStage.Focusing, "홈 준비");
+            var demo = housing.FindWanderer(ExhibitionHousing.DefaultDemoSpiritRelicId);
+            Assert.That(demo, Is.Not.Null, "모의 모드의 홈에는 도깨비 하나가 서 있다");
+            Assert.That(screen.FocusTarget, Is.EqualTo(demo.transform), "구멍은 돌아다니는 도깨비를 비춘다");
+            yield return null;
+            Assert.That(housing.Hud.View.Visible, Is.False, "덮는 동안 홈 아이콘을 숨긴다");
+            Assert.That(housing.Gacha.View.IconVisible, Is.False, "덮는 동안 보물상자 아이콘을 숨긴다");
+            Assert.That(screen.View.TouchPromptVisible, Is.False, "다가가는 동안은 아직 막대가 보인다");
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "다가가기를 마치고 터치 기다리기");
+            Assert.That(screen.ShownProgress, Is.EqualTo(1f), "막대가 다 찬 뒤에 터치를 기다린다");
+            Assert.That(screen.View.BarVisible, Is.False, "진행 막대가 사라진다");
+            Assert.That(screen.View.Message.gameObject.activeSelf, Is.False, "안내 글도 사라진다");
+            Assert.That(screen.View.TouchPromptVisible, Is.True);
+            Assert.That(screen.View.TouchPrompt.text, Is.EqualTo(TitleView.TouchPromptText));
+            // 누르기 전에는 덮개를 걷지 않는다.
+            float until = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(screen.Stage, Is.EqualTo(TitleStage.WaitingForTouch), "누르기 전에는 저절로 걷지 않는다");
+            Assert.That(host.BarsHeld, Is.True);
+            yield return Shot("title-focus");
+
+            yield return TapToStart(screen);
+            Assert.That(screen.Stage, Is.GreaterThanOrEqualTo(TitleStage.Revealing), "누르면 걷기 시작한다");
+            Assert.That(host.BarsHeld, Is.False, "걷기 시작하면 바를 되돌린다");
+
+            yield return WaitFor(() => !screen, "타이틀 씬 내리기");
+            Assert.That(SceneManager.GetSceneByPath(LoadingScene).isLoaded, Is.False, "타이틀 씬이 남지 않는다");
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(LoadingScreen.ShellScenePath));
+            Assert.That(host.profileBar.activeSelf, Is.True, "홈의 프로필 바가 보인다");
+            Assert.That(host.toolbar.gameObject.activeSelf, Is.True, "하단 탭 줄이 보인다");
+            yield return WaitFor(() => housing.Hud.View.Visible && housing.Gacha.View.IconVisible, "홈 아이콘이 돌아오기");
+            Assert.That(SharedRecords.Current, Is.Not.Null, "셸이 평소처럼 공유 기록을 만든다");
+            Assert.That(Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
             Assert.That(ModelDownloader.Current, Is.Null, "스위치가 꺼진 기본 상태에서는 아무것도 받지 않는다");
+            yield return Shot("title-done");
         }
 
         // ---------- 대사 모델을 받을지 묻기 ----------
@@ -181,18 +222,21 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Text[] labels = screen.GetComponentsInChildren<Text>();
             Assert.That(Array.Exists(labels, label => label.text.Contains("1.5GB") && label.text.Contains("모바일 데이터")), Is.True,
                 "용량과 모바일 데이터 사용을 알린다");
-            Assert.That(screen.GetComponentsInChildren<Button>().Length, Is.EqualTo(3), "받기, 나중에, 다시 묻지 않기");
+            Assert.That(screen.View.Root.Find("Ask Shade").GetComponentsInChildren<Button>().Length, Is.EqualTo(3), "받기, 나중에, 다시 묻지 않기");
             Assert.That(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>(), Is.Not.Null, "물을 때는 입력을 받는다");
             yield return Shot("loading-ask");
 
-            // 답하기 전에는 가장 짧은 표시 시간이 지나도 넘어가지 않는다.
-            float until = Time.realtimeSinceStartup + LoadingScreen.MinimumSeconds + 0.5f;
+            // 셸은 뒤에서 읽고 홈도 준비되지만, 답하기 전에는 덮개를 걷지 않는다.
+            yield return WaitFor(() => screen.ShownProgress >= 1f, "홈 준비");
+            float until = Time.realtimeSinceStartup + 1f;
             while (Time.realtimeSinceStartup < until) yield return null;
-            Assert.That(Object.FindFirstObjectByType<TabHost>(), Is.Null, "물음에 답하기 전에는 셸로 넘어가지 않는다");
+            Assert.That(screen.Stage, Is.LessThan(TitleStage.WaitingForTouch), "물음에 답하기 전에는 터치를 기다리지도 않는다");
+            Assert.That(screen.Asking, Is.True);
 
             screen.PostponeDownload();
 
-            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
             Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Undecided), "나중에는 남기지 않는다. 다음에 다시 묻는다");
             Assert.That(transport.Calls, Is.EqualTo(0), "받겠다고 하기 전에는 한 바이트도 받지 않는다");
             Assert.That(ModelDownloader.Current, Is.Null);
@@ -213,9 +257,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Accepted), "받기로 한 것을 남겨, 끊겨도 다음에 묻지 않고 이어 받는다");
             Assert.That(screen.Asking, Is.False);
             Assert.That(ModelDownloader.Current, Is.Not.Null);
+            Assert.That(screen.Message, Is.EqualTo(LoadingScreen.DownloadingMessage), "뒤에서 받고 다음 실행부터 쓴다고 알린다");
             yield return WaitFor(() => transport.Calls == 1, "받기 시작");
 
-            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
             Assert.That(ModelDownloader.Current, Is.Not.Null, "셸로 넘어간 뒤에도 받는 일이 남아 있다");
             Assert.That(ModelDownloader.Current.Job.Finished, Is.False);
 
@@ -238,7 +284,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Resume));
             Assert.That(screen.Asking, Is.False, "받기로 한 플레이어에게는 다시 묻지 않는다");
             Assert.That(ModelDownloader.Current, Is.Not.Null, "묻지 않고 이어 받는다");
-            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "셸로 넘어가기");
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
         }
 
         /// <summary>네트워크 없이 파일에 조금 써 주는 대역. 붙잡아 두면 놓을 때까지 끝나지 않는다.</summary>

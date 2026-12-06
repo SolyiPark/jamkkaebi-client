@@ -837,18 +837,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DesignText("CareLabel", parent, font, "관리 정화 횟수", size, GaugeInk, frame.xMax - GaugeCareLabelX * scale, labelBaseline,
                 300 * scale).fontWeight = FontWeight.Regular;
 
-            Image border = Fill("IntimacyFrame", parent, frameSprite ? frameSprite : art ? art.intimacyFrame : null, Color.white,
-                frame.x, frame.y, frame.width, frame.height);
-            if (frameSprite) Stretch(border, scale);
-            float inset = GaugeInset * scale, height = GaugeHeight * scale;
-            float width = gauge.HasValue ? (frame.width - inset * 2) * Mathf.Clamp01(gauge.Value.Fill) : 0;
-            if (width > 0)
-            {
-                // 양 끝 반원(지름 39)이 찌그러지지 않게 너비는 높이보다 작게 하지 않는다.
-                Image fill = Fill("IntimacyFill", parent, art ? art.intimacyFill : null, GaugeFillFallback, frame.x + inset,
-                    frame.y + inset, Mathf.Max(width, height + 1), height);
-                if (fill.sprite) Stretch(fill, scale);
-            }
+            BuildGaugeFrame(parent, art, frame, scale, frameSprite);
+            float width = gauge.HasValue ? GaugeFillWidth(frame, gauge.Value.Fill, scale) : 0;
+            if (width > 0) BuildGaugeFill(parent, art, frame, width, scale);
 
             float valueBaseline = frame.y + GaugeValueBaseline * scale;
             TMP_Text level = DesignText("IntimacyLevel", parent, font, gauge.HasValue ? $"{gauge.Value.Level}단계" : unknown, size,
@@ -858,18 +849,80 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             level.alignment = TextAlignmentOptions.BaselineLeft;
 
             string countText = !gauge.HasValue ? unknown : gauge.Value.IsMax ? "최고" : $"{gauge.Value.Current}/{gauge.Value.Max}";
-            TMP_Text count = DesignText("IntimacyCount", parent, font, countText, size, GaugeInk,
-                frame.xMax - GaugeCountX * scale - 100 * scale, valueBaseline, 200 * scale);
+            TMP_Text count = BuildGaugeCount(parent, art, frame, countText, scale);
+            return (level, count);
+        }
+
+        // ---------- 게이지 조각: 친밀도 게이지와 타이틀 화면의 진행 막대가 함께 쓴다 ----------
+
+        // 게이지 테두리 그림의 양 끝 반원(반지름 22px)은 늘이지 않는다.
+        private const float GaugeFrameCap = 22;
+
+        /// <summary>
+        /// 게이지 테두리 그림(<see cref="WorkbenchHomeArt.intimacyFrame"/>)을 양 끝 반원을 지키며 가로로 늘일 수 있게 9-slice로 다시 자른다.
+        /// 작업대 시안 너비(798)가 아닌 게이지를 그릴 때 <see cref="BuildGaugeFrame"/>에 넘긴다. 만든 그림은 부르는 쪽이 지운다.
+        /// </summary>
+        internal static Sprite StretchableGaugeFrame(Sprite source)
+        {
+            if (!source) return null;
+            Rect rect = source.rect;
+            var sprite = Sprite.Create(source.texture, rect, new Vector2(.5f, .5f), source.pixelsPerUnit, 0, SpriteMeshType.FullRect,
+                new Vector4(GaugeFrameCap, 0, GaugeFrameCap, 0));
+            sprite.name = source.name + " Sliced";
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        /// <summary>게이지 테두리. frameSprite가 있으면 그것을 높이 배율에 맞춰 9-slice로 늘이고, 없으면 작업대 그림을 그대로 쓴다.</summary>
+        /// <param name="frame">테두리 자리(parent 기준 시안 px). 높이는 <see cref="IntimacyFrameHeight"/> × scale이어야 한다.</param>
+        internal static Image BuildGaugeFrame(RectTransform parent, WorkbenchHomeArt art, Rect frame, float scale = 1,
+            Sprite frameSprite = null)
+        {
+            Image border = Fill("IntimacyFrame", parent, frameSprite ? frameSprite : art ? art.intimacyFrame : null, Color.white,
+                frame.x, frame.y, frame.width, frame.height);
+            if (frameSprite) StretchGauge(border, scale);
+            return border;
+        }
+
+        /// <summary>채움 막대의 너비(시안 px). 테두리 안쪽 너비에 fill(0~1)을 곱한다.</summary>
+        internal static float GaugeFillWidth(Rect frame, float fill, float scale = 1) =>
+            (frame.width - GaugeInset * scale * 2) * Mathf.Clamp01(fill);
+
+        /// <summary>테두리 안쪽에 채움 막대를 width만큼 그린다. width가 0이면 숨긴다(<see cref="ResizeGaugeFill"/>).</summary>
+        internal static Image BuildGaugeFill(RectTransform parent, WorkbenchHomeArt art, Rect frame, float width, float scale = 1)
+        {
+            float inset = GaugeInset * scale, height = GaugeHeight * scale;
+            Image fill = Fill("IntimacyFill", parent, art ? art.intimacyFill : null, GaugeFillFallback, frame.x + inset,
+                frame.y + inset, 0, height);
+            if (fill.sprite) StretchGauge(fill, scale);
+            ResizeGaugeFill(fill, width, scale);
+            return fill;
+        }
+
+        /// <summary>채움 막대의 너비를 바꾼다. 왼쪽 끝은 그대로다. 0 이하면 숨긴다.</summary>
+        internal static void ResizeGaugeFill(Image fill, float width, float scale = 1)
+        {
+            float height = GaugeHeight * scale;
+            // 양 끝 반원(지름 39)이 찌그러지지 않게 너비는 높이보다 작게 하지 않는다.
+            fill.rectTransform.sizeDelta = new Vector2(Mathf.Max(width, height + 1), height);
+            fill.gameObject.SetActive(width > 0);
+        }
+
+        /// <summary>테두리 안 오른쪽 끝의 값 글자(Pretendard SemiBold 25pt, 녹색). 친밀도는 관리 횟수를, 타이틀은 퍼센트를 쓴다.</summary>
+        internal static TMP_Text BuildGaugeCount(RectTransform parent, WorkbenchHomeArt art, Rect frame, string text, float scale = 1)
+        {
+            TMP_Text count = DesignText("IntimacyCount", parent, art ? art.bodyFont : null, text, GaugeTextSize * scale, GaugeInk,
+                frame.xMax - GaugeCountX * scale - 100 * scale, frame.y + GaugeValueBaseline * scale, 200 * scale);
             count.fontWeight = FontWeight.SemiBold;
             count.alignment = TextAlignmentOptions.BaselineRight;
-            return (level, count);
+            return count;
+        }
 
-            // 9-slice 그림의 양 끝(반원)을 높이와 같은 배율로 키운다.
-            static void Stretch(Image image, float factor)
-            {
-                image.type = Image.Type.Sliced;
-                image.pixelsPerUnitMultiplier = 1 / factor;
-            }
+        // 9-slice 그림의 양 끝(반원)을 높이와 같은 배율로 키운다.
+        private static void StretchGauge(Image image, float factor)
+        {
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1 / factor;
         }
 
         /// <summary>

@@ -237,8 +237,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - _view.FeetFromTop));
         }
 
-        /// <summary>바닥 접점에서 터치 영역 위쪽 끝까지의 길이. 터치 영역이 없으면 더미 도깨비의 값.</summary>
-        private static float BodyHeight(DokkaebiWanderer wanderer)
+        /// <summary>바닥 접점에서 터치 영역 위쪽 끝까지의 길이. 터치 영역이 없으면 더미 도깨비의 값. 타이틀 화면의 포커스도 쓴다.</summary>
+        internal static float BodyHeight(DokkaebiWanderer wanderer)
         {
             var hitArea = wanderer.GetComponent<BoxCollider2D>();
             if (!hitArea) return DefaultBodyHeight;
