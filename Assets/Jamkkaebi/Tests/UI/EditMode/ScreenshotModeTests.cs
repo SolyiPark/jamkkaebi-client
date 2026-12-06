@@ -4,6 +4,7 @@ using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
 
 namespace Jamkkaebi.Tests.UI.EditMode
@@ -283,6 +284,86 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Object.DestroyImmediate(chrome);
                 texture.Release();
                 Object.DestroyImmediate(texture);
+            }
+        }
+
+        // 하우징 카메라를 홈처럼(덮기 시점, 108×240 렌더 텍스처) 만든다.
+        private ExhibitionCameraController HomeView(out RenderTexture texture)
+        {
+            Camera camera = _housing.SceneCamera;
+            texture = new RenderTexture(108, 240, 0);
+            camera.targetTexture = texture;
+            camera.aspect = 108f / 240;
+            var controller = _housing.CameraController;
+            JsonUtility.FromJsonOverwrite("{\"_transitionSeconds\":0}", controller);
+            controller.SetCoverArtwork(true);
+            controller.SetView(Vector2.zero, 1);
+            controller.Apply();
+            return controller;
+        }
+
+        [Test]
+        public void TheCameraMovesOnTheHomeAndInScreenshotModeButNotUnderOtherWindows()
+        {
+            Assert.That(_housing.CanMoveCamera, Is.True, "홈에서는 기본으로 움직인다");
+
+            Enter();
+            Assert.That(_housing.InteractionLocked, Is.True);
+            Assert.That(_housing.CanMoveCamera, Is.True, "촬영 모드에서도 움직인다");
+
+            View.CloseButton.onClick.Invoke();
+            Assert.That(_housing.CanMoveCamera, Is.True);
+
+            // 상세 화면·상자 팝업처럼 입력만 잠그는 창에서는 움직이지 않는다(촬영 모드가 연 것을 나가며 닫았다).
+            _housing.SetInteractionLocked(true);
+            Assert.That(_housing.CanMoveCamera, Is.False);
+            _housing.SetInteractionLocked(false);
+        }
+
+        [Test]
+        public void DraggingPansPinchingAndTheWheelZoom()
+        {
+            RenderTexture texture = null;
+            try
+            {
+                var controller = HomeView(out texture);
+                var input = _housing.GetComponent<HousingSurfaceInput>();
+
+                // 두 손가락을 두 배로 벌리면 두 배로 확대한다.
+                input.OnPointerDown(new PointerEventData(null) { position = new Vector2(54, 120) });
+                input.OnMirrorPinch(new Vector2(54, 120), new Vector2(54, 120), 2);
+                Assert.AreEqual(2, controller.Zoom, .0001f);
+                input.OnPointerUp(new PointerEventData(null) { position = new Vector2(54, 120) });
+
+                // 조금 움직인 것은 누르기로 남고, 넘으면 끈 만큼 옮긴다.
+                var press = new PointerEventData(null) { position = new Vector2(54, 120) };
+                input.OnPointerDown(press);
+                Vector2 start = controller.Center;
+                input.OnDrag(new PointerEventData(null) { position = new Vector2(54, 125), delta = new Vector2(0, 5) });
+                Assert.AreEqual(start, controller.Center, "끌기 문턱 안");
+                input.OnDrag(new PointerEventData(null) { position = new Vector2(54, 145), delta = new Vector2(0, 20) });
+                Assert.Less(controller.Center.y, start.y, "위로 끌면 그림이 따라 올라가 시점은 내려간다");
+                Assert.That(press.eligibleForClick, Is.False, "옮겼으면 누르기(선택)는 없다");
+                input.OnPointerUp(new PointerEventData(null) { position = new Vector2(54, 145) });
+
+                // 휠: 한 칸에 WheelStep배.
+                input.OnScroll(new PointerEventData(null) { position = new Vector2(54, 120), scrollDelta = new Vector2(0, -1) });
+                Assert.AreEqual(2 / HousingSurfaceInput.WheelStep, controller.Zoom, .0001f);
+
+                // 입력이 잠기면(상세 화면 등) 움직이지 않는다.
+                _housing.SetInteractionLocked(true);
+                float zoom = controller.Zoom;
+                input.OnScroll(new PointerEventData(null) { position = new Vector2(54, 120), scrollDelta = new Vector2(0, 1) });
+                input.OnPointerDown(new PointerEventData(null) { position = new Vector2(54, 120) });
+                input.OnMirrorPinch(new Vector2(54, 120), new Vector2(54, 120), 1.5f);
+                Assert.AreEqual(zoom, controller.Zoom, .0001f);
+                input.OnPointerUp(new PointerEventData(null) { position = new Vector2(54, 120) });
+                _housing.SetInteractionLocked(false);
+            }
+            finally
+            {
+                _housing.SceneCamera.targetTexture = null;
+                if (texture) Object.DestroyImmediate(texture);
             }
         }
     }

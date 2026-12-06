@@ -751,3 +751,18 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 컴파일 오류 없음. EditMode 1903개 중 1900 통과·3 생략(앞과 같은 `WorkbenchServerContractTests`, 팝업을 바꾼 뒤). `ScreenshotModeTests` 10개(사진 X로 닫기 추가): 켜기·잠긴 때, 찍기·닫기, 빛, 저장 결과별 문구·재시도, 늦은 결과, 나가면 모두 복원, 실제 카메라로 찍은 크기와 띠 다시 켜짐.
 - PlayMode는 `ScreenshotModeShellTests` 하나만 돌려 통과했다(전체 PlayMode는 돌리지 않음). 바·아이콘이 숨고, 띠 색이 화면에는 있고 사진에는 없으며, 사진 폭이 렌더 텍스처 폭과 같고, 저장하면 파일 하나가 생기고, 나가면 바가 돌아오는지 본다. `Logs/Screenshot/shots/1-mode.png`·`2-photo.png`·`3-popup.png`·`4-saved.png`를 눈으로 확인했다(새 팝업 포함).
 - **확인하지 않은 것:** 기기에서 실제 갤러리 저장과 권한 창(Android·iOS), iOS 권한 안내 문구(NativeGallery 기본값은 영어, `ProjectSettings/NativeGallery.json` 미설정), 전시물·도깨비가 많이 놓인 홈에서의 사진, 전체 PlayMode 회귀.
+
+## 홈 시점 옮기기·확대 (2026-12-06 사용자 요청)
+
+- 홈 전시관은 기본으로 손가락으로 시점을 옮기고 확대할 수 있다. 촬영 모드에서도 같다(`ExhibitionHousing.SetCameraOpenWhileLocked`).
+- 한 손가락: 길게 누르기 전에 누른 자리에서 12px(렌더 텍스처) 넘게 움직이면 누르기(선택)를 취소하고 끈 만큼 옮긴다(`HousingSurfaceInput.PanThreshold`). 길게 누르기 메뉴와 도깨비 끌기는 그대로다.
+- 두 손가락: 가운데가 움직인 만큼 옮기고 그 자리를 붙박아 두 손가락 거리 비만큼 확대·축소한다. 마우스 휠(에디터)은 휠 자리를 붙박고 한 칸에 1.15배씩이다.
+- 배율은 1(기본 시점, 배경 그림이 화면을 덮음)~2배(`ExhibitionCameraController.MinimumGestureZoom`·`MaximumGestureZoom`)다. 화면이 배경 그림(4.32×7.68) 밖을 보이지 않게 가운데를 막는다(`ClampCenter`). 그래서 기본 배율에서는 위아래로는 움직이지 않고 잘린 좌우만큼만 옮겨진다.
+- 움직이지 않는 때: 등장 연출 중, 놓을 대상 목록이 떠 있을 때, 도깨비를 끄는 중, 상세 화면·상자 팝업처럼 입력을 잠근 때, 상세 화면의 포커스 중(`ExhibitionHousing.CanMoveCamera`). 상세 화면을 닫으면 옮겨 둔 시점으로 돌아간다.
+- 옮긴 시점은 탭을 오가도 남고, 촬영 모드를 나가도 그대로다. 친구 방문 화면은 이 입력이 없다.
+
+### 확인 (2026-12-06, 이 PC, Unity 6000.3.23f1 에디터)
+
+- 컴파일 오류 없음. EditMode 1910개 중 1907 통과·3 생략(앞과 같은 `WorkbenchServerContractTests`). 새 테스트: `ExhibitionCameraTests`(손가락 아래 자리 고정, 배율 범위, 그림 밖 막기, 포커스 중 정지), `ScreenshotModeTests`(홈·촬영 모드에서 움직이고 잠긴 창에서는 멈춤, 끌기 문턱·두 손가락·휠), `MirrorInputPinchTests`.
+- PlayMode 128개 모두 통과(바꾼 뒤 전체 한 번). 이어 `ScreenshotModeShellTests`에 셸 입력 변환을 거친 휠 확대·끌기를 넣어 다시 돌려 통과했고, `Logs/Screenshot/shots/1-mode.png`로 확대·이동한 화면을 눈으로 확인했다.
+- **확인하지 않은 것:** 실제 기기의 두 손가락 제스처(에디터 테스트는 셸 입력에 두 손가락 이벤트를 직접 넣었다), 확대한 상태의 도깨비 끌기·칸 고르기 손맛, 태블릿 비율.

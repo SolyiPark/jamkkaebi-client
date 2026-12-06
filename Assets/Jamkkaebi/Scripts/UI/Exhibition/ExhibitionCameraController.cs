@@ -11,6 +11,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>기본 시점과 정책 포커스의 배율 상한. 배율을 직접 지정한 포커스에는 적용하지 않습니다.</summary>
         public const float MaximumViewZoom = 2f;
 
+        /// <summary>손가락으로 확대·축소할 수 있는 배율 범위. 1은 기본 시점(그림이 화면을 덮음)이고 상한은 기본 시점 상한과 같다.</summary>
+        public const float MinimumGestureZoom = 1f;
+        public const float MaximumGestureZoom = MaximumViewZoom;
+
         /// <summary>배경 그림(4320×7680, 1000 PPU)의 절반 너비·높이. 그림 가운데가 원점이다.</summary>
         public const float ArtworkHalfWidth = 2.16f;
         public const float ArtworkHalfHeight = 3.84f;
@@ -48,6 +52,51 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>기본 시점의 맞춤 방식을 바꾼다. 포커스 배율(<see cref="SetFocus(Transform, float, Vector2)"/>)에는 영향이 없다.</summary>
         public void SetCoverArtwork(bool cover) => _coverArtwork = cover;
         public void SetView(Vector2 center, float zoom) { _center = center; _zoom = Mathf.Clamp(zoom, .75f, 2); }
+
+        /// <summary>
+        /// 손가락 끌기로 시점을 옮긴다. 카메라 그림의 픽셀 좌표(렌더 텍스처 px)에서 from에 보이던 자리가 to로 오게 한다.
+        /// 배경 그림 밖이 보이지 않게 가운데를 막는다(<see cref="ClampCenter"/>). 포커스 중에는 움직이지 않는다.
+        /// </summary>
+        /// <returns>시점을 옮겼으면 true.</returns>
+        public bool Pan(Vector2 from, Vector2 to)
+        {
+            if (!_camera || HasFocus) return false;
+            float size = ViewSize(_camera.aspect, _zoom);
+            float perPixel = 2 * size / Mathf.Max(1, _camera.pixelHeight);
+            _center = ClampCenter(_center - (to - from) * perPixel, size, _camera.aspect);
+            return true;
+        }
+
+        /// <summary>
+        /// 카메라 그림의 픽셀 좌표 point를 붙박고 배율을 factor배 한다(손가락 모으기·휠). 배율은
+        /// <see cref="MinimumGestureZoom"/>~<see cref="MaximumGestureZoom"/>로 막고, 배경 그림 밖이 보이지 않게 가운데를 막는다.
+        /// </summary>
+        /// <returns>시점을 바꿨으면 true. 포커스 중이거나 factor가 양수가 아니면 false.</returns>
+        public bool ZoomAt(Vector2 point, float factor)
+        {
+            if (!_camera || HasFocus || !(factor > 0) || float.IsInfinity(factor)) return false;
+            float aspect = _camera.aspect;
+            float size = ViewSize(aspect, _zoom);
+            float perPixel = 2 * size / Mathf.Max(1, _camera.pixelHeight);
+            Vector2 offset = (point - new Vector2(_camera.pixelWidth, _camera.pixelHeight) / 2) * perPixel;
+            Vector2 anchor = _center + offset;
+            float zoom = Mathf.Clamp(_zoom * factor, MinimumGestureZoom, MaximumGestureZoom);
+            float next = ViewSize(aspect, zoom);
+            _zoom = zoom;
+            _center = ClampCenter(anchor - offset * (next / size), next, aspect);
+            return true;
+        }
+
+        /// <summary>
+        /// 크기 size(카메라 절반 높이)·비율 aspect의 화면이 배경 그림(<see cref="ArtworkHalfWidth"/>×<see cref="ArtworkHalfHeight"/>) 밖을
+        /// 보이지 않도록 가운데를 막는다. 화면이 그림보다 넓은 축은 가운데(0)에 둔다.
+        /// </summary>
+        public static Vector2 ClampCenter(Vector2 center, float size, float aspect)
+        {
+            float x = Mathf.Max(0, ArtworkHalfWidth - size * aspect);
+            float y = Mathf.Max(0, ArtworkHalfHeight - size);
+            return new Vector2(Mathf.Clamp(center.x, -x, x), Mathf.Clamp(center.y, -y, y));
+        }
 
         /// <summary>대상을 화면 가운데에 두고 정책 배율(<c>_focusZoom</c>, 기본 시점 상한 2배 안)로 확대합니다.</summary>
         public void SetFocus(Transform target) => ApplyFocus(target, 0, ViewportCenter);
@@ -111,8 +160,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void Apply()
         {
             if (!_camera) return;
-            Vector2 center = _center;
             float size = ViewSize(_camera.aspect, _zoom);
+            // 화면 비율이 바뀌어도 옮긴 시점이 그림 밖으로 나가지 않게 한다. 기본 가운데(0,0)는 그대로다.
+            _center = ClampCenter(_center, size, _camera.aspect);
+            Vector2 center = _center;
             if (HasFocus)
             {
                 var parent = _camera.transform.parent;

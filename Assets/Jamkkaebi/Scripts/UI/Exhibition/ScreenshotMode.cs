@@ -12,7 +12,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <remarks>
     /// <list type="bullet">
     /// <item>켜면 홈 입력을 잠가(<see cref="ExhibitionHousing.SetInteractionLocked"/>) 홈 아이콘·보물상자 아이콘·선택 표시를 걷고,
-    /// 탭 이동을 잠가 하단 탭 줄을, <see cref="MirrorSceneRoot.SetHideShellBars"/>로 상단 프로필 바를 숨긴다. 도깨비는 계속 돌아다닌다.</item>
+    /// 탭 이동을 잠가 하단 탭 줄을, <see cref="MirrorSceneRoot.SetHideShellBars"/>로 상단 프로필 바를 숨긴다. 도깨비는 계속 돌아다닌다.
+    /// 시점 옮기기·확대는 홈처럼 열어 둔다(<see cref="ExhibitionHousing.SetCameraOpenWhileLocked"/>).</item>
     /// <item>위쪽에 「촬영 모드가 켜져 있어요」 띠와 나가기 X를 띄운다. 찍는 순간에는 띠·X·셔터를 끄고 홈 카메라를 한 번 따로 그려
     /// (<see cref="CaptureCamera"/>) 사진에는 전시관만 담긴다. 같은 프레임 안에서 끄고 켜므로 화면에서는 깜빡이지 않는다.
     /// 셸의 바는 홈 카메라 그림 밖이라 처음부터 담기지 않는다.</item>
@@ -78,6 +79,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_hud && !_hud.CanShow()) return;
             IsActive = true;
             _housing.SetInteractionLocked(true);
+            // 홈처럼 손가락으로 옮기고 확대하며 구도를 잡는다.
+            _housing.SetCameraOpenWhileLocked(true);
             if (_root)
             {
                 _root.SetNavigationLocked(true);
@@ -94,7 +97,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             IsActive = false;
             DropPhoto();
             _view?.SetVisible(false);
-            if (_housing) _housing.SetInteractionLocked(false);
+            if (_housing)
+            {
+                _housing.SetCameraOpenWhileLocked(false);
+                _housing.SetInteractionLocked(false);
+            }
             if (_root)
             {
                 _root.SetHideShellBars(false);

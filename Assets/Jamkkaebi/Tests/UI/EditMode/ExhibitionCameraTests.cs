@@ -151,5 +151,102 @@ namespace Jamkkaebi.Tests.UI
             }
             finally { Object.DestroyImmediate(root); }
         }
+
+        // 홈(덮기 시점, 1080×2400 비율)의 카메라를 렌더 텍스처 108×240에 그리게 만든다.
+        private static ExhibitionCameraController HomeCamera(GameObject root, out Camera camera, out RenderTexture texture)
+        {
+            camera = root.AddComponent<Camera>(); camera.orthographic = true;
+            texture = new RenderTexture(108, 240, 0);
+            camera.targetTexture = texture;
+            camera.aspect = 108f / 240;
+            var controller = root.AddComponent<ExhibitionCameraController>(); controller.Configure(camera);
+            JsonUtility.FromJsonOverwrite("{\"_transitionSeconds\":0}", controller);
+            controller.SetCoverArtwork(true);
+            controller.Apply();
+            return controller;
+        }
+
+        private static Vector2 WorldAt(Camera camera, Vector2 pixel) => camera.ScreenToWorldPoint(new Vector3(pixel.x, pixel.y, 10));
+
+        [Test]
+        public void ZoomingKeepsThePointUnderTheFingersAndStaysInTheGestureRange()
+        {
+            var root = new GameObject("Camera root");
+            RenderTexture texture = null;
+            try
+            {
+                var controller = HomeCamera(root, out var camera, out texture);
+                float baseSize = camera.orthographicSize;
+                var point = new Vector2(70, 150);
+                Vector2 before = WorldAt(camera, point);
+
+                Assert.That(controller.ZoomAt(point, 1.5f), Is.True);
+                controller.Apply();
+
+                Assert.AreEqual(1.5f, controller.Zoom, .0001f);
+                Assert.AreEqual(baseSize / 1.5f, camera.orthographicSize, .0001f);
+                Vector2 after = WorldAt(camera, point);
+                Assert.AreEqual(before.x, after.x, .001f, "손가락 아래 자리는 그대로");
+                Assert.AreEqual(before.y, after.y, .001f);
+
+                controller.ZoomAt(point, 10); controller.Apply();
+                Assert.AreEqual(ExhibitionCameraController.MaximumGestureZoom, controller.Zoom, .0001f, "상한");
+                controller.ZoomAt(point, .01f); controller.Apply();
+                Assert.AreEqual(ExhibitionCameraController.MinimumGestureZoom, controller.Zoom, .0001f, "하한은 기본 시점");
+                Assert.AreEqual(baseSize, camera.orthographicSize, .0001f);
+                Assert.That(controller.ZoomAt(point, 0), Is.False);
+                Assert.That(controller.ZoomAt(point, float.NaN), Is.False);
+            }
+            finally { Object.DestroyImmediate(root); if (texture) Object.DestroyImmediate(texture); }
+        }
+
+        [Test]
+        public void PanningFollowsTheFingerButNeverShowsPastTheArtwork()
+        {
+            var root = new GameObject("Camera root"); var target = new GameObject("Target");
+            RenderTexture texture = null;
+            try
+            {
+                var controller = HomeCamera(root, out var camera, out texture);
+                controller.ZoomAt(new Vector2(54, 120), 2); controller.Apply();
+                var from = new Vector2(50, 100); var to = new Vector2(60, 110);
+                Vector2 grabbed = WorldAt(camera, from);
+
+                Assert.That(controller.Pan(from, to), Is.True);
+                controller.Apply();
+
+                Vector2 now = WorldAt(camera, to);
+                Assert.AreEqual(grabbed.x, now.x, .001f, "잡은 자리가 손가락을 따라온다");
+                Assert.AreEqual(grabbed.y, now.y, .001f);
+
+                // 멀리 끌어도 화면 가장자리가 그림 가장자리를 넘지 않는다.
+                controller.Pan(Vector2.zero, new Vector2(-5000, 5000)); controller.Apply();
+                float halfHeight = camera.orthographicSize, halfWidth = halfHeight * camera.aspect;
+                Vector3 center = camera.transform.localPosition;
+                Assert.AreEqual(ExhibitionCameraController.ArtworkHalfWidth, center.x + halfWidth, .001f, "오른쪽 끝");
+                Assert.AreEqual(-ExhibitionCameraController.ArtworkHalfHeight, center.y - halfHeight, .001f, "아래쪽 끝");
+
+                // 기본 배율에서는 그림이 화면 높이와 같아 위아래로는 움직이지 않고, 잘린 좌우만큼만 옮겨진다.
+                controller.ZoomAt(new Vector2(54, 120), .1f); controller.Apply();
+                Assert.AreEqual(0, camera.transform.localPosition.y, .001f);
+                Assert.AreEqual(ExhibitionCameraController.ArtworkHalfWidth - camera.orthographicSize * camera.aspect,
+                    camera.transform.localPosition.x, .001f);
+
+                // 상세 화면의 포커스 중에는 움직이지 않는다.
+                controller.SetFocus(target.transform, 3, Vector2.one * .5f);
+                Assert.That(controller.Pan(from, to), Is.False);
+                Assert.That(controller.ZoomAt(from, 2), Is.False);
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); if (texture) Object.DestroyImmediate(texture); }
+        }
+
+        [Test]
+        public void ClampCenterPutsAViewWiderThanTheArtworkInTheMiddle()
+        {
+            Vector2 clamped = ExhibitionCameraController.ClampCenter(new Vector2(3, -9), 10, 1);
+            Assert.AreEqual(Vector2.zero, clamped);
+            clamped = ExhibitionCameraController.ClampCenter(new Vector2(.1f, -.2f), 1, .5f);
+            Assert.AreEqual(new Vector2(.1f, -.2f), clamped, "안쪽이면 그대로");
+        }
     }
 }

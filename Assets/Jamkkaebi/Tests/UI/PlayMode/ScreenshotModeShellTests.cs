@@ -122,6 +122,34 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
         }
 
+        /// <summary>셸의 입력 변환을 거쳐 한 손가락으로 a에서 b로 끈다(렌더 텍스처 px).</summary>
+        private IEnumerator Drag(Vector2 a, Vector2 b)
+        {
+            yield return WaitFor(() => !_host.IsBusy, "셸이 입력을 받을 수 있는 상태");
+            var data = new PointerEventData(EventSystem.current)
+            {
+                pointerId = -1, button = PointerEventData.InputButton.Left, position = ScreenPointOf(a)
+            };
+            _host.input.OnPointerDown(data);
+            yield return null;
+            for (int i = 1; i <= 5; i++)
+            {
+                data.position = ScreenPointOf(Vector2.Lerp(a, b, i / 5f));
+                _host.input.OnDrag(data);
+                yield return null;
+            }
+            _host.input.OnPointerUp(data);
+            yield return null;
+        }
+
+        /// <summary>셸의 입력 변환을 거쳐 그 자리에서 마우스 휠을 굴린다.</summary>
+        private IEnumerator Wheel(Vector2 texturePoint, float steps)
+        {
+            var data = new PointerEventData(EventSystem.current) { position = ScreenPointOf(texturePoint), scrollDelta = new Vector2(0, steps) };
+            _host.input.OnScroll(data);
+            yield return null;
+        }
+
         private static Rect WorldRect(Component element)
         {
             var corners = new Vector3[4];
@@ -167,6 +195,19 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_housing.Gacha.View.IconVisible, Is.False, "보물상자 아이콘이 걷힌다");
             Assert.That(_mode.View.Banner.gameObject.activeInHierarchy, Is.True);
             yield return null;
+
+            // 촬영 모드에서도 휠로 확대하고 끌어서 옮긴다. 셸의 입력 변환을 거친다.
+            var view = _housing.CameraController;
+            var size = new Vector2(_camera.targetTexture.width, _camera.targetTexture.height);
+            yield return Wheel(size / 2, 1);
+            yield return Wheel(size / 2, 1);
+            Assert.That(view.Zoom, Is.GreaterThan(1.2f), "휠로 확대");
+            Vector2 viewBefore = view.Center;
+            yield return Drag(new Vector2(size.x * .3f, size.y * .4f), new Vector2(size.x * .6f, size.y * .55f));
+            Assert.That(view.Center.x, Is.LessThan(viewBefore.x), "오른쪽으로 끌면 시점은 왼쪽으로");
+            Assert.That(view.Center.y, Is.LessThan(viewBefore.y), "위로 끌면 시점은 아래로");
+            Assert.That(_mode.IsActive, Is.True, "끌기는 촬영 모드를 건드리지 않는다");
+            yield return null;
             yield return CaptureScreen("1-mode");
 
             // 띠 가운데 위쪽(글자 위)의 뷰포트 자리. 띠가 보이는 홈 카메라 그림에서는 띠 색이다.
@@ -205,6 +246,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             yield return Press(_mode.View.CloseButton);
             Assert.That(_mode.IsActive, Is.False);
+            // 홈에서도 그대로 옮긴 시점이고, 계속 확대·이동할 수 있다.
+            Assert.That(view.Zoom, Is.GreaterThan(1.2f));
+            for (int i = 0; i < 4; i++) yield return Wheel(size / 2, -1);
+            Assert.That(view.Zoom, Is.EqualTo(ExhibitionCameraController.MinimumGestureZoom).Within(.0001f), "홈에서 휠로 축소");
             yield return WaitFor(() => _host.profileBar.activeInHierarchy && ToolbarVisibleNow, "셸의 바가 돌아옴");
             yield return WaitFor(() => _housing.Hud.View.Visible, "홈 아이콘이 돌아옴");
         }

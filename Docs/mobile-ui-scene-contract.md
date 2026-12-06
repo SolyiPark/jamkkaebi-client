@@ -215,6 +215,11 @@
 - 콘텐츠가 화면 전체를 쓸 때(홈의 촬영 모드) `MirrorSceneRoot.SetHideShellBars(true)`로 상단 프로필 바를 숨겨 달라고 알린다. 하단 탭 줄은 같이 거는 `SetNavigationLocked(true)`로 숨는다. 건 쪽이 false로 되돌린다.
 - `TabHost`는 활성 탭의 `HideShellBars`가 바뀌면 탭 잠금·어둡게 하기와 같은 자리에서 알아채 배치를 다시 한다(`Layout`, `ApplyShellCover`).
 
+## 2026-12-06 두 손가락과 휠
+
+- `MirrorInput`은 여전히 첫 손가락 하나를 잡는다. 예외로 그 손가락의 끌기 대상이 `IMirrorPinchHandler`면 두 번째 손가락 하나를 더 잡아, 둘 중 하나가 움직일 때 직전·지금 가운데(렌더 텍스처 px)와 거리 비를 알린다. 두 손가락 동안은 첫 손가락의 끌기를 보내지 않고 클릭을 취소한다. 두 번째 손가락만 떼면 첫 손가락 끌기가 이어진다. 지금은 홈 전시관(`HousingSurfaceInput`)만 받는다.
+- 마우스 휠은 그 자리의 대상 씬 오브젝트에 `IScrollHandler`로 넘긴다(위치는 렌더 텍스처 px). 홈은 확대·축소에 쓰고, 도감 목록(`ScrollRect`)도 에디터에서 휠로 움직이게 됐다.
+
 ## 2026-12-03 로그인 씬
 
 - 빌드 씬은 8개가 됐다: `Loading`, `Login`, `UIPrototype`(셸), 탭 넷, `Minigame`. 순서는 `PrototypeSetup.SyncBuildScenes`가 맞춘다.

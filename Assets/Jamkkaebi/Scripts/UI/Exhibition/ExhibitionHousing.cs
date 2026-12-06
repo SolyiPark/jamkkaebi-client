@@ -58,6 +58,32 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public ExhibitionServerSync ServerSync { get; private set; }
 
         public bool IsPlacing => _placing;
+
+        /// <summary>홈 카메라의 시점(옮기기·확대). 손가락 제스처가 쓴다.</summary>
+        public ExhibitionCameraController CameraController =>
+            _cameraController ? _cameraController : _cameraController = GetComponent<ExhibitionCameraController>();
+        private ExhibitionCameraController _cameraController;
+        private bool _cameraOpenWhileLocked;
+
+        /// <summary>
+        /// 손가락으로 시점을 옮기거나 확대할 수 있는지. 등장 연출이 끝났고, 놓을 대상 목록이 닫혀 있고, 도깨비를 끌고 있지 않고,
+        /// 입력이 잠기지 않았거나 잠근 쪽이 시점은 열어 둔 때(촬영 모드, <see cref="SetCameraOpenWhileLocked"/>)다.
+        /// 상세 화면의 포커스 중에는 움직이지 않는다.
+        /// </summary>
+        public bool CanMoveCamera
+        {
+            get
+            {
+                var camera = CameraController;
+                if (!camera || camera.HasFocus || IsPicking || IsDraggingSpirit) return false;
+                if (InteractionLocked && !_cameraOpenWhileLocked) return false;
+                var intro = GetComponent<ExhibitionIntro>();
+                return !intro || intro.IsComplete;
+            }
+        }
+
+        /// <summary>입력을 잠근 동안에도 시점 이동·확대는 열어 둘지. 촬영 모드가 켜고 끈다.</summary>
+        public void SetCameraOpenWhileLocked(bool open) => _cameraOpenWhileLocked = open;
         public bool IsEditingCell => _placing || _selectedId != 0;
         /// <summary>도깨비를 끌고 있는지.</summary>
         public bool IsDraggingSpirit => _draggedId != 0;
