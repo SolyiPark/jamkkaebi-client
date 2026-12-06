@@ -29,6 +29,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private ExhibitionHousing _housing;
         private ExhibitionCameraController _cameraController;
         private Camera _camera;
+        private RenderTexture _texture;
         private MirrorSceneRoot _sceneRoot;
         private DokkaebiDetailScreen _screen;
         private DokkaebiDetailView _view;
@@ -55,6 +56,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
             cameraObject.transform.localPosition = new Vector3(0, 0, -10);
             _camera = cameraObject.AddComponent<Camera>();
             _camera.orthographic = true; _camera.orthographicSize = 5;
+            // 실제 홈처럼 세로 시안 비율(1080×2400) 렌더 텍스처에 그린다. 없으면 카메라와 화면 캔버스가 에디터 화면 크기를 따라가서
+            // 배치 실행(가로 화면)에서는 캔버스 높이가 아래 판보다 낮아져 도깨비 자리가 화면 밖으로 밀린다.
+            _texture = new RenderTexture(1080, 2400, 0);
+            _camera.targetTexture = _texture;
             _sceneRoot = _root.AddComponent<MirrorSceneRoot>();
             _sceneRoot.sceneCamera = _camera;
             _cameraController = _root.AddComponent<ExhibitionCameraController>();
@@ -93,6 +98,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             DokkaebiDetailLog.Sink = null;
             Object.DestroyImmediate(_root);
             Object.DestroyImmediate(_grid);
+            Object.DestroyImmediate(_texture);
         }
 
         /// <summary>격자 칸의 중심이 화면에 찍히는 좌표. 하우징이 받는 RT 좌표와 같은 공간이다.</summary>
