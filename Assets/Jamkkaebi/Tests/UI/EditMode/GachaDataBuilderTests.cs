@@ -241,8 +241,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
-        /// 새 도깨비는 별칭과 시대를 쓰고 정성 칩을 그리지 않으며, 이미 가진 도깨비는 기본 이름과
-        /// 가진 정성(받기 전 → 지금)·받은 정성을 쓰는지 검사합니다.
+        /// 새 도깨비는 별칭과 시대를 쓰고 정성 칩을 그리지 않으며, 이미 가진 도깨비는 작업대에서 보이는 모습·이름과
+        /// 가진 정성(받기 전 → 지금)·받은 정성을 쓰는지 검사합니다. 작업대를 모르면 이미 가진 도깨비도 실루엣과 별칭입니다.
         /// </summary>
         [Test]
         public void Reveal_NewSpiritShowsTheAliasAndDuplicateCountsTheBalance()
@@ -260,18 +260,25 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(0, fresh.Gained);
             Assert.AreEqual("", fresh.GainedText);
             Assert.AreEqual(DokkaebiLook.Silhouette, fresh.Look, "새 도깨비는 봉인 해제 전의 실루엣");
-            Assert.AreEqual(DokkaebiLook.Silhouette,
-                GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.New, 9, 0, 0), catalog, null, DokkaebiLook.Color).Look,
-                "새 도깨비는 모습을 받아도 실루엣");
+            WorkbenchSnapshot owned = Workbench(new[] { new WorkbenchSlot(9, RevealLevel.Named, Phase.Guard) });
+            GachaRevealData freshWithWorkbench = GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.New, 9, 0, 0), catalog, null, owned);
+            Assert.AreEqual(DokkaebiLook.Silhouette, freshWithWorkbench.Look, "새 도깨비는 작업대를 받아도 실루엣");
+            Assert.AreEqual(info.PoeticAlias, freshWithWorkbench.Name, "새 도깨비는 작업대를 받아도 별칭");
 
             GachaRevealData duplicate = GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 20), catalog, 1200);
             Assert.IsTrue(duplicate.Duplicate);
-            Assert.AreEqual(info.DefaultSpiritName, duplicate.Name);
+            Assert.AreEqual(info.PoeticAlias, duplicate.Name, "작업대를 모르면 정체를 드러내지 않는 별칭");
             Assert.AreEqual((1195, 1200), duplicate.Balance, "받기 전 값에서 지금 가진 정성까지 센다");
             Assert.AreEqual("+5", duplicate.GainedText);
             Assert.AreEqual(DokkaebiLook.Silhouette, duplicate.Look, "작업대 모습을 모르면 정체를 드러내지 않는 실루엣");
-            Assert.AreEqual(DokkaebiLook.Form,
-                GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog, null, DokkaebiLook.Form).Look);
+            GachaRevealData unsealed = GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog, null,
+                Workbench(new[] { new WorkbenchSlot(9, RevealLevel.Form, Phase.Recall) }));
+            Assert.AreEqual(DokkaebiLook.Form, unsealed.Look);
+            Assert.AreEqual(info.PoeticAlias, unsealed.Name, "기억을 되찾기 전이라 별칭");
+            GachaRevealData spirit = GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog, null,
+                Workbench(null, new[] { new WorkbenchSpirit(9, "작은 묘작이", Clarity.Resealed, 0) }));
+            Assert.AreEqual(DokkaebiLook.Color, spirit.Look);
+            Assert.AreEqual("작은 묘작이", spirit.Name, "작업대 정령 카드처럼 지어 준 이름");
             Assert.AreEqual((0, 3), GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog, 3).Balance,
                 "받은 것보다 적게 가졌으면(묵은 값) 0부터 센다");
             Assert.IsNull(GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9, 5, 0), catalog).Balance,
@@ -280,18 +287,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
             GachaRevealData unknown = GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 9999, 1200, 0), catalog, 2000);
             Assert.IsFalse(unknown.Known);
             Assert.AreEqual("", unknown.EraName, "모르는 유물은 시대 칩을 그리지 않는다");
-            Assert.AreEqual(GachaDataBuilder.UnknownSpirit, unknown.Name);
+            Assert.AreEqual(WorkbenchText.UnknownRelic, unknown.Name);
             Assert.AreEqual("+1,200", unknown.GainedText);
             Assert.AreEqual(WorkbenchText.UnknownRelic,
                 GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.New, 2, 0, 0), null).Name, "카탈로그가 없어도 연출은 끝난다");
 
             var spaced = new OneRelicCatalog(new WorkbenchRelicInfo(3, "spaced", "고려", " 고려, 별칭 ", "유물", "  석류동이 ", SealMedium.Root));
             Assert.AreEqual("고려, 별칭", GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.New, 3, 0, 0), spaced).Name);
-            Assert.AreEqual("석류동이", GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 3, 5, 0), spaced).Name);
+            Assert.AreEqual("고려, 별칭", GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 3, 5, 0), spaced).Name);
+            Assert.AreEqual("석류동이", GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 3, 5, 0), spaced, null,
+                Workbench(null, new[] { new WorkbenchSpirit(3, " 석류동이  ", Clarity.Clear, 0) })).Name);
             var blank = new OneRelicCatalog(new WorkbenchRelicInfo(3, "blank", "고려", "  ", "유물", "   ", SealMedium.Root));
             Assert.AreEqual(WorkbenchText.UnknownRelic, GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.New, 3, 0, 0), blank).Name);
-            Assert.AreEqual(GachaDataBuilder.UnknownSpirit,
+            Assert.AreEqual(WorkbenchText.UnknownRelic,
                 GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 3, 5, 0), blank).Name);
+            Assert.AreEqual(GachaDataBuilder.UnknownSpirit, GachaDataBuilder.Reveal(new BoxOpenOutcome(AcquireResult.Duplicate, 3, 5, 0), blank,
+                null, Workbench(null, new[] { new WorkbenchSpirit(3, "  ", Clarity.Clear, 0) })).Name, "이름이 모두 비면");
 
             Assert.Throws<ArgumentNullException>(() => GachaDataBuilder.Reveal(null, catalog));
             Assert.Throws<ArgumentOutOfRangeException>(() => new GachaRevealData(1, true, true, "조선", "묘작이", -1));
@@ -299,11 +310,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
-        /// 이미 가진 도깨비의 모습은 작업대를 따르는지 검사합니다. 최초 정화 중이면 공개 단계의 모습(실루엣·흑백·원래 색)이고,
-        /// 최초 정화를 마친 정령은 선명도(흐려짐·재봉인)와 상관없이 원래 색이며, 작업대에 없거나 작업대를 모르면 null입니다.
+        /// 이미 가진 도깨비의 모습·이름은 작업대를 따르는지 검사합니다. 최초 정화 중이면 공개 단계의 모습(실루엣·흑백·원래 색)과
+        /// 슬롯 제목(기억을 되찾기 전 별칭, 뒤 실제 이름)이고, 최초 정화를 마친 정령은 선명도(흐려짐·재봉인)와 상관없이 원래 색과
+        /// 정령 이름이며, 작업대에 없거나 작업대를 모르면 null입니다.
         /// </summary>
         [Test]
-        public void DuplicateLook_FollowsTheWorkbench()
+        public void DuplicateLookAndName_FollowTheWorkbench()
         {
             var snapshot = new WorkbenchSnapshot(3,
                 new[]
@@ -328,7 +340,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(DokkaebiLook.Color, GachaDataBuilder.DuplicateLook(snapshot, 9), "재봉인돼도 기본 초상");
             Assert.IsNull(GachaDataBuilder.DuplicateLook(snapshot, 1), "작업대에 없는 유물");
             Assert.IsNull(GachaDataBuilder.DuplicateLook(null, 4), "작업대를 모른다");
+
+            WorkbenchRelicInfo Info(int relicId) =>
+                WorkbenchRelicSeed.Instance.TryFind(relicId, out WorkbenchRelicInfo info) ? info : throw new AssertionException($"유물 {relicId}");
+            string Name(int relicId) => GachaDataBuilder.DuplicateName(snapshot, relicId, Info(relicId));
+            Assert.AreEqual(Info(4).PoeticAlias, Name(4), "봉인 중은 별칭");
+            Assert.AreEqual(Info(5).PoeticAlias, Name(5), "봉인을 풀어도 기억을 되찾기 전이라 별칭");
+            Assert.AreEqual(Info(6).RealName, Name(6), "기억을 되찾으면 실제 유물 이름");
+            Assert.AreEqual("향산이", Name(2), "정령은 작업대가 준 정령 이름");
+            Assert.AreEqual("다시 잠든 도깨비", Name(9), "재봉인돼도 정령 이름");
+            Assert.AreEqual(WorkbenchText.UnknownRelic, GachaDataBuilder.DuplicateName(snapshot, 4, null), "유물 정보를 모르는 슬롯");
+            Assert.IsNull(Name(1), "작업대에 없는 유물");
+            Assert.IsNull(GachaDataBuilder.DuplicateName(null, 4, Info(4)), "작업대를 모른다");
         }
+
+        private static WorkbenchSnapshot Workbench(WorkbenchSlot[] slots, WorkbenchSpirit[] spirits = null) =>
+            new WorkbenchSnapshot(3, slots ?? Array.Empty<WorkbenchSlot>(), spirits ?? Array.Empty<WorkbenchSpirit>(), 0);
 
         /// <summary>
         /// 연출 뒤의 가진 정성은 요청 직전 값을 알면 쓴 것·받은 것으로 셈하고(서버 프로필은 아직 묵었다), 모르면 지금 값을 쓰는지 검사합니다.

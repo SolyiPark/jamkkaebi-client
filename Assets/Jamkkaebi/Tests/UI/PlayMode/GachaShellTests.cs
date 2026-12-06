@@ -474,7 +474,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         /// <summary>
         /// 이미 가진 도깨비는 계정의 가진 정성을 연 직전 값에서 지금 값까지 세어 올리고, 바꿔 받은 정성이 "+N"으로 떠오르는지 확인한다.
-        /// 최초 정화를 마친 도깨비는 선명도(여기서는 재봉인)와 상관없이 원래 색의 기본 초상으로 보이는지도 확인한다.
+        /// 최초 정화를 마친 도깨비는 선명도(여기서는 재봉인)와 상관없이 원래 색의 기본 초상으로, 작업대처럼 지어 준 이름으로 보이는지도 확인한다.
         /// </summary>
         [UnityTest]
         public IEnumerator DuplicateCountsUpTheAccountJeongseong()
@@ -482,6 +482,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return LoadShell();
             yield return FinishIntro();
             var mock = (MockWorkbenchBackend)_desk.Backend;
+            const string customName = "작은 묘작이";
+            string renameError = null;
+            yield return mock.RenameSpirit(9, customName, _ => { }, error => renameError = error);
+            Assert.That(renameError, Is.Null, "이름 짓기");
             DrawRelic(9);   // 모의 계정이 이미 가진 유물. 최초 정화를 마쳤고 지금은 재봉인됐다.
             int before = mock.Jeongseong;
 
@@ -489,6 +493,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _screen.IsOpen && Reveal.Visible && !_desk.Opening && Reveal.Data != null, "중복 결과");
             Assert.That(Reveal.Data.Duplicate, Is.True);
             Assert.That(Reveal.Data.Look, Is.EqualTo(DokkaebiLook.Color), "최초 정화를 마쳤으면 선명도와 상관없이 기본 초상");
+            Assert.That(Reveal.Data.Name, Is.EqualTo(customName), "작업대 정령 카드처럼 지어 준 이름");
             int after = before + MockWorkbenchBackend.DuplicateJeongseong;
             Assert.That(mock.Jeongseong, Is.EqualTo(after));
             Assert.That(Reveal.Data.Balance, Is.EqualTo((before, after)), "연 직전 값에서 지금 가진 정성까지");
@@ -497,6 +502,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(Reveal.TapButton);
             Assert.That(Reveal.Current, Is.EqualTo(GachaReveal.Stage.Result));
             Assert.That(Reveal.Portrait.color, Is.EqualTo(Color.white), "재봉인의 반투명 흑백이 아니다");
+            Assert.That(Reveal.NameLabel.text, Is.EqualTo(customName));
             Assert.That(Reveal.Portrait.material, Is.SameAs(Reveal.Portrait.defaultMaterial), "흑백 재질을 쓰지 않는다");
             Assert.That(Reveal.PortraitGlow.gameObject.activeSelf, Is.False);
             yield return WaitFor(() => Reveal.StageTime >= GachaReveal.CountStart + .3f, "세는 중");
@@ -513,8 +519,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>
-        /// 작업대에서 최초 정화 중인 유물이 다시 나오면 완성된 초상이 아니라 작업대의 지금 모습(봉인 해제 전이면 검은 실루엣과 흰 빛)으로
-        /// 보여 정화로 드러날 모습을 미리 보이지 않는지 확인한다.
+        /// 작업대에서 최초 정화 중인 유물이 다시 나오면 완성된 초상·정령 이름이 아니라 작업대의 지금 모습(봉인 해제 전이면 검은 실루엣과 흰 빛)과
+        /// 이름(기억을 되찾기 전이면 별칭)으로 보여 정화로 드러날 정체를 미리 보이지 않는지 확인한다.
         /// </summary>
         [UnityTest]
         public IEnumerator DuplicateInFirstPurificationKeepsItsWorkbenchLook()
@@ -529,6 +535,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Reveal.Data.Look, Is.EqualTo(DokkaebiLook.Silhouette), "작업대의 공개 단계를 따른다");
             Assert.That(Reveal.Portrait.color, Is.EqualTo(Color.black), "완성된 초상을 미리 보이지 않는다");
             Assert.That(Reveal.PortraitGlow.gameObject.activeSelf, Is.True, "작업대처럼 뒤에 흰 빛");
+            Assert.That(WorkbenchRelicSeed.Instance.TryFind(4, out WorkbenchRelicInfo info), Is.True);
+            Assert.That(Reveal.NameLabel.text, Is.EqualTo(info.PoeticAlias), "작업대 슬롯처럼 기억을 되찾기 전이라 별칭");
             Assert.That(Reveal.NewBadge.gameObject.activeInHierarchy, Is.False, "N 딱지는 새 도깨비만");
             Assert.That(Reveal.JeongseongChip.gameObject.activeInHierarchy, Is.True, "정성으로 바뀐 것은 그대로 보인다");
             yield return WaitForCloseButton();
