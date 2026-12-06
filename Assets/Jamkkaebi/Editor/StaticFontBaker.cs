@@ -27,6 +27,10 @@ using UnityEngine;
 /// 2,350자를 한 장의 아틀라스에 담기 위해 글자를 <see cref="SamplingPointSize"/>pt로 작게 그린다(처음 만들 때는 90pt였다).
 /// SDF는 거리 값으로 글자 모양을 저장하므로, 그린 크기보다 2~3배 크게 보여도 가장자리가 깨끗하다.
 /// 폰트 에셋 파일은 새로 만들지 않고 그 자리에서 다시 굽는다. 그래야 GUID와 머티리얼이 유지되어 씬의 글자 연결이 끊기지 않는다.
+///
+/// 정적 아틀라스여도 TMP는 글자를 그릴 때 머티리얼의 셰이더 비율(_ScaleRatioA·B·C)을 다시 계산해 써 넣는다.
+/// 에디터에서는 그 머티리얼이 폰트 에셋 안의 것이라, 저장된 값이 계산값과 다르면 Play·테스트만 해도 .asset이 바뀐다.
+/// 그래서 구울 때 비율을 미리 계산해 두고, 굽지 않고 비율만 맞추는 메뉴(<see cref="SettleShaderRatios"/>)도 둔다.
 /// </remarks>
 public static class StaticFontBaker
 {
@@ -100,6 +104,34 @@ public static class StaticFontBaker
     }
 
     /// <summary>
+    /// 아틀라스는 다시 굽지 않고, 폰트 머티리얼의 셰이더 비율만 TMP가 그릴 때 계산하는 값으로 맞춘다.
+    /// 값이 이미 같은 머티리얼은 건드리지 않는다. 배치 모드에서도 돈다(-executeMethod StaticFontBaker.SettleShaderRatios).
+    /// </summary>
+    [MenuItem("Jamkkaebi/Fonts/Settle Shader Ratios")]
+    public static void SettleShaderRatios()
+    {
+        int changed = 0;
+        foreach (string guid in AssetDatabase.FindAssets("t:TMP_FontAsset", new[] { FontFolder }))
+        {
+            var fontAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(AssetDatabase.GUIDToAssetPath(guid));
+            Material material = fontAsset ? fontAsset.material : null;
+            if (!material || !material.HasProperty(ShaderUtilities.ID_ScaleRatio_A)) continue;
+            float a = material.GetFloat(ShaderUtilities.ID_ScaleRatio_A);
+            float b = material.GetFloat(ShaderUtilities.ID_ScaleRatio_B);
+            float c = material.GetFloat(ShaderUtilities.ID_ScaleRatio_C);
+            ShaderUtilities.UpdateShaderRatios(material);
+            if (Mathf.Approximately(a, material.GetFloat(ShaderUtilities.ID_ScaleRatio_A))
+                && Mathf.Approximately(b, material.GetFloat(ShaderUtilities.ID_ScaleRatio_B))
+                && Mathf.Approximately(c, material.GetFloat(ShaderUtilities.ID_ScaleRatio_C))) continue;
+            EditorUtility.SetDirty(material);
+            Debug.Log($"[StaticFontBaker] {fontAsset.name}: 셰이더 비율을 맞췄습니다.");
+            changed++;
+        }
+        if (changed > 0) AssetDatabase.SaveAssets();
+        Debug.Log($"[StaticFontBaker] 셰이더 비율을 맞춘 폰트 {changed}개.");
+    }
+
+    /// <summary>
     /// 그리는 크기·여백·아틀라스 크기를 바꾼다. 글자 높이·줄 간격 같은 수치(faceInfo)도 새 크기로 다시 읽어야
     /// 줄 간격이 어긋나지 않는다.
     /// </summary>
@@ -132,6 +164,8 @@ public static class StaticFontBaker
             fontAsset.material.SetFloat(ShaderUtilities.ID_GradientScale, AtlasPadding + 1);
             fontAsset.material.SetFloat(ShaderUtilities.ID_TextureWidth, AtlasSize);
             fontAsset.material.SetFloat(ShaderUtilities.ID_TextureHeight, AtlasSize);
+            // 글자를 그릴 때 TMP가 다시 계산하는 값을 미리 맞춰, 실행만으로 파일이 바뀌지 않게 한다
+            ShaderUtilities.UpdateShaderRatios(fontAsset.material);
             EditorUtility.SetDirty(fontAsset.material);
         }
         return true;
