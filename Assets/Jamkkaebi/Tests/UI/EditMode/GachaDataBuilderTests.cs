@@ -126,6 +126,30 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.IsFalse(GachaDataBuilder.FreeTimePassed(null, next, null));
         }
 
+        /// <summary>
+        /// 가진 정성을 알고 가격보다 적으면 구매를 잠그고, 잠긴 선택지마다 누르면 띄울 이유가 있는지 검사합니다. 정성을 모르면 서버가 정하게 둔다.
+        /// </summary>
+        [Test]
+        public void List_LockedChoicesCarryTheReason()
+        {
+            GachaOption Buy(BoxStatus status, int? jeongseong) =>
+                GachaDataBuilder.List(status, false, false, false, BoxSource.Free, Now, null, jeongseong).Options[1];
+
+            GachaOption poor = Buy(Status(price: 50), 49);
+            Assert.IsFalse(poor.Enabled, "정성이 모자라면 잠근다");
+            Assert.AreEqual(GachaDataBuilder.NotEnoughJeongseong, poor.Reason);
+            Assert.IsTrue(Buy(Status(price: 50), 50).Enabled, "딱 맞으면 살 수 있다");
+            Assert.IsTrue(Buy(Status(price: 50), null).Enabled, "모르면 서버가 정한다");
+            Assert.AreEqual("", Buy(Status(price: 50), 50).Reason, "열 수 있으면 이유가 없다");
+            Assert.AreEqual(GachaDataBuilder.LimitReached, Buy(Status(today: 3, limit: 3), 0).Reason, "상한이 먼저");
+            Assert.AreEqual(GachaDataBuilder.PurchaseClosed, Buy(Status(price: null), 100).Reason);
+            Assert.AreEqual(GachaDataBuilder.WorkbenchFullReason, Buy(Status(full: true), 0).Reason, "작업대가 가득 찬 것이 먼저");
+            Assert.AreEqual(GachaDataBuilder.GiftNone, List(Status(gift: false)).Options[0].Reason);
+            Assert.AreEqual(GachaDataBuilder.WorkbenchFullReason, List(Status(full: true)).Options[0].Reason);
+            Assert.AreEqual(GachaDataBuilder.WaitReason, List(Status(), loading: true).Options[0].Reason, "묻는 중");
+            Assert.AreEqual(GachaDataBuilder.WaitReason, List(null, loading: true).Options[1].Reason);
+        }
+
         [Test]
         public void List_PurchaseFollowsThePriceAndTheDailyLimit()
         {

@@ -430,6 +430,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 remaining.HasValue ? GachaDataBuilder.CountdownMinutes(remaining.Value) : (int?)null);
             RefreshChoices(desk, remaining);
             _view.Relayout();
+            _view.Tick(Time.unscaledDeltaTime);
             if (IsOpen && _mode == Mode.Reveal) _view.Reveal.Tick(Time.unscaledDeltaTime);
             SyncShellDim();
         }

@@ -651,11 +651,20 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 제목은 「유물 뽑기」(`GachaDataBuilder.Title`, 전에는 「오늘의 상자」).
 - 제목 띠 왼쪽에 반투명 흰 알약 둘: 열 수 있는 선물 상자 수(작은 선물 그림)와 가진 정성(하트). 서버는 선물 상자가 있는지만 알려 주고 선물권은 받은 날 하나만 쓸 수 있어 1 아니면 0이다. 상자 상태나 가진 정성을 모르면 그 알약을 그리지 않는다. 가진 정성은 셸과 같은 값(`WorkbenchScreenController.JeongseongOf`)이다.
 - 안내: 무료 상자가 없고 다음 시각을 알면 「다음 무료 상자까지」 아래에 남은 시간(시:분, 분은 올림, 초록 #3D736C Pretendard Bold)을 크게 쓴다. 팝업이 떠 있는 동안 분이나 가진 정성이 바뀌면 다시 그린다(`GachaScreen.RefreshChoices`). 그 밖의 안내(묻는 중·여는 중·실패 이유·작업대 가득 참·무료 상자가 생김)는 같은 자리에 문장으로 쓰고, 길면 그 높이만큼 그림 버튼과 틀을 늘린다.
-- 선택지: 선물 열기(빨간 선물 상자)와 상자 구매(파란 카트) 그림, 그 아래 이름 글자 그림(세종학당체, 세 겹 외곽선), 쓰는 값 알약(선물 「1」, 구매는 가격, 빨간 #BD3F3E 숫자). 그림·이름·알약을 한 덩어리로 누른다. 열 수 없으면 덩어리 전체를 꺼진 버튼 색(`DesignUI.DisabledTint`)으로 흐리게 한다. 예전의 덧붙임(받은 선물이 없어요, 오늘 산 수)은 데이터에 남아 있지만 시안에 자리가 없어 그리지 않는다.
+- 선택지: 선물 열기(빨간 선물 상자)와 상자 구매(파란 카트) 그림, 그 아래 이름 글자 그림(세종학당체, 세 겹 외곽선), 쓰는 값 알약(선물 「1」, 구매는 가격, 빨간 #BD3F3E 숫자). 그림·이름·알약을 한 덩어리로 누른다. 열 수 없으면 덩어리 전체를 꺼진 버튼 색(`DesignUI.DisabledTint`)으로 흐리게 한다. 잠긴 것을 누르면 이유를 띄운다(아래 「잠긴 선택지를 누르면 이유를 띄움」). 예전의 덧붙임(받은 선물이 없어요, 오늘 산 수)은 데이터에 남아 있지만 시안에 자리가 없어 그리지 않는다.
 - 작업대가 가득 차면 「작업대로」 공용 버튼을 알약 아래 가운데에 둔다. 구매 확인·결과 다시 확인·묻는 중의 팝업은 전처럼 공용 버튼으로 그린다.
 - 그림: 메뉴 `Jamkkaebi/Home/Build Gacha Reveal Art`가 `Art/Home/Gacha/GachaPopup*.png` 여섯 장(시안 레이어 44·45·「선물 열기」·「상자 구매」·50·48을 시안 크기 그대로 내보냄)을 `GachaRevealArt`에 넣는다(`ConfigurePopup`). 그림이 없으면 단색 판과 글자로 그린다(EditMode 테스트). 시안의 틀 둘레 밝은 사각형은 캡처 잔상으로 보고 그리지 않았다. 팝업은 창 가운데에 두므로 시안보다 약 47px 위에 온다.
 - 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다): 컴파일 오류 없음. EditMode 1891개 중 1888 통과·3 생략(`WorkbenchServerContractTests`), PlayMode 127개 모두 통과. 새·바꾼 테스트 `GachaDataBuilderTests.List_TellsHowLongUntilTheNextFreeBox`·`List_CountsGiftsAndJeongseongForTheHeader`, `GachaViewTests.ChoicesSitSideBySideAndTheFrameFitsTheCanvasWidth`·`AThirdButtonGoesToItsOwnRowUnderTheChoices`, `GachaShellTests.WithoutAFreeBoxTheIconOffersGiftOrPurchase`(알약 값 1·0과 가진 정성, 남은 시간, 값 알약). `Logs/Gacha/shots/5s-popup-choices-screen.png`를 시안과 나란히 놓고 눈으로 비교했다.
 - **확인하지 않은 것:** 서버 모드(실제 선물 상자·가격·잔액), 사람이 직접 누르는 에디터 Play, 다른 화면 비율, 기기 화면.
+
+### 잠긴 선택지를 누르면 이유를 띄움 (2026-12-06 사용자 요청)
+
+- 잠긴 그림 선택지도 누르기를 받는다(`Button.interactable`은 켜 두고, 열 수 있는지는 `GachaView.OptionEnabled`로 본다). 누르면 열지 않고 선택지 위에 반투명 흰 알약으로 이유(`GachaOption.Reason`)를 띄운다. 알약은 40px 떠오르며 1.2초 뒤 사라지고, 다시 누르면 새로 띄운다. 작업대 상세의 건물 강화 버튼 안내와 같은 모양·시간이다. 모양을 흐리게 하는 꺼진 색은 그림·이름·알약에 직접 곱한다.
+- 가진 정성을 알고 가격보다 적으면 구매를 잠근다(이유 「정성이 부족해요」). 전에는 정성으로 막지 않고 서버의 거절을 보였다. 정성을 모르면 전처럼 서버가 정한다. 서버 모드의 잔액이 묵었으면 살 수 있는데도 잠길 수 있다(프로필을 다시 받으면 팝업을 다시 그린다).
+- 이유의 차례: 묻는 중·여는 중 「잠시 기다려 주세요」, 작업대가 가득 참 「작업대가 가득 찼어요」, 그다음 선물은 「받은 선물이 없어요」, 구매는 가격 모름 「지금은 살 수 없어요」, 상한 「오늘은 더 살 수 없어요」, 정성 부족 순이다.
+- 공용 버튼으로 그리는 팝업(구매 확인 등)의 꺼진 버튼은 전처럼 누르기를 받지 않는다.
+- 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다): 컴파일 오류 없음. EditMode 1893개 중 1890 통과·3 생략, PlayMode 127개 모두 통과. 새 테스트 `GachaDataBuilderTests.List_LockedChoicesCarryTheReason`, `GachaViewTests.PressingALockedChoiceFloatsTheReason`(고르지 않음, 누른 선택지 위, 떠오름, 사라짐), `GachaShellTests.WithoutAFreeBoxTheIconOffersGiftOrPurchase`가 쓴 선물 상자를 누르면 팝업이 남고 「받은 선물이 없어요」가 뜨는지 본다. `Logs/Gacha/shots/5c-popup-locked-reason`을 눈으로 확인했다.
+- **확인하지 않은 것:** 서버 모드, 사람이 직접 누르는 에디터 Play, 기기 화면.
 
 ## 상자 여는 연출과 「도깨비 발견!」 (2026-12-06)
 

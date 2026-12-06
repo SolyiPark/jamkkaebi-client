@@ -35,9 +35,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// 모르면(가격을 모름) 빈 글이고 숫자를 비운다.
         /// </summary>
         public string Cost { get; }
+        /// <summary>
+        /// 열 수 없을 때 그림 선택지를 누르면 위에 잠깐 띄우는 이유(정성이 부족해요 등). 열 수 있거나 이유가 없으면 빈 글.
+        /// </summary>
+        public string Reason { get; }
 
         public GachaOption(BoxSource source, string title, string caption, string buttonLabel, bool enabled, bool needsConfirm = false,
-            string cost = null)
+            string cost = null, string reason = null)
         {
             Source = source;
             Title = title ?? "";
@@ -46,6 +50,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Enabled = enabled;
             NeedsConfirm = needsConfirm;
             Cost = cost ?? "";
+            Reason = enabled ? "" : reason ?? "";
         }
     }
 
@@ -142,7 +147,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     }
 
     /// <summary>
-    /// 상자 창구의 상태를 홈 상자 아이콘과 상자 팝업의 문장으로 바꾼다. 열 수 있는지는 서버가 준 상태만 보고, 가진 정성으로 구매를 막지 않는다.
+    /// 상자 창구의 상태를 홈 상자 아이콘과 상자 팝업의 문장으로 바꾼다. 열 수 있는지는 서버가 준 상태를 따르고, 가진 정성을 알면
+    /// 가격보다 적을 때 구매를 잠근다(누르면 「정성이 부족해요」). 정성을 모르면 서버가 정하게 둔다.
     /// </summary>
     /// <remarks>
     /// 무료 상자가 있으면 아이콘을 누르자마자 연다(<see cref="OpensFreeDirectly"/>). 그래서 팝업의 선택지는 선물 열기와 상자 구매 두 가지다.
@@ -173,6 +179,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public const string GiftReady = "받은 선물이 있어요";
         public const string GiftNone = "받은 선물이 없어요";
         public const string PurchaseClosed = "지금은 살 수 없어요";
+        // 잠긴 그림 선택지를 누르면 띄우는 이유.
+        public const string NotEnoughJeongseong = "정성이 부족해요";
+        public const string LimitReached = "오늘은 더 살 수 없어요";
+        public const string WorkbenchFullReason = "작업대가 가득 찼어요";
+        public const string WaitReason = "잠시 기다려 주세요";
         public const string GoToWorkbenchLabel = "작업대로";
         public const string ForgetLabel = "넘기기";
         public const string BackLabel = "그만두기";
@@ -225,20 +236,28 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 string notice = opening ? Opening : loading ? Loading : Join(error, Unknown);
                 return new GachaData(Title, notice, new[]
                 {
-                    new GachaOption(BoxSource.Gift, GiftChoice, "", OpenLabel, enabled, cost: GiftCost),
-                    new GachaOption(BoxSource.Purchase, PurchaseChoice, loading ? "" : PriceUnknown, BuyLabel, false, true)
+                    new GachaOption(BoxSource.Gift, GiftChoice, "", OpenLabel, enabled, cost: GiftCost, reason: WaitReason),
+                    new GachaOption(BoxSource.Purchase, PurchaseChoice, loading ? "" : PriceUnknown, BuyLabel, false, true,
+                        reason: loading || opening ? WaitReason : PriceUnknown)
                 }, choices: true, jeongseong: jeongseong);
             }
 
             // 다시 묻는 중에는 가진 값이 옛것일 수 있어 새 열기를 잠근다.
             bool open = !loading && !opening && !status.WorkbenchFull;
+            // 잠긴 까닭: 묻는 중·여는 중이면 기다리라고, 작업대가 가득 찼으면 그것을 먼저 알린다.
+            string blocked = loading || opening ? WaitReason : status.WorkbenchFull ? WorkbenchFullReason : null;
+            bool shortOfJeongseong = jeongseong is int balance && status.PurchasePrice is int price && balance < price;
+            string purchaseReason = blocked
+                ?? (!status.PurchasePrice.HasValue ? PurchaseClosed
+                    : status.PurchaseLimitReached ? LimitReached
+                    : shortOfJeongseong ? NotEnoughJeongseong : null);
             var options = new[]
             {
                 new GachaOption(BoxSource.Gift, GiftChoice, status.GiftAvailable ? GiftReady : GiftNone, OpenLabel,
-                    open && status.GiftAvailable, cost: GiftCost),
+                    open && status.GiftAvailable, cost: GiftCost, reason: blocked ?? GiftNone),
                 new GachaOption(BoxSource.Purchase, PurchaseChoice, PurchaseCaption(status), BuyLabel,
-                    open && status.PurchasePrice.HasValue && !status.PurchaseLimitReached, true,
-                    status.PurchasePrice.HasValue ? Amount(status.PurchasePrice.Value) : "")
+                    open && status.PurchasePrice.HasValue && !status.PurchaseLimitReached && !shortOfJeongseong, true,
+                    status.PurchasePrice.HasValue ? Amount(status.PurchasePrice.Value) : "", purchaseReason)
             };
             // 선물 상자는 받은 날에만 하나 열 수 있어 서버는 있는지만 알린다. 그래서 1 아니면 0이다.
             int gifts = status.GiftAvailable ? 1 : 0;
