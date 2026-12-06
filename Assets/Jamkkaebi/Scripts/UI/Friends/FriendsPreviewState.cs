@@ -37,9 +37,12 @@ namespace Jamkkaebi.Scripts.UI.Friends
             string[] names = { "달항아리", "청자빛", "수막새", "솟을대문", "처마끝", "단청", "기와소리", "백자구름", "고운흙", "돌담길", "솔바람", "푸른기와" };
             string[] codes = { "H2RX-9KTA", "C4BJ-7XPA", "S8MK-2YRA", "D2MN-4KPT", "E3ND-8KQA", "D7CH-6PXA", "K2WA-5MPT", "B2JA-6MRT", "G3UN-7NXT", "D4AM-8QPT", "S5QM-9RKT", "P6RN-2STX" };
             int[] percentages = { 66, 44, 33, 22, 11, 0, 0, 11, 22, 33, 44, 55 };
+            // 프로필 그림으로 고른 도깨비(유물 번호). 0은 기본 그림이다.
+            int[] spirits = { 5, 7, 2, 0, 1, 9, 4, 8, 3, 6, 0, 5 };
             for (int i = 0; i < names.Length; i++)
                 Friends.Add(new FriendProfile(names[i], codes[i], i == 0 ? 21 : i == 1 ? 12 : i == 2 ? 4 : 0,
-                    percentages[i], i < 3 ? "오늘 접속" : $"{(i == 3 ? 2 : i == 4 ? 5 : 13)}일 전 접속", i == 2));
+                    percentages[i], i < 3 ? "오늘 접속" : $"{(i == 3 ? 2 : i == 4 ? 5 : 13)}일 전 접속", i == 2,
+                    spiritId: spirits[i] > 0 ? spirits[i] : (int?)null));
             Received.Add(new FriendProfile("기와지붕", "G7WA-3ABC", 8, 33, "2시간 전 · 13일 후 만료"));
             Received.Add(new FriendProfile("반가사유", "B7GA-3ABC", 3, 22, "어제 · 13일 후 만료"));
             Received.Add(new FriendProfile("석등", "S7DG-3ABC", 0, 11, "5일 전 · 9일 후 만료"));

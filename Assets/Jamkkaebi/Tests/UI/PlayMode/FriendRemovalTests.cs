@@ -6,8 +6,10 @@ using System.Linq;
 using System.Text;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Friends;
+using Jamkkaebi.Scripts.UI.Shell;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -17,7 +19,7 @@ using Object = UnityEngine.Object;
 namespace Jamkkaebi.Tests.UI.PlayMode
 {
     /// <summary>
-    /// 친구 목록의 각 줄에서 친구를 삭제할 때 한 번 더 묻고, 확인한 뒤에만 지우는지 확인한다.
+    /// 친구를 삭제할 때 한 번 더 묻고, 확인한 뒤에만 지우는지 확인한다. 삭제는 방문 화면의 관리 패널이 여는 확인(<c>ConfirmRemoval</c>)에서 시작한다.
     /// 서버 모드는 DELETE /api/friends/{code}를 한 번만 보내고 실패해도 다시 보내지 않는지 본다.
     /// </summary>
     /// <remarks>
@@ -60,24 +62,63 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             FriendProfile friend = _presenter.State.Friends[0];
             int friends = _presenter.State.Friends.Count;
 
-            Press("Remove_" + friend.Code);
+            Assert.That(_presenter.Buttons.Keys.Any(id => id.StartsWith("Remove_")), Is.False, "목록 줄에는 삭제 버튼이 없다");
+            _presenter.ConfirmRemoval(friend);
             Assert.That(Confirmation(), Is.Not.Null, "바로 지우지 않고 한 번 더 묻는다");
-            Assert.That(Confirmation().GetComponentsInChildren<Text>().Any(text => text.text.Contains(friend.Name)), Is.True);
+            // 팝업 버튼은 방문 관리 패널의 버튼과 같은 340 너비에 40 간격이다.
+            var dismiss = (RectTransform)_presenter.Buttons["Dismiss"].transform;
+            var confirm = (RectTransform)_presenter.Buttons["Confirm"].transform;
+            Assert.That(dismiss.sizeDelta.x, Is.EqualTo(340).Within(.01f));
+            Assert.That(confirm.sizeDelta.x, Is.EqualTo(340).Within(.01f));
+            Assert.That(confirm.anchoredPosition.x - dismiss.anchoredPosition.x - 340, Is.EqualTo(40).Within(.01f));
+            Assert.That(Confirmation().GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains(friend.Name)), Is.True);
             Assert.That(_presenter.State.Friends, Has.Member(friend));
+            // 팝업의 막은 친구 씬 안에만 그려지므로 셸 탭 줄도 같은 세기로 어둡게 하고 탭 이동을 잠근다.
+            var root = _presenter.GetComponent<MirrorSceneRoot>();
+            Assert.That(root.ShellDim, Is.EqualTo(CommonPopup.DimAlpha).Within(.001f), "탭 줄도 어둡게 한다");
+            Assert.That(root.NavigationLocked, Is.True, "팝업이 떠 있는 동안 탭을 옮기지 않는다");
 
             Press("Dismiss");
             yield return null;
             Assert.That(Confirmation(), Is.Null);
+            Assert.That(root.ShellDim, Is.Zero, "닫으면 탭 줄을 되돌린다");
+            Assert.That(root.NavigationLocked, Is.False);
             Assert.That(_presenter.State.Friends.Count, Is.EqualTo(friends), "취소하면 그대로다");
 
-            Press("Remove_" + friend.Code);
+            _presenter.ConfirmRemoval(friend);
             Press("Confirm");
             yield return null;
             Assert.That(Confirmation(), Is.Null);
             Assert.That(_presenter.State.Friends, Has.No.Member(friend));
             Assert.That(_presenter.State.Blocked, Has.No.Member(friend), "삭제는 차단이 아니다");
-            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
-            Assert.That(_presenter.State.Friends.All(other => _presenter.Buttons.ContainsKey("Remove_" + other.Code)), Is.True);
+            Assert.That(_presenter.Buttons.ContainsKey("Profile_" + friend.Code), Is.False);
+            Assert.That(_presenter.State.Friends.All(other => _presenter.Buttons.ContainsKey("Profile_" + other.Code)), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator MockMode_ManagePanelRemovesTheFriendAndLeavesTheVisit()
+        {
+            FriendProfile friend = _presenter.State.Friends[0];
+            _presenter.Visit(friend);
+            yield return WaitFor(() => _presenter.Page == "Visit", "방문 화면");
+            Assert.That(_presenter.Buttons.ContainsKey("VisitRemove"), Is.False, "패널은 ···를 눌러야 열린다");
+
+            Press("VisitMenu");
+            Assert.That(_presenter.Buttons.ContainsKey("VisitBlock"), Is.True, "패널에 차단하기가 있다");
+            Press("ManageClose");
+            yield return null;
+            Assert.That(_presenter.Buttons.ContainsKey("VisitRemove"), Is.False, "닫으면 패널 버튼이 사라진다");
+
+            Press("VisitMenu");
+            Press("VisitRemove");
+            Assert.That(Confirmation(), Is.Not.Null, "패널을 닫고 한 번 더 묻는다");
+            Assert.That(_presenter.Buttons.ContainsKey("VisitRemove"), Is.False);
+            Assert.That(_presenter.GetComponent<MirrorSceneRoot>().ShellDim, Is.Zero, "방문 중에는 숨은 탭 줄을 다시 띄우지 않는다");
+            Press("Confirm");
+            yield return null;
+            Assert.That(_presenter.State.Friends, Has.No.Member(friend));
+            Assert.That(_presenter.Page, Is.EqualTo("Friends"), "지운 친구의 전시관에서 나온다");
+            yield return WaitFor(() => LoadingOverlay.CurrentStage == LoadingOverlayStage.Hidden, "로딩 화면이 사라짐");
         }
 
         [UnityTest]
@@ -90,18 +131,18 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 삭제한 뒤의 목록에는 그 친구가 없다.
             ((JArray)_friends["friends"]).RemoveAt(0);
 
-            Press("Remove_" + friend.Code);
+            _presenter.ConfirmRemoval(friend);
             Assert.That(_sent, Is.Empty, "확인하기 전에는 보내지 않는다");
             Press("Confirm");
             yield return WaitFor(() => _sent.Contains("GET /api/blocks") && _presenter.State.Friends.Count == 2
-                && !_presenter.Buttons.ContainsKey("Remove_" + friend.Code), "목록 갱신");
+                && !_presenter.Buttons.ContainsKey("Profile_" + friend.Code), "목록 갱신");
             Assert.That(_presenter.State.Friends.Any(other => FriendsPreviewState.NormalizeCode(other.Code) == code), Is.False);
 
             Assert.That(_sent.Count(request => request.StartsWith("DELETE ")), Is.EqualTo(1));
             Assert.That(_sent[0], Is.EqualTo("DELETE /api/friends/" + code));
             Assert.That(_sent.Contains("GET /api/friends"), Is.True, "삭제한 뒤 목록을 다시 읽는다");
             Assert.That(_sent.Any(request => request.StartsWith("POST /api/blocks")), Is.False);
-            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
+            Assert.That(_presenter.Buttons.ContainsKey("Profile_" + friend.Code), Is.False);
         }
 
         [UnityTest]
@@ -113,7 +154,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _sent.Clear();
             _deleteAnswer = new ServerApiResult(false, "NETWORK_ERROR", "서버에 연결할 수 없어요.");
 
-            Press("Remove_" + friend.Code);
+            _presenter.ConfirmRemoval(friend);
             Press("Confirm");
             for (int i = 0; i < 10; i++) yield return null;
 
@@ -121,7 +162,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 "실패해도 다시 보내지 않고 목록도 다시 읽지 않는다");
             Assert.That(_presenter.State.Friends.Count, Is.EqualTo(friends));
             Assert.That(Confirmation(), Is.Null);
-            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.True);
+            Assert.That(_presenter.Buttons.ContainsKey("Profile_" + friend.Code), Is.True);
         }
 
         [UnityTest]
@@ -134,7 +175,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 삭제는 됐지만 뒤이은 목록 조회가 실패한다.
             _friends = null;
 
-            Press("Remove_" + friend.Code);
+            _presenter.ConfirmRemoval(friend);
             Press("Confirm");
             yield return WaitFor(() => _sent.Contains("GET /api/friends"), "목록 재조회");
             for (int i = 0; i < 5; i++) yield return null;
@@ -143,7 +184,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_presenter.State.Friends.Any(other => FriendsPreviewState.NormalizeCode(other.Code) == code), Is.False,
                 "서버가 지웠다고 답한 친구를 남기지 않는다");
             Assert.That(_presenter.State.Friends.Count, Is.EqualTo(2));
-            Assert.That(_presenter.Buttons.ContainsKey("Remove_" + friend.Code), Is.False);
+            Assert.That(_presenter.Buttons.ContainsKey("Profile_" + friend.Code), Is.False);
         }
 
         [UnityTest]
@@ -154,7 +195,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _holdDelete = true;
             ((JArray)_friends["friends"]).RemoveAt(0);
 
-            Press("Remove_" + friend.Code);
+            _presenter.ConfirmRemoval(friend);
             Press("Confirm");
             yield return null;
             // 삭제의 답을 기다리는 사이 그 친구의 전시에 들어간다. 전시를 다 받으면 방문 화면으로 넘어간다.
@@ -176,7 +217,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _holdExhibition = true;
             ((JArray)_friends["friends"]).RemoveAt(0);
 
-            Press("Remove_" + friend.Code);
+            _presenter.ConfirmRemoval(friend);
             Press("Confirm");
             yield return null;
             // 삭제의 답을 기다리는 사이 그 친구의 전시를 받기 시작한다. 받는 동안은 로딩 화면 아래 친구 목록에 머문다.
@@ -200,7 +241,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             _presenter.ConnectServer(new JamkkaebiApiClient("https://example.invalid", Token("5NQ54SE2"), Transport));
             yield return WaitFor(() => _presenter.UsesServer && _presenter.State.Friends.Count == 3
-                && _presenter.Buttons.ContainsKey("Remove_" + _presenter.State.Friends[0].Code), "서버의 친구 목록");
+                && _presenter.Buttons.ContainsKey("Profile_" + _presenter.State.Friends[0].Code), "서버의 친구 목록");
         }
 
         private void Press(string id)

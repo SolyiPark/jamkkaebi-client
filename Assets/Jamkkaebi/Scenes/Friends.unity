@@ -509,6 +509,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Friends.FriendsPresenter
   _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
+  _art: {fileID: 11400000, guid: 92f28e9cba6fa419da248320ccec421a, type: 2}
   _rebuilder: {fileID: 1110976200}
   _visitScenario: 0
   _serverBaseUrl:

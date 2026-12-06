@@ -30,7 +30,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
             }
             return new FriendProfile(DisplayName.Clean(name), FriendsPreviewState.NormalizeCode(code), (int?)player["streakDays"] ?? 0,
                 (int?)player["collectionRate"] ?? 0, lastSeen, (string)player["giftState"] == "RECEIVER_FULL", restored,
-                (string)player["giftState"] ?? "AVAILABLE", (bool?)player["requested"] ?? false);
+                (string)player["giftState"] ?? "AVAILABLE", (bool?)player["requested"] ?? false,
+                // 기본 그림이면 서버가 spiritId 키를 보내지 않는다.
+                (int?)player["spiritId"]);
         }
         /// <summary>서버의 친구·요청·추천·차단 응답을 공통 프로필 참조를 사용하는 화면 상태로 변환합니다.</summary>
         public static FriendsPreviewState Create(JToken friends, JToken received, JToken sent, JToken recommendations, JToken blocks)

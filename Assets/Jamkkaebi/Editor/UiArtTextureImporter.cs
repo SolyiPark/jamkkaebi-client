@@ -40,6 +40,11 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private const string JeongseongPillPath = "Assets/Jamkkaebi/Art/Shell/ShellJeongseongPill.png";
     private static readonly Vector4 JeongseongPillBorder = new Vector4(80, 0, 37, 0);
 
+    // 흰 알약 버튼(미니게임 결과 팝업의 ResultButton, 325×114, 양 끝 반원). 친구 탭은 이 그림을 줄 너비·버튼 너비로 늘이고,
+    // 경계를 높이의 절반(57)으로 두어 Image.pixelsPerUnitMultiplier로 반원 크기를 맞춘다. 원래 크기로 그리는 곳(Simple)은 그대로다.
+    private const string ResultButtonPath = "Assets/Jamkkaebi/Art/Common/ResultPanel/ResultButton.png";
+    private static readonly Vector4 ResultButtonBorder = new Vector4(57, 57, 57, 57);
+
     // 정령 카드 바탕(274×274, 모서리 반지름 약 30). 세로로 긴 카드(278×370)로 늘여도 둥근 모서리를 지킨다.
     private const string CardBasePath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchCardBase.png";
     private static readonly Vector4 CardBaseBorder = new Vector4(40, 40, 40, 40);
@@ -105,7 +110,10 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private static void ApplyBorders()
     {
         var paths = new System.Collections.Generic.List<string>
-            { PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath, DetailPanelPath };
+            {
+                PanelPath, IntimacyFillPath, PopupFramePath, PopupHeaderPath, CardBasePath, JeongseongPillPath, DetailPanelPath,
+                ResultButtonPath
+            };
         foreach (string path in paths)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer)) continue;
@@ -124,6 +132,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
         : path == CardBasePath ? CardBaseBorder
         : path == JeongseongPillPath ? JeongseongPillBorder
         : path == DetailPanelPath ? DetailPanelBorder
+        : path == ResultButtonPath ? ResultButtonBorder
         : Vector4.zero;
 
     private static bool IsMipmapped(string path) =>

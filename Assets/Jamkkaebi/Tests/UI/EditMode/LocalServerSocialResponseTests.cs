@@ -33,5 +33,16 @@ namespace Jamkkaebi.Tests.UI
             StringAssert.Contains("2026-12-04 16:27", state.Sent[0].LastSeen);
             StringAssert.Contains("2026-11-20 16:27", state.Blocked[0].LastSeen);
         }
+
+        /// <summary>프로필 그림을 고른 친구는 spiritId를, 기본 그림인 친구는 키가 없으므로 null을 갖습니다.</summary>
+        [Test]
+        public void ProfileReadsSpiritIdOnlyWhenPresent()
+        {
+            var chosen = JToken.Parse("{'friendCode':'H2RX9KTA','nickname':'도토리','spiritId':5}");
+            var plain = JToken.Parse("{'friendCode':'K7QM3PVX','nickname':'새벽이'}");
+
+            Assert.That(FriendsServerMapper.Profile(chosen).SpiritId, Is.EqualTo(5));
+            Assert.That(FriendsServerMapper.Profile(plain).SpiritId, Is.Null);
+        }
     }
 }

@@ -6,7 +6,9 @@ using Jamkkaebi.Scripts.UI.Collection;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using Newtonsoft.Json.Linq;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,6 +19,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
     public sealed class FriendsPresenter : MonoBehaviour
     {
         [SerializeField] private Font _font;
+        [Tooltip("목록 화면과 확인 팝업의 그림·글꼴. Jamkkaebi/Friends/Setup Friends Art 메뉴가 넣는다.")]
+        [SerializeField] private FriendsArt _art;
         [SerializeField] private FriendExhibitionRebuilder _rebuilder;
         [SerializeField] private ExhibitionPreviewScenario _visitScenario;
         [SerializeField] private string _serverBaseUrl = "";
@@ -49,15 +53,22 @@ namespace Jamkkaebi.Scripts.UI.Friends
         // 목록·방문 HUD를 두는 가운데 1080 띠. 다시 그릴 때마다 새로 만든다.
         private RectTransform _column;
         // 알림을 두는 가운데 1080 띠. 방문 HUD·친구 추가 가리개보다 위에 그리도록 캔버스의 마지막 자식으로 둔다.
-        private RectTransform _toastColumn;
         private RectTransform _content;
-        private Text _toast;
-        private float _toastUntil;
+        // 결과 알림(공용 토스트 모양). 다시 그려도 지우지 않는다.
+        private FriendsToast _toast;
+        // 방문 화면 ···의 관리 패널. 다시 그리면 함께 지워진다.
+        private RectTransform _managePanel;
+        // 떠 있는 확인 팝업. 다시 그리면 함께 지워질 수 있어 매 프레임 살아 있는지 본다.
+        private CommonPopup _confirmPopup;
+        // 확인 팝업 때문에 셸 탭 줄을 어둡게 하고 탭 이동을 잠갔는지. 이 화면이 건 것만 푼다.
+        private bool _shellHeld;
+        // 목록 머리의 정성 칩 글자. 보상을 받아 잔액이 바뀌면 목록을 다시 짓지 않고 이 글자만 고친다.
+        private TMP_Text _jeongseongLabel;
+        private MockWorkbenchBackend _mockWorkbench;
         private bool _sentRequests;
         private string _code = "";
         private FriendProfile _lookup;
         private FriendProfile _visitor;
-        private string _selectedObject = "";
         // 친구 전시를 받는 동안 친구 목록을 덮은 로딩 화면. 받으면 방문 화면으로 넘어간다.
         private LoadingTicket _visitLoading;
         // 방문을 시작하거나 그만둘 때마다 올린다. 로딩 화면이 다 차기 전에 방문을 그만뒀으면 방문 화면으로 넘어가지 않는다.
@@ -81,7 +92,6 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (!_font || !_root.sceneCamera || !_rebuilder)
             { Debug.LogError("친구 화면의 글꼴·카메라·방문 재구축기 참조가 필요합니다.", this); enabled = false; return; }
             _rebuilder.Changed += OnVisitChanged;
-            _rebuilder.ObjectSelected += OnObjectSelected;
             State = new FriendsPreviewState(DateTime.Now);
             var canvas = new GameObject("Friends UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)).GetComponent<Canvas>();
             canvas.transform.SetParent(transform, false);
@@ -91,6 +101,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _canvas = (RectTransform)canvas.transform;
             UIFactory.Image("Paper", _canvas, Paper, Vector2.zero, Vector2.one);
             _root.uiRaycasters = new[] { canvas.GetComponent<GraphicRaycaster>() };
+            // 정성 칩: 서버 모드는 세션 계정의 잔액, 모의 모드는 셸의 모의 작업대 잔액을 그린다.
+            ServerSession.AccountChanged += ShowJeongseong;
+            _mockWorkbench = SharedRecords.Current ? SharedRecords.Current.Workbench as MockWorkbenchBackend : null;
+            if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged += OnMockJeongseong;
             Render();
             // 셸이 있으면 셸의 공용 클라이언트를 쓴다(토큰 상태를 작업대와 하나로 둔다). 친구 씬만 단독으로 열었을 때만 직접 만든다.
             JamkkaebiApiClient client = SharedRecords.Current != null ? SharedRecords.Current.Api : ServerConnection.Create(_serverBaseUrl);
@@ -239,9 +253,20 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     });
                 return;
             }
-            bool removed = State.Remove(profile); Render(); Notify(removed ? "친구를 삭제했어요." : "이미 친구가 아니에요.");
+            bool removed = State.Remove(profile);
+            // 방문 화면의 관리 패널에서 지웠으면 그 친구의 전시관에서 나와 목록으로 돌아간다.
+            if (VisitingFriend(FriendsPreviewState.NormalizeCode(profile.Code))) Show("Friends"); else Render();
+            Notify(removed ? "친구를 삭제했어요." : "이미 친구가 아니에요.");
         }
         /// <summary>친구 삭제를 한 번 더 묻는 문구입니다.</summary>
+        /// <summary>
+        /// 친구 삭제를 한 번 더 묻고, 확인하면 삭제한다. 방문 화면의 관리 패널이 부른다(목록 줄에는 삭제 버튼이 없다).
+        /// </summary>
+        internal void ConfirmRemoval(FriendProfile profile)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            Confirm("친구 삭제", RemoveConfirmation(profile.Name), "삭제", () => RemoveFriend(profile));
+        }
         internal static string RemoveConfirmation(string name) =>
             name + "님을 친구에서 삭제할까요?\n다시 친구가 되려면 친구 요청을 새로 보내야 해요.";
         /// <summary>차단을 해제하되 이전 친구 관계를 자동으로 복원하지 않습니다.</summary>
@@ -269,12 +294,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>알림 수명을 처리하고 모의 일일 초기화와 방문 NPC의 임시 이동을 갱신합니다.</summary>
         private void Update()
         {
-            if (_toast && Time.unscaledTime > _toastUntil)
-            {
-                _toast.gameObject.SetActive(false);
-                _toast.transform.parent.GetComponent<Image>().color = Color.clear;
-            }
+            _toast?.Tick(Time.unscaledDeltaTime);
             if (State != null && State.RefreshDay(DateTime.Now)) Render();
+            SyncShellDim();
 
         }
 
@@ -297,10 +319,27 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _rewardRequest = null; _claimingReward = false;
             if (_rebuilder) _rebuilder.Leave();
         }
+        /// <summary>
+        /// 확인 팝업의 어두운 막은 친구 씬 안에만 그려진다. 떠 있는 동안 셸의 하단 탭 줄도 같은 세기로 어둡게 하고 탭 이동을 잠근다
+        /// (뽑기 창과 같은 방식). 방문 중에는 탭 줄이 이미 숨어 있어 건드리지 않는다. 걸면 탭 줄이 다시 보여 화면 높이가 바뀌기 때문이다.
+        /// </summary>
+        private void SyncShellDim()
+        {
+            bool want = _confirmPopup != null && _confirmPopup.Root && Page != "Visit" && isActiveAndEnabled;
+            if (want == _shellHeld || !_root) return;
+            _shellHeld = want;
+            _root.SetNavigationLocked(want);
+            _root.SetShellDim(want ? CommonPopup.DimAlpha : 0);
+        }
+
+        private void OnDisable() => SyncShellDim();
+
         /// <summary>종료 시 요청과 방문 이벤트 구독을 정리합니다.</summary>
         private void OnDestroy()
         {
-            if (_rebuilder) { _rebuilder.Changed -= OnVisitChanged; _rebuilder.ObjectSelected -= OnObjectSelected; }
+            if (_rebuilder) { _rebuilder.Changed -= OnVisitChanged; }
+            ServerSession.AccountChanged -= ShowJeongseong;
+            if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged -= OnMockJeongseong;
             CancelVisit(); if (_socialRequest != null) StopCoroutine(_socialRequest);
         }
 
@@ -315,7 +354,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (current == null) { Notify("현재 친구 목록에 없는 전시는 방문할 수 없어요."); return; }
             if (_rewardRequest != null) StopCoroutine(_rewardRequest);
             _rewardRequest = null; _claimingReward = false;
-            _visitor = current; _selectedObject = "";
+            _visitor = current;
             // 앞서 받던 방문이 있으면 그 로딩은 끝내고 새로 시작한다. 재구축기가 바로 알려 올 수 있어 방문을 시작하기 전에 띄운다.
             _visitGeneration++;
             _enteringVisit = true;
@@ -376,8 +415,6 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private bool VisitingFriend(string code) =>
             (Page == "Visit" || _enteringVisit) && _visitor != null && FriendsPreviewState.NormalizeCode(_visitor.Code) == code;
 
-        /// <summary>방문 객체 선택·해제를 상세 표시에 반영합니다.</summary>
-        private void OnObjectSelected(VisitObject obj) { _selectedObject = obj?.Placement.Key ?? ""; if (Page == "Visit") Render(); }
 
         /// <summary>전시 로딩·중복 수령을 차단하고 방문 보상을 별도 명령으로 요청합니다.</summary>
         private void ClaimReward(FriendProfile profile)
@@ -405,41 +442,47 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (Scroll) Scroll.StopMovement();
             for (int i = _canvas.childCount - 1; i >= 1; i--)
             {
-                var child = _canvas.GetChild(i).gameObject; child.SetActive(false); Destroy(child);
+                var child = _canvas.GetChild(i).gameObject;
+                if (_toast != null && child == _toast.Layer.gameObject) continue;
+                child.SetActive(false); Destroy(child);
             }
-            _buttons.Clear(); CodeInput = null;
-            Scroll = null;
+            _buttons.Clear(); CodeInput = null; _managePanel = null;
+            Scroll = null; _jeongseongLabel = null;
             bool visiting = Page == "Visit";
+            // 친구 목록(과 그 위의 추가 시트)은 새 목록 화면으로 그린다. 요청·추천·차단은 아직 이전 화면이다.
+            bool list = Page == "Friends" || Page == "Add";
             _canvas.GetChild(0).gameObject.SetActive(!visiting);
+            _canvas.GetChild(0).GetComponent<Image>().color = list ? FriendsListView.Background : Paper;
             _canvas.GetComponent<Canvas>().sortingOrder = visiting ? 3000 : 0;
             // 목록과 방문 HUD는 가운데 1080 띠 안에 그린다(넓은 화면에서 한쪽으로 몰리지 않는다).
             _column = DesignUI.Column("Column", _canvas);
             _content = visiting ? UIFactory.Rect("Visit HUD", _column, Vector2.zero, Vector2.one,
-                new Vector2(64, 0), new Vector2(-64, 0)) : MakeScroll(_column, 24, 0);
+                new Vector2(64, 0), new Vector2(-64, 0)) : list ? null : MakeScroll(_column, 24, 0);
             if (Page == "Visit") BuildVisit();
+            else if (list)
+            {
+                BuildFriendList();
+                if (Page == "Add") BuildAddSheet();
+            }
             else if (Page == "Blocked") BuildBlocked();
             else
             {
                 BuildHeader();
                 if (Page == "Requests") BuildRequests();
-                else if (Page == "Recommendations") BuildRecommendations();
-                else BuildFriends();
-                if (Page == "Add") BuildAddSheet();
+                else BuildRecommendations();
             }
-            _toastColumn = DesignUI.Column("Toast Column", _canvas);
-            var toastBackground = Box("Toast", _toastColumn, Green, 90, 12, 900, 64);
-            _toast = Label("Feedback", toastBackground.transform, "", 27, Color.white, 10, 0, 880, 64, TextAnchor.MiddleCenter);
-            toastBackground.color = Color.clear;
-            _toast.gameObject.SetActive(false);
+            // 알림은 목록·방문 화면보다 위에 둔다(확인 팝업은 그 뒤에 열려 알림보다 위다).
+            _toast ??= new FriendsToast(_canvas, _art && _art.Popup ? _art.Popup.BodyFont : null);
+            _toast.Layer.SetAsLastSibling();
             MirrorSceneRoot.SetLayer(_canvas, gameObject.layer);
             Canvas.ForceUpdateCanvases(); if (Scroll) Scroll.verticalNormalizedPosition = 1;
         }
 
         /// <summary>친구 화면용 세로 스크롤을 만들고 가로 드래그는 공통 탭 전환에 맡깁니다.</summary>
-        private RectTransform MakeScroll(Transform parent, float bottom, float top)
+        private RectTransform MakeScroll(Transform parent, float bottom, float top, float side = 64)
         {
             var viewport = UIFactory.Rect("Friends Scroll", parent, Vector2.zero, Vector2.one,
-                new Vector2(64, bottom), new Vector2(-64, -top));
+                new Vector2(side, bottom), new Vector2(-side, -top));
             var hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear; hit.raycastTarget = true;
             viewport.gameObject.AddComponent<RectMask2D>();
             Scroll = viewport.gameObject.AddComponent<CollectionScrollRect>();
@@ -475,48 +518,48 @@ namespace Jamkkaebi.Scripts.UI.Friends
             }
         }
 
-        /// <summary>일일 행동 현황과 친구 목록·차단 목록 진입 버튼을 표시합니다.</summary>
-        private void BuildFriends()
+        /// <summary>
+        /// 새 목록 화면: 위에 고정한 제목·칩·탭·오늘 현황과, 그 아래에서 스크롤되는 친구 알약 줄.
+        /// 줄을 누르면 방문하고 선물 상자를 누르면 선물을 묻는다. 삭제·차단은 방문 화면의 관리 패널에서 한다.
+        /// </summary>
+        private void BuildFriendList()
         {
-            string[] titles = { "방문 보상", "상자 선물", "받은 선물" };
-            string[] values = { UsesServer ? (State.VisitClaimed ? "보상 받음" : "보상 대기") : State.VisitClaimed ? "정성 +3 받음" : "정성 +3 대기", UsesServer ? (State.GiftRecipient != null ? "선물 보냄" : "선물 대기") : State.GiftRecipient != null ? "정성 +1 받음" : "정성 +1 대기", UsesServer ? (State.ReceivedGifts > 0 ? "상자권 있음" : "상자권 없음") : $"상자 +{State.ReceivedGifts} · 홈에서 열기" };
-            for (int i = 0; i < 3; i++)
-            {
-                var cell = Box("Reward", _content, Color.white, i * Width / 3, 535, Width / 3, 118); Border(cell);
-                Label("Name", cell.transform, titles[i], 23, Muted, 23, 18, 275, 35);
-                Label("Value", cell.transform, values[i], 25, Green, 23, 61, 290, 36);
-            }
-            var remaining = (State.NextResetAt ?? State.Day.AddDays(1)) - (UsesServer ? DateTime.UtcNow.AddHours(9) : DateTime.Now);
-            Label("Reset", _content, $"초기화까지 {Math.Max(0, (int)remaining.TotalHours)}시간 {Math.Max(0, remaining.Minutes)}분", 22, Muted, 400, 665, 552, 42, TextAnchor.MiddleRight);
-            float y = 725;
+            int tab = Math.Max(0, Array.IndexOf(FriendsListView.TabPages, Page));
+            var header = new FriendsListHeader(State.ReceivedGifts, KnownJeongseong(), tab, State.Received.Count,
+                State.Friends.Count, State.FriendLimit, State.VisitClaimed, State.GiftRecipient != null);
+            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, header, Show, Register);
+            _content = MakeScroll(_column, 0, FriendsListView.HeaderHeight, 0);
+            float y = 0;
             foreach (var profile in State.Friends)
             {
-                FriendRow(profile, y, () => Visit(profile));
-                string gift = profile.GiftFull ? "받기 가득" : (State.GiftRecipient == profile.Code || GiftSentTo(profile, State.GiftRecipient, UsesServer, null, State.ServerGiftCode)) ? "선물 보냄" : "선물";
-                var button = Button("Gift_" + profile.Code, _content, gift, 668, y + 9, 174, 76,
-                    () => Gift(profile), !profile.GiftFull);
-                // 잘못 눌러도 바로 지워지지 않게 한 번 더 묻는다.
-                Button("Remove_" + profile.Code, _content, "삭제", 854, y + 9, 98, 76,
-                    () => Confirm(RemoveConfirmation(profile.Name), () => RemoveFriend(profile)), false);
-                button.interactable = !profile.GiftFull && State.GiftRecipient == null && (!UsesServer || profile.GiftState == "AVAILABLE");
-                y += 136;
+                bool giftable = !profile.GiftFull && State.GiftRecipient == null && (!UsesServer || profile.GiftState == "AVAILABLE");
+                FriendsListView.BuildRow(_content, _art, AvatarLookOf, profile, y, State.Visited.Contains(profile.Code), giftable,
+                    () => Visit(profile), () => Gift(profile), Register);
+                y += FriendsListView.RowStep;
             }
-            Button("Blocked", _content, "차단 목록 관리", 0, y + 24, Width, 80, () => Show("Blocked"), false);
-            Height(y + 121);
+            if (State.Friends.Count == 0) FriendsListView.BuildEmpty(_content, _art, UsesServer && _serverBusy ? "친구 목록을 불러오는 중이에요." : "아직 친구가 없어요.\n추가 탭에서 친구 코드로 요청해 보세요.");
+            Height(FriendsListView.ContentHeight(State.Friends.Count));
         }
 
-        /// <summary>친구 프로필 행에 방문·선물 조작과 서버 또는 모의 상태에 따른 사용 가능 여부를 표시합니다.</summary>
-        private void FriendRow(FriendProfile profile, float y, Action click)
+        /// <summary>목록 뷰가 만든 버튼을 이름으로 찾을 수 있게 적어 둔다.</summary>
+        private void Register(string id, Button button) => _buttons[id] = button;
+
+        /// <summary>친구가 고른 도깨비의 동그란 프로필 재료. 셸이 없으면(친구 씬만 열었을 때) 바탕 없이 그림만 찾는다.</summary>
+        private AvatarLook AvatarLookOf(int? spiritId) => AccountProfile.FindLook(spiritId, _art ? _art.Portraits : null,
+            WorkbenchRelicSeed.Instance, SharedRecords.Current ? SharedRecords.Current.SealMediums : null);
+
+        /// <summary>지금 아는 정성 잔액. 서버 모드는 세션 계정의 값, 모의 모드는 모의 작업대의 값이며 모르면 null.</summary>
+        private int? KnownJeongseong() => UsesServer ? ServerSession.Account?.Jeongseong : _mockWorkbench?.Jeongseong;
+
+        /// <summary>정성 칩 글자만 지금 잔액으로 고친다.</summary>
+        private void ShowJeongseong()
         {
-            var profileButton = Button("Profile_" + profile.Code, _content, "", 0, y, 650, 112, click, false);
-            profileButton.GetComponent<Outline>().enabled = false;
-            Avatar(_content, profile, 0, y, 88);
-            Label("Name", _content, profile.Name, 31, Ink, 112, y + 2, 455, 45);
-            var stats = Label("Stats", _content, $"<color=#B9483E>연속 {profile.Streak}일</color> · 수집률 {profile.CollectionPercent}% · {profile.LastSeen}", 24, Muted, 112, y + 49, 540, 46);
-            stats.resizeTextForBestFit = true; stats.resizeTextMinSize = 16; stats.resizeTextMaxSize = 24;
-            if (State.Visited.Contains(profile.Code)) Label("Visited", _content, "방문함", 21, Green, 500, y + 4, 140, 38);
-            Box("Divider", _content, Line, 0, y + 116, Width, 1);
+            if (!_jeongseongLabel) return;
+            int? amount = KnownJeongseong();
+            _jeongseongLabel.text = amount.HasValue ? ProfileBar.FormatJeongseong(amount.Value) : "-";
         }
+
+        private void OnMockJeongseong(int _) => ShowJeongseong();
 
         /// <summary>받은·보낸 요청 목록과 수락·거절·취소 버튼을 구성합니다.</summary>
         private void BuildRequests()
@@ -664,47 +707,69 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             var scene = VisitSession.Scene;
             var visibleProfile = scene == null ? _visitor : State.Friends.FirstOrDefault(p => p.Code == scene.Snapshot.OwnerCode) ?? _visitor;
-            Button("VisitBack", _content, "‹", 0, 30, 70, 80, () => Show("Friends"), false, Ink);
-            Avatar(_content, visibleProfile, 85, 33, 76);
-            Label("Title", _content, visibleProfile.Name + "의 전시", 35, Ink, 187, 25, 650, 55);
-            Label("Stats", _content, $"연속 {visibleProfile.Streak}일 · 수집률 {visibleProfile.CollectionPercent}%", 25, Muted, 187, 85, 650, 42);
-            Button("VisitMenu", _content, "···", 872, 30, 80, 80, () => Confirm("이 친구를 차단할까요?\n차단을 해제해도 친구 관계는 돌아오지 않아요.", () => BlockFriend(visibleProfile)), false, Ink);
-            Label("Snapshot", _content, scene == null ? "저장된 전시를 불러와요" : string.IsNullOrEmpty(scene.Snapshot.CapturedAt) ? "저장된 전시가 없어요" : scene.Snapshot.CapturedAt + " 때의 모습", 24, Muted, 0, 162, 680, 48);
-            int spiritCount = scene?.Objects.Count(o => !o.Placement.IsBuilding) ?? 0;
-            int buildingCount = scene?.Objects.Count(o => o.Placement.IsBuilding) ?? 0;
-            Label("Objects", _content, $"도깨비 {spiritCount} · 건물 {buildingCount}", 24, Muted, 700, 162, 252, 48, TextAnchor.MiddleRight);
-            var info = Rect("Visit Status", _content, 0, 225, Width, 240);
-            if (scene != null && scene.Objects.Count == 0)
-                Label("Empty Exhibition", info, "아직 전시된 도깨비와 건물이 없어요.", 29, Ink, 25, 0, Width - 50, 100, TextAnchor.MiddleCenter);
+            FriendsVisitView.BuildTop(_column, _art, visibleProfile, () => Show("Friends"), () => OpenManagePanel(visibleProfile), Register);
+
+            // 전시가 비었거나, 불러오지 못했거나, 서버가 알린 주의가 있으면 가운데에 안내한다.
             if (!string.IsNullOrEmpty(VisitSession.Error))
-            {
-                Label("Visit Error", info, VisitSession.Error, 29, Ink, 25, 0, Width - 50, 125, TextAnchor.MiddleCenter);
-                Button("VisitRetry", info, "다시 시도", 330, 135, 292, 85, () => Visit(_visitor));
-            }
-            var footer = UIFactory.Rect("Visit Footer", _content, Vector2.zero, new Vector2(1, 0),
-                new Vector2(0, 24), new Vector2(0, 300));
-            var detail = Box("Object Detail", footer, new Color(.95f, .95f, .93f), 0, 0, Width, 130);
-            var selected = scene?.Objects.FirstOrDefault(o => o.Placement.Key == _selectedObject);
-            Label("Selected", detail.transform, selected == null ? "전시 객체를 선택해 보세요" : selected.Placement.Name + (selected.Placement.IsBuilding || !ShowAwakeningStage || string.IsNullOrEmpty(selected.Placement.Stage) ? "" : " · " + StageLabel(selected.Placement.Stage)), 29, Ink, 28, 12, 880, 43);
-            Label("Description", detail.transform, scene != null && scene.Warnings.Count > 0 ? scene.Warnings[0] : "친구의 저장된 배치 · 방문 중에는 편집할 수 없어요", 24, Muted, 28, 61, 880, 44);
+                FriendsVisitView.BuildStatus(_column, _art, VisitSession.Error, () => Visit(_visitor), Register);
+            else if (scene != null && scene.Objects.Count == 0)
+                FriendsVisitView.BuildStatus(_column, _art, "아직 전시된 도깨비와 건물이 없어요.", null, Register);
+            else if (scene != null && scene.Warnings.Count > 0)
+                FriendsVisitView.BuildStatus(_column, _art, scene.Warnings[0], null, Register);
+
             bool ready = scene != null && !VisitSession.Loading;
-            var reward = Button("VisitReward", footer, UsesServer ? (State.VisitClaimed ? "방문 보상 받음" : "방문 보상 받기\n오늘 1회") : State.VisitClaimed ? "방문 보상 받음\n정성 +3" : "방문 보상 받기\n오늘 1회 · 정성 +3", 0, 150, 468, 120,
-                () => ClaimReward(visibleProfile));
-            reward.interactable = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
+            bool rewardOpen = ready && !_claimingReward && !State.VisitClaimed && (!UsesServer || scene.Snapshot.VisitRewardAvailable);
+            var reward = State.VisitClaimed
+                ? new FriendsVisitAction("방문 보상 받음", "오늘 받았어요", false)
+                : new FriendsVisitAction("방문 보상 받기", UsesServer ? "오늘 1번" : "오늘 1번 · 정성 +3", rewardOpen);
             string snapshotGiftState = scene == null ? null : CurrentSnapshotGiftState(scene.Snapshot.GiftState, _visitRequestedAt, _listRequestedAt);
-            var gift = Button("VisitGift", footer, GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode) ? "상자 선물 보냄" : (UsesServer ? "상자 선물하기\n하루 1명" : "상자 선물하기\n하루 1명 · 정성 +1"), 484, 150, 468, 120, () => Gift(visibleProfile), false);
-            gift.interactable = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
+            bool sent = GiftSentTo(visibleProfile, State.GiftRecipient, UsesServer, snapshotGiftState, State.ServerGiftCode);
+            bool giftOpen = ready && State.GiftRecipient == null && !visibleProfile.GiftFull && (!UsesServer || scene.Snapshot.GiftState == "AVAILABLE");
+            var gift = sent
+                ? new FriendsVisitAction("상자 선물 보냄", "오늘 보냈어요", false)
+                : new FriendsVisitAction("상자 선물하기", visibleProfile.GiftFull ? "상대의 보관함이 가득 찼어요" : "하루 1명", giftOpen);
+            FriendsVisitView.BuildActions(_column, _art, reward, gift, () => ClaimReward(visibleProfile), () => Gift(visibleProfile), Register);
         }
 
         /// <summary>
-        /// 방문 화면에서 도깨비 이름 뒤에 각성 단계를 붙일지 정합니다. 서버가 2026-11-15부터 각성 단계를 보내지 않아 꺼 두었습니다.
-        /// 각성이 다시 필요해지면 true 로 바꿉니다. 값을 받는 자리(SnapshotPlacement.Stage)와 문구 변환(StageLabel)은 그대로 남아 있습니다.
-        /// 컴파일러가 꺼진 쪽 코드도 계속 검사하도록 const 가 아니라 static readonly 로 둡니다.
+        /// ···의 관리 패널을 아래에서 올린다. 친구 삭제·차단하기는 패널을 닫고 한 번 더 묻는다.
         /// </summary>
-        private static readonly bool ShowAwakeningStage = false;
+        private void OpenManagePanel(FriendProfile profile)
+        {
+            CloseManagePanel();
+            _managePanel = FriendsVisitView.BuildManagePanel(_canvas, _art, AvatarLookOf, profile,
+                () => { CloseManagePanel(); ConfirmRemoval(profile); },
+                () => { CloseManagePanel(); Confirm("차단하기", profile.Name + "님을 차단할까요?\n차단을 해제해도 친구 관계는 돌아오지 않아요.", "차단", () => BlockFriend(profile)); },
+                CloseManagePanel, Register, out RectTransform sheet);
+            MirrorSceneRoot.SetLayer(_managePanel, gameObject.layer);
+            FriendsVisitView.Slide(sheet, 0);
+            StartCoroutine(SlideManagePanel(_managePanel, sheet));
+        }
 
-        /// <summary>서버 각성 상태 식별자를 화면에 표시할 한국어 문구로 변환합니다.</summary>
-        private static string StageLabel(string stage) => stage == "FULLY_AWAKENED" ? "완전각성" : stage == "AWAKENED_PLUS" ? "추가각성" : "각성";
+        /// <summary>관리 패널을 지운다. 없으면 아무것도 하지 않는다.</summary>
+        private void CloseManagePanel()
+        {
+            if (!_managePanel) { _managePanel = null; return; }
+            foreach (string id in new[] { "VisitRemove", "VisitBlock", "ManageClose" }) _buttons.Remove(id);
+            _managePanel.gameObject.SetActive(false);
+            Destroy(_managePanel.gameObject);
+            _managePanel = null;
+        }
+
+        /// <summary>패널을 <see cref="ManageSlideSeconds"/> 동안 아래에서 올린다. 그 사이 패널이 닫히면 멈춘다.</summary>
+        private IEnumerator SlideManagePanel(RectTransform panel, RectTransform sheet)
+        {
+            for (float t = 0; t < ManageSlideSeconds; t += Time.unscaledDeltaTime)
+            {
+                if (!panel || panel != _managePanel) yield break;
+                FriendsVisitView.Slide(sheet, t / ManageSlideSeconds);
+                yield return null;
+            }
+            if (panel && panel == _managePanel) FriendsVisitView.Slide(sheet, 1);
+        }
+
+        private const float ManageSlideSeconds = .22f;
+
         /// <summary>차단한 프로필과 해제 확인 조작을 표시합니다.</summary>
         private void BuildBlocked()
         {
@@ -719,7 +784,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 Avatar(_content, profile, 0, y, 88);
                 Label("Name", _content, profile.Name, 32, Ink, 112, y, 640, 46);
                 Label("Code", _content, profile.Code + " · " + State.BlockLabel(profile), 25, Muted, 112, y + 51, 640, 44);
-                Button("Unblock_" + profile.Code, _content, "해제", 846, y + 10, 106, 72, () => Confirm("차단을 해제할까요?\n친구 관계는 자동으로 복구되지 않아요.", () => UnblockFriend(profile)), false);
+                Button("Unblock_" + profile.Code, _content, "해제", 846, y + 10, 106, 72, () => Confirm("차단 해제", "차단을 해제할까요?\n친구 관계는 자동으로 복구되지 않아요.", "해제", () => UnblockFriend(profile)), false);
                 Box("Divider", _content, Line, 0, y + 119, Width, 1); y += 147;
             }
             if (State.Blocked.Count == 0) Label("Empty", _content, "차단한 사람이 없어요.", 29, Muted, 0, y, Width, 80, TextAnchor.MiddleCenter);
@@ -729,24 +794,69 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>선물 확인 창을 열고 현재 모드의 일일 선물 명령을 실행합니다.</summary>
         private void Gift(FriendProfile profile)
         {
-            Confirm(profile.Name + "님에게 상자를 선물할까요?\n오늘은 한 명에게 보낼 수 있어요.", () =>
+            Confirm("선물하기", profile.Name + "님에게 상자를 선물할까요?\n오늘은 한 명에게 보낼 수 있어요.", "선물", () =>
             {
                 if (UsesServer) { ChangeServer("POST", "/api/friends/" + FriendsServerMapper.CodePath(profile.Code) + "/gift", succeeded: () => { State.MarkServerGiftSent(profile.Code); Render(); }); return; }
                 bool sent = State.SendGift(profile); Render(); Notify(sent ? "상자를 선물했어요. (미리보기)" : "오늘 선물을 보냈거나 상대의 보관함이 가득 찼어요.");
             });
         }
 
-        /// <summary>확인·취소 모달을 만들고 확인한 경우에만 지정 동작을 실행합니다.</summary>
-        private void Confirm(string message, Action action)
+        /// <summary>
+        /// 공용 팝업으로 한 번 더 묻고, 확인한 경우에만 지정 동작을 실행한다. 메시지의 첫 줄은 본문, 나머지 줄은 작은 안내 글이다.
+        /// 버튼은 방문 관리 패널의 버튼과 같은 340×114 반원 알약을 40 간격으로 가운데에 둔다.
+        /// </summary>
+        private void Confirm(string title, string message, string confirm, Action action)
         {
-            var shade = UIFactory.Image("Confirmation Shade", _canvas, new Color(0, 0, 0, .38f), Vector2.zero, Vector2.one);
-            shade.raycastTarget = true;
-            var card = UIFactory.Image("Confirmation", shade.transform, Paper, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(-425, -175), new Vector2(425, 175));
-            Label("Message", card.transform, message, 29, Ink, 36, 35, 778, 165, TextAnchor.MiddleCenter);
-            Button("Dismiss", card.transform, "취소", 35, 235, 380, 80, () => { shade.gameObject.SetActive(false); Destroy(shade.gameObject); }, false);
+            CommonPopupArt art = _art ? _art.Popup : null;
+            CommonPopup popup = null;
+            void Close()
+            {
+                popup?.Destroy();
+                if (_confirmPopup == popup) _confirmPopup = null;
+                SyncShellDim();
+            }
+            _confirmPopup?.Destroy();
+            popup = CommonPopup.Open(_canvas, art, "Confirmation", title, ConfirmHeight, Close);
+            _confirmPopup = popup;
+            int split = message.IndexOf('\n');
+            string text = split < 0 ? message
+                : message.Substring(0, split) + "\n<size=34><color=#706969>" + message.Substring(split + 1) + "</color></size>";
+            TMP_Text body = DesignUI.Text("Message", popup.Panel, art ? art.BodyFont : null, text, 40, CommonPopup.TextInk,
+                CommonPopup.Width / 2, ConfirmBodyTop, CommonPopup.Width - CommonPopup.SideMargin * 2);
+            // 기준선 맞춤 상자를 위 끝 기준으로 바꿔 여러 줄을 아래로 늘어뜨린다.
+            body.rectTransform.sizeDelta = new Vector2(body.rectTransform.sizeDelta.x, ConfirmButtonTop - ConfirmBodyTop);
+            body.rectTransform.anchoredPosition = new Vector2(body.rectTransform.anchoredPosition.x, -ConfirmBodyTop);
+            body.alignment = TextAlignmentOptions.Top;
+            body.lineSpacing = 18;
+            body.textWrappingMode = TextWrappingModes.Normal;
+            float left = (CommonPopup.Width - ConfirmButtonWidth * 2 - ConfirmButtonGap) / 2;
+            ConfirmButton("Dismiss", popup.Panel, art, "그만두기", CommonPopup.HintInk, left, Close);
             // 확인을 누르면 창부터 닫는다. 요청이 바로 시작되지 못해도(앞 요청 처리 중) 창이 남지 않는다.
-            Button("Confirm", card.transform, "확인", 435, 235, 380, 80, () => { shade.gameObject.SetActive(false); Destroy(shade.gameObject); action(); });
-            MirrorSceneRoot.SetLayer(shade.transform, gameObject.layer);
+            ConfirmButton("Confirm", popup.Panel, art, confirm, CommonPopup.ConfirmInk, left + ConfirmButtonWidth + ConfirmButtonGap,
+                () => { Close(); action(); });
+            MirrorSceneRoot.SetLayer(popup.Root, gameObject.layer);
+            SyncShellDim();
+        }
+
+        // 확인 팝업 배치(시안): 틀 높이 530, 본문 위 끝 210(틀 테두리 72 + 138), 버튼 위 끝 354(아래 여백 62).
+        private const float ConfirmHeight = 530;
+        private const float ConfirmBodyTop = 210;
+        private const float ConfirmButtonTop = 354;
+        // 방문 관리 패널의 '친구 삭제'·'차단하기'와 같은 크기와 간격.
+        private const float ConfirmButtonWidth = 340;
+        private const float ConfirmButtonGap = 40;
+
+        /// <summary>확인 팝업의 흰 알약 버튼. 그림을 양 끝 반원으로 늘리고, 글자는 공용 버튼과 같은 Pretendard SemiBold 56이다.</summary>
+        private void ConfirmButton(string id, RectTransform panel, CommonPopupArt art, string caption, Color ink, float left, Action click)
+        {
+            Image image = FriendsListView.Pill(id, panel, art ? art.Button : null, Color.white, left, ConfirmButtonTop,
+                ConfirmButtonWidth, CommonPopup.ButtonHeight);
+            Button button = DesignUI.Button(image, click);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            TMP_Text label = DesignUI.Text("Caption", image.rectTransform, art ? art.BodyFont : null, caption, 56, ink,
+                ConfirmButtonWidth / 2, 77, ConfirmButtonWidth);
+            label.fontWeight = FontWeight.SemiBold;
+            _buttons[id] = button;
         }
 
         /// <summary>내 친구 코드를 실제 클립보드에 복사하고 완료를 알립니다.</summary>
@@ -754,10 +864,12 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <summary>현재 화면 위에 일정 시간 표시할 결과 메시지를 갱신합니다.</summary>
         private void Notify(string message)
         {
-            _toast.text = message; _toast.gameObject.SetActive(true);
-            _toast.transform.parent.GetComponent<Image>().color = Green;
-            _toastColumn.SetAsLastSibling(); _toastUntil = Time.unscaledTime + 4;
+            // 방문 화면에서는 아래쪽 보상·선물 버튼 위에 띄운다.
+            _toast.Show(message, Page == "Visit" ? ToastAboveActions : ToastBottom);
         }
+        // 토스트 아래 끝: 목록은 화면 아래 120(촬영 모드 토스트와 같다), 방문 화면은 아래 버튼(아래 54 + 높이 150) 위 40.
+        private const float ToastBottom = 120;
+        private const float ToastAboveActions = 244;
         /// <summary>내부 목록의 콘텐츠 높이를 설정해 세로 스크롤 범위를 조정합니다.</summary>
         private void Height(float height) => _content.sizeDelta = new Vector2(0, height);
         /// <summary>프로필 이름의 첫 글자를 사용하는 임시 아바타를 표시합니다.</summary>
