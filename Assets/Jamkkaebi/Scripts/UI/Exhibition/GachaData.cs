@@ -79,7 +79,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool Duplicate { get; }
         /// <summary>시대 칩의 글. 모르면 빈 글.</summary>
         public string EraName { get; }
-        /// <summary>새 도깨비는 유물 별칭("조선, 참새를 올려다보는 눈"), 이미 가진 도깨비는 카탈로그의 기본 이름.</summary>
+        /// <summary>
+        /// 새 도깨비는 유물 별칭("조선, 참새를 올려다보는 눈")이다. 이미 가진 도깨비는 작업대에서 보이는 이름이다: 최초 정화 중이면 기억을
+        /// 되찾기 전까지 별칭, 되찾은 뒤 실제 유물 이름, 최초 정화를 마쳤으면 정령 이름(<see cref="GachaDataBuilder.DuplicateName"/>).
+        /// 작업대를 모르면 별칭이다.
+        /// </summary>
         public string Name { get; }
         /// <summary>바꿔 받은 정성("+N"으로 떠오른다). 새 도깨비면 0.</summary>
         public int Gained { get; }
@@ -281,16 +285,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 상자를 연 결과를 「도깨비 발견!」 화면의 값으로 바꾼다. 새 도깨비는 별칭과 정화하러 가기를, 이미 가진 도깨비는 기본 이름과
-        /// 가진 정성을 보인다. 구매로 쓴 정성은 적지 않는다(상단 바의 정성이 따라 바뀐다).
+        /// 상자를 연 결과를 「도깨비 발견!」 화면의 값으로 바꾼다. 새 도깨비는 별칭과 정화하러 가기를, 이미 가진 도깨비는 작업대에서
+        /// 보이는 모습·이름과 가진 정성을 보인다. 구매로 쓴 정성은 적지 않는다(상단 바의 정성이 따라 바뀐다).
         /// </summary>
         /// <param name="outcome">상자를 연 결과.</param>
-        /// <param name="catalog">유물 고정 정보. 없거나 그 유물을 모르면 이름을 "알 수 없는 유물/도깨비"로 둔다.</param>
+        /// <param name="catalog">유물 고정 정보. 없거나 그 유물을 모르면 별칭 대신 "알 수 없는 유물"로 둔다.</param>
         /// <param name="balance">결과를 반영한 지금 가진 정성. 모르면 null이고 정성 칩을 그리지 않는다.</param>
-        /// <param name="look">이미 가진 도깨비의 작업대 모습(<see cref="DuplicateLook"/>). 모르면 null이고 실루엣으로 그린다.</param>
+        /// <param name="workbench">
+        /// 이미 가진 도깨비의 모습·이름을 찾을 작업대(<see cref="DuplicateLook"/>, <see cref="DuplicateName"/>). 모르거나 그 유물이 없으면
+        /// 새 도깨비처럼 실루엣과 별칭으로 둔다.
+        /// </param>
         /// <exception cref="ArgumentNullException">outcome이 null인 경우.</exception>
         public static GachaRevealData Reveal(BoxOpenOutcome outcome, IWorkbenchRelicCatalog catalog, int? balance = null,
-            DokkaebiLook? look = null)
+            WorkbenchSnapshot workbench = null)
         {
             if (outcome == null) throw new ArgumentNullException(nameof(outcome));
             bool duplicate = outcome.Result == AcquireResult.Duplicate;
@@ -299,11 +306,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             (int, int)? range = duplicate && balance is int to && to >= 0 ? (Math.Max(0, to - gained), to) : ((int, int)?)null;
             WorkbenchRelicInfo info = null;
             bool known = catalog != null && catalog.TryFind(outcome.RelicId, out info) && info != null;
-            string name = duplicate
-                ? (known && !string.IsNullOrWhiteSpace(info.DefaultSpiritName) ? info.DefaultSpiritName.Trim() : UnknownSpirit)
-                : (known && !string.IsNullOrWhiteSpace(info.PoeticAlias) ? info.PoeticAlias.Trim() : WorkbenchText.UnknownRelic);
-            return new GachaRevealData(outcome.RelicId, known, duplicate, known ? info.EraName : "", name, gained, range,
-                look ?? DokkaebiLook.Silhouette);
+            if (!known) info = null;
+            string alias = Trimmed(info?.PoeticAlias) ?? WorkbenchText.UnknownRelic;
+            // 이미 가진 도깨비도 작업대를 모르면 별칭과 실루엣으로 둔다. 정화로 아직 드러나지 않은 이름·모습을 미리 보이지 않는다.
+            string name = duplicate ? DuplicateName(workbench, outcome.RelicId, info) ?? alias : alias;
+            DokkaebiLook look = (duplicate ? DuplicateLook(workbench, outcome.RelicId) : null) ?? DokkaebiLook.Silhouette;
+            return new GachaRevealData(outcome.RelicId, known, duplicate, known ? info.EraName : "", name, gained, range, look);
         }
 
         /// <summary>
@@ -323,6 +331,29 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (slot.RelicId == relicId) return WorkbenchViewDataBuilder.LookOf(slot.RevealLevel);
             foreach (WorkbenchSpirit spirit in snapshot.Spirits)
                 if (spirit.RelicId == relicId) return DokkaebiLook.Color;
+            return null;
+        }
+
+        /// <summary>
+        /// 이미 가진 도깨비를 결과 화면에 쓸 이름. 작업대에서 보이는 이름과 같게 써 정화로 아직 드러나지 않은 이름을 미리 보이지 않는다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>최초 정화 중(작업대 슬롯)이면 작업대 슬롯 제목과 같다. 기억을 되찾기 전까지 별칭, 되찾은 뒤 실제 유물 이름이다.</item>
+        /// <item>최초 정화를 마친 정령이면 작업대 정령 카드와 같은 정령 이름(지어 준 이름, 없으면 기본 이름)이다.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="info">그 유물의 고정 정보. 모르면 null이고 슬롯의 이름을 "알 수 없는 유물"로 둔다.</param>
+        /// <returns>작업대에 그 유물이 없거나 작업대를 모르면 null.</returns>
+        public static string DuplicateName(WorkbenchSnapshot snapshot, int relicId, WorkbenchRelicInfo info)
+        {
+            if (snapshot == null) return null;
+            foreach (WorkbenchSlot slot in snapshot.Slots)
+                if (slot.RelicId == relicId)
+                    return Trimmed(slot.RevealLevel.ShowsRealName() ? info?.RealName : info?.PoeticAlias) ?? WorkbenchText.UnknownRelic;
+            foreach (WorkbenchSpirit spirit in snapshot.Spirits)
+                if (spirit.RelicId == relicId)
+                    return Trimmed(spirit.SpiritName) ?? Trimmed(info?.DefaultSpiritName) ?? UnknownSpirit;
             return null;
         }
 
@@ -366,6 +397,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         internal static string Amount(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        private static string Trimmed(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         private static string Join(string error, string notice) => string.IsNullOrEmpty(error) ? notice : error + "\n" + notice;
     }
