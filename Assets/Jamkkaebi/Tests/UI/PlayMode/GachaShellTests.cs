@@ -30,6 +30,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     /// <item>에디터에서 도는 테스트다. 실제 서버의 상자 규칙, 실제 기기의 화면 비율·터치를 대신하지 않는다.</item>
     /// </list>
     /// </remarks>
+    // 실행 전체의 게임 화면을 시안 크기(1080×2400 세로)로 맞추고, 끝나면 되돌리며 테스트가 더한 크기 항목을 지운다.
+    [PrebuildSetup(typeof(TestScreenSize)), PostBuildCleanup(typeof(TestScreenSize))]
     public sealed class GachaShellTests
     {
         private const string ShellScene = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
@@ -42,10 +44,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private GachaView _view;
         private BoxDesk _desk;
         private Camera _camera;
-        private bool _resolutionChanged;
         private string _memoryPath;
-        private uint _previousWidth;
-        private uint _previousHeight;
 
         private static IEnumerator WaitFor(Func<bool> condition, string what)
         {
@@ -65,15 +64,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
                 Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
-#if UNITY_EDITOR
-            try
-            {
-                UnityEditor.PlayModeWindow.GetRenderingResolution(out _previousWidth, out _previousHeight);
-                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1080, 1920, "Gacha portrait");
-                _resolutionChanged = true;
-            }
-            catch (Exception error) { Debug.Log("세로 화면으로 바꾸지 못했습니다: " + error.Message); }
-#endif
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
 
@@ -111,14 +101,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 File.Delete(_memoryPath + ".tmp");
             }
             _memoryPath = null;
-#if UNITY_EDITOR
-            if (_resolutionChanged && _previousWidth > 0 && _previousHeight > 0)
-            {
-                try { UnityEditor.PlayModeWindow.SetCustomRenderingResolution(_previousWidth, _previousHeight, "Gacha previous"); }
-                catch (Exception error) { Debug.Log("게임 화면 크기를 되돌리지 못했습니다: " + error.Message); }
-            }
-            _resolutionChanged = false;
-#endif
             foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 camera.targetTexture = null;
             var empty = SceneManager.CreateScene("Empty " + Guid.NewGuid().ToString("N"));

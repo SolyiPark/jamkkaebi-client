@@ -20,15 +20,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
     /// 에디터에서 도는 테스트다. 기기의 실제 읽기 시간, 화면 비율, 첫 실행의 모습을 대신하지 않는다.
     /// 서버 주소가 없는 모의 모드에서만 돈다.
     /// </remarks>
+    // 실행 전체의 게임 화면을 시안 크기(1080×2400 세로)로 맞추고, 끝나면 되돌리며 테스트가 더한 크기 항목을 지운다.
+    [PrebuildSetup(typeof(TestScreenSize)), PostBuildCleanup(typeof(TestScreenSize))]
     public sealed class LoadingScreenFlowTests
     {
         private const string LoadingScene = "Assets/Jamkkaebi/Scenes/Loading.unity";
         private const float Timeout = 30f;
 
         private string _memoryPath;
-        private bool _resolutionChanged;
-        private uint _previousWidth;
-        private uint _previousHeight;
 
         private static IEnumerator WaitFor(Func<bool> condition, string what)
         {
@@ -60,16 +59,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 셸이 뜨면 대화 기억 파일을 연다. 개발자의 플레이 기록을 건드리지 않게 테스트용 파일로 돌린다.
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
-#if UNITY_EDITOR
-            // 배치 실행의 게임 화면은 가로로 넓다. 세로 화면으로 맞춰 실제 배치에 가깝게 본다. 끝나면 되돌린다.
-            try
-            {
-                UnityEditor.PlayModeWindow.GetRenderingResolution(out _previousWidth, out _previousHeight);
-                UnityEditor.PlayModeWindow.SetCustomRenderingResolution(1080, 1920, "Loading portrait");
-                _resolutionChanged = true;
-            }
-            catch (Exception error) { Debug.Log("세로 화면으로 바꾸지 못했습니다: " + error.Message); }
-#endif
             yield return null;
         }
 
@@ -93,14 +82,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (ModelDownloader.Current) Object.Destroy(ModelDownloader.Current.gameObject);
             if (!string.IsNullOrEmpty(_modelFolder) && Directory.Exists(_modelFolder)) Directory.Delete(_modelFolder, true);
             _modelFolder = null;
-#if UNITY_EDITOR
-            if (_resolutionChanged && _previousWidth > 0 && _previousHeight > 0)
-            {
-                try { UnityEditor.PlayModeWindow.SetCustomRenderingResolution(_previousWidth, _previousHeight, "Loading previous"); }
-                catch (Exception error) { Debug.Log("게임 화면 크기를 되돌리지 못했습니다: " + error.Message); }
-            }
-            _resolutionChanged = false;
-#endif
 
             // 셸과 탭 씬을 모두 내려 다음 테스트에 공유 기록이 남지 않게 한다.
             // 셸이 탭 씬보다 먼저 내려가면 카메라에 걸린 렌더 텍스처를 해제하며 오류를 남긴다. 먼저 떼어 둔다.
