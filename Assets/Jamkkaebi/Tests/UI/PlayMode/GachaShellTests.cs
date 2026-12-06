@@ -554,10 +554,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             yield return LoadShell();
             yield return FinishIntro();
-            // 새 유물이 세 칸을 채울 때까지 창구로 직접 연다(중복이 나오면 칸이 차지 않는다).
+            // 새 유물이 세 칸을 채울 때까지 창구로 직접 연다(중복이 나오면 칸이 차지 않는다). 모의 선물 상자는 하나뿐이라 구매로 연다.
             for (int i = 0; i < 60 && (_desk.Status == null || !_desk.Status.WorkbenchFull); i++)
             {
-                _desk.Open(BoxSource.Gift);
+                _desk.Open(BoxSource.Purchase);
                 yield return WaitFor(() => !_desk.Opening, "상자 열기");
                 _desk.TakeUnseen();
             }
