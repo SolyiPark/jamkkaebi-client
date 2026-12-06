@@ -385,8 +385,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _data = _mode == Mode.Checking ? GachaDataBuilder.Checking()
                 : _mode == Mode.Confirm ? GachaDataBuilder.Confirm(desk.Status, desk.LoadingStatus)
                 : GachaDataBuilder.List(desk.Status, desk.LoadingStatus, desk.Opening, desk.HasPending, desk.PendingSource,
-                    NowUtc(), _error);
+                    NowUtc(), _error, CurrentJeongseong(desk));
             _view.Render(_data);
+        }
+
+        /// <summary>
+        /// 상자를 고르는 팝업이 떠 있는 동안 남은 시간(분)이나 가진 정성이 바뀌면 다시 그린다. 상태가 그대로면 분마다 한 번이다.
+        /// </summary>
+        private void RefreshChoices(BoxDesk desk, TimeSpan? remaining)
+        {
+            if (!IsOpen || _mode != Mode.List || _data == null || !_data.Choices || desk == null) return;
+            string countdown = _data.Countdown.Length > 0 && remaining.HasValue
+                ? GachaDataBuilder.FormatCountdown(GachaDataBuilder.CountdownMinutes(remaining.Value))
+                : _data.Countdown;
+            if (countdown != _data.Countdown || CurrentJeongseong(desk) != _data.Jeongseong) Render();
         }
 
         private void Update()
@@ -416,6 +428,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.SetIcon(can && !IsOpen,
                 desk != null && GachaDataBuilder.HasSomethingToOpen(desk.Status, desk.HasPending, desk.Unseen != null),
                 remaining.HasValue ? GachaDataBuilder.CountdownMinutes(remaining.Value) : (int?)null);
+            RefreshChoices(desk, remaining);
             _view.Relayout();
             if (IsOpen && _mode == Mode.Reveal) _view.Reveal.Tick(Time.unscaledDeltaTime);
             SyncShellDim();
@@ -423,7 +436,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 창의 어두운 막과 같은 세기로 셸의 바를 어둡게 한다. 연출은 연출의 막을, 팝업은 공용 팝업의 막(<see cref="CommonPopup.DimAlpha"/>)을 따른다.
-        /// 팝업은 재화를 쓰는 창이라 상단 바의 정성 칸만 밝게 둔다. 막이 걷히면 0으로 돌린다.
+        /// 막이 걷히면 0으로 돌린다.
         /// 이 창이 건 것만 풀어, 다른 화면이 건 요청은 건드리지 않는다.
         /// </summary>
         private void SyncShellDim()
@@ -432,7 +445,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             bool popup = IsOpen && !reveal && _view != null && _view.WindowVisible;
             float dim = reveal ? _view.Reveal.DimLevel : popup ? CommonPopup.DimAlpha : 0;
             if (!_root || (dim <= 0 && !_dimmedShell)) return;
-            _root.SetShellDim(dim, popup);
+            _root.SetShellDim(dim);
             _dimmedShell = dim > 0;
         }
 

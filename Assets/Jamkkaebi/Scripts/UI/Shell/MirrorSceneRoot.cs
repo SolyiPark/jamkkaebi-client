@@ -27,18 +27,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 0이 아니면 탭 이동을 잠가도 탭 줄을 숨기지 않고 어둡게 보이며, 바는 누르기를 받지 않아 그 아래 콘텐츠로 넘깁니다.
         /// </summary>
         public float ShellDim { get; private set; }
-        /// <summary>
-        /// 셸의 바를 어둡게 하는 동안 상단 바의 정성 칸(알약·하트·숫자)만 원래 밝기로 둘지. 재화를 쓰는 창(상자 팝업)이
-        /// 어두운 막 위에 가진 정성을 보이게 할 때 쓴다. 어둡게 하지 않으면 false다.
-        /// </summary>
-        public bool ShellDimKeepsJeongseong { get; private set; }
         /// <param name="dim">어둡게 할 세기(0~1).</param>
-        /// <param name="keepJeongseong">상단 바의 정성 칸은 밝게 둘지.</param>
-        public void SetShellDim(float dim, bool keepJeongseong = false)
-        {
-            ShellDim = Mathf.Clamp01(dim);
-            ShellDimKeepsJeongseong = ShellDim > 0 && keepJeongseong;
-        }
+        public void SetShellDim(float dim) => ShellDim = Mathf.Clamp01(dim);
         /// <summary>콘텐츠가 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 셸의 미러, 프로필, 탭 바를 숨겨 달라는 요청입니다.</summary>
         public bool CoverShell { get; private set; }
         public void SetCoverShell(bool covers) => CoverShell = covers;

@@ -21,7 +21,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 흐려도 누를 수 있다(팝업에서 구매한다). 남은 시간 글자는 흐리게 하지 않는다.</item>
     /// <item>팝업은 공용 팝업(<see cref="CommonPopup"/>)이다. 화면 전체를 덮는 어두운 막이 입력을 받아 뒤의 전시관으로 넘기지 않는다.
     /// 그릴 때마다 팝업을 새로 짓는다. 틀은 시안 px로 짓고 캔버스 너비(시안 1080)에 맞춰 줄인다.</item>
-    /// <item>팝업 안은 위에서부터 안내 문장, 선택지(이름·덧붙임·공용 버튼)와 따로 놓는 버튼이다.
+    /// <item>상자를 고르는 팝업(<see cref="GachaData.Choices"/>)은 시안 HomeGachaPopup_integrated.psd 그대로다. 제목 띠 왼쪽에 선물 상자 수와
+    /// 가진 정성 알약, 그 아래 안내(「다음 무료 상자까지」와 크게 쓴 남은 시간), 선물·카트 그림 버튼과 그 이름 글자 그림, 쓰는 값 알약이다.
+    /// 그림 버튼은 그림·이름·알약을 한 덩어리로 누른다. 열 수 없으면 덩어리 전체를 꺼진 버튼처럼 흐리게 그린다.
+    /// 선택지의 덧붙임(열 수 없는 이유·오늘 산 수)은 그리지 않는다.</item>
+    /// <item>그 밖의 팝업(구매 확인, 결과 확인, 묻는 중)은 위에서부터 안내 문장, 선택지(이름·덧붙임·공용 버튼)와 따로 놓는 버튼이다.
     /// 버튼이 둘 이하면 한 줄에 나란히(따로 놓는 버튼이 왼쪽), 셋이면 따로 놓는 버튼을 아래 줄 가운데에 둔다.</item>
     /// <item>상자를 여는 연출(<see cref="GachaReveal"/>)은 셸의 바 아래까지 화면 전체에 그린다. 결과도 그 안에서 보인다.</item>
     /// </list>
@@ -60,6 +64,47 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float BottomMargin = 68;
         private const float ScreenMargin = 60; // 틀이 캔버스 위아래에 남기는 최소 여백(시안 px)
 
+        // 상자를 고르는 팝업(시안 HomeGachaPopup_integrated.psd의 px를 틀 왼쪽 위(48, 893.5) 기준으로 옮긴 값).
+        private const float ChoicesHeight = 684;
+        private const float HeaderPillLeft = 52;
+        private const float HeaderPillTop = 22.5f;
+        private const float HeaderPillPitch = 59;
+        private const float PillWidth = 135;
+        private const float PillHeight = 54;
+        private const float PillTextSize = 29.17f;
+        private const float PillTextRight = 120.1f;      // 알약 왼쪽에서 숫자 오른쪽 끝까지
+        private const float PillTextBaseline = 37.7f;    // 알약 위에서 숫자 기준선까지
+        private const float PillTextWidth = 80;
+        private const float PillIconLeft = 14;
+        private const float GiftSmallWidth = 41, GiftSmallHeight = 43, GiftSmallTop = 6;
+        private const float HeartWidth = 38, HeartHeight = 34, HeartTop = 10, HeartLeft = 15;
+        private const float CountdownLabelBaseline = 222.5f;
+        private const float CountdownLabelSize = 33.33f;
+        private const float CountdownBaseline = 283.5f;
+        private const float CountdownSize = 54.17f;
+        private const float NoticeBandCenter = 245;      // 남은 시간이 없을 때 안내를 놓는 띠의 가운데
+        private const float NoticeBandTop = 172;
+        private const float ChoiceTop = 325.5f;          // 선물·카트 그림의 위
+        private const float ChoiceGap = 30;              // 안내가 길 때 안내와 그림 사이
+        private const float ChoiceArtHeight = 191;
+        private const float ChoiceLabelTop = 153;        // 그림 위에서 이름 글자 그림 위까지
+        private const float ChoiceLabelHeight = 59;
+        private const float ChoiceLabelSize = 41.67f;    // 이름 글자 그림이 없을 때 쓰는 글자 크기
+        private const float ChoicePillTop = 228;         // 그림 위에서 알약 위까지
+        private const float ChoiceHitWidth = 300;
+        private const float ChoiceFooterGap = 40;
+        // 열(선물, 구매)마다 그림·이름·알약의 왼쪽과 너비.
+        private static readonly float[] ArtLeft = { 187, 572 };
+        private static readonly float[] ArtWidth = { 185, 221 };
+        private static readonly float[] LabelLeft = { 190, 603 };
+        private static readonly float[] LabelWidth = { 173, 174 };
+        private static readonly float[] PillLeft = { 212, 623 };
+        private static readonly Color HeaderPillColor = new Color(1, 1, 1, .6f);
+        private static readonly Color CountdownInk = new Color32(61, 115, 108, 255);
+        private static readonly Color CostInk = new Color32(189, 63, 62, 255);
+        private static readonly Color GiftFallback = new Color32(205, 58, 52, 255);
+        private static readonly Color CartFallback = new Color32(52, 128, 205, 255);
+
         private static readonly Color IconFallback = new Color(.75f, .49f, .19f, .96f);
         private static readonly Color DotColor = new Color32(219, 56, 51, 255);
 
@@ -97,6 +142,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Button[] OptionButtons { get; } = new Button[OptionCount];
         /// <summary>따로 놓는 버튼. 없으면 null.</summary>
         public Button FooterButton { get; private set; }
+        /// <summary>상자를 고르는 팝업의 크게 쓴 남은 시간. 없으면 null.</summary>
+        public TMP_Text CountdownLabel { get; private set; }
+        /// <summary>제목 띠의 선물 상자 수 알약 숫자. 그리지 않았으면 null.</summary>
+        public TMP_Text GiftCountLabel { get; private set; }
+        /// <summary>제목 띠의 가진 정성 알약 숫자. 그리지 않았으면 null.</summary>
+        public TMP_Text JeongseongLabel { get; private set; }
+        /// <summary>그림 선택지의 값 알약 숫자. 그리지 않은 칸은 null.</summary>
+        public TMP_Text[] CostLabels { get; } = new TMP_Text[OptionCount];
         /// <summary>팝업 틀. 팝업이 없으면 null.</summary>
         public RectTransform Panel => _popup?.Panel;
         /// <summary>상자를 여는 연출과 결과 화면.</summary>
@@ -113,6 +166,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public event Action FooterClicked;
 
         private CommonPopupArt PopupArt => _art ? _art.Popup : null;
+        private GachaRevealArt ChoiceArt => _art ? _art.Reveal : null;
 
         /// <param name="canvas">팝업을 그릴 곳. 홈에서는 셸의 바가 덮지 않는 안전 영역이다.</param>
         /// <param name="font">그림이 없을 때 아이콘에 쓰는 글꼴.</param>
@@ -211,6 +265,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!_window) return;
             ClearPopup();
             _window.gameObject.SetActive(true);
+            if (data.Choices)
+            {
+                RenderChoices(data);
+                return;
+            }
 
             CommonPopupArt art = PopupArt;
             int options = Mathf.Min(data.Options.Count, OptionCount);
@@ -277,6 +336,155 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
+        /// 상자를 고르는 팝업을 시안대로 그린다. 안내가 남은 시간 대신 여러 줄 문장이면 그 높이만큼 그림 버튼을 내리고,
+        /// 따로 놓는 버튼(작업대로)이 있으면 알약 아래 가운데에 둔다.
+        /// </summary>
+        private void RenderChoices(GachaData data)
+        {
+            CommonPopupArt art = PopupArt;
+            GachaRevealArt choiceArt = ChoiceArt;
+            bool countdown = data.Countdown.Length > 0;
+
+            // 안내: 남은 시간이 있으면 시안처럼 두 줄(작은 안내와 큰 시간), 없으면 띠 가운데에 문장을 놓는다.
+            float noticeHeight = !countdown && data.Notice.Length > 0 ? MeasureNotice(art, data.Notice) : 0;
+            float noticeTop = Mathf.Max(NoticeBandTop, NoticeBandCenter - noticeHeight / 2);
+            float top = Mathf.Max(ChoiceTop, noticeHeight > 0 ? noticeTop + noticeHeight + ChoiceGap : 0);
+            float shift = top - ChoiceTop;
+            bool footer = data.Footer != GachaFooter.None;
+            float footerTop = top + ChoicePillTop + PillHeight + ChoiceFooterGap;
+            _popupHeight = ChoicesHeight + shift + (footer ? ChoiceFooterGap + CommonPopup.ButtonHeight : 0);
+
+            _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke());
+            RectTransform panel = _popup.Panel;
+            const float center = CommonPopup.Width / 2;
+
+            if (data.Gifts is int gifts)
+                GiftCountLabel = HeaderPill(panel, art, choiceArt, "Gift Count", true, HeaderPillTop, gifts);
+            if (data.Jeongseong is int jeongseong)
+                JeongseongLabel = HeaderPill(panel, art, choiceArt, "Jeongseong", false, HeaderPillTop + HeaderPillPitch, jeongseong);
+
+            if (countdown)
+            {
+                TMP_Text label = DesignUI.Text("Notice", panel, art ? art.BodyFont : null, data.Notice, CountdownLabelSize,
+                    CommonPopup.TextInk, center, CountdownLabelBaseline, CommonPopup.Width - 2 * CommonPopup.SideMargin);
+                label.fontWeight = FontWeight.SemiBold;
+                label.richText = false;
+                NoticeLabel = label;
+                CountdownLabel = DesignUI.Text("Countdown", panel, art ? art.BodyFont : null, data.Countdown, CountdownSize,
+                    CountdownInk, center, CountdownBaseline, CommonPopup.Width - 2 * CommonPopup.SideMargin);
+                CountdownLabel.fontWeight = FontWeight.Bold;
+                CountdownLabel.richText = false;
+            }
+            else if (noticeHeight > 0)
+            {
+                NoticeLabel = NoticeText(panel, art, data.Notice, noticeTop, noticeHeight);
+                NoticeLabel.color = CommonPopup.TextInk;
+            }
+
+            int options = Mathf.Min(data.Options.Count, OptionCount);
+            for (int i = 0; i < options; i++)
+            {
+                int index = i;
+                GachaOption option = data.Options[i];
+                _optionTitles[i] = option.Title;
+                _optionCaptions[i] = option.Caption;
+                OptionButtons[i] = ChoiceButton(panel, art, choiceArt, i, option, top, () => OptionClicked?.Invoke(index));
+            }
+            if (footer)
+                FooterButton = AddFooter(panel, art, data, center - CommonPopup.ButtonWidth / 2, footerTop);
+
+            _laidOutScale = -1;
+            Relayout();
+        }
+
+        /// <summary>제목 띠 왼쪽의 반투명 흰 알약(선물 상자 수, 가진 정성)을 그리고 숫자 글자를 돌려준다.</summary>
+        private static TMP_Text HeaderPill(RectTransform panel, CommonPopupArt art, GachaRevealArt choiceArt, string id, bool gift,
+            float top, int value)
+        {
+            Image pill = Pill(panel, id, HeaderPillLeft, top, HeaderPillColor);
+            PillIcon(pill.rectTransform, choiceArt, gift);
+            return PillNumber(pill.rectTransform, art, GachaDataBuilder.Amount(value), CommonPopup.TextInk);
+        }
+
+        /// <summary>
+        /// 그림 선택지 하나(그림, 이름, 쓰는 값 알약)를 한 덩어리 버튼으로 그린다. 열 수 없으면 덩어리를 꺼진 버튼처럼 흐리게 한다.
+        /// </summary>
+        private Button ChoiceButton(RectTransform panel, CommonPopupArt art, GachaRevealArt choiceArt, int column, GachaOption option,
+            float top, Action click)
+        {
+            bool gift = option.Source == BoxSource.Gift;
+            float middle = ArtLeft[column] + ArtWidth[column] / 2;
+            // 누르는 자리: 그림 위부터 알약 아래까지. 투명한 판이 누르기를 받는다.
+            Image hit = DesignUI.Fill("Option " + column, panel, null, Color.clear, middle - ChoiceHitWidth / 2, top,
+                ChoiceHitWidth, ChoicePillTop + PillHeight);
+            hit.color = Color.clear;
+            Button button = DesignUI.Button(hit, click);
+            RectTransform root = hit.rectTransform;
+            float x0 = middle - ChoiceHitWidth / 2;
+
+            Sprite artSprite = choiceArt ? gift ? choiceArt.PopupGift : choiceArt.PopupCart : null;
+            Image picture = DesignUI.Fill("Art", root, artSprite, gift ? GiftFallback : CartFallback, ArtLeft[column] - x0, 0,
+                ArtWidth[column], ChoiceArtHeight);
+            picture.preserveAspect = true;
+            // 누르면 그림이 조금 어두워진다. 투명한 판 대신 그림을 칠한다.
+            button.targetGraphic = picture;
+
+            Sprite labelSprite = choiceArt ? gift ? choiceArt.PopupGiftLabel : choiceArt.PopupBuyLabel : null;
+            Graphic label;
+            if (labelSprite)
+                label = DesignUI.Fill("Label", root, labelSprite, Color.white, LabelLeft[column] - x0, ChoiceLabelTop,
+                    LabelWidth[column], ChoiceLabelHeight);
+            else
+            {
+                TMP_Text text = DesignUI.Text("Label", root, art ? art.NameFont : null, option.Title, ChoiceLabelSize,
+                    CommonPopup.TextInk, middle - x0, ChoiceLabelTop + ChoiceLabelHeight * .75f, ChoiceHitWidth);
+                text.richText = false;
+                label = text;
+            }
+
+            Image pill = Pill(root, "Cost", PillLeft[column] - x0, ChoicePillTop, Color.white);
+            PillIcon(pill.rectTransform, choiceArt, gift);
+            CostLabels[column] = PillNumber(pill.rectTransform, art, option.Cost, CostInk);
+
+            // 그림은 버튼의 꺼진 색(DisabledTint)이 칠한다. 이름과 알약은 같은 색을 곱해 덩어리 전체를 흐리게 한다.
+            button.interactable = option.Enabled;
+            if (!option.Enabled)
+                foreach (Graphic graphic in root.GetComponentsInChildren<Graphic>(true))
+                    if (graphic != hit && graphic != picture) graphic.color *= DesignUI.DisabledTint;
+            return button;
+        }
+
+        private static Image Pill(RectTransform parent, string id, float left, float top, Color color)
+        {
+            Image pill = DesignUI.Fill(id, parent, WorkbenchUI.PillSprite, color, left, top, PillWidth, PillHeight);
+            pill.color = color;
+            pill.type = Image.Type.Sliced;
+            return pill;
+        }
+
+        /// <summary>알약 왼쪽의 작은 선물 상자 또는 하트.</summary>
+        private static void PillIcon(RectTransform pill, GachaRevealArt choiceArt, bool gift)
+        {
+            Sprite sprite = choiceArt ? gift ? choiceArt.PopupGiftSmall : choiceArt.PopupHeart : null;
+            Color fallback = gift ? GiftFallback : CostInk;
+            Image icon = gift
+                ? DesignUI.Fill("Icon", pill, sprite, fallback, PillIconLeft, GiftSmallTop, GiftSmallWidth, GiftSmallHeight)
+                : DesignUI.Fill("Icon", pill, sprite, fallback, HeartLeft, HeartTop, HeartWidth, HeartHeight);
+            icon.preserveAspect = true;
+        }
+
+        /// <summary>알약 오른쪽에 맞춘 숫자.</summary>
+        private static TMP_Text PillNumber(RectTransform pill, CommonPopupArt art, string value, Color ink)
+        {
+            TMP_Text number = DesignUI.Text("Number", pill, art ? art.BodyFont : null, value, PillTextSize, ink,
+                PillTextRight - PillTextWidth / 2, PillTextBaseline, PillTextWidth);
+            number.alignment = TextAlignmentOptions.BaselineRight;
+            number.fontWeight = FontWeight.SemiBold;
+            number.richText = false;
+            return number;
+        }
+
+        /// <summary>
         /// 팝업의 어두운 막을 셸의 바 아래까지 화면 전체(<see cref="_stage"/>)로 늘린다. 틀은 바 사이(창 자리)에 그대로 둔다.
         /// 셸의 바는 막과 같은 세기로 어두워져, 바가 반투명한 곳도 고르게 어둡다.
         /// </summary>
@@ -322,9 +530,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _popup = null;
             NoticeLabel = null;
             FooterButton = null;
+            CountdownLabel = null;
+            GiftCountLabel = null;
+            JeongseongLabel = null;
             for (int i = 0; i < OptionCount; i++)
             {
                 OptionButtons[i] = null;
+                CostLabels[i] = null;
                 _optionTitles[i] = null;
                 _optionCaptions[i] = null;
             }

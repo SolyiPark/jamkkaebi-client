@@ -30,8 +30,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool Enabled { get; }
         /// <summary>누르면 바로 열지 않고 한 번 더 묻는지(재화를 쓰는 구매).</summary>
         public bool NeedsConfirm { get; }
+        /// <summary>
+        /// 그림 선택지 아래 알약에 쓰는 값(선물 상자 하나는 "1", 구매는 가격). 선물은 선물 그림, 구매는 하트와 함께 그린다.
+        /// 모르면(가격을 모름) 빈 글이고 숫자를 비운다.
+        /// </summary>
+        public string Cost { get; }
 
-        public GachaOption(BoxSource source, string title, string caption, string buttonLabel, bool enabled, bool needsConfirm = false)
+        public GachaOption(BoxSource source, string title, string caption, string buttonLabel, bool enabled, bool needsConfirm = false,
+            string cost = null)
         {
             Source = source;
             Title = title ?? "";
@@ -39,6 +45,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             ButtonLabel = buttonLabel ?? "";
             Enabled = enabled;
             NeedsConfirm = needsConfirm;
+            Cost = cost ?? "";
         }
     }
 
@@ -52,15 +59,30 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public IReadOnlyList<GachaOption> Options { get; }
         public GachaFooter Footer { get; }
         public string FooterLabel { get; }
+        /// <summary>
+        /// 선택지를 시안(HomeGachaPopup_integrated.psd)의 그림 버튼(선물·카트 그림, 이름, 값 알약)으로 그리는지.
+        /// false면 공용 팝업 버튼으로 그린다(구매 확인, 결과 확인 등).
+        /// </summary>
+        public bool Choices { get; }
+        /// <summary>제목 띠 왼쪽 위 알약의 열 수 있는 선물 상자 수. 모르거나 그리지 않으면 null.</summary>
+        public int? Gifts { get; }
+        /// <summary>제목 띠 왼쪽 아래 알약의 가진 정성. 모르거나 그리지 않으면 null.</summary>
+        public int? Jeongseong { get; }
+        /// <summary>안내 아래에 크게 쓰는 다음 무료 상자까지 남은 시간("05:13"). 없으면 빈 글.</summary>
+        public string Countdown { get; }
 
         public GachaData(string title, string notice, IReadOnlyList<GachaOption> options, GachaFooter footer = GachaFooter.None,
-            string footerLabel = null)
+            string footerLabel = null, bool choices = false, int? gifts = null, int? jeongseong = null, string countdown = null)
         {
             Title = title ?? "";
             Notice = notice ?? "";
             Options = options ?? Array.Empty<GachaOption>();
             Footer = footer;
             FooterLabel = footerLabel ?? "";
+            Choices = choices;
+            Gifts = choices ? gifts : null;
+            Jeongseong = choices ? jeongseong : null;
+            Countdown = countdown ?? "";
         }
     }
 
@@ -123,15 +145,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 상자 창구의 상태를 홈 상자 아이콘과 상자 팝업의 문장으로 바꾼다. 열 수 있는지는 서버가 준 상태만 보고, 가진 정성으로 구매를 막지 않는다.
     /// </summary>
     /// <remarks>
-    /// 무료 상자가 있으면 아이콘을 누르자마자 연다(<see cref="OpensFreeDirectly"/>). 그래서 팝업의 선택지는 선물 상자와 상자 구매 두 가지다.
-    /// 무료 상자가 없으면 아이콘 아래에 다음 무료 상자까지 남은 시간을 띄운다(<see cref="FreeRemaining"/>).
+    /// 무료 상자가 있으면 아이콘을 누르자마자 연다(<see cref="OpensFreeDirectly"/>). 그래서 팝업의 선택지는 선물 열기와 상자 구매 두 가지다.
+    /// 무료 상자가 없으면 아이콘 아래와 팝업 안내 아래에 다음 무료 상자까지 남은 시간을 띄운다(<see cref="FreeRemaining"/>).
     /// </remarks>
     public static class GachaDataBuilder
     {
-        public const string Title = "오늘의 상자";
+        public const string Title = "유물 뽑기";
         public const string FreeTitle = "무료 상자";
         public const string GiftTitle = "선물 상자";
         public const string PurchaseTitle = "상자 구매";
+        /// <summary>그림 선택지의 이름(시안 「선물 열기」·「상자 구매」). 그림이 있으면 글자 대신 그림으로 쓴다.</summary>
+        public const string GiftChoice = "선물 열기";
+        public const string PurchaseChoice = "상자 구매";
+        /// <summary>남은 시간 위의 안내(시안 「다음 무료 상자까지」).</summary>
+        public const string NextFreeLabel = "다음 무료 상자까지";
         public const string OpenLabel = "열기";
         public const string BuyLabel = "구매";
         public const string CheckLabel = "결과 확인";
@@ -178,8 +205,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <param name="pendingSource">그 요청의 경로.</param>
         /// <param name="nowUtc">지금(UTC). 다음 무료 시각을 "오늘"로 적을지 가른다.</param>
         /// <param name="error">방금 실패한 이유. 없으면 null.</param>
+        /// <param name="jeongseong">가진 정성. 제목 띠의 알약에 쓴다. 모르면 null이고 그 알약을 그리지 않는다.</param>
         public static GachaData List(BoxStatus status, bool loading, bool opening, bool hasPending, BoxSource pendingSource,
-            DateTime nowUtc, string error = null)
+            DateTime nowUtc, string error = null, int? jeongseong = null)
         {
             if (hasPending)
             {
@@ -197,26 +225,38 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 string notice = opening ? Opening : loading ? Loading : Join(error, Unknown);
                 return new GachaData(Title, notice, new[]
                 {
-                    new GachaOption(BoxSource.Gift, GiftTitle, "", OpenLabel, enabled),
-                    new GachaOption(BoxSource.Purchase, PurchaseTitle, loading ? "" : PriceUnknown, BuyLabel, false, true)
-                });
+                    new GachaOption(BoxSource.Gift, GiftChoice, "", OpenLabel, enabled, cost: GiftCost),
+                    new GachaOption(BoxSource.Purchase, PurchaseChoice, loading ? "" : PriceUnknown, BuyLabel, false, true)
+                }, choices: true, jeongseong: jeongseong);
             }
 
             // 다시 묻는 중에는 가진 값이 옛것일 수 있어 새 열기를 잠근다.
             bool open = !loading && !opening && !status.WorkbenchFull;
             var options = new[]
             {
-                new GachaOption(BoxSource.Gift, GiftTitle, status.GiftAvailable ? GiftReady : GiftNone, OpenLabel,
-                    open && status.GiftAvailable),
-                new GachaOption(BoxSource.Purchase, PurchaseTitle, PurchaseCaption(status), BuyLabel,
-                    open && status.PurchasePrice.HasValue && !status.PurchaseLimitReached, true)
+                new GachaOption(BoxSource.Gift, GiftChoice, status.GiftAvailable ? GiftReady : GiftNone, OpenLabel,
+                    open && status.GiftAvailable, cost: GiftCost),
+                new GachaOption(BoxSource.Purchase, PurchaseChoice, PurchaseCaption(status), BuyLabel,
+                    open && status.PurchasePrice.HasValue && !status.PurchaseLimitReached, true,
+                    status.PurchasePrice.HasValue ? Amount(status.PurchasePrice.Value) : "")
             };
-            if (opening) return new GachaData(Title, Opening, options);
-            if (status.WorkbenchFull)
-                return new GachaData(Title, Join(error, WorkbenchFull), options, GachaFooter.GoToWorkbench, GoToWorkbenchLabel);
-            if (!string.IsNullOrEmpty(error)) return new GachaData(Title, error, options);
-            return new GachaData(Title, status.FreeAvailable ? FreeReady : NextFreeNotice(status, nowUtc), options);
+            // 선물 상자는 받은 날에만 하나 열 수 있어 서버는 있는지만 알린다. 그래서 1 아니면 0이다.
+            int gifts = status.GiftAvailable ? 1 : 0;
+            GachaData Choices(string notice, GachaFooter footer = GachaFooter.None, string footerLabel = null,
+                string countdown = null) =>
+                new GachaData(Title, notice, options, footer, footerLabel, true, gifts, jeongseong, countdown);
+            if (opening) return Choices(Opening);
+            if (status.WorkbenchFull) return Choices(Join(error, WorkbenchFull), GachaFooter.GoToWorkbench, GoToWorkbenchLabel);
+            if (!string.IsNullOrEmpty(error)) return Choices(error);
+            if (status.FreeAvailable) return Choices(FreeReady);
+            TimeSpan? remaining = FreeRemaining(status, nowUtc);
+            return remaining.HasValue
+                ? Choices(NextFreeLabel, countdown: FormatCountdown(CountdownMinutes(remaining.Value)))
+                : Choices(NextFreeNotice(status, nowUtc));
         }
+
+        /// <summary>선물 열기가 쓰는 선물 상자 수.</summary>
+        private const string GiftCost = "1";
 
         /// <summary>아이콘을 누른 뒤 상자 상태를 아직 몰라 무엇을 보일지 기다리는 동안의 모습.</summary>
         public static GachaData Checking() => new GachaData(Title, Loading, Array.Empty<GachaOption>());
@@ -263,7 +303,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static int CountdownMinutes(TimeSpan remaining) =>
             remaining <= TimeSpan.Zero ? 0 : (int)Math.Ceiling(remaining.TotalMinutes);
 
-        /// <summary>아이콘 아래의 남은 시간 글자. 시안 「24:00」처럼 시:분이다.</summary>
+        /// <summary>아이콘 아래와 팝업 안내 아래의 남은 시간 글자. 시안 「24:00」처럼 시:분이다.</summary>
         public static string FormatCountdown(int minutes)
         {
             minutes = Math.Max(0, minutes);
