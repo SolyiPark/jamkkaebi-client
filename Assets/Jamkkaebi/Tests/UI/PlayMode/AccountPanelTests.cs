@@ -84,40 +84,40 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             Assert.That(_panel.IsOpen, Is.True);
             Assert.That(_panel.Step, Is.EqualTo(AccountPanelStep.Info));
-            Assert.That(Label("Sheet/Info/Nickname"), Is.EqualTo("달토끼"));
-            Assert.That(Label("Sheet/Info/Friend Code"), Is.EqualTo(Account));
-            Assert.That(Shown("Sheet/Info/Copy"), Is.True);
-            Assert.That(Shown("Sheet/Close"), Is.True);
-            Assert.That(Shown("Sheet/Info/Best Streak Row"), Is.False, "연속 기록을 모르면 최고 기록 줄을 감춘다");
+            Assert.That(Label("Frame/Info/Nickname"), Is.EqualTo("달토끼"));
+            Assert.That(Label("Frame/Info/Friend Code"), Is.EqualTo(Account));
+            Assert.That(Shown("Frame/Info/Copy"), Is.True);
+            Assert.That(Shown("Frame/Close"), Is.True);
+            Assert.That(Shown("Frame/Info/Best Streak Row"), Is.False, "연속 기록을 모르면 최고 기록 줄을 감춘다");
             Assert.That(_sent, Is.Empty, "창을 여는 것만으로는 서버에 보내지 않는다");
 
             // 연속 기록을 알게 되면 떠 있는 창에 최고 기록이 보인다.
             ServerSession.ObserveSuccessStreak(ServerSession.Api, Account, new SuccessStreak(2, 7, true));
-            Assert.That(Shown("Sheet/Info/Best Streak Row"), Is.True);
-            Assert.That(Label("Sheet/Info/Best Streak Row/Best Streak"), Is.EqualTo("7일"));
+            Assert.That(Shown("Frame/Info/Best Streak Row"), Is.True);
+            Assert.That(Label("Frame/Info/Best Streak Row/Best Streak"), Is.EqualTo("7일"));
 
             // 프로필이 바뀌면 떠 있는 창도 따라 바뀐다.
             _source.SetProfile(new ProfileData { nickname = "별토끼", consecutiveDays = 3 });
-            Assert.That(Label("Sheet/Info/Nickname"), Is.EqualTo("별토끼"));
+            Assert.That(Label("Frame/Info/Nickname"), Is.EqualTo("별토끼"));
 
-            Press("Sheet/Close");
+            Press("Frame/Close");
             Assert.That(_panel.IsOpen, Is.False);
         }
 
         [UnityTest]
-        public IEnumerator PressingTheSheet_DoesNotCloseThePanel_ButTheShadeDoes()
+        public IEnumerator PressingTheFrame_DoesNotCloseThePanel_ButTheDimDoes()
         {
             ServerSession.Open(ServerClient());
             yield return OpenShell("달토끼");
             _bar.ClickProfile();
 
             // 창의 빈 곳을 누른 것은 어느 버튼으로도 가지 않는다(바탕의 닫기로 올라가지 않는다).
-            GameObject sheet = Find("Sheet");
+            GameObject sheet = Find("Frame");
             Assert.That(sheet.GetComponent<Image>().raycastTarget, Is.True, "창이 누르기를 받아 아래로 새지 않는다");
             Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(sheet), Is.Null);
             Assert.That(_panel.IsOpen, Is.True);
 
-            Press("Shade");
+            Press("Dim");
             Assert.That(_panel.IsOpen, Is.False);
         }
 
@@ -128,11 +128,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return OpenShell("달토끼");
             _bar.ClickProfile();
 
-            Press("Sheet/Info/Copy");
+            Press("Frame/Info/Copy");
 
             Assert.That(_copied, Is.EqualTo(Account));
             Assert.That(_panel.Notice, Is.Not.Empty);
-            Assert.That(Label("Sheet/Info/Notice"), Is.EqualTo(_panel.Notice));
+            Assert.That(_panel.ToastTextForTests, Is.EqualTo(_panel.Notice), "안내는 토스트로 띄운다");
 
             // 다시 열면 앞의 알림은 남지 않는다.
             _panel.Close();
@@ -147,9 +147,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _bar.ClickProfile();
 
             Assert.That(_panel.IsOpen, Is.True);
-            Assert.That(Label("Sheet/Info/Nickname"), Is.EqualTo("닉네임"));
-            Assert.That(Label("Sheet/Info/Friend Code"), Is.EqualTo(AccountPanelData.NoFriendCode));
-            Assert.That(Shown("Sheet/Info/Copy"), Is.False);
+            Assert.That(Label("Frame/Info/Nickname"), Is.EqualTo("닉네임"));
+            Assert.That(Label("Frame/Info/Friend Code"), Is.EqualTo(AccountPanelData.NoFriendCode));
+            Assert.That(Shown("Frame/Info/Copy"), Is.False);
 
             // 감춘 버튼의 동작을 직접 불러도 아무 일도 하지 않는다.
             _panel.CopyFriendCode();
@@ -211,7 +211,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.Null, "창 뒤의 버튼을 선택된 채로 두지 않는다");
 
             // 창의 버튼은 방향키로 창 밖으로 옮겨 가지 않는다.
-            foreach (Button button in Find("Sheet").transform.parent.GetComponentsInChildren<Button>(true))
+            foreach (Button button in Find("Frame").transform.parent.GetComponentsInChildren<Button>(true))
                 Assert.That(button.navigation.mode, Is.EqualTo(Navigation.Mode.None), button.name);
 
             _bar.ClickProfile();
@@ -294,7 +294,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _bar.nickname = NewText("Nickname", barObject.transform);
             _bar.streak = NewText("Streak", barObject.transform);
             _bar.jeongseong = NewText("Jeongseong", barObject.transform);
-            _bar.panelFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _bar.avatar = new GameObject("Avatar", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             _bar.avatar.transform.SetParent(barObject.transform, false);
             // 씬처럼 프로필 그림 뒤에 기본 바탕(시안의 안개 타일 자리)을 넣어 둔다.
@@ -335,7 +334,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             return found.gameObject;
         }
 
-        private string Label(string path) => Find(path).GetComponent<Text>().text;
+        private string Label(string path) => Find(path).GetComponent<TMP_Text>().text;
 
         private bool Shown(string path) => Find(path).activeInHierarchy;
 

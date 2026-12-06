@@ -74,16 +74,40 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return definition?.SpiritIllustration;
         }
 
+        /// <summary>
+        /// 계정 창에 그릴 도깨비의 동그란 그림 재료를 찾는다. 도깨비 그림(portrait)은 작업대 그림 묶음에서, 바탕은 그 도깨비 봉인 매개체의 미니게임 깨어난(밝은) 배경이다.
+        /// 타일은 그을음만 유난히 어두워, 매개체끼리 밝기가 더 고른 깨어난 배경을 쓴다.
+        /// </summary>
+        /// <param name="spiritId">도깨비의 유물 번호. null이면 기본 그림이라 빈 값을 준다.</param>
+        /// <param name="portraits">도깨비 그림과 발 자리를 담은 작업대 그림 묶음. null이면 그림이 없다.</param>
+        /// <param name="relics">유물 번호를 봉인 매개체로 바꾸는 목록.</param>
+        /// <param name="mediums">봉인 매개체 목록. null이면 바탕이 없다.</param>
+        public static AvatarLook FindLook(int? spiritId, WorkbenchHomeArt portraits, IWorkbenchRelicCatalog relics,
+            SealMediumCatalog mediums)
+        {
+            if (!spiritId.HasValue) return default;
+            WorkbenchHomeArt.Portrait portrait = default;
+            if (portraits) portraits.TryGetPortrait(spiritId.Value, out portrait);
+            SealMediumData medium = FindMedium(spiritId, relics, mediums);
+            return new AvatarLook(portrait, medium ? medium.AwakenedBackgroundSprite : null);
+        }
+
         /// <summary>프로필 그림으로 고른 도깨비의 봉인 매개체 타일을 찾는다. 프로필 그림 뒤의 바탕으로 쓴다.</summary>
         /// <returns>타일 그림. 고르지 않았거나, 모르는 번호이거나, 매개체 목록에 그 매개체나 타일 그림이 없으면 null.</returns>
         public static Sprite FindBackdrop(int? spiritId, IWorkbenchRelicCatalog relics, SealMediumCatalog mediums)
+        {
+            SealMediumData data = FindMedium(spiritId, relics, mediums);
+            return data ? data.TileSprite : null;
+        }
+
+        /// <summary>도깨비의 봉인 매개체 자료를 찾는다. 고르지 않았거나, 모르는 번호이거나, 목록에 그 매개체가 없으면 null.</summary>
+        private static SealMediumData FindMedium(int? spiritId, IWorkbenchRelicCatalog relics, SealMediumCatalog mediums)
         {
             if (!spiritId.HasValue || relics == null || mediums == null) return null;
             if (!relics.TryFind(spiritId.Value, out WorkbenchRelicInfo relic)) return null;
             try
             {
-                SealMediumData data = mediums.GetSealMediumData(relic.SealMedium);
-                return data ? data.TileSprite : null;
+                return mediums.GetSealMediumData(relic.SealMedium);
             }
             catch (InvalidOperationException)
             {

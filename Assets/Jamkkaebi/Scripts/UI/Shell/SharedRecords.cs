@@ -81,6 +81,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>이 빌드가 기기 안의 대사 모델을 쓰도록 켜 두었는지(씬의 스위치). 설정창이 모델 받기·지우기를 보일지 정하는 데 쓴다.</summary>
         public bool DeviceSlmSwitch => _deviceSlmEnabled;
 
+        /// <summary>봉인 매개체 목록. 계정 창이 도깨비 그림 뒤에 깔 매개체 타일을 찾는 데 쓴다. 씬에 잇지 않았으면 null.</summary>
+        public SealMediumCatalog SealMediums => _sealMediums;
+
         /// <summary>
         /// 새로 받은 건물을 알릴 차례. 같은 건물을 두 번 알리지 않게 한다. 씬보다 오래 사는 하나라, 알림을 보기 전에
         /// 로그인이 풀려 셸이 다시 떠도 남는다.

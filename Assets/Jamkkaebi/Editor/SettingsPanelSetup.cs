@@ -1,5 +1,6 @@
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,6 +12,7 @@ using UnityEngine.SceneManagement;
 /// <list type="bullet">
 /// <item>판은 작업대 도깨비 상세의 정보 패널(Art/Workbench/WorkbenchDetailPanel)이다. 세로로 늘일 수 있게 9-slice 테두리를 먼저 맞춘다(<see cref="UiArtTextureImporter"/>).</item>
 /// <item>버튼·닫기·글꼴은 공용 팝업 그림 묶음(Configuration/CommonPopupArt)을 그대로 가리킨다. 없으면 그 메뉴로 만든다.</item>
+/// <item>계정 창의 프로필 그림 재료로 작업대 그림 묶음(도깨비 portrait)과 로딩 화면의 기본 도깨비 실루엣을 함께 가리킨다.</item>
 /// <item>크레딧 글이 비어 있을 때만 임시 글(<see cref="SettingsPanel.PlaceholderCredits"/>)을 넣는다. 인스펙터에서 고친 글은 지킨다.</item>
 /// <item>셸 씬이 열려 있으면 고치고 저장하지 않은 채 둔다. 닫혀 있으면 열어 고친 뒤 저장한다. 여러 번 실행해도 결과가 같다.</item>
 /// </list>
@@ -20,6 +22,7 @@ public static class SettingsPanelSetup
     public const string AssetPath = "Assets/Jamkkaebi/Configuration/SettingsPanelArt.asset";
     private const string PanelPath = "Assets/Jamkkaebi/Art/Workbench/WorkbenchDetailPanel.png";
     private const string ScenePath = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
+    private const string PortraitsPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
 
     [MenuItem("Jamkkaebi/UI/Setup Settings Panel")]
     public static void SetupMenu()
@@ -61,6 +64,11 @@ public static class SettingsPanelSetup
         if (!panel) Debug.LogWarning($"[SettingsPanelSetup] 판 그림을 찾지 못했습니다: {PanelPath}");
         art.Configure(popup, panel);
         if (string.IsNullOrWhiteSpace(art.Credits)) art.ConfigureCredits(SettingsPanel.PlaceholderCredits);
+        var portraits = AssetDatabase.LoadAssetAtPath<WorkbenchHomeArt>(PortraitsPath);
+        if (!portraits) Debug.LogWarning($"[SettingsPanelSetup] 도깨비 그림 묶음을 찾지 못했습니다: {PortraitsPath}");
+        var silhouette = AssetDatabase.LoadAssetAtPath<Sprite>(LoadingOverlaySetup.SpritePath);
+        if (!silhouette) Debug.LogWarning($"[SettingsPanelSetup] 기본 도깨비 실루엣을 찾지 못했습니다: {LoadingOverlaySetup.SpritePath}");
+        art.ConfigureAvatars(portraits, silhouette);
         EditorUtility.SetDirty(art);
         AssetDatabase.SaveAssetIfDirty(art);
         return art;

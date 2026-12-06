@@ -26,7 +26,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         public Image avatarBackdrop;
         [Tooltip("누르면 Clicked로 알리는 설정 톱니바퀴 버튼. 셸이 설정창을 잇습니다.")]
         public Button settings;
-        [Tooltip("이 바에서 여는 창(계정 창)의 글꼴. 창은 아직 기본 Text로 짓습니다.")]
+        [Tooltip("예전 계정 창(기본 Text)의 글꼴. 계정 창은 이제 공용 팝업(TMP)으로 지어 쓰지 않습니다.")]
         public Font panelFont;
 
         /// <summary>오늘 아직 성공하지 않았을 때 연속 일수 글자의 불투명도에 곱하는 값.</summary>
