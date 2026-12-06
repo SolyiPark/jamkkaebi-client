@@ -46,6 +46,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private const float Width = 952;
         private MirrorSceneRoot _root;
         private RectTransform _canvas;
+        // 목록·시트·알림을 두는 가운데 1080 띠. 다시 그릴 때마다 새로 만든다.
+        private RectTransform _column;
         private RectTransform _content;
         private Text _toast;
         private float _toastUntil;
@@ -76,9 +78,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var canvas = new GameObject("Friends UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster)).GetComponent<Canvas>();
             canvas.transform.SetParent(transform, false);
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = _root.sceneCamera; canvas.planeDistance = 5;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1600); scaler.matchWidthOrHeight = 0;
+            // 셸의 바와 같은 배율로 그린다. 넓은 화면에서는 캔버스가 1080보다 넓어지므로 목록·시트·알림은 가운데 1080 띠에 둔다.
+            ShellScaledCanvas.Attach(canvas);
             _canvas = (RectTransform)canvas.transform;
             UIFactory.Image("Paper", _canvas, Paper, Vector2.zero, Vector2.one);
             _root.uiRaycasters = new[] { canvas.GetComponent<GraphicRaycaster>() };
@@ -347,8 +348,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             bool visiting = Page == "Visit";
             _canvas.GetChild(0).gameObject.SetActive(!visiting);
             _canvas.GetComponent<Canvas>().sortingOrder = visiting ? 3000 : 0;
+            // 방문 중 버튼은 화면 양끝에 붙인다. 목록은 가운데 1080 띠 안에 그린다.
+            _column = DesignUI.Column("Column", _canvas);
             _content = visiting ? UIFactory.Rect("Visit HUD", _canvas, Vector2.zero, Vector2.one,
-                new Vector2(64, 0), new Vector2(-64, 0)) : MakeScroll(_canvas, 24, 0);
+                new Vector2(64, 0), new Vector2(-64, 0)) : MakeScroll(_column, 24, 0);
             if (Page == "Visit") BuildVisit();
             else if (Page == "Blocked") BuildBlocked();
             else
@@ -359,7 +362,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 else BuildFriends();
                 if (Page == "Add") BuildAddSheet();
             }
-            var toastBackground = Box("Toast", _canvas, Green, 90, 12, 900, 64);
+            var toastBackground = Box("Toast", _column, Green, 90, 12, 900, 64);
             _toast = Label("Feedback", toastBackground.transform, "", 27, Color.white, 10, 0, 880, 64, TextAnchor.MiddleCenter);
             toastBackground.color = Color.clear;
             _toast.gameObject.SetActive(false);
@@ -501,7 +504,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             var overlay = UIFactory.Image("Sheet Shade", _canvas, new Color(0, 0, 0, .38f), Vector2.zero, Vector2.one).rectTransform;
             overlay.GetComponent<Image>().raycastTarget = true;
-            var sheet = UIFactory.Image("Add Friend Sheet", overlay, Paper, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -180)).rectTransform;
+            var sheet = UIFactory.Image("Add Friend Sheet", DesignUI.Column("Column", overlay), Paper, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -180)).rectTransform;
             var body = MakeScroll(sheet, 24, 0);
             Box("Handle", body, Line, 435, 20, 82, 7);
             Label("Sheet Title", body, "친구 추가", 39, Ink, 0, 68, 640, 62);

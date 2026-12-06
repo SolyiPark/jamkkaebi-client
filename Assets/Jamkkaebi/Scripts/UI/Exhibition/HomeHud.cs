@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
@@ -20,6 +21,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private ExhibitionIntro _intro;
         private HomeHudView _view;
         private float _laidOutUnit = -1;
+        private float _laidOutTop;
+        private float _laidOutBottom;
+        private MirrorSceneRoot _root;
 
         public HomeHudView View => _view;
 
@@ -35,6 +39,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_view != null) return;
             _housing = housing;
             _intro = housing.GetComponent<ExhibitionIntro>();
+            _root = housing.GetComponent<MirrorSceneRoot>();
             _view = new HomeHudView(canvas, art);
             _view.DokkaebiClicked += OpenSpirits;
             _view.BuildingClicked += OpenBuildings;
@@ -60,15 +65,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void LateUpdate() => Refresh();
 
-        /// <summary>캔버스 크기가 바뀌어 배율이 달라졌으면 자리를 다시 잡고, 보일지를 정한다.</summary>
+        /// <summary>캔버스 크기나 셸의 바 자리(노치·홈 표시줄)가 바뀌었으면 자리를 다시 잡고, 보일지를 정한다.</summary>
         private void Refresh()
         {
             if (_view == null) return;
             float unit = _view.Unit;
-            if (!Mathf.Approximately(unit, _laidOutUnit))
+            // 탭 줄이 숨으면(아래 비율 0) 아이콘도 숨으므로, 그때는 마지막 자리를 그대로 둔다.
+            float top = _root ? _view.ShiftFor(_root.TopInset, HomeHudView.DesignHeaderHeight) : 0;
+            float bottom = _root && _root.BottomInset > 0 ? _view.ShiftFor(_root.BottomInset, HomeHudView.DesignToolbarHeight) : _laidOutBottom;
+            if (!Mathf.Approximately(unit, _laidOutUnit) || !Mathf.Approximately(top, _laidOutTop) || !Mathf.Approximately(bottom, _laidOutBottom))
             {
                 _laidOutUnit = unit;
-                _view.Relayout();
+                _laidOutTop = top;
+                _laidOutBottom = bottom;
+                _view.Relayout(top, bottom);
             }
             _view.SetVisible(CanShow());
         }

@@ -61,4 +61,5 @@ Unity Editor를 닫고 저장소 루트에서 실행합니다.
 - 같은 크기의 사용자 항목(예: 「1080x2400 Portrait」)이 있으면 그것을 고르고, 없을 때만 「Jamkkaebi PlayMode test」 항목을 잠시 더했다가 지운다. 예전 테스트가 되돌릴 때마다 남긴 항목(「Gacha portrait」, 「… previous」 등)도 함께 지운다. 항목을 고르고 지우는 공개 API가 없어 에디터 내부 형식을 리플렉션으로 쓰며, 찾지 못하면 로그만 남긴다.
 - 크기 항목 목록은 사용자 설정(`~/Library/Preferences/Unity/Editor-5.x/GameViewSizes.asset`)이라 같은 PC의 모든 프로젝트·편집기가 함께 쓴다. 이 정리 코드가 없는 브랜치나 클론에서 테스트를 돌리면 옛 항목이 다시 생긴다(확인 중에 다른 클론의 배치 실행이 옛 항목을 다시 써 넣었고, 이 에디터의 다음 실행이 지웠다).
 - 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, Game 뷰가 Free Aspect인 상태에서 임시 TestRunnerApi 스크립트로 PlayMode 전체): 127개 통과. 준비·정리가 실행 전후 한 번씩 돌았고(로그 `Executing IPrebuildSetup for: Jamkkaebi.Tests.UI.PlayMode.TestScreenSize.`), 도깨비 상세 테스트가 화면 1080×2400을 기록했다. 끝난 뒤 Game 뷰는 Free Aspect로 돌아오고 크기 목록에는 사용자 항목만 남았다.
+- `ResponsiveLayoutTests`(같은 날 추가)는 예외로 테스트 안에서 화면 크기를 여러 번 바꾼다(화면 비율 대응 회귀). 테스트마다 정리에서 1080×2400으로 되돌려, 뒤에 도는 테스트는 실행 기본 크기에서 돈다. 크기 항목은 `TestScreenSize.EntryName` 하나만 쓰고 실행이 끝나면 지워진다.
 - **확인하지 않은 것:** 명령줄 배치 실행(`-batchmode -runTests`). 그때는 Game 뷰가 없어 항목을 고르지 않고 크기만 맞추는데, 그 경로는 실행해 보지 않았다. 이 테스트 클래스들을 뺀 실행은 Game 뷰의 크기를 바꾸지 않는다.

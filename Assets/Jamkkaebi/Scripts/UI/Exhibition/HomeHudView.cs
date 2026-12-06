@@ -74,15 +74,33 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_root.gameObject.activeSelf != visible) _root.gameObject.SetActive(visible);
         }
 
+        /// <summary>시안의 셸 상단 바 높이(px).</summary>
+        public const float DesignHeaderHeight = 250;
+        /// <summary>시안의 셸 하단 탭 줄 높이(px).</summary>
+        public const float DesignToolbarHeight = 264;
+
         /// <summary>캔버스 크기에 맞춰 자리와 크기를 다시 잡는다. 캔버스 크기가 바뀔 때 부른다.</summary>
-        public void Relayout()
+        public void Relayout() => Relayout(0, 0);
+
+        /// <summary>
+        /// 캔버스 크기에 맞춰 자리와 크기를 다시 잡고, 셸의 바가 노치·홈 표시줄만큼 안쪽으로 옮겨 간 거리(캔버스 단위)만큼
+        /// 위 아이콘은 내리고 아래 아이콘은 올린다.
+        /// </summary>
+        public void Relayout(float shiftTop, float shiftBottom)
         {
             float unit = Unit;
-            PlaceFromBottomLeft((RectTransform)DokkaebiButton.transform, DokkaebiRect, unit);
-            PlaceFromBottomLeft((RectTransform)BuildingButton.transform, PlacementRect, unit);
-            PlaceFromBottomLeft((RectTransform)ScreenshotButton.transform, ScreenshotRect, unit);
-            PlaceFromTopRight(GachaSlot, GachaRect, unit);
+            PlaceFromBottomLeft((RectTransform)DokkaebiButton.transform, DokkaebiRect, unit, shiftBottom);
+            PlaceFromBottomLeft((RectTransform)BuildingButton.transform, PlacementRect, unit, shiftBottom);
+            PlaceFromBottomLeft((RectTransform)ScreenshotButton.transform, ScreenshotRect, unit, shiftBottom);
+            PlaceFromTopRight(GachaSlot, GachaRect, unit, shiftTop);
         }
+
+        /// <summary>
+        /// 셸이 알린 바 높이(화면 높이에 대한 비율 <paramref name="inset"/>)가 시안의 바 높이보다 큰 만큼(캔버스 단위). 노치·홈 표시줄 때문에
+        /// 바가 안쪽으로 옮겨 간 거리다. 바가 없으면(0) 옮기지 않는다.
+        /// </summary>
+        public float ShiftFor(float inset, float designBarHeight) =>
+            inset <= 0 ? 0 : Mathf.Max(0, inset * _canvas.rect.height - designBarHeight * Unit);
 
         /// <summary>시안 1px이 캔버스에서 차지하는 길이. 시안 전체가 캔버스 안에 들어오는 배율이다.</summary>
         public float Unit => DesignUI.FitScale(_canvas.rect.width, _canvas.rect.height);
@@ -101,20 +119,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>시안의 사각형을 캔버스 왼쪽 아래에서 잰 자리에 놓는다.</summary>
-        private static void PlaceFromBottomLeft(RectTransform rect, Rect design, float unit)
+        private static void PlaceFromBottomLeft(RectTransform rect, Rect design, float unit, float shift)
         {
             rect.anchorMin = rect.anchorMax = Vector2.zero;
             rect.pivot = Vector2.zero;
-            rect.anchoredPosition = new Vector2(design.x, DesignHeight - design.yMax) * unit;
+            rect.anchoredPosition = new Vector2(design.x, DesignHeight - design.yMax) * unit + new Vector2(0, shift);
             rect.sizeDelta = design.size * unit;
         }
 
         /// <summary>시안의 사각형을 캔버스 오른쪽 위에서 잰 자리에 놓는다.</summary>
-        private static void PlaceFromTopRight(RectTransform rect, Rect design, float unit)
+        private static void PlaceFromTopRight(RectTransform rect, Rect design, float unit, float shift)
         {
             rect.anchorMin = rect.anchorMax = Vector2.one;
             rect.pivot = Vector2.one;
-            rect.anchoredPosition = new Vector2(design.xMax - DesignWidth, -design.y) * unit;
+            rect.anchoredPosition = new Vector2(design.xMax - DesignWidth, -design.y) * unit - new Vector2(0, shift);
             rect.sizeDelta = design.size * unit;
         }
     }
