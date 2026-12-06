@@ -509,6 +509,8 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 
 작업대 홈 화면의 "정령/건물" 두 탭 가운데 건물 탭("준비 중" 안내뿐)을 없앴다. 목록 위에는 누를 수 없는 제목 "정령"만 남는다(`WorkbenchHomeView`). `WorkbenchText.BuildingsComingSoon`도 지웠다.
 
+2026-12-05 후속: 작업대 화면 시안 브랜치(`feat/workbench-ui`)는 이 삭제를 따르지 않고 정령/건물 탭을 그대로 두었고, 서버에는 건물 강화(`POST /api/buildings/{buildingId}/level-up`, 그 시대의 결정을 씀)가 남아 있다. 그래서 `feat/building-level-up`에서 작업대 건물 탭을 건물 카드 목록과 강화 팝업으로 채웠다(`mobile-ui-scene-contract.md`의 2026-12-05 후속 변경). 위의 "건물 강화는 기획에서 빠졌고"는 이 브랜치에서는 맞지 않는다. 전시관의 건물 상세 화면(회전·배치)은 그대로다.
+
 ### 하지 않은 것
 
 - 건물 획득 알림(정산의 `buildingAwarded`. 같은 날 뒤에 작업대에 붙였다. `workbench-server-integration.md`의 "건물 획득 알림")과 친구 방문 화면의 건물 2×2·뒤집힌 방향 표시는 뒤의 PR이 맡는다. 방문 화면은 아직 건물을 한 칸짜리 임시 전시대로 그리고 방향을 읽지 않는다.
@@ -564,3 +566,16 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 모의 전시의 건물 자리를 2×2가 격자 안에 들도록 옮겼고(십층석탑 5,5·미지원 건물 5,0) 십층석탑은 뒤집어 놓았다.
 - 원본 스냅샷과 내 홈은 고치지 않는다. 방문 화면에는 여전히 편집·건물 상세가 없다.
 - 검증(2026-12-05, 이 PC, Unity 6000.3.23f1 batch): EditMode 1659개 중 1656 통과·3 생략(서버 세션 파일이 필요한 `WorkbenchServerContractTests`), PlayMode 104개 통과. 새 테스트는 `ExhibitionVisitTests`(2×2와 방향 값, 격자 밖 건물, 칸 전부로 따지는 겹침, 네 칸 모두 피해 걷기, 터치 영역)와 `ServerContractTests`(`flipped` 읽기, 레벨 없는 건물)이다. **확인하지 않은 것:** 에디터에서 눈으로 보는 방문 화면, 실제 서버의 친구 전시 응답, 건물 프리팹이 있을 때의 그림, 기기 화면. 임시 건물 그림은 좌우가 같아 뒤집힘이 눈에 보이지 않는다.
+
+## 건물 그림 연결 (2026-12-05)
+
+건물 그림 세 장(`Art/Buildings/Building01_Seokguram`·`Building02_GyeongcheonsaPagoda`·`Building03_Gyeongbokgung`, buildingId 1~3, 각 시대 순서)을 게임에 붙였다. 위 단락의 "건물 아트가 없어 …", "건물 프리팹이 있을 때의 그림 … 확인하지 않은 것"은 이 단락으로 바뀐다. 씬은 바꾸지 않았다.
+
+- 메뉴 `Jamkkaebi/Exhibition/Sync Building Visuals`(`Editor/BuildingVisualSync.cs`)가 두 카탈로그를 함께 채운다. 그림을 바꾸면 이 메뉴를 다시 실행한다(프리팹은 같은 경로에 덮어써 GUID가 유지된다).
+  - 도감 카탈로그(`CollectionCatalog`)의 시대마다 `_buildingIllustration`을 넣는다. 도감, 작업대 건물 카드, 건물 강화 팝업이 이 그림을 쓴다.
+  - 전시 표현 카탈로그(`ExhibitionVisualCatalog`)의 건물 1~3에 그림 한 장짜리 프리팹(`Prefabs/Buildings/*.prefab`, SpriteRenderer 하나)과 배율·바닥 접점·터치 영역을 적는다. 도깨비 항목은 그대로 둔다. 내 홈과 친구 방문이 같은 카탈로그를 쓴다.
+- 맞추는 법: 그림의 가장 왼쪽·오른쪽 불투명한 열을 바닥판 마름모의 왼쪽·오른쪽 꼭짓점으로, 그 열의 가장 위 불투명한 점을 마름모의 가로 가운데 줄로 잰다. 바닥판 폭이 2×2 칸 마름모 폭(격자 축 x 성분으로 1.2)과 같아지게 배율을 정하고, 바닥판 가운데를 차지하는 칸의 한가운데(`FootprintWorldPosition`)에 맞춘다. 결과: 석굴암 배율 0.0882, 십층석탑 0.1282, 경복궁 0.0991.
+- 그림 PNG는 Unity 2D 기본 가져오기가 Multiple로 자동 분할하므로 `.meta`를 Single 스프라이트로 고정했다(GUID 유지).
+- 확인(2026-12-05, 이 PC, 에디터): EditMode 1804개 중 1801 통과·3 생략. 에디터 Play(모의 모드)에서 세 건물을 홈 네 모서리 쪽 칸에 세워, 바닥판이 플랫폼 상판의 2×2 칸과 맞는 것을 눈으로 확인했다. **확인하지 않은 것:** 뒤집은 그림의 터치 영역, 건물과 도깨비가 겹칠 때의 깊이 정렬, 친구 방문 화면의 그림, 기기 화면.
+
+2026-12-05 후속: 시대의 결정을 없앴다. 위의 상자 결과 문구("중복은 받은 정성·결정")는 이제 정성만 적고, 건물 강화 비용과 잔액도 정성이다. 자세한 내용은 `workbench-server-integration.md`의 "시대의 결정 폐지".

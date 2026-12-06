@@ -30,7 +30,6 @@ public static class ResultPopupSetup
     private static readonly Color BrownText = new Color32(71, 60, 60, 255);
     private static readonly Color FailOutline = new Color32(61, 59, 83, 255);
     private static readonly Color GreenLabel = new Color32(43, 128, 110, 255);
-    private static readonly Color RedLabel = new Color32(184, 46, 53, 255);
     private static readonly Color SparkleColor = new Color(1f, 0.93f, 0.6f, 1f);
     // 버튼 줄의 위쪽 끝. 시안(1080×2400)에서 화면 가운데보다 374.5px 아래
     private const float ButtonsTop = -374.5f;
@@ -141,16 +140,16 @@ public static class ResultPopupSetup
         TMP_Text successTitle = CreateText("Title", success, titleFont, 88f, BrownText);
         if (successTitleMaterial != null) successTitle.fontSharedMaterial = successTitleMaterial;
         successTitle.text = "정화 성공";
-        PlaceCenter(successTitle.rectTransform, 0f, 117.5f, new Vector2(800f, 120f));
+        // 제목과 본문은 실패 창과 같은 높이에 둔다. 실패 창 배치가 패널 가운데라 그쪽을 기준으로 한다.
+        // 제목은 실패 제목과 같은 76, 두 줄은 실패 문구(가운데 -65, 줄 간격 약 65)의 두 줄과 같은 높이다.
+        PlaceCenter(successTitle.rectTransform, 0f, 76f, new Vector2(800f, 120f));
         TMP_Text damage = CreateText("Damage", success, bodyFont, 42f, BrownText);
         damage.text = "손상도 0%";
-        PlaceCenter(damage.rectTransform, 0f, 9f, new Vector2(700f, 60f));
+        PlaceCenter(damage.rectTransform, 0f, -32.75f, new Vector2(700f, 60f));
         TMP_Text bonus = CreateText("Bonus", success, bodyFont, 42f, BrownText);
-        bonus.text = "정성 타일 0개";
-        PlaceCenter(bonus.rectTransform, 0f, -55.5f, new Vector2(700f, 60f));
-        Image jeongseong = CreateImage("Jeongseong", success, "ResultJeongseong");
-        jeongseong.SetNativeSize();
-        PlaceCenter(jeongseong.rectTransform, 0f, -130.5f);
+        bonus.text = "보너스 정성 0개";
+        PlaceCenter(bonus.rectTransform, 0f, -97.25f, new Vector2(700f, 60f));
+        // 시안의 정성 칸(하트 알약)은 두지 않는다. 결과를 보내기 전이라 가진 정성을 알 수 없다.
 
         // 성공 반짝임: 패널 테두리에 걸쳐 앞에 그린다
         GameObject successSparkles = CreateSuccessSparkles(content);
@@ -183,7 +182,7 @@ public static class ResultPopupSetup
         layout.childForceExpandWidth = layout.childForceExpandHeight = false;
         Button nextButton = CreateButton("NextButton", buttons, bodyFont, "다음 단계", GreenLabel);
         Button retryButton = CreateButton("RetryButton", buttons, bodyFont, "다시 하기", GreenLabel);
-        Button exitButton = CreateButton("ExitButton", buttons, bodyFont, "나가기", RedLabel);
+        Button exitButton = CreateButton("ExitButton", buttons, bodyFont, "확인", GreenLabel);
 
         var so = new SerializedObject(popup);
         so.FindProperty("_popTarget").objectReferenceValue = content;

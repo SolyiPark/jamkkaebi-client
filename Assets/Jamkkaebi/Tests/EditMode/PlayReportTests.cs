@@ -147,5 +147,14 @@ namespace Jamkkaebi.Tests.EditMode
                 new PlaySetup(-1, Phase.Unseal, MinigameDifficulty.Normal, SealMedium.Rust, 1));
             Assert.AreEqual(1, new PlaySetup(1, Phase.Unseal, MinigameDifficulty.Normal, SealMedium.Rust, 1).RelicId);
         }
+
+        /// <summary>완벽 정화는 손상 0으로 성공한 판뿐인지 검사합니다(경로는 보고에 없으므로 따지지 않는다).</summary>
+        [Test]
+        public void Perfect_OnlySuccessWithNoDamage()
+        {
+            Assert.IsTrue(new PlayReport(PlayResult.Success, null, 3, 1, 0, 0).Perfect);
+            Assert.IsFalse(new PlayReport(PlayResult.Success, null, 3, 1, 1, 0).Perfect, "1%만 상해도 아니다");
+            Assert.IsFalse(new PlayReport(PlayResult.Failure, FailReason.DamageFull, 3, 1, 0, 0).Perfect, "실패는 손상 0이어도 아니다");
+        }
     }
 }

@@ -15,14 +15,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// </summary>
     public sealed class MockWorkbenchBackend : IWorkbenchBackend
     {
-        // 서버 application.yml 기본값과 같은 임시 수치
-        public const int DuplicateJeongseong = 10;
-        public const int DuplicateCrystal = 3;
-        public const int PurchasePrice = 50;
+        // 2026-12-05 재화 기획값. 중복 유물은 한 판, 상자 구매는 보통 4판 값이다(MockSettlementRewards).
+        public const int DuplicateJeongseong = 5;
+        public const int PurchasePrice = 20;
+        // 서버 BuildingMaster.MAX_LEVEL과 같다. 강화 비용은 BuildingLevelCosts의 기획값을 쓴다.
+        public const int MaxBuildingLevel = BuildingLevelCosts.MaxLevel;
 
         private readonly RelicInventory _inventory;
         private readonly PlayPlanner _planner;
         private readonly PurificationSettlement _settlement;
+        // 3레벨 건물이 있는 시대의 유물은 선명이 하루 더 간다(BuildingLevelEffects). 그 유물의 계획·정산·선명도는 이 쌍으로 계산한다.
+        // 정령 목록 정렬(인벤토리)은 기본 정책 그대로라 경계 근처의 순서는 서버와 조금 다를 수 있다.
+        private readonly PlayPlanner _boostedPlanner;
+        private readonly PurificationSettlement _boostedSettlement;
         private readonly int _totalRelics;
         private readonly IWorkbenchRelicCatalog _catalog;
         private readonly System.Random _random;
@@ -37,7 +42,33 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private readonly Dictionary<string, SettledPlay> _settled = new();
         // relicId → 사용자가 지은 정령 이름. 없으면 기본 이름을 쓴다.
         private readonly Dictionary<int, string> _customNames = new();
+        // buildingId → 지금 레벨. 없으면 1(처음 받은 그대로).
+        private readonly Dictionary<int, int> _buildingLevels = new();
         private int _dropReportResponses;
+        private int _jeongseong = DefaultStartingJeongseong;
+
+        /// <summary>처음 가진 정성. 건물 하나를 최대 레벨까지 한 번에 올려 볼 수 있는 양이다(20 + 30).</summary>
+        public const int DefaultStartingJeongseong = 50;
+
+        /// <summary>
+        /// 개발용. 모의 계정이 가진 정성. 중복 유물로 늘고 상자 구매·건물 강화로 준다.
+        /// 모의 상자는 잔액으로 구매를 막지 않으므로 구매로는 0 아래로 내려가지 않게만 한다.
+        /// 정화에 성공하면 서버처럼 보상(<see cref="MockSettlementRewards"/>)만큼 는다. 바뀌면 <see cref="JeongseongChanged"/>로 알린다.
+        /// </summary>
+        public int Jeongseong
+        {
+            get => _jeongseong;
+            set
+            {
+                if (value < 0) throw new ArgumentOutOfRangeException(nameof(value));
+                if (value == _jeongseong) return;
+                _jeongseong = value;
+                JeongseongChanged?.Invoke(value);
+            }
+        }
+
+        /// <summary>개발용. 모의 정성이 바뀌면 새 잔액을 알린다. 모의 모드의 셸이 듣고 프로필 바에 그린다.</summary>
+        public event Action<int> JeongseongChanged;
         
         /// <summary>
         /// 개발용. 0보다 크면 보고를 정산한 뒤 응답만 실패로 돌려준다(응답 유실 흉내). 한 번 흉내 낼 때마다 1 줄어든다.
@@ -79,6 +110,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _inventory = inventory;
             _planner = planner;
             _settlement = new PurificationSettlement(planner);
+            _boostedPlanner = planner.WithClarityPolicy(planner.ClarityPolicy.Extended(BuildingLevelEffects.ClarityBonus));
+            _boostedSettlement = new PurificationSettlement(_boostedPlanner);
             _totalRelics = totalRelics;
             _catalog = catalog;
             _random  = random;
@@ -97,7 +130,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             IEnumerable<WorkbenchSlot> slots =
                 slotRelics.Select(r => new WorkbenchSlot(r.RelicId, r.RevealLevel, r.CurrentPhase));
             IEnumerable<WorkbenchSpirit> spirits = ownedSpirits.Select(s =>
-                new WorkbenchSpirit(s.RelicId, SpiritNameOf(s.RelicId), _planner.ClarityPolicy.ClarityOf(s, now),
+                new WorkbenchSpirit(s.RelicId, SpiritNameOf(s.RelicId), PlannerFor(s.RelicId).ClarityPolicy.ClarityOf(s, now),
                     s.CareCount));
 
             WorkbenchSnapshot snapshot;
@@ -130,12 +163,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             
             // 선명도와 다음 변화 시각은 최초 정화를 모두 마친 도깨비에게만 있다.
             // 계획·목록과 같은 계산(기기 시각 역행 처리 포함)을 쓴다.
+            // 다음 변화 시각은 서버처럼 건물의 선명 유지 효과를 넣어 계산한다.
+            PlayPlanner planner = PlannerFor(relic.RelicId);
             Clarity? clarity = null;
             DateTime? changesAt = null;
             if (relic.IsCompleted)
             {
-                clarity = _planner.ClarityPolicy.ClarityOf(relic, now);
-                changesAt = _planner.ClarityPolicy.NextChangeAt(relic, now);
+                clarity = planner.ClarityPolicy.ClarityOf(relic, now);
+                changesAt = planner.ClarityPolicy.NextChangeAt(relic, now);
             }
 
             // 정령 이름은 최초 정화를 마친 뒤에만 공개한다(서버 RelicCard와 같음).
@@ -145,7 +180,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             try
             {
                 detail = new RelicDetail(relic.RelicId, relic.Status, spiritName, clarity, relic.LastPurifiedAt,
-                    changesAt, relic.CareCount, _planner.PlanFor(relic, now),
+                    changesAt, relic.CareCount, planner.PlanFor(relic, now),
                     relic.IsCompleted && _catalog.TryFind(relic.RelicId, out WorkbenchRelicInfo info) ? info.DefaultSpiritName : null);
             }
             catch (Exception e)
@@ -203,10 +238,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             AcquireResult result = _inventory.Acquire(acquiredRelicId, now);
             
             int jGained = result == AcquireResult.Duplicate ? DuplicateJeongseong : 0;
-            int cGained = result == AcquireResult.Duplicate ? DuplicateCrystal : 0;
             int jSpent = source == BoxSource.Purchase ? PurchasePrice : 0;
-            
-            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, cGained, jSpent, CurrentBoxStatus());
+            Jeongseong = Math.Max(0, _jeongseong + jGained - jSpent);
+
+            BoxOpenOutcome outcome = new BoxOpenOutcome(result, acquiredRelicId, jGained, jSpent, CurrentBoxStatus());
             _openedBoxes.Add(requestId, outcome);
             
             completed(outcome);
@@ -224,7 +259,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             
             DateTime now = _clock();
-            PlayPlan plan = _planner.PlanFor(relic, now);
+            PlayPlan plan = PlannerFor(relicId).PlanFor(relic, now);
             MinigameDifficulty chosen;
 
             if (!_catalog.TryFind(relicId, out WorkbenchRelicInfo info))
@@ -275,7 +310,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             long seed = _random.Next();
 
-            completed(new PurificationSession(token, relicId, plan.Route, plan.Phase, chosen, medium, seed));
+            // 서버는 건물의 돋보기·손상도 완화 효과를 보드에 넣어 보낸다. 모의는 보드가 없어 미니게임이 난이도 표 보드에 더하게 넘긴다.
+            // 돋보기는 관리 플레이에만, 손상도 완화는 그 시대 유물의 모든 플레이에 적용한다.
+            int buildingLevel = BuildingLevelOfRelic(relicId);
+            int scoutBonus = plan.Route == EntryRoute.Care ? BuildingLevelEffects.ScoutBonusAt(buildingLevel) : 0;
+            int threatHitBonus = BuildingLevelEffects.ThreatHitBonusAt(buildingLevel);
+            completed(new PurificationSession(token, relicId, plan.Route, plan.Phase, chosen, medium, seed, null,
+                scoutBonus, threatHitBonus));
         }
 
         public IEnumerator ReportPurification(string sessionToken, PlayReport report,
@@ -322,7 +363,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             DateTime now = _clock();
             
-            SettlementResult settlement = _settlement.Settle(relic, pending.Plan, pending.Difficulty, report.Result, now);
+            SettlementResult settlement = SettlementFor(pending.RelicId)
+                .Settle(relic, pending.Plan, pending.Difficulty, report.Result, now);
+            settlement = settlement.WithReward(RewardFor(pending, report));
             // 서버처럼, 한 시대의 마지막 유물을 깨운 판에 그 시대의 건물을 준다.
             if (settlement.CompletedNow && EraIsComplete(pending.RelicId, out int buildingId))
                 settlement = settlement.WithAwardedBuilding(new AwardedBuilding(buildingId));
@@ -330,10 +373,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             
             _pending.Remove(sessionToken);
             _settled.Add(sessionToken, play);
+            if (settlement.Reward.Jeongseong > 0) Jeongseong = _jeongseong + settlement.Reward.Jeongseong;
 
             if (TryDropResponse(failed)) yield break;
             completed(settlement);
         }
+
+        /// <summary>
+        /// 이번 판의 보상(서버 RewardCalculator와 같은 계산). 완벽은 경로와 관계없이 손상 없이 성공한 판이다.
+        /// 같은 판을 다시 보고하면 정산을 그대로 돌려주므로 한 판에 한 번만 부른다.
+        /// </summary>
+        private static SettlementReward RewardFor(PendingPlay pending, PlayReport report) =>
+            new SettlementReward(MockSettlementRewards.JeongseongOf(pending.Difficulty, report), report.Perfect);
 
         /// <summary>
         /// 유물이 속한 시대의 유물을 모두 깨웠는지. 건물 번호는 카탈로그에 시대가 처음 나오는 순서(1부터)다.
@@ -356,6 +407,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return complete;
         }
 
+        /// <summary>유물이 속한 시대의 번호(= 건물 번호, 카탈로그에 시대가 처음 나오는 순서). 카탈로그에 없으면 null.</summary>
+        private int? EraIdOf(int relicId)
+        {
+            if (!_catalog.TryFind(relicId, out WorkbenchRelicInfo target)) return null;
+            List<string> eras = new List<string>();
+            for (int id = 1; id <= _catalog.Count; id++)
+            {
+                if (_catalog.TryFind(id, out WorkbenchRelicInfo info) && !eras.Contains(info.EraName)) eras.Add(info.EraName);
+            }
+            return eras.IndexOf(target.EraName) + 1;
+        }
+
         /// <summary>유물을 모두 깨운 시대의 건물들.</summary>
         private List<AwardedBuilding> OwnedBuildings()
         {
@@ -363,9 +426,83 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             for (int id = 1; id <= _catalog.Count; id++)
             {
                 if (!EraIsComplete(id, out int buildingId) || buildings.Any(b => b.BuildingId == buildingId)) continue;
-                buildings.Add(new AwardedBuilding(buildingId));
+                buildings.Add(new AwardedBuilding(buildingId, null, LevelOf(buildingId), MaxBuildingLevel));
             }
             return buildings;
+        }
+
+        private bool OwnsBuilding(int buildingId) => OwnedBuildings().Any(b => b.BuildingId == buildingId);
+
+        private int LevelOf(int buildingId) => _buildingLevels.TryGetValue(buildingId, out int level) ? level : 1;
+
+        /// <summary>유물 시대의 건물 레벨. 그 시대 건물을 아직 받지 않았으면 0.</summary>
+        private int BuildingLevelOfRelic(int relicId) =>
+            EraIdOf(relicId) is int era && OwnsBuilding(era) ? LevelOf(era) : 0;
+
+        /// <summary>유물의 계획기. 그 시대 건물에 선명 유지 효과가 있으면 선명이 더 오래가는 계획기다.</summary>
+        private PlayPlanner PlannerFor(int relicId) =>
+            BuildingLevelEffects.ClarityBonusAt(BuildingLevelOfRelic(relicId)) > TimeSpan.Zero ? _boostedPlanner : _planner;
+
+        private PurificationSettlement SettlementFor(int relicId) =>
+            ReferenceEquals(PlannerFor(relicId), _boostedPlanner) ? _boostedSettlement : _settlement;
+
+        /// <summary>서버 nextLevelOf와 같다. 최대 레벨이면 null.</summary>
+        private BuildingNextLevel NextLevelOf(int level, int balance)
+        {
+            if (level >= MaxBuildingLevel) return null;
+            int next = level + 1;
+            int? cost = BuildingLevelCosts.CostOf(next);
+            return new BuildingNextLevel(next, cost, cost.HasValue && balance >= cost.Value);
+        }
+
+        public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed)
+        {
+            yield return Delay();
+
+            if (!OwnsBuilding(buildingId))
+            {
+                failed("보유하지 않은 건물입니다.");
+                yield break;
+            }
+            int level = LevelOf(buildingId);
+            int balance = _jeongseong;
+            completed(new BuildingLevelInfo(buildingId, null, level, MaxBuildingLevel, balance, NextLevelOf(level, balance)));
+        }
+
+        /// <summary>서버 levelUp과 같다. 지금 레벨과 같은 목표는 다시 보낸 요청으로 보고 정성을 쓰지 않는다.</summary>
+        public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+            Action<string> failed)
+        {
+            yield return Delay();
+
+            if (!OwnsBuilding(buildingId))
+            {
+                failed("보유하지 않은 건물입니다.");
+                yield break;
+            }
+            int current = LevelOf(buildingId);
+            if (targetLevel == current)
+            {
+                int kept = _jeongseong;
+                completed(new BuildingLevelUpResult(current, 0, kept, NextLevelOf(current, kept)));
+                yield break;
+            }
+            if (targetLevel != current + 1)
+            {
+                failed("건물 레벨이 바뀌었습니다. 새로고침 후 다시 시도해주세요.");
+                yield break;
+            }
+            int balance = _jeongseong;
+            if (targetLevel > MaxBuildingLevel || !(BuildingLevelCosts.CostOf(targetLevel) is int cost) || balance < cost)
+            {
+                failed("정성이 부족합니다.");
+                yield break;
+            }
+
+            balance -= cost;
+            _buildingLevels[buildingId] = targetLevel;
+            Jeongseong = balance;
+            completed(new BuildingLevelUpResult(targetLevel, cost, balance, NextLevelOf(targetLevel, balance)));
         }
 
         public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed)

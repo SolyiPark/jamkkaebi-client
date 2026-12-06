@@ -11,10 +11,8 @@ namespace Jamkkaebi.Tests.EditMode
         public void NegativeValues_AreRejected()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new SettlementReward(-1, false));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new SettlementReward(0, true, -1));
             var reward = new SettlementReward(0, false);
             Assert.AreEqual(0, reward.Jeongseong);
-            Assert.IsNull(reward.PerfectStreak);
         }
     }
 }

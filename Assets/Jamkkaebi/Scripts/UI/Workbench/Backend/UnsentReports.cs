@@ -18,20 +18,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>판을 시작할 때의 관리 전 상태. 다시 보내 정산을 받으면 관리 감사를 남기는 데 쓴다.</summary>
         public SpiritDialogueState CareBefore { get; }
 
-        /// <summary>보내는 중 화면의 제목과 둘째 줄.</summary>
-        public string Title { get; }
-        public string Detail { get; }
+        /// <summary>판을 시작할 때 가진 정성. 다시 보내 정산을 받으면 성공 화면이 이 값에서 얻은 만큼 세어 올린다. 모르면 null.</summary>
+        public int? JeongseongBefore { get; }
 
         /// <exception cref="ArgumentNullException">owner, session, report가 null인 경우.</exception>
         public UnsentReport(object owner, PurificationSession session, PlayReport report, SpiritDialogueState careBefore,
-            string title, string detail)
+            int? jeongseongBefore = null)
         {
             Owner = owner ?? throw new ArgumentNullException(nameof(owner));
             Session = session ?? throw new ArgumentNullException(nameof(session));
             Report = report ?? throw new ArgumentNullException(nameof(report));
             CareBefore = careBefore ?? SpiritDialogueState.Unknown;
-            Title = title;
-            Detail = detail;
+            JeongseongBefore = jeongseongBefore;
         }
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Common;
@@ -264,13 +265,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(AcquireResult.New, outcome.Result);
             Assert.AreEqual(5, outcome.RelicId);
             Assert.AreEqual(0, outcome.JeongseongGained);
-            Assert.AreEqual(0, outcome.CrystalGained);
             Assert.AreEqual(0, outcome.JeongseongSpent);
         }
 
         [Test]
         public void BoxOutcome_DuplicatePurchase_MapsRewardsAndSpent()
         {
+            // 시대의 결정은 없앴다. 반영 전 서버가 아직 eraCrystal을 보내도 읽지 않고 그대로 받는다.
             BoxOpenOutcome outcome = WorkbenchServerMapper.BoxOutcome(Data(@"{
                 'result':'DUPLICATE','relic':{'relicId':2},
                 'duplicateReward':{'era':'THREE_KINGDOMS','eraCrystal':1,'jeongseong':30},
@@ -278,7 +279,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.AreEqual(AcquireResult.Duplicate, outcome.Result);
             Assert.AreEqual(30, outcome.JeongseongGained);
-            Assert.AreEqual(1, outcome.CrystalGained);
             Assert.AreEqual(100, outcome.JeongseongSpent);
         }
 
@@ -378,6 +378,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(session.Board, session.ToSetup().Board);
         }
 
+        /// <summary>
+        /// 허용 위협 수(allowedThreatHits)는 선택 필드다. 없으면 기본 3, 있으면(건물 손상도 완화) 그 값을 쓰고, 1 미만이면 거부하는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Session_AllowedThreatHits_IsOptional()
+        {
+            Assert.AreEqual(MinigameRules.AllowedThreatHits,
+                WorkbenchServerMapper.Session(Data(StartJson), 3).Board.Value.AllowedThreatHits);
+            Assert.AreEqual(4, WorkbenchServerMapper.Session(
+                Data(StartJson.Replace("'scoutLimit':3", "'scoutLimit':3,'allowedThreatHits':4")), 3).Board.Value.AllowedThreatHits);
+            Assert.Throws<FormatException>(() => WorkbenchServerMapper.Session(
+                Data(StartJson.Replace("'scoutLimit':3", "'scoutLimit':3,'allowedThreatHits':0")), 3));
+        }
+
         [Test]
         public void Session_UnknownSealMedium_ThrowsFormatException()
         {
@@ -420,7 +434,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         /// <summary>
-        /// 정산이 준 것(정성, 완벽 여부, 연속 완벽)을 읽는지 검사합니다. 응답 모양은 로컬 서버(2026-11-29, QA P-59)가
+        /// 정산이 준 것(정성, 완벽 여부)을 읽는지 검사합니다. 연속 완벽(perfectStreak)은 게임에서 뺐으므로 와도 무시합니다. 응답 모양은 로컬 서버(2026-11-29, QA P-59)가
         /// 준 정산에서 값만 바꾼 것입니다.
         /// </summary>
         [Test]
@@ -436,16 +450,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.AreEqual(54, care.Reward.Jeongseong);
             Assert.IsTrue(care.Reward.Perfect);
-            Assert.AreEqual(2, care.Reward.PerfectStreak);
 
-            // 실패한 판과 최초 정화: 정성 0, 완벽 아님, 연속 완벽은 세지 않는다.
+            // 실패한 판: 정성 0, 완벽 아님.
             SettlementResult failed = WorkbenchServerMapper.Settlement(Data(@"{
                 'result':'FAILURE','perfect':false,'rewards':{'jeongseong':0},'relic':{'relicId':3},
                 'status':'IN_PROGRESS','next':{'action':'RETRY'}}"), FirstSession());
 
             Assert.AreEqual(0, failed.Reward.Jeongseong);
             Assert.IsFalse(failed.Reward.Perfect);
-            Assert.IsNull(failed.Reward.PerfectStreak);
         }
 
         /// <summary>보상 묶음이 없는 응답은 모르는 값으로 두고, 있는데 형식이 틀리면 형식 오류로 보는지 검사합니다.</summary>
@@ -468,11 +480,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
                     'result':'SUCCESS','perfect':" + perfect + @",'rewards':{'jeongseong':10},'relic':{'relicId':3},
                     'status':'IN_PROGRESS','revealed':'FORM',
                     'next':{'action':'NEXT_PHASE','phase':'RECALL','remainingPhases':['RECALL','GUARD']}}"), FirstSession()), perfect);
+            // 연속 완벽은 읽지 않으므로 형식이 틀려도 정산을 받는다(서버가 필드를 지우기 전까지의 호환).
             foreach (string streak in new[] { "'둘'", "2.5", "-1" })
-                Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{
+                Assert.IsTrue(WorkbenchServerMapper.Settlement(Data(@"{
                     'result':'SUCCESS','perfect':true,'perfectStreak':" + streak + @",'rewards':{'jeongseong':10},'relic':{'relicId':2},
                     'status':'COMPLETED','careCount':3,'clarity':'CLEAR','next':{'action':'DONE'}}"),
-                    CareSession(Phase.Guard, MinigameDifficulty.Easy)), streak);
+                    CareSession(Phase.Guard, MinigameDifficulty.Easy)).Reward.Perfect, streak);
 
             foreach (string rewards in new[] { "{'jeongseong':'많이'}", "{}", "{'jeongseong':-1}" })
                 Assert.Throws<FormatException>(() => WorkbenchServerMapper.Settlement(Data(@"{

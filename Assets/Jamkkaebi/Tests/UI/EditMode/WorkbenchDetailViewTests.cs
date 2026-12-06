@@ -83,25 +83,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
             }
         }
 
-        /// <summary>정화 중 화면은 제목·설명만 보이고 버튼이 없는지 검사합니다(결과는 미니게임이 보고합니다).</summary>
+        /// <summary>
+        /// 정화 중 화면은 글자·버튼 없이 작업대 방만 그리는지 검사합니다. 미니게임에서 결과로 넘어갈 때 중간 화면이 보이지 않게 한다.
+        /// </summary>
         [Test]
-        public void RenderPlaying_ShowsTextWithoutButtons()
+        public void RenderPlaying_DrawsOnlyTheRoom()
         {
-            _view.RenderPlaying("기억 회복", "백제, 향이 스민 산맥");
+            _view.RenderPlaying();
 
-            Assert.AreEqual("기억 회복", Find("Title").GetComponent<Text>().text);
-            Assert.AreEqual("백제, 향이 스민 산맥", Find("Detail").GetComponent<Text>().text);
+            Assert.IsNotNull(Find("Wall"));
+            Assert.IsNotNull(Find("Desk"));
+            Assert.IsNull(Find("Title"));
+            Assert.IsNull(Find("Status"));
             Assert.AreEqual(0, _view.Buttons.Count);
-        }
-
-        /// <summary>정화 중 화면에서도 보고 진행 문장을 보일 수 있는지 검사합니다.</summary>
-        [Test]
-        public void RenderPlaying_ShowStatus()
-        {
-            _view.RenderPlaying("기억 회복", "");
-            _view.ShowStatus("결과를 보내는 중…");
-
-            Assert.AreEqual("결과를 보내는 중…", Find("Status").GetComponent<Text>().text);
+            Assert.DoesNotThrow(() => _view.ShowStatus("보이지 않는 문장"), "알릴 자리가 없어도 깨지지 않는다");
         }
 
         /// <summary>재전송 화면은 다시 보내기와 홈으로 버튼을 만드는지 검사합니다.</summary>
@@ -125,12 +120,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Render_ReplacesPreviousPage()
         {
             _view.RenderRelic(Relic());
-            _view.RenderPlaying("기억 회복", "");
+            _view.RenderPlaying();
 
             Assert.IsFalse(_view.Buttons.ContainsKey("Purify"));
             Assert.IsNull(Find("Step_Unseal"));
             Assert.AreEqual(0, _view.Buttons.Count);
-            Assert.AreEqual("기억 회복", Find("Title").GetComponent<Text>().text);
         }
 
         // ---------- 정령 상세 ----------

@@ -36,6 +36,21 @@ MonoBehaviour:
   bannerSamguk: {fileID: 21300000, guid: 4218778de76904ea2aa1583cb26b658c, type: 3}
   bannerGoryeo: {fileID: 21300000, guid: 857186f60efaa48c1a4d58ed1deda292, type: 3}
   bannerJoseon: {fileID: 21300000, guid: 29649d2a80f16423a912cbe4b9a71b3b, type: 3}
+  buildingBackdrop: {fileID: 21300000, guid: e834eab817c2f45b29feb100765e60bd, type: 3}
+  buildingBanners:
+  - {fileID: 21300000, guid: 8f7f72a487f544bdd96cfa2d5175ab2d, type: 3}
+  - {fileID: 21300000, guid: 30c2b3e5e6e4c4012adbdcc50052d6da, type: 3}
+  - {fileID: 21300000, guid: 2c752947269bd420ca74f7123ab3331a, type: 3}
+  buildingFramings:
+  - buildingId: 1
+    scale: 0.44
+    centerY: 218.6
+  - buildingId: 2
+    scale: 0.36
+    centerY: 214
+  - buildingId: 3
+    scale: 0.503
+    centerY: 171.5
   titleFont: {fileID: 11400000, guid: f49eba15c36944e49ba34c1f014fc26c, type: 2}
   bubbleFont: {fileID: 11400000, guid: 26d0f40ea05ee407593da9eb99c556c5, type: 2}
   bodyFont: {fileID: 11400000, guid: 86e6b31f0cb6c459f8cfe62e50c830b9, type: 2}
@@ -134,6 +149,12 @@ MonoBehaviour:
   noticeOutline: {fileID: 2100000, guid: 6aa63a145b8d94bf58746a4df8da361a, type: 2}
   successTitleFont: {fileID: 11400000, guid: 0fab57c6763e8436b88cb4f215e4ccb7, type: 2}
   successTitleOutline: {fileID: 2100000, guid: ba914f5cd1d534729925eb1a1d2d9c0c, type: 2}
+  levelUpStarLarge: {fileID: 21300000, guid: d46900a6b1180400c95ed1020c345082, type: 3}
+  levelUpStar: {fileID: 21300000, guid: dc32d4c3857544b7e844fca038b0689f, type: 3}
+  levelUpRow: {fileID: 21300000, guid: 72a45cfd4f484407b8955dde15194c02, type: 3}
+  levelUpCostPill: {fileID: 21300000, guid: d20c785200e034cfa952d86d210bef6b, type: 3}
+  levelUpButtonCost: {fileID: 21300000, guid: ae4d9b071319c4875b423ca704e81a27, type: 3}
+  levelUpLock: {fileID: 21300000, guid: 52e0febe68d424331b3dc404e7a2d34b, type: 3}
   popupFrame: {fileID: 21300000, guid: 5a4b1afed571e4b66b20972d9bbd896e, type: 3}
   popupHeader: {fileID: 21300000, guid: e6d6bbe636caf42ab9c4b6e9053ac901, type: 3}
   popupClose: {fileID: 21300000, guid: 7c0c094be99984613834c4d35134b585, type: 3}

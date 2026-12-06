@@ -72,6 +72,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         private bool _hasExternalSetup;
         // 작업대가 넘긴 서버 보드. 이번 Begin 한 판에만 쓰고, 단독 실행의 다음 페이즈는 난이도 표로 돌아간다.
         private MinigameBoardConfig? _externalBoard;
+        // 서버 보드가 없을 때(모의 백엔드) 난이도 표 보드에 더할 돋보기 수. 이번 Begin 한 판에만 쓴다.
+        private int _scoutBonus;
+        private int _threatHitBonus;
         private bool _hasReported;
 
         private MinigameSession _session;
@@ -169,6 +172,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             _difficulty = setup.Difficulty;
             _sealMedium = setup.SealMedium;
             _externalBoard = setup.Board;
+            _scoutBonus = setup.ScoutBonus;
+            _threatHitBonus = setup.ThreatHitBonus;
 
             _hasExternalSetup = true;
 
@@ -185,12 +190,23 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             return true;
         }
 
+        /// <summary>난이도 표의 보드. 모의 백엔드가 준 돋보기·허용 위협 보너스가 있으면 더한다(서버 보드에는 이미 들어 있다).</summary>
+        private MinigameBoardConfig TableBoard()
+        {
+            MinigameBoardConfig board = _difficultyTable.GetConfig(_difficulty);
+            if (_scoutBonus > 0) board = board.WithScoutToolLimit(board.ScoutToolLimit + _scoutBonus);
+            if (_threatHitBonus > 0) board = board.WithAllowedThreatHits(board.AllowedThreatHits + _threatHitBonus);
+            return board;
+        }
+
         /// <summary>다음 페이즈로 넘어가 새 판을 시작한다. 마지막 페이즈면 아무 일도 하지 않는다.</summary>
         public void BeginNextPhase()
         {
             if (!HasNextPhase) return;
             _phase++;
             _externalBoard = null;
+            _scoutBonus = 0;
+            _threatHitBonus = 0;
             BeginSession();
         }
 
@@ -229,7 +245,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             _chainVisualsEndTime = 0f;
             
             // 2. 새 세션 생성
-            MinigameBoardConfig config = _externalBoard ?? _difficultyTable.GetConfig(_difficulty);
+            MinigameBoardConfig config = _externalBoard ?? TableBoard();
             _config = config;
             _session = new MinigameSession(config, seed);
             Debug.Log($"[Minigame] seed: {_session.Seed}");

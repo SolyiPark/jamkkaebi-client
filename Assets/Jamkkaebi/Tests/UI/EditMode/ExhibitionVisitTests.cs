@@ -20,7 +20,7 @@ namespace Jamkkaebi.Tests.UI
             int gained = -1;
             var claim = backend.ClaimVisitReward(state.Friends[0].Code, amount => gained = amount, error => Assert.Fail(error));
             while (claim.MoveNext()) { }
-            Assert.AreEqual(5, gained);
+            Assert.AreEqual(3, gained);
             claim = backend.ClaimVisitReward(state.Friends[1].Code, amount => gained = amount, error => Assert.Fail(error));
             while (claim.MoveNext()) { }
             Assert.AreEqual(0, gained);

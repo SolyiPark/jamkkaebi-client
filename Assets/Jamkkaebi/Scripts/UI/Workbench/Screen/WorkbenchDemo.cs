@@ -6,8 +6,9 @@ using Jamkkaebi.Scripts.Gameplay.Relic;
 namespace Jamkkaebi.Scripts.UI.Workbench
 {
     /// <summary>
-    /// 서버 연결 전 작업대 화면을 띄우는 모의 백엔드 구성. 정령 목록이 보이도록 정령 세 마리로 시작하고,
+    /// 서버 연결 전 작업대 화면을 띄우는 모의 백엔드 구성. 정령 목록이 보이도록 정령 네 마리로 시작하고,
     /// 뽑기 없이 최초 정화 상세를 볼 수 있게 작업대 칸에 봉인 해제 전 유물 하나를 둔다.
+    /// 조선 유물 셋(7 봉이·8·9)을 모두 깨운 상태라 조선 건물을 처음부터 가진다(건물 탭·강화·전시관 배치를 바로 본다).
     /// 상태는 Play 세션 동안 메모리에만 있다.
     /// </summary>
     public static class WorkbenchDemo
@@ -20,6 +21,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             OwnedRelic[] relics =
             {
                 Spirit(2, now - TimeSpan.FromDays(3)),   // 선명
+                Spirit(7, now - TimeSpan.FromDays(5)),   // 선명(봉이). 조선 유물이 다 모여 조선 건물을 준다.
                 Spirit(8, now - TimeSpan.FromDays(10)),  // 흐려짐
                 Spirit(9, now - TimeSpan.FromDays(20)),  // 재봉인
                 // 최초 정화 중(봉인 해제 전, 실루엣). 고려 유물이라 시대 칩도 함께 본다.

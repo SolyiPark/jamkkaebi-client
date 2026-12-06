@@ -453,7 +453,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             PlayReport report = _adapter.LastReport;
             bool external = _adapter.HasExternalSetup;
             ResultPopupData data = new ResultPopupData(report.Result == PlayResult.Success, report.Damage,
-                report.BonusJeongseong, !external && _adapter.HasNextPhase, !external);
+                report.BonusJeongseong, !external && _adapter.HasNextPhase, !external, report.Perfect);
             _resultPopup.Bind(data);
             _resultPopup.Open();
         }

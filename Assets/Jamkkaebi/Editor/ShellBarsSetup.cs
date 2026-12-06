@@ -34,6 +34,14 @@ public static class ShellBarsSetup
     public const float IconScale = 0.85f;
     private const float DesignWidth = 1080;
 
+    // 정성 알약. 숫자 칸은 하트(x 76까지) 오른쪽 86부터 오른쪽 여백 18 앞까지다.
+    // 넓이 225 = 86 + 네 자리 숫자 "9,999"(Pretendard SemiBold 42에서 약 118) + 여유 3 + 18.
+    private const float JeongseongPillWidth = 225;
+    private const float JeongseongPillLeft = 919 - JeongseongPillWidth;   // 오른쪽 끝(919)은 시안 그대로
+    private const float JeongseongTextLeft = 86;
+    private const float JeongseongRightPadding = 18;
+    private const float IdentityGap = 16;                                // 닉네임 줄과 정성 알약 사이
+
     private static readonly Color Ink = new Color32(48, 48, 48, 255);         // #303030
     private static readonly Color StreakInk = new Color32(0, 60, 95, 255);    // #003c5f
 
@@ -152,7 +160,8 @@ public static class ShellBarsSetup
 
         // 닉네임·불꽃·연속 일수를 한 줄로 잇는다. 닉네임이 길면 줄여서 말줄임표로 자른다.
         RectTransform row = NewRect("Identity", bar.transform);
-        PlaceLeft(row, 238, 98, 480, 64);
+        // 오른쪽 끝은 정성 알약의 왼쪽 끝에서 간격만큼 띄운다. 알약이 넓어지면 닉네임 줄이 그만큼 짧아진다.
+        PlaceLeft(row, 238, 98, JeongseongPillLeft - IdentityGap - 238, 64);
         var layout = Undo.AddComponent<HorizontalLayoutGroup>(row.gameObject);
         layout.childAlignment = TextAnchor.MiddleLeft;
         layout.spacing = 6;
@@ -178,11 +187,17 @@ public static class ShellBarsSetup
         // 연속 일수가 닉네임 때문에 줄어들지 않게 최소 너비를 둔다(네 자리까지).
         Undo.AddComponent<LayoutElement>(streak.gameObject).minWidth = 100;
 
-        // 정성: 반투명 알약 안의 하트 오른쪽에 숫자를 쓴다.
+        // 정성: 반투명 알약 안의 하트 오른쪽에 숫자를 쓴다. 알약은 9-slice로 네 자리 숫자("9,999")가 들어가게 넓힌다.
+        // 숫자는 오른쪽 정렬이라 자릿수가 늘면 왼쪽으로만 자란다. 알약도 오른쪽 끝이 고정(pivot 오른쪽)이다.
         Image pill = NewImage("Jeongseong", bar.transform, LoadSprite("ShellJeongseongPill"));
-        PlaceRight(pill.rectTransform, 734, 94, 185, 73);
-        TextMeshProUGUI jeongseong = NewText("Amount", pill.rectTransform, bodyFont, 42, Ink, TextAlignmentOptions.Midline);
-        PlaceLeft(jeongseong.rectTransform, 104, 0, 74, 73);
+        pill.type = Image.Type.Sliced;
+        PlaceRight(pill.rectTransform, JeongseongPillLeft, 94, JeongseongPillWidth, 73);
+        TextMeshProUGUI jeongseong = NewText("Amount", pill.rectTransform, bodyFont, 42, Ink, TextAlignmentOptions.MidlineRight);
+        RectTransform amount = jeongseong.rectTransform;
+        amount.anchorMin = amount.anchorMax = Vector2.one;
+        amount.pivot = Vector2.one;
+        amount.anchoredPosition = new Vector2(-JeongseongRightPadding, 0);
+        amount.sizeDelta = new Vector2(JeongseongPillWidth - JeongseongRightPadding - JeongseongTextLeft, 73);
         jeongseong.fontWeight = FontWeight.SemiBold;
         jeongseong.text = "50";
 

@@ -183,18 +183,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             IWorkbenchRelicCatalog catalog = WorkbenchRelicSeed.Instance;
             Assert.IsTrue(catalog.TryFind(2, out WorkbenchRelicInfo info));
 
-            GachaData fresh = GachaDataBuilder.Result(new BoxOpenOutcome(AcquireResult.New, 2, 0, 0, 50), catalog);
+            GachaData fresh = GachaDataBuilder.Result(new BoxOpenOutcome(AcquireResult.New, 2, 0, 50), catalog);
             StringAssert.Contains(info.PoeticAlias, fresh.Notice);
             StringAssert.Contains("정성 -50", fresh.Notice);
             Assert.AreEqual(0, fresh.Options.Count);
             Assert.AreEqual(GachaFooter.Dismiss, fresh.Footer);
 
-            GachaData duplicate = GachaDataBuilder.Result(new BoxOpenOutcome(AcquireResult.Duplicate, 2, 10, 3, 0), catalog);
-            StringAssert.Contains("정성 +10 · 결정 +3", duplicate.Notice);
+            GachaData duplicate = GachaDataBuilder.Result(new BoxOpenOutcome(AcquireResult.Duplicate, 2, 10, 0), catalog);
+            StringAssert.Contains("정성 +10", duplicate.Notice);
+            StringAssert.DoesNotContain("결정", duplicate.Notice);
             StringAssert.DoesNotContain("정성 -", duplicate.Notice);
 
             StringAssert.Contains(WorkbenchText.UnknownRelic,
-                GachaDataBuilder.Result(new BoxOpenOutcome(AcquireResult.New, 9999, 0, 0, 0), catalog).Notice);
+                GachaDataBuilder.Result(new BoxOpenOutcome(AcquireResult.New, 9999, 0, 0), catalog).Notice);
             Assert.Throws<ArgumentNullException>(() => GachaDataBuilder.Result(null, catalog));
         }
 

@@ -8,6 +8,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
         /// <summary>손상도 최댓값(%). 서버는 0~100 정수로 받는다.</summary>
         public const int MaxDamage = 100;
 
+        /// <summary>
+        /// 완벽 정화일 때 클리어 정성에 곱하는 배율. 서버 RewardCalculator와 같은 값이며, 결과 창 안내 문구도 이 값을 쓴다.
+        /// </summary>
+        public const double PerfectMultiplier = 1.5;
+
         public PlayResult Result { get; }
 
         /// <summary>실패한 이유. 성공이면 null.</summary>
@@ -23,6 +28,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
 
         /// <summary>캐낸 정성 보너스 타일 수.</summary>
         public int BonusJeongseong { get; }
+
+        /// <summary>
+        /// 완벽 정화인지: 손상 없이 성공한 판. 최초 정화·관리 플레이를 가리지 않는다(2026-12-05 기획).
+        /// 보상은 서버가 정하므로, 이 값은 결과 창 안내와 모의 백엔드 계산에만 쓴다.
+        /// </summary>
+        public bool Perfect => Result == PlayResult.Success && Damage == 0;
 
         public PlayReport(PlayResult result, FailReason? failReason, int tapsUsed, int scoutsUsed,
             int damage, int bonusJeongseong)

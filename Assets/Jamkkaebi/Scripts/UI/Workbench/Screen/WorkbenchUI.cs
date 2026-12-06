@@ -68,6 +68,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return rect;
         }
 
+        /// <summary>
+        /// 사각형의 자리와 크기는 그대로 두고 pivot만 바꾼다. 비율을 지키는 그림(preserveAspect)은 남는 여백 없이 pivot 쪽에 붙으므로,
+        /// 그림을 가운데나 아래 가운데에 놓을 때 쓴다.
+        /// </summary>
+        public static void MovePivot(RectTransform rect, Vector2 pivot)
+        {
+            Vector2 shift = Vector2.Scale(pivot - rect.pivot, rect.rect.size);
+            rect.pivot = pivot;
+            rect.anchoredPosition += shift;
+        }
+
         public static Image Box(string name, Transform parent, Color color, Vector2 anchor, Vector2 pivot,
             Vector2 position, Vector2 size)
         {

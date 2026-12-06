@@ -31,7 +31,7 @@ namespace Jamkkaebi.Tests.EditMode
             threatTileCount: 5,
             helperTileCount: 2,
             bonusTileCount: 0,
-            reinforcedOnShapeCount: 2,
+            reinforcedOnShapeCount: 1,   // 형상 하나에 강화는 최대 1개
             reinforcedOnFieldCount: 1,
             destructiveToolLimit: 19,
             scoutToolLimit: 3,
@@ -214,21 +214,44 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void Generate_AnySeed_ReinforcesAtMostOneCellPerShape()
+        {
+            // Arrange: 보통 난이도처럼 형상 3개 중 2개에 강화. 여러 시드에서 한 형상에 강화가 2개 들어가지 않아야 한다
+            for (long seed = 0; seed < 300; seed++)
+            {
+                // Act
+                MinigameGrid grid = MinigameGridGenerator.Generate(_config, seed);
+
+                // Assert
+                int reinforcedShapes = 0;
+                foreach (PolyominoGroup group in grid.PolyominoGroups)
+                {
+                    int reinforced = 0;
+                    foreach (Vector2Int cell in group.Coordinates)
+                        if (grid.GetTile(cell.x, cell.y).IsReinforced) reinforced++;
+                    Assert.LessOrEqual(reinforced, 1, $"seed: {seed}, shape: {group.Shape}");
+                    if (reinforced == 1) reinforcedShapes++;
+                }
+                Assert.AreEqual(_config.ReinforcedOnShapeCount, reinforcedShapes, $"seed: {seed}");
+            }
+        }
+
+        [Test]
         public void Generate_ReinforceEveryShapeAndPlainCell_DoesNotThrow()
         {
-            // Arrange: 경계값. 7*8 그리드에서 목표 9칸, 일반 칸 56 - 9 - 5 - 2 = 40칸을 모두 강화한다
+            // Arrange: 경계값. 7*8 그리드에서 형상 3개에 하나씩, 일반 칸 56 - 9 - 5 - 2 = 40칸을 모두 강화한다
             long seed = 12345678;
-            MinigameBoardConfig fullConfig = WithReinforced(9, 40);
+            MinigameBoardConfig fullConfig = WithReinforced(3, 40);
 
             // Act
             MinigameGrid grid = MinigameGridGenerator.Generate(fullConfig, seed);
 
             // Assert
-            Assert.AreEqual(9, CountReinforced(grid, TileContent.Target));
+            Assert.AreEqual(3, CountReinforced(grid, TileContent.Target));
             Assert.AreEqual(40, CountReinforced(grid, TileContent.Empty));
         }
 
-        [TestCase(10, 1)]   // 형상 안 강화가 목표 9칸을 넘음
+        [TestCase(4, 1)]    // 형상 안 강화가 형상 수 3을 넘음(형상 하나에 최대 1개)
         [TestCase(2, 41)]   // 형상 밖 강화가 일반 칸 40칸을 넘음
         public void Generate_ReinforcedCountExceedsCandidateCells_ThrowsInvalidOperationException(int onShape, int onField)
         {
