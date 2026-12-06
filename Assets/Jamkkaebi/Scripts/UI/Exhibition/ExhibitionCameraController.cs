@@ -155,11 +155,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>포커스를 풀고 기본 시점으로 돌아가되, 돌아가는 시간을 정한다.</summary>
         /// <param name="transitionSeconds">돌아가는 시간(초). 0이면 바로 돌아간다.</param>
+        /// <exception cref="System.ArgumentOutOfRangeException">transitionSeconds가 음수이거나 수가 아닌 경우.</exception>
         public void ClearFocus(float transitionSeconds)
         {
+            if (!(transitionSeconds >= 0) || float.IsInfinity(transitionSeconds))
+                throw new System.ArgumentOutOfRangeException(nameof(transitionSeconds), "전환 시간은 0 이상이어야 합니다.");
             // 파괴된 Unity 객체도 C# 참조는 남으므로 복귀 전환을 시작합니다.
             if (ReferenceEquals(_focus, null)) return;
-            BeginTransition(Mathf.Max(0, transitionSeconds));
+            BeginTransition(transitionSeconds);
             _focus = null;
         }
 

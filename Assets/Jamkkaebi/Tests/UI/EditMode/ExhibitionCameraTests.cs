@@ -152,6 +152,9 @@ namespace Jamkkaebi.Tests.UI
 
                 Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.SetFocus(target.transform, 4, Vector2.one * .5f, -1));
                 Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.SetFocus(target.transform, 4, Vector2.one * .5f, float.NaN));
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.ClearFocus(-1));
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.ClearFocus(float.NaN));
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => controller.ClearFocus(float.PositiveInfinity));
             }
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
         }
