@@ -26,9 +26,25 @@ namespace Jamkkaebi.Scripts.UI.Friends
         public int ReceivedGifts { get; private set; } = 1;
         public int RemainingRecommendations => ServerOwned ? _serverRemaining : 3 - Recommendations.Count(p => Sent.Contains(p));
         public DateTime Day { get; private set; }
-        private readonly Dictionary<string, string> _blockDates = new Dictionary<string, string>();
-        /// <summary>프로필의 차단 날짜 안내를 반환하고 기록이 없으면 기본 안내를 사용합니다.</summary>
-        public string BlockLabel(FriendProfile profile) => _blockDates.TryGetValue(profile.Code, out string label) ? label : profile.LastSeen;
+        // 코드별 친구 요청이 사라지는 시각. 서버 모드는 응답의 값, 모의 모드는 요청한 날 기준이다.
+        private readonly Dictionary<string, DateTime> _requestExpiry = new Dictionary<string, DateTime>();
+        /// <summary>친구 요청이 남아 있는 날 수.</summary>
+        public const int RequestDays = 14;
+
+        /// <summary>이 사람과 주고받은 친구 요청이 사라지는 시각. 모르면 null.</summary>
+        public DateTime? RequestExpiry(FriendProfile profile) =>
+            profile != null && _requestExpiry.TryGetValue(NormalizeCode(profile.Code), out DateTime at) ? at : (DateTime?)null;
+
+        /// <summary>친구 요청이 사라지는 시각을 적는다. 서버 응답을 옮길 때 부른다.</summary>
+        public void SetRequestExpiry(string code, DateTime at) => _requestExpiry[NormalizeCode(code)] = at;
+
+        /// <summary>"13일 후 만료"처럼 남은 날을 쓴다. 오늘 사라지면 "오늘 만료", 모르면 빈 글이다.</summary>
+        public static string ExpiryLabel(DateTime? expiresAt, DateTime now)
+        {
+            if (!expiresAt.HasValue) return "";
+            int days = (expiresAt.Value.Date - now.Date).Days;
+            return days > 0 ? days + "일 후 만료" : days == 0 ? "오늘 만료" : "만료됨";
+        }
 
         /// <summary>프론트엔드 검토용 모의 친구·요청·추천·차단 상태를 지정 날짜로 초기화합니다.</summary>
         public FriendsPreviewState(DateTime now)
@@ -43,17 +59,21 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 Friends.Add(new FriendProfile(names[i], codes[i], i == 0 ? 21 : i == 1 ? 12 : i == 2 ? 4 : 0,
                     percentages[i], i < 3 ? "오늘 접속" : $"{(i == 3 ? 2 : i == 4 ? 5 : 13)}일 전 접속", i == 2,
                     spiritId: spirits[i] > 0 ? spirits[i] : (int?)null));
-            Received.Add(new FriendProfile("기와지붕", "G7WA-3ABC", 8, 33, "2시간 전 · 13일 후 만료"));
-            Received.Add(new FriendProfile("반가사유", "B7GA-3ABC", 3, 22, "어제 · 13일 후 만료"));
-            Received.Add(new FriendProfile("석등", "S7DG-3ABC", 0, 11, "5일 전 · 9일 후 만료"));
-            Recommendations.Add(new FriendProfile("고려청자", "G2RY-4ABC", 9, 44, restored: new[] { 2, 2, 0 }));
-            Recommendations.Add(new FriendProfile("첨성대", "C2SM-4ABC", 3, 33, restored: new[] { 3, 0, 0 }));
-            Recommendations.Add(new FriendProfile("앙부일구", "A2BG-4ABC", 1, 22, restored: new[] { 0, 0, 2 }));
+            Received.Add(new FriendProfile("기와지붕", "G7WA-3ABC", 8, 33, "2시간 전", spiritId: 7));
+            Received.Add(new FriendProfile("반가사유", "B7GA-3ABC", 3, 22, "어제", spiritId: 6));
+            Received.Add(new FriendProfile("석등", "S7DG-3ABC", 0, 11, "5일 전"));
+            int[] receivedDays = { 13, 13, 9 };
+            for (int i = 0; i < Received.Count; i++) SetRequestExpiry(Received[i].Code, Day.AddDays(receivedDays[i]));
+            Recommendations.Add(new FriendProfile("고려청자", "G2RY-4ABC", 9, 44, restored: new[] { 2, 2, 0 }, spiritId: 4));
+            Recommendations.Add(new FriendProfile("첨성대", "C2SM-4ABC", 3, 33, restored: new[] { 3, 0, 0 }, spiritId: 2));
+            Recommendations.Add(new FriendProfile("앙부일구", "A2BG-4ABC", 1, 22, restored: new[] { 0, 0, 2 }, spiritId: 8));
             Sent.Add(Recommendations[1]);
             Sent.Add(new FriendProfile("한옥마루", "H3MR-4ABC", 2, 11));
+            SetRequestExpiry(Sent[0].Code, Day.AddDays(12));
+            SetRequestExpiry(Sent[1].Code, Day.AddDays(13));
             Blocked.Add(new FriendProfile("무명도깨비", "M3XA-8VQE", 0, 0, "2026.10.09 차단"));
-            Blocked.Add(new FriendProfile("빈집", "T6PM-2KJD", 0, 0, "2026.10.02 차단"));
-            Blocked.Add(new FriendProfile("흙담", "Z9RH-4NCW", 0, 0, "2026.09.21 차단"));
+            Blocked.Add(new FriendProfile("빈집", "T6PM-2KJD", 0, 0, "2026.10.02 차단", spiritId: 9));
+            Blocked.Add(new FriendProfile("흙담", "Z9RH-4NCW", 0, 0, "2026.09.21 차단", spiritId: 3));
             Visited.Add(Friends[0].Code);
         }
 
@@ -79,7 +99,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             if (profile == null || Sent.Count >= 10 || Friends.Contains(profile) || Sent.Contains(profile) ||
                 Blocked.Contains(profile) || NormalizeCode(profile.Code) == NormalizeCode(OwnCode)) return false;
-            Sent.Add(profile); return true;
+            Sent.Add(profile); SetRequestExpiry(profile.Code, Day.AddDays(RequestDays)); return true;
         }
         /// <summary>모의 받은 요청을 친구로 옮기고 받은·보낸 요청 목록을 정리합니다.</summary>
         public bool Accept(FriendProfile profile)
@@ -103,12 +123,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <returns>친구였으면 true.</returns>
         public bool Remove(FriendProfile profile) => Friends.Remove(profile);
 
-        /// <summary>모의 친구·요청 관계를 제거하고 차단 목록과 날짜를 기록합니다.</summary>
+        /// <summary>모의 친구·요청 관계를 제거하고 차단 목록에 넣습니다.</summary>
         public void Block(FriendProfile profile)
         {
             Friends.Remove(profile); Received.Remove(profile); Sent.Remove(profile);
             if (!Blocked.Contains(profile)) Blocked.Add(profile);
-            _blockDates[profile.Code] = DateTime.Now.ToString("yyyy.MM.dd") + " 차단";
         }
         /// <summary>모의 모드에서 날짜가 넘어가면 일일 상태를 초기화합니다. 서버 상태는 기기 날짜로 변경하지 않습니다.</summary>
         public bool RefreshDay(DateTime now)

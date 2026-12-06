@@ -46,6 +46,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
     {
         /// <summary>고정된 머리(제목~오늘 현황)의 높이. 친구 줄은 이 아래에서 스크롤된다.</summary>
         public const float HeaderHeight = 584;
+        /// <summary>추가·요청·차단 탭의 고정 머리(제목~위 탭) 높이. 친구 수와 오늘 현황은 친구 탭에만 있다.</summary>
+        public const float CompactHeaderHeight = 354;
         /// <summary>친구 줄(알약)의 왼쪽·너비·높이와 줄 사이 간격(위 끝끼리).</summary>
         public const float RowLeft = 40;
         public const float RowWidth = 1000;
@@ -88,14 +90,16 @@ namespace Jamkkaebi.Scripts.UI.Friends
         // ---------- 머리 ----------
 
         /// <summary>제목·칩·위 탭·친구 수·오늘 현황을 짓는다(초기화까지 남은 시간은 쓰지 않는다). 탭을 누르면 <paramref name="tab"/>에 그 페이지 이름을 준다.</summary>
+        /// <param name="summary">친구 수와 오늘 현황까지 그릴지(친구 탭). false면 위 탭까지만 그린다(<see cref="CompactHeaderHeight"/>).</param>
         /// <returns>정성 칩의 글자. 잔액이 바뀌면 부르는 쪽이 이 글자만 고친다.</returns>
         public static TMP_Text BuildHeader(RectTransform column, FriendsArt art, FriendsListHeader data, Action<string> tab,
-            Action<string, Button> register)
+            Action<string, Button> register, bool summary = true)
         {
             if (!column) throw new ArgumentNullException(nameof(column));
             if (tab == null) throw new ArgumentNullException(nameof(tab));
             if (register == null) throw new ArgumentNullException(nameof(register));
-            RectTransform header = DesignUI.Rect("List Header", column, 0, 0, DesignUI.Width, HeaderHeight);
+            RectTransform header = DesignUI.Rect("List Header", column, 0, 0, DesignUI.Width,
+                summary ? HeaderHeight : CompactHeaderHeight);
             CommonPopupArt popup = art ? art.Popup : null;
             TMP_FontAsset body = popup ? popup.BodyFont : null;
 
@@ -114,6 +118,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             amount.fontWeight = FontWeight.SemiBold;
 
             BuildTabs(header, body, data, tab, register);
+            if (!summary) return amount;
 
             Label("Count", header, body, $"친구 {data.Friends}<color=#B3ADAD> / {data.Limit}</color>", 42, Text, 60, 401, 500,
                 TextAlignmentOptions.Left).fontWeight = FontWeight.SemiBold;
@@ -200,14 +205,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             TMP_Text name = Label("Name", row, popup ? popup.NameFont : null, profile.Name, 44, Text, 164, 58, 400,
                 TextAlignmentOptions.Left);
             name.overflowMode = TextOverflowModes.Ellipsis;
-            bool streak = profile.Streak > 0;
-            Image flame = DesignUI.Fill("Flame", row, art ? art.StreakFlame : null, Color.clear, 164, 88, 22.6f, 32);
-            if (!streak) Dim(flame, art, .5f);
-            flame.preserveAspect = true;
-            string streakInk = streak ? StreakInk : FaintInk;
-            Label("Stats", row, body,
-                $"<color={streakInk}><font-weight=600>{profile.Streak}일</font-weight></color><color={FaintInk}>  ·  </color>수집률 {profile.CollectionPercent}%",
-                30, Hint, 193, 104, 400, TextAlignmentOptions.Left);
+            Stats(row, art, profile);
 
             // 오른쪽: 선물 상자 104칸(그림 96), 그 왼쪽 30에 구분선 3×96, 다시 30 왼쪽에 접속 글.
             DesignUI.Fill("Divider", row, null, Line, 829, 29, 3, 96);
@@ -243,6 +241,19 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (!giftable) Dim(box, art, .4f);
             register("Gift_" + profile.Code, giftButton);
             return row;
+        }
+
+        /// <summary>이름 아래 기록 줄: 불꽃과 연속 출석 날 수, 수집률. 0일이면 불꽃을 흑백으로 흐리게 한다.</summary>
+        internal static void Stats(RectTransform row, FriendsArt art, FriendProfile profile)
+        {
+            bool streak = profile.Streak > 0;
+            Image flame = DesignUI.Fill("Flame", row, art ? art.StreakFlame : null, Color.clear, 164, 88, 22.6f, 32);
+            if (!streak) Dim(flame, art, .5f);
+            flame.preserveAspect = true;
+            string streakInk = streak ? StreakInk : FaintInk;
+            Label("Stats", row, art && art.Popup ? art.Popup.BodyFont : null,
+                $"<color={streakInk}><font-weight=600>{profile.Streak}일</font-weight></color><color={FaintInk}>  ·  </color>수집률 {profile.CollectionPercent}%",
+                30, Hint, 193, 104, 400, TextAlignmentOptions.Left);
         }
 
         /// <summary>친구가 없을 때 목록 자리 가운데에 안내 글을 둔다.</summary>

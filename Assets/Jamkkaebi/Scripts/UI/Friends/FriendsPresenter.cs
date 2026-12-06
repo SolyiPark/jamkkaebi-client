@@ -42,12 +42,6 @@ namespace Jamkkaebi.Scripts.UI.Friends
         public FriendExhibitionRebuilder Rebuilder => _rebuilder;
         public ExhibitionPreviewScenario PreviewScenario { get => _visitScenario; set => _visitScenario = value; }
         private static readonly Color Paper = new Color(.98f, .98f, .96f);
-        private static readonly Color Ink = new Color(.12f, .13f, .12f);
-        private static readonly Color Muted = new Color(.43f, .45f, .42f);
-        private static readonly Color Green = new Color(.25f, .48f, .42f);
-        private static readonly Color Pale = new Color(.85f, .9f, .87f);
-        private static readonly Color Line = new Color(.86f, .87f, .84f);
-        private const float Width = 952;
         private MirrorSceneRoot _root;
         private RectTransform _canvas;
         // 목록·방문 HUD를 두는 가운데 1080 띠. 다시 그릴 때마다 새로 만든다.
@@ -65,7 +59,6 @@ namespace Jamkkaebi.Scripts.UI.Friends
         // 목록 머리의 정성 칩 글자. 보상을 받아 잔액이 바뀌면 목록을 다시 짓지 않고 이 글자만 고친다.
         private TMP_Text _jeongseongLabel;
         private MockWorkbenchBackend _mockWorkbench;
-        private bool _sentRequests;
         private string _code = "";
         private FriendProfile _lookup;
         private FriendProfile _visitor;
@@ -80,7 +73,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         public string Page { get; private set; } = "Friends";
         public CollectionScrollRect Scroll { get; private set; }
         public IReadOnlyDictionary<string, Button> Buttons => _buttons;
-        public InputField CodeInput { get; private set; }
+        public TMP_InputField CodeInput { get; private set; }
 
         /// <summary>일회성 씬 이관에서 방문 표시의 소유자를 연결합니다.</summary>
         public void ConfigureVisit(FriendExhibitionRebuilder rebuilder) => _rebuilder = rebuilder;
@@ -449,28 +442,16 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _buttons.Clear(); CodeInput = null; _managePanel = null;
             Scroll = null; _jeongseongLabel = null;
             bool visiting = Page == "Visit";
-            // 친구 목록(과 그 위의 추가 시트)은 새 목록 화면으로 그린다. 요청·추천·차단은 아직 이전 화면이다.
-            bool list = Page == "Friends" || Page == "Add";
             _canvas.GetChild(0).gameObject.SetActive(!visiting);
-            _canvas.GetChild(0).GetComponent<Image>().color = list ? FriendsListView.Background : Paper;
+            _canvas.GetChild(0).GetComponent<Image>().color = FriendsListView.Background;
             _canvas.GetComponent<Canvas>().sortingOrder = visiting ? 3000 : 0;
             // 목록과 방문 HUD는 가운데 1080 띠 안에 그린다(넓은 화면에서 한쪽으로 몰리지 않는다).
             _column = DesignUI.Column("Column", _canvas);
             _content = visiting ? UIFactory.Rect("Visit HUD", _column, Vector2.zero, Vector2.one,
-                new Vector2(64, 0), new Vector2(-64, 0)) : list ? null : MakeScroll(_column, 24, 0);
-            if (Page == "Visit") BuildVisit();
-            else if (list)
-            {
-                BuildFriendList();
-                if (Page == "Add") BuildAddSheet();
-            }
-            else if (Page == "Blocked") BuildBlocked();
-            else
-            {
-                BuildHeader();
-                if (Page == "Requests") BuildRequests();
-                else BuildRecommendations();
-            }
+                new Vector2(64, 0), new Vector2(-64, 0)) : null;
+            if (visiting) BuildVisit();
+            else if (Page == "Friends") BuildFriendList();
+            else BuildPage();
             // 알림은 목록·방문 화면보다 위에 둔다(확인 팝업은 그 뒤에 열려 알림보다 위다).
             _toast ??= new FriendsToast(_canvas, _art && _art.Popup ? _art.Popup.BodyFont : null);
             _toast.Layer.SetAsLastSibling();
@@ -493,41 +474,13 @@ namespace Jamkkaebi.Scripts.UI.Friends
             Scroll.viewport = viewport; Scroll.content = body; return body;
         }
 
-        /// <summary>친구 코드·목록 수·내부 탭과 서버 새로고침 조작을 구성합니다.</summary>
-        private void BuildHeader()
-        {
-            Label("Title", _content, UsesServer ? "친구 · 서버" : "친구 · 모의", 44, Ink, 0, 44, 450, 62);
-            if (UsesServer) Button("ServerRefresh", _content, "새로고침", 480, 40, 160, 68, RefreshServer, false);
-            Label("Count", _content, $"친구 {State.Friends.Count} / {State.FriendLimit}", 28, Muted, 650, 44, 302, 62, TextAnchor.MiddleRight);
-            Label("Introduction", _content, "서로의 전시를 둘러보는 곳", 27, Muted, 0, 112, Width, 45);
-            Box("Accent", _content, Green, 0, 178, 60, 4);
-            var codeCard = Box("My Code Card", _content, Color.white, 0, 222, Width, 144);
-            Border(codeCard);
-            Label("Code Label", codeCard.transform, "내 친구 코드", 25, Muted, 32, 24, 390, 40);
-            Label("Own Code", codeCard.transform, State.MyCode, 36, Ink, 32, 69, 470, 52);
-            Button("Copy", codeCard.transform, "복사", 562, 29, 105, 88, () => CopyCode(), false);
-            Button("Add", codeCard.transform, "+ 코드로 추가", 692, 29, 226, 88, () => Show("Add"));
-            string[] pages = { "Friends", "Requests", "Recommendations" };
-            string[] captions = { $"친구 {State.Friends.Count}", $"요청함 {State.Received.Count}", "오늘의 추천" };
-            for (int i = 0; i < 3; i++)
-            {
-                string page = pages[i];
-                var tab = Button("Tab_" + page, _content, captions[i], i * Width / 3, 404, Width / 3, 90, () => Show(page), false, Page == page ? Ink : Muted);
-                tab.GetComponent<Outline>().enabled = false;
-                Box("Tab Rule", _content, Page == page ? Green : Line, i * Width / 3, 495, Width / 3, Page == page ? 4 : 2);
-            }
-        }
-
         /// <summary>
         /// 새 목록 화면: 위에 고정한 제목·칩·탭·오늘 현황과, 그 아래에서 스크롤되는 친구 알약 줄.
         /// 줄을 누르면 방문하고 선물 상자를 누르면 선물을 묻는다. 삭제·차단은 방문 화면의 관리 패널에서 한다.
         /// </summary>
         private void BuildFriendList()
         {
-            int tab = Math.Max(0, Array.IndexOf(FriendsListView.TabPages, Page));
-            var header = new FriendsListHeader(State.ReceivedGifts, KnownJeongseong(), tab, State.Received.Count,
-                State.Friends.Count, State.FriendLimit, State.VisitClaimed, State.GiftRecipient != null);
-            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, header, Show, Register);
+            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), Show, Register);
             _content = MakeScroll(_column, 0, FriendsListView.HeaderHeight, 0);
             float y = 0;
             foreach (var profile in State.Friends)
@@ -539,6 +492,26 @@ namespace Jamkkaebi.Scripts.UI.Friends
             }
             if (State.Friends.Count == 0) FriendsListView.BuildEmpty(_content, _art, UsesServer && _serverBusy ? "친구 목록을 불러오는 중이에요." : "아직 친구가 없어요.\n추가 탭에서 친구 코드로 요청해 보세요.");
             Height(FriendsListView.ContentHeight(State.Friends.Count));
+        }
+
+        /// <summary>목록 머리(칩·위 탭·오늘 현황)에 그릴 값.</summary>
+        private FriendsListHeader HeaderData()
+        {
+            int tab = Math.Max(0, Array.IndexOf(FriendsListView.TabPages, Page));
+            return new FriendsListHeader(State.ReceivedGifts, KnownJeongseong(), tab, State.Received.Count,
+                State.Friends.Count, State.FriendLimit, State.VisitClaimed, State.GiftRecipient != null);
+        }
+
+        /// <summary>
+        /// 추가·요청·차단 탭: 위 탭까지의 고정 머리 아래 스크롤에 그 탭의 구역과 줄을 짓는다.
+        /// 좌표는 스크롤 내용의 위 끝(시안 y − <see cref="FriendsListView.CompactHeaderHeight"/>) 기준이다.
+        /// </summary>
+        private void BuildPage()
+        {
+            _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), Show, Register, false);
+            _content = MakeScroll(_column, 0, FriendsListView.CompactHeaderHeight, 0);
+            float height = Page == "Add" ? BuildAdd() : Page == "Requests" ? BuildRequests() : BuildBlocked();
+            Height(height);
         }
 
         /// <summary>목록 뷰가 만든 버튼을 이름으로 찾을 수 있게 적어 둔다.</summary>
@@ -561,103 +534,125 @@ namespace Jamkkaebi.Scripts.UI.Friends
 
         private void OnMockJeongseong(int _) => ShowJeongseong();
 
-        /// <summary>받은·보낸 요청 목록과 수락·거절·취소 버튼을 구성합니다.</summary>
-        private void BuildRequests()
-        {
-            Button("Received", _content, $"받은 요청 {State.Received.Count}/20", 0, 535, 275, 72, () => { _sentRequests = false; Render(); }, !_sentRequests);
-            Button("Sent", _content, $"보낸 요청 {State.Sent.Count}/10", 293, 535, 275, 72, () => { _sentRequests = true; Render(); }, _sentRequests);
-            Label("Expiry", _content, "요청은 14일이 지나면 자동으로 사라져요.", 25, Muted, 0, 626, Width, 46);
-            float y = 712;
-            foreach (var profile in _sentRequests ? State.Sent : State.Received)
-            {
-                Avatar(_content, profile, 0, y, 88);
-                Label("Name", _content, profile.Name, 31, Ink, 112, y - 10, 475, 48);
-                Label("Stats", _content, $"<color=#B9483E>연속 {profile.Streak}일</color> · 수집률 {profile.CollectionPercent}%", 25, Muted, 112, y + 40, 515, 43);
-                Label("Time", _content, _sentRequests ? "요청 보냄 · 14일 동안 유지" : profile.LastSeen, 23, Muted, 112, y + 84, 525, 42);
-                if (_sentRequests)
-                    Button("Cancel_" + profile.Code, _content, "취소", 844, y + 12, 108, 72, () => ActOnRequest(profile, "cancel"), false);
-                else
-                {
-                    Button("Reject_" + profile.Code, _content, "거절", 735, y + 12, 98, 72, () => ActOnRequest(profile, "reject"), false);
-                    Button("Accept_" + profile.Code, _content, "수락", 844, y + 12, 108, 72, () => ActOnRequest(profile, "accept"));
-                }
-                Box("Divider", _content, Line, 0, y + 141, Width, 1); y += 178;
-            }
-            if ((_sentRequests ? State.Sent : State.Received).Count == 0) Label("Empty", _content, "아직 요청이 없어요.", 29, Muted, 0, 735, Width, 80, TextAnchor.MiddleCenter);
-            Height(Math.Max(1150, y + 60));
-        }
+        // 추가 탭(시안 y − 354): 내 코드 카드, '코드로 찾기' 제목, 입력칸, 찾은 사람 줄, '오늘의 추천'.
+        private const float CodeCardTop = 30;
+        private const float SearchTitleTop = 226;
+        private const float SearchTop = 296;
+        private const float SearchHeight = 112;
+        private const float LookupGap = 24;
+        private const float RecommendGap = 60;
 
-        /// <summary>추천 프로필과 시대별 복원 현황을 표시하고 중복 요청을 차단합니다.</summary>
-        private void BuildRecommendations()
+        /// <summary>
+        /// 추가 탭: 내 친구 코드와 복사, 코드로 찾기(입력·찾기·찾은 사람 줄), 오늘의 추천(연속 출석·수집률과 요청 버튼, 남은 수는 쓰지 않는다).
+        /// </summary>
+        /// <returns>스크롤 내용의 높이.</returns>
+        private float BuildAdd()
         {
-            Label("Intro", _content, $"최근 접속한 사람 중 매일 3명을 골라 드려요 · 남은 추천 {State.RemainingRecommendations}", 25, Ink, 0, 525, Width, 54);
-            Label("Reset", _content, "자정에 새로 채워짐", 22, Muted, 0, 585, Width, 38, TextAnchor.MiddleRight);
-            float y = 644;
-            foreach (var profile in State.Recommendations)
-            {
-                var card = Box("Recommendation", _content, Color.white, 0, y, Width, 300); Border(card);
-                Avatar(card.transform, profile, 32, 32, 96);
-                Label("Name", card.transform, profile.Name, 33, Ink, 154, 37, 430, 48);
-                Label("Stats", card.transform, $"연속 {profile.Streak}일 · 수집률 {profile.CollectionPercent}%", 25, Muted, 154, 89, 455, 43);
-                var button = Button("Recommend_" + profile.Code, card.transform, (State.Sent.Contains(profile) || profile.Requested) ? "요청 보냄" : State.Friends.Contains(profile) ? "친구" : "친구 요청", 720, 42, 200, 80,
-                    () => RequestFriend(profile));
-                button.interactable = !State.Sent.Contains(profile) && !profile.Requested && !State.Friends.Contains(profile) && !State.Blocked.Contains(profile);
-                Restoration(card.transform, profile, 160); y += 326;
-            }
-            Height(y + 50);
-        }
-
-        /// <summary>코드 입력·조회·요청과 공유 준비 상태를 표시하는 추가 시트를 구성합니다.</summary>
-        private void BuildAddSheet()
-        {
-            var overlay = UIFactory.Image("Sheet Shade", _canvas, new Color(0, 0, 0, .38f), Vector2.zero, Vector2.one).rectTransform;
-            overlay.GetComponent<Image>().raycastTarget = true;
-            var sheet = UIFactory.Image("Add Friend Sheet", DesignUI.Column("Column", overlay), Paper, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -180)).rectTransform;
-            var body = MakeScroll(sheet, 24, 0);
-            Box("Handle", body, Line, 435, 20, 82, 7);
-            Label("Sheet Title", body, "친구 추가", 39, Ink, 0, 68, 640, 62);
-            Button("CloseAdd", body, "×", 870, 64, 82, 70, () => Show("Friends"), false, Ink);
-            Label("Code Label", body, "친구 코드", 26, Muted, 0, 151, Width, 43);
-            var field = Box("Code Input", body, Color.white, 0, 206, 796, 96); Border(field, Ink);
-            field.raycastTarget = true;
-            CodeInput = field.gameObject.AddComponent<InputField>();
-            var inputText = Label("Input Text", field.transform, _code, 36, Ink, 27, 12, 740, 72);
-            CodeInput.textComponent = inputText; CodeInput.characterLimit = 32;
-            CodeInput.contentType = InputField.ContentType.Standard; CodeInput.lineType = InputField.LineType.SingleLine;
-            var placeholder = Label("Placeholder", field.transform, "H2RX-9KTA", 33, Muted, 27, 12, 740, 72);
-            CodeInput.placeholder = placeholder; CodeInput.text = _code;
+            FriendsPagesView.CodeCard(_content, _art, State.MyCode, CodeCardTop, CopyCode, Register);
+            FriendsPagesView.Section(_content, _art, "코드로 찾기", null, null, SearchTitleTop);
+            CodeInput = FriendsPagesView.CodeSearch(_content, _art, _code, FriendsPreviewState.IsValidCode(_code), SearchTop, Lookup,
+                Register);
             CodeInput.onValueChanged.AddListener(value =>
             {
+                // 다시 그리면 입력 중인 칸의 초점을 잃으므로 버튼 상태만 바꾼다. 찾은 사람 줄은 다음에 그릴 때 사라진다.
                 _code = value; _lookup = null;
-                if (_buttons.TryGetValue("Lookup", out var lookup)) lookup.interactable = FriendsPreviewState.IsValidCode(value);
-                if (_buttons.TryGetValue("SendRequest", out var request)) request.interactable = false;
+                if (_buttons.TryGetValue("Lookup", out var lookup)) FriendsPagesView.SetEnabled(lookup, FriendsPreviewState.IsValidCode(value));
+                if (_buttons.TryGetValue("SendRequest", out var request)) FriendsPagesView.SetEnabled(request, false);
             });
-            var lookupButton = Button("Lookup", body, "조회", 814, 206, 138, 96, Lookup);
-            lookupButton.interactable = FriendsPreviewState.IsValidCode(_code);
-            Label("Hint", body, "영문·숫자 8자리를 모두 입력하면 조회할 수 있어요.", 23, Muted, 0, 318, Width, 44);
+            CodeInput.onSubmit.AddListener(_ => Lookup());
+
+            float y = SearchTop + SearchHeight;
             if (_lookup != null)
             {
-                var card = Box("Lookup Result", body, Color.white, 0, 388, Width, 550); Border(card);
-                Avatar(card.transform, _lookup, 35, 40, 120);
-                Label("Name", card.transform, _lookup.Name, 35, Ink, 184, 36, 650, 52);
-                Label("Code", card.transform, _lookup.Code, 26, Muted, 184, 94, 650, 42);
-                Label("Stats", card.transform, $"연속 {_lookup.Streak}일 · 수집률 {_lookup.CollectionPercent}%", 25, Muted, 184, 139, 650, 42);
-                Restoration(card.transform, _lookup, 214);
-                Label("Request Hint", card.transform, "상대가 수락하면 친구가 돼요. 요청은 14일 동안 유지돼요.", 24, Muted, 35, 355, 883, 50);
+                y += LookupGap;
                 var profile = _lookup;
-                bool friend = State.Friends.Contains(profile), sent = State.Sent.Contains(profile);
-                var request = Button("SendRequest", card.transform, friend ? "이미 친구예요" : sent ? "요청 보냄" : "친구 요청 보내기", 35, 433, 882, 90,
-                    () => RequestFriend(profile));
-                request.interactable = !friend && !sent && (!UsesServer || (_lookupRelation != "SELF" && _lookupRelation != "FRIEND" && _lookupRelation != "REQUEST_SENT"));
+                RectTransform row = FriendsPagesView.PersonRow(_content, _art, AvatarLookOf, profile, y, profile.Code);
+                (string caption, bool enabled) = LookupAction(profile);
+                FriendsPagesView.RowButton(row, _art, "SendRequest", caption, FriendsPagesView.RightButton, FriendsPagesView.Ink.Accept,
+                    enabled, () => RequestFriend(profile), Register);
+                y += FriendsListView.RowHeight;
             }
-            else Label("Empty Search", body, UsesServer ? "친구 코드를 조회해 보세요." : "친구 코드를 조회해 보세요.\n샘플 코드: G2RY-4ABC", 28, Muted, 0, 423, Width, 145, TextAnchor.MiddleCenter);
-            Box("Rule", body, Line, 0, 1095, Width, 2);
-            Label("Share Hint", body, "내 코드를 알려 주세요", 25, Muted, 0, 1128, 510, 48);
-            Label("Own Code", body, State.MyCode, 33, Ink, 540, 1128, 412, 48, TextAnchor.MiddleRight);
-            Button("ShareCopy", body, "코드 복사", 0, 1205, 300, 86, CopyCode, false);
-            Button("ShareLink", body, "링크 공유", 326, 1205, 300, 86, () => Notify("공유 링크는 서버 연결 후 사용할 수 있어요."), false);
-            Button("ShareQR", body, "QR 코드", 652, 1205, 300, 86, () => Notify("QR 공유는 초대 링크가 정해진 뒤 연결할 예정이에요."), false);
-            body.sizeDelta = new Vector2(0, 1340);
+            y += RecommendGap;
+            FriendsPagesView.Section(_content, _art, "오늘의 추천", null, null, y);
+            y += FriendsPagesView.SectionGap;
+            if (State.Recommendations.Count == 0)
+                return y + FriendsPagesView.Empty(_content, _art,
+                    UsesServer && _serverBusy ? "추천을 불러오는 중이에요." : "오늘의 추천을 모두 확인했어요.", y) + FriendsPagesView.BottomMargin;
+            foreach (var profile in State.Recommendations)
+            {
+                RectTransform row = FriendsPagesView.PersonRow(_content, _art, AvatarLookOf, profile, y, null);
+                (string caption, bool enabled) = RecommendAction(profile);
+                FriendsPagesView.RowButton(row, _art, "Recommend_" + profile.Code, caption, FriendsPagesView.RightButton,
+                    FriendsPagesView.Ink.Accept, enabled, () => RequestFriend(profile), Register);
+                y += FriendsListView.RowStep;
+            }
+            return y - FriendsListView.RowStep + FriendsListView.RowHeight + FriendsPagesView.BottomMargin;
+        }
+
+        /// <summary>찾은 사람 줄의 버튼 글자와 누를 수 있는지.</summary>
+        private (string caption, bool enabled) LookupAction(FriendProfile profile)
+        {
+            if (State.Friends.Contains(profile) || _lookupRelation == "FRIEND") return ("친구", false);
+            if (State.Sent.Contains(profile) || _lookupRelation == "REQUEST_SENT") return ("보냄", false);
+            if (_lookupRelation == "SELF") return ("나", false);
+            return ("요청", true);
+        }
+
+        /// <summary>추천 줄의 버튼 글자와 누를 수 있는지.</summary>
+        private (string caption, bool enabled) RecommendAction(FriendProfile profile)
+        {
+            if (State.Friends.Contains(profile)) return ("친구", false);
+            if (State.Sent.Contains(profile) || profile.Requested) return ("보냄", false);
+            if (State.Blocked.Contains(profile)) return ("차단", false);
+            return ("요청", true);
+        }
+
+        // 요청·차단 탭의 첫 구역 제목 위 끝(시안 y 384).
+        private const float FirstSectionTop = 30;
+
+        /// <summary>요청 탭: 받은 요청(거절·수락)과 보낸 요청(취소). 이름 아래에 사라지기까지 남은 날을 쓴다.</summary>
+        /// <returns>스크롤 내용의 높이.</returns>
+        private float BuildRequests()
+        {
+            float y = FirstSectionTop;
+            FriendsPagesView.Section(_content, _art, "받은 요청", State.Received.Count,
+                FriendsPreviewState.RequestDays + "일이 지나면 사라져요", y);
+            y = Rows(State.Received, y + FriendsPagesView.SectionGap, ExpiryOf, "받은 요청이 없어요.", (row, profile) =>
+            {
+                FriendsPagesView.RowButton(row, _art, "Reject_" + profile.Code, "거절", FriendsPagesView.LeftButton,
+                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "reject"), Register);
+                FriendsPagesView.RowButton(row, _art, "Accept_" + profile.Code, "수락", FriendsPagesView.RightButton,
+                    FriendsPagesView.Ink.Accept, true, () => ActOnRequest(profile, "accept"), Register);
+            });
+            y += FriendsPagesView.SectionSpacing;
+            FriendsPagesView.Section(_content, _art, "보낸 요청", State.Sent.Count, null, y);
+            y = Rows(State.Sent, y + FriendsPagesView.SectionGap, ExpiryOf, "보낸 요청이 없어요.", (row, profile) =>
+                FriendsPagesView.RowButton(row, _art, "Cancel_" + profile.Code, "취소", FriendsPagesView.RightButton,
+                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "cancel"), Register));
+            return y + FriendsPagesView.BottomMargin;
+        }
+
+        /// <summary>"13일 후 만료". 사라지는 시각을 모르면 받은 그대로의 안내를 쓴다.</summary>
+        private string ExpiryOf(FriendProfile profile)
+        {
+            string label = FriendsPreviewState.ExpiryLabel(State.RequestExpiry(profile), DateTime.Now);
+            return label.Length > 0 ? label : profile.LastSeen;
+        }
+
+        /// <summary>사람 줄을 차례로 놓는다. 없으면 안내 한 줄을 둔다.</summary>
+        /// <returns>마지막 줄(또는 안내)의 아래 끝.</returns>
+        private float Rows(IReadOnlyList<FriendProfile> people, float top, Func<FriendProfile, string> subtitle, string empty,
+            Action<RectTransform, FriendProfile> buttons)
+        {
+            if (people.Count == 0) return top + FriendsPagesView.Empty(_content, _art, empty, top);
+            float y = top;
+            foreach (var profile in people.ToList())
+            {
+                RectTransform row = FriendsPagesView.PersonRow(_content, _art, AvatarLookOf, profile, y, subtitle(profile));
+                buttons(row, profile);
+                y += FriendsListView.RowStep;
+            }
+            return y - FriendsListView.RowStep + FriendsListView.RowHeight;
         }
 
         /// <summary>유효한 입력 코드만 조회하고 현재 모드의 검색 결과를 표시합니다.</summary>
@@ -770,25 +765,18 @@ namespace Jamkkaebi.Scripts.UI.Friends
 
         private const float ManageSlideSeconds = .22f;
 
-        /// <summary>차단한 프로필과 해제 확인 조작을 표시합니다.</summary>
-        private void BuildBlocked()
+        /// <summary>차단 탭: 차단한 사람과 친구 코드, 해제(한 번 더 묻는다).</summary>
+        /// <returns>스크롤 내용의 높이.</returns>
+        private float BuildBlocked()
         {
-            Button("BlockedBack", _content, "‹", 0, 36, 70, 82, () => Show("Friends"), false, Ink);
-            Label("Title", _content, "차단 목록", 37, Ink, 85, 37, 650, 70);
-            Label("Count", _content, State.Blocked.Count + "명", 28, Muted, 760, 37, 192, 70, TextAnchor.MiddleRight);
-            var note = Box("Notice", _content, new Color(.95f, .95f, .93f), 0, 153, Width, 128);
-            Label("Explanation", note.transform, "차단한 사람과는 서로 코드로 찾거나 친구 요청을 보낼 수 없어요. 해제해도 친구 관계는 돌아오지 않아요.", 25, Muted, 28, 14, 896, 102);
-            float y = 325;
-            foreach (var profile in State.Blocked)
-            {
-                Avatar(_content, profile, 0, y, 88);
-                Label("Name", _content, profile.Name, 32, Ink, 112, y, 640, 46);
-                Label("Code", _content, profile.Code + " · " + State.BlockLabel(profile), 25, Muted, 112, y + 51, 640, 44);
-                Button("Unblock_" + profile.Code, _content, "해제", 846, y + 10, 106, 72, () => Confirm("차단 해제", "차단을 해제할까요?\n친구 관계는 자동으로 복구되지 않아요.", "해제", () => UnblockFriend(profile)), false);
-                Box("Divider", _content, Line, 0, y + 119, Width, 1); y += 147;
-            }
-            if (State.Blocked.Count == 0) Label("Empty", _content, "차단한 사람이 없어요.", 29, Muted, 0, y, Width, 80, TextAnchor.MiddleCenter);
-            Height(Math.Max(1250, y + 90));
+            float y = FirstSectionTop;
+            FriendsPagesView.Section(_content, _art, "차단", State.Blocked.Count, "풀어도 친구로 돌아오지 않아요", y);
+            y = Rows(State.Blocked, y + FriendsPagesView.SectionGap, profile => profile.Code, "차단한 사람이 없어요.", (row, profile) =>
+                FriendsPagesView.RowButton(row, _art, "Unblock_" + profile.Code, "해제", FriendsPagesView.RightButton,
+                    FriendsPagesView.Ink.Quiet, true,
+                    () => Confirm("차단 해제", profile.Name + "의 차단을 풀까요?\n풀어도 친구 목록으로 돌아오지는 않아요.", "해제",
+                        () => UnblockFriend(profile)), Register));
+            return y + FriendsPagesView.BottomMargin;
         }
 
         /// <summary>선물 확인 창을 열고 현재 모드의 일일 선물 명령을 실행합니다.</summary>
@@ -872,61 +860,5 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private const float ToastAboveActions = 244;
         /// <summary>내부 목록의 콘텐츠 높이를 설정해 세로 스크롤 범위를 조정합니다.</summary>
         private void Height(float height) => _content.sizeDelta = new Vector2(0, height);
-        /// <summary>프로필 이름의 첫 글자를 사용하는 임시 아바타를 표시합니다.</summary>
-        private void Avatar(Transform parent, FriendProfile profile, float x, float y, float size)
-        {
-            var avatar = Box("Avatar", parent, new Color(.55f, .7f, .65f), x, y, size, size);
-            Label("Initial", avatar.transform, profile.Name.Substring(0, 1), 34, Color.white, 0, 0, size, size, TextAnchor.MiddleCenter);
-        }
-        /// <summary>세 시대의 복원 완료 수를 진행 표시로 구성합니다.</summary>
-        private void Restoration(Transform parent, FriendProfile profile, float y)
-        {
-            string[] eras = { "삼국 복원", "고려 복원", "조선 복원" };
-            for (int i = 0; i < 3; i++)
-            {
-                var cell = Box("Restoration", parent, new Color(.95f, .95f, .93f), 34 + i * 297, y, 280, 113);
-                Label("Era", cell.transform, eras[i], 23, Muted, 20, 13, 250, 40);
-                int count = profile.RestoredByEra[i];
-                for (int j = 0; j < 3; j++) Box("Progress", cell.transform, j < count ? Green : Pale, 20 + j * 36, 65, 28, 28);
-            }
-        }
-        /// <summary>상단 기준 위치와 크기로 UI 사각형을 생성합니다.</summary>
-        private RectTransform Rect(string name, Transform parent, float x, float y, float width, float height)
-        {
-            return UIFactory.Rect(name, parent, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - height), new Vector2(x + width, -y));
-        }
-        /// <summary>장식용 이미지를 만들고 포인터 입력을 가로채지 않도록 설정합니다.</summary>
-        private Image Box(string name, Transform parent, Color color, float x, float y, float width, float height)
-        {
-            var image = Rect(name, parent, x, y, width, height).gameObject.AddComponent<Image>(); image.color = color; image.raycastTarget = false; return image;
-        }
-        /// <summary>이미지에 지정 색상의 테두리를 적용합니다.</summary>
-        private void Border(Image image, Color? color = null)
-        {
-            var outline = image.gameObject.AddComponent<Outline>(); outline.effectColor = color ?? Line; outline.effectDistance = new Vector2(1.5f, -1.5f);
-        }
-        /// <summary>지정 영역에 글꼴·색·정렬을 적용한 장식용 텍스트를 만듭니다.</summary>
-        private Text Label(string name, Transform parent, string value, int size, Color color, float x, float y, float width, float height, TextAnchor alignment = TextAnchor.MiddleLeft)
-        {
-            var text = Rect(name, parent, x, y, width, height).gameObject.AddComponent<Text>();
-            text.font = _font; text.text = value; text.fontSize = size; text.color = color; text.alignment = alignment;
-            text.raycastTarget = false; text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            // Noto CJK의 줄 높이가 지정한 Rect보다 커도 한 줄 제목을 생략하지 않습니다.
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            if (name == "Title" || name == "Sheet Title" || name == "Name" || name == "Own Code" || name == "Initial") text.fontStyle = FontStyle.Bold;
-            return text;
-        }
-        /// <summary>버튼의 표시·색상·입력 영역을 구성하고 클릭 동작을 연결합니다.</summary>
-        private Button Button(string id, Transform parent, string caption, float x, float y, float width, float height, Action click, bool filled = true, Color? textColor = null)
-        {
-            var image = Box(id, parent, filled ? Green : Paper, x, y, width, height); image.raycastTarget = true;
-            if (!filled) Border(image);
-            var button = image.gameObject.AddComponent<Button>(); button.targetGraphic = image;
-            button.onClick.AddListener(() => click());
-            var label = Label("Caption", image.transform, caption, caption == "‹" ? 48 : caption == "×" ? 42 : 27, textColor ?? (filled ? Color.white : Green), 8, 0, width - 16, height, TextAnchor.MiddleCenter);
-            label.fontStyle = FontStyle.Bold;
-            var colors = button.colors; colors.disabledColor = new Color(.82f, .85f, .82f); colors.pressedColor = new Color(.72f, .81f, .75f); button.colors = colors;
-            _buttons[id] = button; return button;
-        }
     }
 }

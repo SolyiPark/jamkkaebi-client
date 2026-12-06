@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Friends;
@@ -32,6 +33,20 @@ namespace Jamkkaebi.Tests.UI
             StringAssert.Contains("2026-12-04 16:27", state.Received[0].LastSeen);
             StringAssert.Contains("2026-12-04 16:27", state.Sent[0].LastSeen);
             StringAssert.Contains("2026-11-20 16:27", state.Blocked[0].LastSeen);
+        }
+
+        /// <summary>요청 탭은 서버의 만료 시각으로 "N일 후 만료"를 쓴다. 날짜만 세고 시각은 보지 않는다.</summary>
+        [Test]
+        public void RequestExpiryCountsDaysLeft()
+        {
+            var state = FriendsServerMapper.Create(Data("friends"), Data("received"), Data("sent"), Data("recommendations"), Data("blocks"));
+            DateTime? expires = state.RequestExpiry(state.Received[0]);
+
+            Assert.That(expires, Is.EqualTo(new DateTime(2026, 12, 4, 16, 27, 1)).Within(TimeSpan.FromSeconds(1)));
+            Assert.That(FriendsPreviewState.ExpiryLabel(expires, new DateTime(2026, 11, 21, 23, 59, 0)), Is.EqualTo("13일 후 만료"));
+            Assert.That(FriendsPreviewState.ExpiryLabel(expires, new DateTime(2026, 12, 4, 0, 1, 0)), Is.EqualTo("오늘 만료"));
+            Assert.That(FriendsPreviewState.ExpiryLabel(expires, new DateTime(2026, 12, 5)), Is.EqualTo("만료됨"));
+            Assert.That(FriendsPreviewState.ExpiryLabel(null, DateTime.Now), Is.Empty);
         }
 
         /// <summary>프로필 그림을 고른 친구는 spiritId를, 기본 그림인 친구는 키가 없으므로 null을 갖습니다.</summary>
