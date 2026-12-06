@@ -232,6 +232,88 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(813 + 264, _view.Scroll.content.sizeDelta.y, 0.01f, "마지막 줄이 하단 탭 줄에 가리지 않게 늘린다");
         }
 
+        /// <summary>
+        /// 시안보다 넓은 캔버스(1800, 3:4 태블릿)에서 슬롯 칸과 도깨비는 방 그림과 함께 커지고 말풍선 글자는 그대로이며,
+        /// 패널이 캔버스 너비로 넓어지고 정령 카드가 5칸으로 늘어 패널 가운데에 놓이는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void Render_WideCanvas_GrowsSlotsKeepsTextAndAddsColumns()
+        {
+            Root.sizeDelta = new Vector2(1800, CanvasHeight);
+            _view.Render(Data(3, 1, 2, 3, 4, 5, 6));
+            float zoom = 1800f / 1080;
+
+            Assert.AreEqual(zoom, Find("Slots").localScale.x, 1e-4f, "슬롯 층은 방 그림과 같은 배율로 커진다");
+            Assert.AreEqual(zoom, Find("Room").localScale.x, 1e-4f);
+            Assert.AreEqual(1 / zoom, Find("Bubble").localScale.x, 1e-4f, "말풍선(글자)은 크기를 지킨다");
+            Assert.AreEqual(Vector2.one * .5f, ((RectTransform)Find("Caption")).pivot, "빈 슬롯 안내 글자는 가운데를 중심으로 크기를 지킨다");
+            Assert.AreEqual(1 / zoom, Find("Caption").localScale.x, 1e-4f);
+
+            RectTransform panel = (RectTransform)Find("Panel");
+            Assert.AreEqual(1800 - 29, panel.rect.width, .01f, "패널은 양옆 여백만 두고 캔버스 너비다");
+
+            RectTransform first = (RectTransform)Find("Spirit_1");
+            RectTransform fifth = (RectTransform)Find("Spirit_5");
+            RectTransform sixth = (RectTransform)Find("Spirit_6");
+            Assert.AreEqual(first.anchoredPosition.y, fifth.anchoredPosition.y, .01f, "한 줄에 5칸");
+            Assert.AreEqual(first.anchoredPosition.x, sixth.anchoredPosition.x, .01f, "6번째 카드는 다음 줄 첫 칸");
+            Assert.AreEqual(first.anchoredPosition.y - 395, sixth.anchoredPosition.y, .01f);
+            float left = first.anchoredPosition.x;
+            float right = panel.rect.width - (fifth.anchoredPosition.x + 278);
+            // 시안의 패널 안 여백은 왼쪽 92·오른쪽 86(1051 - 92 - 873)이다. 넓어져도 그 차이(6)만큼만 치우친다.
+            Assert.AreEqual(6, left - right, .01f, "카드 줄은 패널 가운데(시안의 좌우 여백 차이는 그대로)");
+            Assert.AreEqual(first.anchoredPosition.x - 10, ((RectTransform)Find("Tab_Spirits")).anchoredPosition.x - 15, .01f,
+                "탭은 첫 칸 위에 둔다(시안 97 = 패널 15 + 첫 카드 92 - 10)");
+        }
+
+        /// <summary>
+        /// 빈 슬롯 그림에 박힌 안내 글자는 넓은 화면에서 커지지 않도록, 그림을 글자 자리만 빼고 조각으로 그리고
+        /// 글자는 원래 크기 TMP로 다시 쓰는지 검사합니다. 누름 색은 조각에 넘깁니다.
+        /// </summary>
+        [Test]
+        public void Render_WideCanvas_EmptySlotArtKeepsCaptionSize()
+        {
+            WorkbenchHomeArt art = ArtWithPortraits();
+            art.slotEmpty = NewSprite(331, 420);
+            var view = new WorkbenchHomeView(Root, art);
+            Root.sizeDelta = new Vector2(1800, CanvasHeight);
+            view.Render(Data(3, 1));
+            float zoom = 1800f / 1080;
+
+            Transform card = _canvas.GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(t => t.name.StartsWith("EmptySlot_", System.StringComparison.Ordinal));
+            Assert.IsNotNull(card);
+            Assert.AreEqual(0, card.GetComponent<Image>().color.a, "원본 그림은 누르는 자리로만 남는다");
+            Transform pieces = FindIn(card, "Pieces");
+            Assert.AreSame(pieces.GetComponent<Graphic>(), card.GetComponent<Button>().targetGraphic, "누름 색은 조각 묶음이 받는다");
+            Assert.AreEqual(5, pieces.GetComponentsInChildren<RawImage>().Length, "위·아래·왼쪽·오른쪽·빈 바탕");
+
+            RawImage blank = FindIn(pieces, "Blank").GetComponent<RawImage>();
+            Assert.AreEqual(new Vector2(238, 93), ((RectTransform)blank.transform).sizeDelta, "글자 자리를 빈 바탕으로 메운다");
+            Assert.AreEqual((420 - 359) / 420f, blank.uvRect.y, 1e-4f, "빈 바탕은 글자 자리 바로 아래(266~359)에서 가져온다");
+
+            TMP_Text caption = FindIn(pieces, "Caption").GetComponent<TMP_Text>();
+            Assert.AreEqual("새로운 유물을\n뽑아보세요", caption.text);
+            Assert.AreEqual(1 / zoom, caption.transform.localScale.x, 1e-4f, "글자는 크기를 지킨다");
+        }
+
+        /// <summary>캔버스 너비가 바뀌면 시트만 다시 지어 칸 수를 맞추는지 검사합니다.</summary>
+        [Test]
+        public void Advance_RebuildsTheSheetWhenTheCanvasWidens()
+        {
+            _view.Render(Data(3, 1, 2, 3, 4));
+            Assert.AreEqual(((RectTransform)Find("Spirit_1")).anchoredPosition.x, ((RectTransform)Find("Spirit_4")).anchoredPosition.x, .01f, "시안은 3칸");
+
+            Root.sizeDelta = new Vector2(1800, CanvasHeight);
+            _view.Advance(0);
+
+            Transform[] firsts = Root.GetComponentsInChildren<Transform>(false).Where(t => t.name == "Spirit_1").ToArray();
+            Assert.AreEqual(1, firsts.Length, "예전 시트는 꺼진다");
+            RectTransform fourth = (RectTransform)Root.GetComponentsInChildren<Transform>(false).First(t => t.name == "Spirit_4");
+            Assert.AreEqual(((RectTransform)firsts[0]).anchoredPosition.y, fourth.anchoredPosition.y, .01f, "넓어지면 4번째도 첫 줄");
+            Assert.IsNotNull(Find("Slot_2"), "슬롯은 그대로다");
+        }
+
         /// <summary>정령이 없으면 목록에 안내 문구를 보이는지 검사합니다.</summary>
         [Test]
         public void Render_NoSpirits_ShowsEmpty()
@@ -368,10 +450,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             // 책상은 방 그림 층(넓은 화면에서 함께 커짐)에 있고, 무대와 같은 시안 자리(88 + 1140)다.
             Assert.AreEqual(Find("Room"), Find("Desk").parent);
             Assert.AreEqual(-(88 + 1140), ((RectTransform)Find("Desk")).anchoredPosition.y, 0.01f);
-            Assert.Less(Find("Room").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "책상은 슬롯 뒤에 있다");
+            // 슬롯은 방 그림과 함께 커지는 층(Slots)에 있다. 순서: 방(책상) → 슬롯 → 그림자, 그 위에 시트 자리.
+            Assert.AreEqual(Find("Slots"), Find("Stage").parent);
+            Assert.Less(Find("Room").GetSiblingIndex(), Find("Slots").GetSiblingIndex(), "책상은 슬롯 뒤에 있다");
             Assert.AreEqual(-1201, ((RectTransform)Find("Shade")).anchoredPosition.y, 0.01f);
-            Assert.Greater(Find("Shade").parent.GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "그림자는 책상 위에 덮인다");
-            Assert.Greater(Find("Sheet").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "패널이 책상 위에 덮인다");
+            Assert.Greater(Find("Shade").parent.GetSiblingIndex(), Find("Slots").GetSiblingIndex(), "그림자는 슬롯 위에 덮인다");
+            Assert.Greater(Find("Sheet Area").GetSiblingIndex(), Find("Design").GetSiblingIndex(), "패널이 책상 위에 덮인다");
             Assert.AreEqual(-746, ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
 
             // 화면이 2000이면 시안 위 400이 잘린다. 상단 바가 400이면 시안 y 800이 상단 바 아래 끝이고, 여백 16을 둔다.
