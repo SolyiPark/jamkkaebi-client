@@ -365,9 +365,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _view.Advance(0);
 
             Assert.AreEqual(-88, ((RectTransform)Find("Stage")).anchoredPosition.y, 0.01f, "책상은 시안 자리(88 내림)에서 움직이지 않는다");
-            Assert.AreEqual(Find("Stage"), Find("Desk").parent);
+            // 책상은 방 그림 층(넓은 화면에서 함께 커짐)에 있고, 무대와 같은 시안 자리(88 + 1140)다.
+            Assert.AreEqual(Find("Room"), Find("Desk").parent);
+            Assert.AreEqual(-(88 + 1140), ((RectTransform)Find("Desk")).anchoredPosition.y, 0.01f);
+            Assert.Less(Find("Room").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "책상은 슬롯 뒤에 있다");
             Assert.AreEqual(-1201, ((RectTransform)Find("Shade")).anchoredPosition.y, 0.01f);
-            Assert.Greater(Find("Shade").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "그림자는 책상 위에 덮인다");
+            Assert.Greater(Find("Shade").parent.GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "그림자는 책상 위에 덮인다");
             Assert.Greater(Find("Sheet").GetSiblingIndex(), Find("Stage").GetSiblingIndex(), "패널이 책상 위에 덮인다");
             Assert.AreEqual(-746, ((RectTransform)Find("Sheet")).offsetMax.y, 0.01f);
 

@@ -596,7 +596,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 ### 홈 아이콘
 
 - `HomeHud`(MonoBehaviour)·`HomeHudView`·`HomeHudArt`(ScriptableObject, `Configuration/HomeHudArt.asset`)다. `ExhibitionHousing.CreateControls`가 실행 중에 만든다.
-- 자리는 Home.psd의 테두리 포함 사각형(시안 픽셀, 왼쪽 위 원점)이다. 도깨비 배치 (49,1713) 87×93, 유물·건물 배치 (49,1839) 87×87, 스크린샷 (49,1958) 87×72다. 화면 왼쪽 아래에서 재고 캔버스 너비/1080 배율로 줄인다. 그림은 `Art/Home/HomeIcon{Dokkaebi,Placement,Screenshot}.png`이고 그림이 없으면 흰 판으로 그린다.
+- 자리는 Home.psd의 테두리 포함 사각형(시안 픽셀, 왼쪽 위 원점)이다. 도깨비 배치 (49,1713) 87×93, 유물·건물 배치 (49,1839) 87×87, 스크린샷 (49,1958) 87×72다. 화면 왼쪽 아래에서 재고 캔버스 너비/1080 배율로 줄인다(2026-12-06부터 셸의 바와 같은 맞춤 배율 min(너비/1080, 높이/2400). `mobile-ui-scene-contract.md`의 "화면 비율 대응"). 그림은 `Art/Home/HomeIcon{Dokkaebi,Placement,Screenshot}.png`이고 그림이 없으면 흰 판으로 그린다.
 - 보이는 조건은 상자 아이콘과 같다. 배치를 고칠 수 있는 내 홈에서, 등장 연출이 끝나고, 잠금·배치 목록·끌기·칸 편집 중이 아닐 때다.
 - 도깨비 아이콘은 배치 목록을 도깨비 탭으로, 유물·건물 아이콘은 건물 탭으로 연다(`ExhibitionHousing.OpenPlacementPicker`). 스크린샷 아이콘은 아직 기능이 정해지지 않아 `HomeHud.ScreenshotRequested` 이벤트만 낸다.
 - 보물상자 아이콘은 Home.psd의 상자 자리(오른쪽 위에서 잰 (873,232) 154×178, 상단 프로필 바 바로 아래)의 `Gacha Slot`에 채운다. 상자 그림과 24:00 타이머 글자는 같은 날 뒤에 넣었고, 자리는 바깥 흰 획까지 담은 (865,224) 170×194로 바뀌었다(아래 "상자 아이콘과 상자 팝업 (2026-12-06)").

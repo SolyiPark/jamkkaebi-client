@@ -925,10 +925,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _root.sceneCamera;
             canvas.planeDistance = 5;
-            CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1600);
-            scaler.matchWidthOrHeight = 0;
+            // 시안(1080×2400) 전체가 화면 안에 들어오는 배율. 셸의 바와 같은 배율이라 바가 덮는 비율도 시안과 같다.
+            DesignUI.FitDesign(canvas.GetComponent<CanvasScaler>());
             return (RectTransform)canvas.transform;
         }
 

@@ -477,14 +477,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             End();
         }
 
+        /// <summary>상세 책상 윗면 가운데(시안 좌표). 넓은 화면에서 방 그림을 이 점을 중심으로 키운다.</summary>
+        private static readonly Vector2 RoomFocus = new Vector2(DesignWidth / 2, 1350 + 3);
+
         /// <summary>벽·창문·책상과 책상 아래쪽을 어둡게 하는 그라데이션. 유물 상세와 정령 상세가 같다.</summary>
         private void BuildRoom(RectTransform design)
         {
             // 방 그림은 누르기를 받지 않는다(누를 것은 버튼뿐이다).
-            Fill("Wall", design, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight).raycastTarget = false;
-            Fill("Window", design, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052).raycastTarget = false;
-            Fill("Desk", design, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050).raycastTarget = false;
-            Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199).raycastTarget = false;
+            // 넓은 화면에서는 방 그림 전체가 책상 윗면 가운데를 중심으로 커져 양옆을 채운다. 도깨비·패널·버튼은 커지지 않는다.
+            RectTransform room = DesignUI.ZoomLayer("Room", design, RoomFocus);
+            Fill("Wall", room, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight).raycastTarget = false;
+            Fill("Window", room, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052).raycastTarget = false;
+            Fill("Desk", room, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050).raycastTarget = false;
+            Fill("Shade", room, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199).raycastTarget = false;
         }
 
         /// <summary>정화 버튼 아래의 돌아가기 버튼(상세의 닫기 그림 261×92). 누르면 <see cref="BackClicked"/>를 알린다.</summary>
@@ -661,7 +666,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _card.anchoredPosition = new Vector2(_card.anchoredPosition.x, -shift);
         }
 
-        /// <summary>시안 영역(1080×2400)을 캔버스 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다.</summary>
+        /// <summary>
+        /// 시안 영역(1080×2400)을 캔버스 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다.
+        /// 넓은 화면에서 남는 양옆은 방 그림(<see cref="BuildRoom"/>)이 커져 채운다.
+        /// </summary>
         private RectTransform BuildDesign()
         {
             UIFactory.Image("Backdrop", _fullRoot, DesignWall, Vector2.zero, Vector2.one);
