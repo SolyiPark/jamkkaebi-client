@@ -98,6 +98,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return situation.Choice == ModelDownloadChoice.Accepted ? ModelDownloadStep.Resume : ModelDownloadStep.Ask;
         }
 
+        /// <summary>받는 도중에 멈출 이유. AI 대화를 껐으면 그 이유를, 아니면 <see cref="WifiOnlyStop"/>를 돌려준다.</summary>
+        public static string SettingsStop(bool aiDialogue, bool wifiOnly, NetworkReachability reach) =>
+            aiDialogue ? WifiOnlyStop(wifiOnly, reach) : "AI 대화를 꺼서 받던 것을 멈췄습니다. 다시 켜면 이어 받습니다.";
+
         /// <summary>받는 도중에 멈출 이유. Wi-Fi에서만 받기인데 모바일 데이터로 닿아 있으면 그 이유를, 아니면 null을 돌려준다.</summary>
         public static string WifiOnlyStop(bool wifiOnly, NetworkReachability reach) =>
             wifiOnly && reach == NetworkReachability.ReachableViaCarrierDataNetwork

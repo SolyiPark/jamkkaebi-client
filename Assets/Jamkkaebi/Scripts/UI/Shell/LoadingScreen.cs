@@ -539,7 +539,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void BeginDownload()
         {
             var job = new ModelDownloadJob(NpcDeviceSlm.ModelUrl, ModelPath(), ModelSizeOverride ?? NpcDeviceSlm.ModelSizeBytes,
-                TransportOverride ?? UnityWebRequestModelTransport.FollowingWifiSetting());
+                TransportOverride ?? UnityWebRequestModelTransport.FollowingSettings());
             ModelDownloader.Begin(job);
             _view.Message.text = DownloadingMessage;
         }

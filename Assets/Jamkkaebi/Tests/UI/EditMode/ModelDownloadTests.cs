@@ -147,6 +147,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ModelDownloadOffer.WifiOnlyStop(true, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Not.Null);
             Assert.That(ModelDownloadOffer.WifiOnlyStop(true, NetworkReachability.ReachableViaLocalAreaNetwork), Is.Null);
             Assert.That(ModelDownloadOffer.WifiOnlyStop(false, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Null);
+
+            // AI 대화를 끄면 연결과 상관없이 멈춘다.
+            Assert.That(ModelDownloadOffer.SettingsStop(false, false, NetworkReachability.ReachableViaLocalAreaNetwork), Is.Not.Null);
+            Assert.That(ModelDownloadOffer.SettingsStop(true, false, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Null);
+            Assert.That(ModelDownloadOffer.SettingsStop(true, true, NetworkReachability.ReachableViaCarrierDataNetwork), Is.Not.Null);
         }
 
         [Test]

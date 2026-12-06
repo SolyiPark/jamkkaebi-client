@@ -406,7 +406,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 받기로 했다고 남긴다. 다 받기 전에 앱을 껐다 켜면 로딩 화면이 묻지 않고 이어 받는다.
             ModelDownloadOffer.SaveChoice(ModelDownloadChoice.Accepted);
             ModelDownloader.Begin(new ModelDownloadJob(NpcDeviceSlm.ModelUrl, ModelPath(), NpcDeviceSlm.ModelSizeBytes,
-                UnityWebRequestModelTransport.FollowingWifiSetting()));
+                UnityWebRequestModelTransport.FollowingSettings()));
             Notice = ModelStartedNotice;
             Render();
         }

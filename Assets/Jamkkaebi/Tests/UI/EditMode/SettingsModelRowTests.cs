@@ -39,6 +39,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(missing.Action, Is.Null);
             Assert.That(missing.Line, Is.EqualTo(SettingsModelRow.AiDialogueOffLine));
 
+            var running = new ModelDownloadJob("https://example.invalid/model.gguf", "/nonexistent/model.gguf", 100,
+                new UnityWebRequestModelTransport());
+            SettingsModelRow stopped = SettingsModelRow.Create(NpcDeviceSlmVerdict.ModelMissing, running, aiDialogue: false);
+            Assert.That(stopped.Status, Is.EqualTo(NpcModelStatus.Unavailable), "받는 중이던 것도 멈추므로 받는 중으로 보이지 않는다");
+            Assert.That(stopped.Line, Is.EqualTo(SettingsModelRow.AiDialogueOffLine));
+
             SettingsModelRow ready = SettingsModelRow.Create(NpcDeviceSlmVerdict.Ready, null, aiDialogue: false);
             Assert.That(ready.Status, Is.EqualTo(NpcModelStatus.Ready), "받아 둔 것은 꺼도 지울 수 있다");
             Assert.That(ready.Action, Is.EqualTo("지우기"));

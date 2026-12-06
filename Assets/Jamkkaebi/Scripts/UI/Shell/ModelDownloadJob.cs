@@ -194,11 +194,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public Func<string> StopReason { get; set; }
 
-        /// <summary>Wi-Fi에서만 받기 설정을 지키는 전송. 설정이 켜져 있고 모바일 데이터로 닿아 있으면 받던 것을 멈춘다.</summary>
-        public static UnityWebRequestModelTransport FollowingWifiSetting() => new UnityWebRequestModelTransport
+        /// <summary>
+        /// 설정을 지키는 전송. 받는 동안 AI 대화를 끄거나, Wi-Fi에서만 받기인데 모바일 데이터로 닿아 있으면 받던 것을 멈춘다.
+        /// </summary>
+        public static UnityWebRequestModelTransport FollowingSettings() => new UnityWebRequestModelTransport
         {
-            StopReason = () => ModelDownloadOffer.WifiOnlyStop(Jamkkaebi.Scripts.UI.Common.GameSettings.Current.ModelWifiOnly,
-                Application.internetReachability)
+            StopReason = () =>
+            {
+                var settings = Jamkkaebi.Scripts.UI.Common.GameSettings.Current;
+                return ModelDownloadOffer.SettingsStop(settings.AiDialogue, settings.ModelWifiOnly, Application.internetReachability);
+            }
         };
 
         public IEnumerator Download(string url, string partPath, long resumeFrom, Action<long> received,
