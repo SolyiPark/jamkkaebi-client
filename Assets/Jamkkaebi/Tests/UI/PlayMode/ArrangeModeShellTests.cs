@@ -214,7 +214,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(_housing.Hud.View.BuildingButton);
             yield return WaitFor(() => _mode.IsActive, "배치 모드");
             yield return WaitFor(() => !_host.profileBar.activeInHierarchy && !ToolbarVisibleNow, "셸의 바가 걷힘");
-            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
             Assert.That(_housing.Hud.View.Visible, Is.False, "홈 아이콘이 걷힌다");
             Assert.That(_housing.Gacha.View.IconVisible, Is.False, "보물상자 아이콘이 걷힌다");
             yield return EnsureRelics();

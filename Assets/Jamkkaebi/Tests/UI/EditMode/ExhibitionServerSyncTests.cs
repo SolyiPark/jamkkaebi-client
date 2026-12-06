@@ -351,18 +351,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, relicId, "도깨비 " + relicId);
 
         [Test]
-        public void HomeStartsEmptyAndOffersOnlyUnplacedOwnedSpirits()
+        public void HomeStartsEmptyAndTracksWhichOwnedSpiritsArePlaced()
         {
             BuildHousing();
             Assert.That(_housing.Layout.Placements, Is.Empty, "임시 전시대 없이 시작한다");
             Assert.That(_housing.Wanderers, Is.Empty);
-            Assert.That(_housing.PlacementOptions(), Is.Empty, "보유 도깨비가 없으면 놓을 것이 없다");
+            Assert.That(_housing.ArrangeSpiritOptions(), Is.Empty, "보유 도깨비가 없으면 놓을 것이 없다");
 
             _housing.Inventory.Set(new[] { Spirit(2), Spirit(8) });
             _housing.TryAddSpirit(Spirit(2), new Vector2Int(1, 1));
-            var options = _housing.PlacementOptions();
-            Assert.That(options, Has.Count.EqualTo(1));
-            Assert.That(options[0].Key, Is.EqualTo("SPIRIT:8"), "아직 놓지 않은 도깨비만 나온다");
+            Assert.That(_housing.IsSpiritPlaced(2), Is.True);
+            Assert.That(_housing.IsSpiritPlaced(8), Is.False, "아직 놓지 않은 도깨비는 놓이지 않은 채로 남는다");
         }
 
         [Test]
@@ -663,13 +662,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 "세우지 못한 1번은 회수로 빠진다");
         }
 
-        private string PickerMessage()
-        {
-            foreach (var text in _housing.Picker.GetComponentsInChildren<UnityEngine.UI.Text>(true))
-                if (text.name == "Message") return text.text;
-            return null;
-        }
-
         [Test]
         public void BuildingsCanBePlacedOnlyAfterTheServerLayoutIsLoaded()
         {
@@ -687,17 +679,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(changed, Is.EqualTo(1), "실패도 알려 목록이 안내를 바꾸게 한다");
             Assert.That(_housing.TryAddBuilding(owned, new Vector2Int(5, 0)), Is.False, "불러오지 못한 동안에는 놓지 못한다");
             _housing.Inventory.Set(new[] { owned });
-            _housing.RequestPlacement();
-            _housing.Picker.SelectTab(ExhibitionHousing.BuildingTab);
-            Assert.That(PickerMessage(), Is.EqualTo("건물 목록을 불러오지 못했습니다."));
-            _housing.Picker.Hide();
+            Assert.That(_housing.ArrangeMessage(true), Is.EqualTo("건물 목록을 불러오지 못했습니다."));
 
             _responses.Enqueue(Ok(Response()));
             Drain(sync.Load());
 
             Assert.That(changed, Is.EqualTo(2));
             Assert.That(_housing.FindBuilding(1)?.Cell, Is.EqualTo(new Vector2Int(5, 0)), "서버의 건물이 제자리에 섰다");
-            Assert.That(_housing.PlacementOptions().ConvertAll(option => option.Key), Does.Contain("BUILDING:2"));
+            Assert.That(_housing.ArrangeOptions(true).ConvertAll(option => option.Key), Does.Contain("BUILDING:2"));
             Assert.That(_housing.TryAddBuilding(owned, new Vector2Int(5, 0)), Is.False, "이제는 겹치는 자리라 거부된다");
             Assert.That(_housing.TryAddBuilding(owned, new Vector2Int(2, 5)), Is.True);
         }
@@ -856,7 +845,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_sent, Has.Count.EqualTo(2), "조회 한 번뿐이고 저장하지 않는다");
             Assert.That(_sent[1].method, Is.EqualTo("GET"));
             Assert.That(_housing.Inventory.Find("BUILDING:3")?.DisplayName, Is.EqualTo("경복궁"));
-            Assert.That(_housing.PlacementOptions().ConvertAll(option => option.Key), Does.Contain("BUILDING:3"));
+            Assert.That(_housing.ArrangeOptions(true).ConvertAll(option => option.Key), Does.Contain("BUILDING:3"));
             Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(5, 0)), "홈의 건물 자리는 그대로다");
             Assert.That(_housing.FindWanderer(2).PlacementCell, Is.EqualTo(new Vector2Int(1, 1)));
             Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"), "맞춘 기준도 그대로다");

@@ -173,7 +173,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_housing.Arrange.IsActive, Is.True);
             Assert.That(_housing.Arrange.SpiritMode, Is.True);
-            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
             Assert.That(_housing.Hud.CanShow(), Is.False, "배치 모드 동안에는 숨긴다");
         }
 
@@ -187,7 +186,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(requested, Is.EqualTo(1));
             Assert.That(_housing.Arrange.IsActive, Is.True);
-            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
         }
 
         [Test]
@@ -199,18 +197,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _housing.Hud.View.ScreenshotButton.onClick.Invoke();
 
             Assert.That(requested, Is.EqualTo(1));
-            Assert.That(_housing.IsPicking, Is.False);
             Assert.That(_housing.Screenshot.IsActive, Is.True, "촬영 모드가 켜진다");
         }
 
         [Test]
-        public void IconsDoNotOpenThePickerWhileTheHomeIsLocked()
+        public void IconsHideWhileTheHomeIsLocked()
         {
             _housing.SetInteractionLocked(true);
 
             Assert.That(_housing.Hud.CanShow(), Is.False);
-            Assert.That(_housing.OpenPlacementPicker(ExhibitionHousing.SpiritTab), Is.False);
-            Assert.That(_housing.IsPicking, Is.False);
         }
 
         // ---------- 바가 덮지 않는 곳 ----------
@@ -238,9 +233,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void WindowsAreBuiltInsideTheSafeArea()
         {
-            _housing.OpenPlacementPicker(ExhibitionHousing.SpiritTab);
-
-            Assert.That(_housing.SafeArea.Find("Placement Picker"), Is.Not.Null, "배치 목록은 하단 탭에 가리지 않는다");
             Assert.That(_housing.SafeArea.Find("Gacha Window"), Is.Not.Null, "가챠 창은 상단 바에 가리지 않는다");
             Assert.That(_housing.Hud.View.DokkaebiButton.transform.IsChildOf(_housing.SafeArea), Is.False,
                 "아이콘은 화면 전체 기준이다");

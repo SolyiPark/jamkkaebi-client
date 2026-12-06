@@ -331,7 +331,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_housing.SelectionController.Current, Is.Null, "잠긴 동안의 탭은 아무것도 선택하지 않는다");
             Assert.That(cameraController.HasFocus, Is.True, "탭이 포커스를 지우면 안 된다");
             Assert.That(spirit.Held, Is.True);
-            Assert.That(_housing.Menu.IsVisible || _housing.IsPicking, Is.False);
+            Assert.That(_housing.Menu.IsVisible, Is.False);
 
             // 닫기 버튼으로 나가면 모두 되돌아온다.
             yield return Press(_view.CloseButton);

@@ -91,7 +91,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _housing.Hud.View.BuildingButton.onClick.Invoke();
 
             Assert.That(Mode.IsActive, Is.True);
-            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
             Assert.That(_housing.InteractionLocked, Is.True);
             Assert.That(_housing.Hud.CanShow(), Is.False, "홈 아이콘을 걷는다");
             Assert.That(_housing.CanMoveCamera, Is.True, "시점 옮기기·확대는 열어 둔다");
@@ -274,13 +273,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             PlaceBuilding(1, Vector2Int.zero);
             Mode.SelectTab(ArrangeMode.BuildingTab);
             Assert.That(CardNames(), Is.EqualTo(new[] { "건물 2" }), "놓인 건물은 서랍에서 빠진다");
-        }
-
-        [Test]
-        public void RelicsStayOutOfTheOldPicker()
-        {
-            Assert.That(_housing.PlacementOptions().Select(option => option.Key),
-                Is.EquivalentTo(new[] { "BUILDING:1", "BUILDING:2", "SPIRIT:5" }));
         }
 
         [Test]
@@ -563,7 +555,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(Mode.IsActive, Is.True);
             Assert.That(Mode.SpiritMode, Is.True);
-            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
             Assert.That(Mode.View.RelicTabButton.GetComponentInChildren<TMPro.TMP_Text>().text,
                 Is.EqualTo(ArrangeModeView.SpiritTabLabel));
             Assert.That(Mode.View.Title.text, Is.EqualTo(ArrangeMode.SpiritTitle));

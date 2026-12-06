@@ -197,7 +197,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(Input.OwnsGesture, Is.False, "빈 바닥은 길게 눌러도 제스처를 갖지 않는다");
             Assert.That(_housing.Menu.IsVisible, Is.False, "바닥 메뉴(배치·취소)는 없다");
-            Assert.That(_housing.IsPicking, Is.False);
             Input.OnPointerUp(At(PointOf(Empty)));
         }
 

@@ -56,9 +56,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>놓을 수 있는 보유 객체 목록.</summary>
         public ExhibitionInventory Inventory { get; private set; }
 
-        /// <summary>놓을 대상을 고르는 목록.</summary>
-        public HousingPlacementPicker Picker { get; private set; }
-
         /// <summary>서버와 배치를 맞추는 컴포넌트. 서버 주소가 없으면(모의 모드) null.</summary>
         public ExhibitionServerSync ServerSync { get; private set; }
 
@@ -71,7 +68,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _cameraOpenWhileLocked;
 
         /// <summary>
-        /// 손가락으로 시점을 옮기거나 확대할 수 있는지. 등장 연출이 끝났고, 놓을 대상 목록이 닫혀 있고, 도깨비를 끌고 있지 않고,
+        /// 손가락으로 시점을 옮기거나 확대할 수 있는지. 등장 연출이 끝났고, 도깨비를 끌고 있지 않고,
         /// 입력이 잠기지 않았거나 잠근 쪽이 시점은 열어 둔 때(촬영 모드, <see cref="SetCameraOpenWhileLocked"/>)다.
         /// 상세 화면의 포커스 중에는 움직이지 않는다.
         /// </summary>
@@ -80,7 +77,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             get
             {
                 var camera = CameraController;
-                if (!camera || camera.HasFocus || IsPicking || IsDraggingSpirit) return false;
+                if (!camera || camera.HasFocus || IsDraggingSpirit) return false;
                 if (InteractionLocked && !_cameraOpenWhileLocked) return false;
                 var intro = GetComponent<ExhibitionIntro>();
                 return !intro || intro.IsComplete;
@@ -92,14 +89,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool IsEditingCell => _placing || _selectedId != 0;
         /// <summary>도깨비를 끌고 있는지.</summary>
         public bool IsDraggingSpirit => _draggedId != 0;
-        public bool IsPicking => Picker && Picker.IsVisible;
         /// <summary>
         /// 편집할 수 있는지. 화면 정책이 막았거나 도깨비 상세·가챠 창이 열려 있으면(<see cref="InteractionLocked"/>) false다.
         /// 저장된 배치의 복원은 이 값과 무관하게 한다.
         /// </summary>
         public bool CanEdit => !InteractionLocked && (!_policy || _policy.AllowLayoutEditing);
 
-        /// <summary>도깨비 상세·가챠 창이 열려 있어 선택·길게 누르기·목록·끌기를 모두 받지 않는 상태인지.</summary>
+        /// <summary>도깨비 상세·가챠 창이 열려 있어 선택·길게 누르기·끌기를 모두 받지 않는 상태인지.</summary>
         public bool InteractionLocked { get; private set; }
 
         /// <summary>도깨비 상세 화면. 홈의 도깨비를 탭하면 열린다.</summary>
@@ -117,14 +113,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 셸의 상단 바·하단 탭이 덮지 않는 곳. 홈은 바 아래까지 화면 전체에 그리므로(탭 설정의 overlayBars)
-        /// 배치 목록·가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
+        /// 가챠 창은 이 안에 둔다. 바가 덮는 높이(<see cref="MirrorSceneRoot.TopInset"/>·
         /// <see cref="MirrorSceneRoot.BottomInset"/>)가 바뀌면 따라 바뀐다. 셸 없이 열면 화면 전체다.
         /// </summary>
         public RectTransform SafeArea { get; private set; }
         public ExhibitionBehaviorPolicy BehaviorPolicy => _policy;
         public ExhibitionSelectionController SelectionController => _selectionController;
-        // A catalog/inventory bridge chooses an item and then calls BeginPlacement(definition).
-        public event Action PlacementRequested;
         public event Action<HousingPlacement> PlacementAdded;
         public event Action<HousingPlacement> PlacementRemoved;
 
@@ -136,7 +130,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>
         /// 도깨비 상세 화면이 열리고 닫힐 때 홈의 입력을 잠그거나 푼다. 잠그는 순간 진행 중이던 끌기는 놓지 않고 되돌리고,
-        /// 선택·편집 대기·목록·길게 누르기 메뉴를 모두 닫는다. 잠긴 동안에는 끌기를 새로 시작할 수 없다.
+        /// 선택·편집 대기·길게 누르기 메뉴를 모두 닫는다. 잠긴 동안에는 끌기를 새로 시작할 수 없다.
         /// </summary>
         public void SetInteractionLocked(bool locked)
         {
@@ -145,7 +139,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             {
                 // 잠근 뒤에는 편집 경로가 모두 막히므로 정리를 먼저 한다.
                 CancelSpiritDrag();
-                ClosePicker();
                 if (Menu) ResetSelection();
                 HideHoldMenu();
                 if (_selectionController) _selectionController.Clear();
@@ -727,7 +720,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!CanEdit || !_wanderers.TryGetValue(id, out var wanderer) || !wanderer) return false;
             CancelSpiritDrag();
             if (_selectionController) _selectionController.Clear();
-            ClosePicker();
             ResetSelection();
             HideHoldMenu();
             _draggedId = id;
@@ -771,20 +763,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _draggedId = 0;
         }
 
-        public void RequestPlacement()
-        {
-            if (!CanEdit) return;
-            if (_selectionController) _selectionController.Clear();
-            ResetSelection();
-            if (PlacementRequested != null) PlacementRequested.Invoke();
-            else if (Picker) OpenPicker();
-        }
-
         public bool BeginPlacement(HousingItemDefinition definition)
         {
             if (!CanEdit || !definition || !definition.IsValid) return false;
             if (_selectionController) _selectionController.Clear();
-            ClosePicker();
             ResetSelection();
             _pendingItem = definition;
             _placing = true;
@@ -799,7 +781,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!CanEdit || placeable == null || IsPlaced(placeable)) return false;
             if (placeable.IsBuilding && BuildingsWaitForServer) return false;
             if (_selectionController) _selectionController.Clear();
-            ClosePicker();
             ResetSelection();
             _pendingPlaceable = placeable;
             _placing = true;
@@ -814,88 +795,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             : placeable.IsRelic ? IsRelicPlaced(placeable.ServerId)
             : IsBuildingPlaced(placeable.ServerId);
 
-        /// <summary>
-        /// 놓을 대상을 고르는 목록을 그 탭으로 연다. 홈 왼쪽 아래의 도깨비 배치·유물/건물 배치 아이콘이 부른다.
-        /// 고른 뒤 빈칸을 터치해 놓는 흐름은 빈 상판을 길게 눌러 "배치"를 고른 것과 같다.
-        /// </summary>
-        /// <param name="tab"><see cref="SpiritTab"/> 또는 <see cref="BuildingTab"/>.</param>
-        /// <returns>편집할 수 없어 열지 못했으면 false.</returns>
-        public bool OpenPlacementPicker(int tab)
-        {
-            if (!CanEdit || !Picker) return false;
-            if (_selectionController) _selectionController.Clear();
-            HideHoldMenu();
-            ResetSelection();
-            OpenPicker(tab);
-            return true;
-        }
-
-        /// <summary>놓을 대상을 고르는 목록을 띄우고 보유 목록을 다시 읽는다.</summary>
-        /// <param name="tab">처음 보일 탭. 빈 상판의 "배치"는 늘 도깨비 탭으로 연다.</param>
-        private void OpenPicker(int tab = SpiritTab)
-        {
-            Picker.SelectTab(tab);
-            Picker.Show(PlacementOptions(), PickerMessage());
-            Inventory.Refresh();
-            // 서버 모드의 보유 건물은 전시관 응답에서 온다. 방금 받은 건물이 보이도록 목록을 열 때 새로 읽는다.
-            if (ServerSync) ServerSync.RefreshOwned();
-        }
-
-        private void ClosePicker()
-        {
-            if (Picker) Picker.Hide();
-        }
-
-        /// <summary>고르는 목록의 도깨비 탭 번호.</summary>
-        public const int SpiritTab = 0;
-
-        /// <summary>고르는 목록의 건물 탭 번호.</summary>
-        public const int BuildingTab = 1;
-
-        /// <summary>
-        /// 지금 놓을 수 있는 대상. 아직 놓지 않은 보유 도깨비와 건물이며, 목록에서는 종류별 탭으로 나뉜다.
-        /// 서버 모드에서 서버 배치를 불러오기 전에는 건물이 나오지 않는다.
-        /// </summary>
-        public List<HousingPlacementOption> PlacementOptions()
-        {
-            var options = new List<HousingPlacementOption>();
-            if (Inventory)
-                foreach (var item in Inventory.Items)
-                    // 유물은 배치 모드의 서랍에서만 놓는다.
-                    if (!item.IsRelic && !IsPlaced(item) && !(item.IsBuilding && BuildingsWaitForServer))
-                        options.Add(new HousingPlacementOption(item.Key, item.DisplayName, item.IsBuilding ? BuildingTab : SpiritTab));
-            return options;
-        }
-
-        private string PickerMessage()
-        {
-            if (!Inventory) return null;
-            // 안내는 지금 보이는 탭의 것이다. 도깨비 탭은 작업대 조회(Loading·Error)를, 건물 탭은 전시관 불러오기를 본다.
-            bool buildings = Picker && Picker.SelectedTab == BuildingTab;
-            if (buildings && BuildingsWaitForServer)
-            {
-                // 연결이 없으면 불러오기를 건너뛰기만 해 실패 사유가 남지 않는다. 그때 "불러오는 중"으로 남지 않게 따로 알린다.
-                if (!ServerSync.Reachable) return "인터넷에 연결되면 건물 목록을 불러옵니다.";
-                return ServerSync.LastError != null ? "건물 목록을 불러오지 못했습니다." : "건물 목록을 불러오는 중입니다.";
-            }
-            if (!buildings && Inventory.Loading) return "도깨비 목록을 불러오는 중입니다.";
-            if (!buildings && Inventory.Error != null) return "도깨비 목록을 불러오지 못했습니다.";
-            foreach (var item in Inventory.Items)
-                if (!item.IsRelic && item.IsBuilding == buildings && !IsPlaced(item)) return null;
-            return buildings ? "놓을 수 있는 건물이 없습니다." : "놓을 수 있는 도깨비가 없습니다.";
-        }
-
-        private void OnInventoryChanged()
-        {
-            RefreshSpiritClarity();
-            if (IsPicking) Picker.Show(PlacementOptions(), PickerMessage());
-        }
-
-        private void OnPickerChosen(string key)
-        {
-            var placeable = Inventory ? Inventory.Find(key) : null;
-            if (!BeginPlacement(placeable)) OnInventoryChanged();
-        }
+        private void OnInventoryChanged() => RefreshSpiritClarity();
 
         public void SelectCell(Vector2Int cell)
         {
@@ -1175,8 +1075,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             // 상세 화면이 열려 있으면 배경·다른 도깨비·전시물의 탭은 아무 일도 하지 않는다.
             if (InteractionLocked) return;
-            // 목록이 떠 있을 때 목록 밖을 누르면 목록만 닫는다.
-            if (IsPicking) { ClosePicker(); return; }
             if (IsEditingCell || !_selectionController || !_selectionController.CanSelect) return;
             int id = ItemAtTexturePoint(texturePoint);
             if (_wanderers.TryGetValue(id, out var wanderer))
@@ -1213,15 +1111,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Menu = gameObject.AddComponent<HousingRadialMenu>();
             Menu.Configure(screen, SceneCamera, _font);
             HideHoldMenu();
-            // 목록·가챠 창은 셸의 바가 덮지 않는 곳에 둔다. 바가 있던 시절의 화면과 같은 자리다.
+            // 가챠 창은 셸의 바가 덮지 않는 곳에 둔다. 바가 있던 시절의 화면과 같은 자리다.
             SafeArea = UIFactory.Rect("Safe Area", screen, Vector2.zero, Vector2.one);
             ApplyInsets();
             _root.InsetsChanged += ApplyInsets;
-            Picker = gameObject.AddComponent<HousingPlacementPicker>();
-            Picker.Configure(SafeArea, _font, "도깨비", "건물");
-            Picker.Chosen += OnPickerChosen;
-            Picker.TabChanged += OnInventoryChanged;
-            Picker.Cancelled += ClosePicker;
             // 도깨비 상세는 셸의 바를 숨기고 화면 전체에 그린다(배치 모드와 같다).
             DetailScreen = gameObject.AddComponent<DokkaebiDetailScreen>();
             DetailScreen.Configure(this, screen, _hudArt);
@@ -1265,8 +1158,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void LateUpdate()
         {
-            if (!CanEdit && (IsEditingCell || IsPicking || IsDraggingSpirit))
-            { CancelSpiritDrag(); ResetSelection(); HideHoldMenu(); ClosePicker(); }
+            if (!CanEdit && (IsEditingCell || IsDraggingSpirit))
+            { CancelSpiritDrag(); ResetSelection(); HideHoldMenu(); }
             // The platform's intro animates its opacity separately from its transform.
             if (_content) _content.gameObject.SetActive(GetComponent<ExhibitionIntro>().IsComplete);
         }
@@ -1275,7 +1168,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (_selectionController) _selectionController.Clear();
             CancelSpiritDrag();
-            ClosePicker();
             if (Menu) ResetSelection();
             HideHoldMenu();
         }
@@ -1285,7 +1177,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (Inventory) Inventory.Changed -= OnInventoryChanged;
             if (ServerSync) ServerSync.StateChanged -= OnInventoryChanged;
             if (_root) _root.InsetsChanged -= ApplyInsets;
-            if (Picker) { Picker.Chosen -= OnPickerChosen; Picker.Cancelled -= ClosePicker; Picker.TabChanged -= OnInventoryChanged; }
             _visuals?.Dispose();
         }
     }

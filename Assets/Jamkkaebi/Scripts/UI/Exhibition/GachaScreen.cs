@@ -13,7 +13,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>아이콘은 내 홈에서만 보인다(배치를 고칠 수 있는 화면). 등장 연출 중, 도깨비 상세·배치 목록·끌기·편집 중,
+    /// <item>아이콘은 내 홈에서만 보인다(배치를 고칠 수 있는 화면). 등장 연출 중, 도깨비 상세·끌기·편집 중,
     /// 팝업이 떠 있는 동안, 셸이 없을 때(홈 씬만 열었을 때)는 숨긴다.</item>
     /// <item>무료 상자가 없으면 아이콘 아래에 다음 무료 상자까지 남은 시간을 띄운다. 그 시각이 지나면 상태를 한 번 다시 묻는다.</item>
     /// <item>아이콘을 누르면 무료 상자가 있을 때는 팝업 없이 바로 열고, 없으면 선물 상자와 상자 구매
@@ -258,7 +258,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var policy = _housing.BehaviorPolicy;
             if (policy && !policy.AllowLayoutEditing) return false;
             if (_intro && !_intro.IsComplete) return false;
-            return !_housing.InteractionLocked && !_housing.IsPicking && !_housing.IsDraggingSpirit && !_housing.IsEditingCell;
+            return !_housing.InteractionLocked && !_housing.IsDraggingSpirit && !_housing.IsEditingCell;
         }
 
         private void OnIconClicked() => Open();
