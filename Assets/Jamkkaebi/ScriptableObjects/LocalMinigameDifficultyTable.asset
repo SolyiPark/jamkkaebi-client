@@ -50,5 +50,5 @@ MonoBehaviour:
       _bonusTileCount: 3
       _reinforcedOnShapeCount: 2
       _reinforcedOnFieldCount: 2
-      _destructiveToolLimit: 20
-      _scoutToolLimit: 3
+      _destructiveToolLimit: 25
+      _scoutToolLimit: 5
