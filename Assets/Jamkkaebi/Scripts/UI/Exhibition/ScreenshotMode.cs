@@ -17,19 +17,22 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>위쪽에 「촬영 모드가 켜져 있어요」 띠와 나가기 X를 띄운다. 찍는 순간에는 띠·X·셔터를 끄고 홈 카메라를 한 번 따로 그려
     /// (<see cref="CaptureCamera"/>) 사진에는 전시관만 담긴다. 같은 프레임 안에서 끄고 켜므로 화면에서는 깜빡이지 않는다.
     /// 셸의 바는 홈 카메라 그림 밖이라 처음부터 담기지 않는다.</item>
-    /// <item>사진은 홈 렌더 텍스처 크기 그대로다. 결과 팝업은 흰 테두리 사진 아래에 「저장할까요?」를 묻는다. 「취소」와 사진 오른쪽 위 X는
-    /// 사진을 버리고 촬영으로 돌아가고, 「저장」은 갤러리에 저장한다. 바깥을 눌러서는 닫지 않는다(실수로 사진을 버리지 않게).
-    /// 저장 중과 저장한 뒤에는 저장 버튼을 끄고 결과를 같은 줄에 쓴다. 권한이 없거나 실패하면 이유를 쓰고 다시 누를 수 있다.</item>
+    /// <item>사진은 홈 렌더 텍스처 크기 그대로다. 결과 팝업은 흰 테두리 사진 아래에 「공유」·「저장」 버튼을 둔다. 사진 오른쪽 위 X는
+    /// 사진을 버리고 촬영으로 돌아가고, 「공유」는 OS 공유 시트(<see cref="ScreenshotShare"/>)로 넘기고, 「저장」은 갤러리에 저장한다.
+    /// 바깥을 눌러서는 닫지 않는다(실수로 사진을 버리지 않게).
+    /// 저장 중과 저장한 뒤에는 저장 버튼을 끄고 결과를 토스트로 알린다. 권한이 없거나 실패하면 이유를 알리고 다시 누를 수 있다.</item>
     /// <item>X나 뒤로 가기(Escape)로 나간다. 팝업이 떠 있으면 뒤로 가기는 팝업만 닫는다. 꺼지면(씬을 내림) 잠근 것을 모두 푼다.</item>
     /// </list>
     /// </remarks>
     public sealed class ScreenshotMode : MonoBehaviour
     {
-        public const string Ask = "저장할까요?";
         public const string Saving = "저장하는 중…";
         public const string Saved = "갤러리에 저장했어요";
         public const string PermissionDenied = "사진 권한이 없어 저장하지 못했어요";
         public const string SaveFailed = "저장하지 못했어요. 다시 시도해 주세요";
+        public const string ShareFailed = "공유하지 못했어요. 다시 시도해 주세요";
+        /// <summary>결과 토스트가 떠 있는 시간(초).</summary>
+        public const float ToastSeconds = 2.5f;
 
         /// <summary>
         /// 저장 결과를 기다리는 가장 긴 시간(초). 갤러리 패키지가 기기 저장 공간 부족 같은 쓰기 실패를 알리지 못하면 결과가 오지 않으므로,
@@ -56,6 +59,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Func<Texture2D> Capture { get; set; }
         /// <summary>저장하는 방법. 기본은 <see cref="ScreenshotGallery.Save"/>다. 테스트가 바꿔 쓴다.</summary>
         public Action<byte[], string, Action<GallerySaveResult, string>> SaveToGallery { get; set; } = ScreenshotGallery.Save;
+        /// <summary>공유 시트로 넘기는 방법(PNG, 파일 이름). 기본은 <see cref="ScreenshotShare.Share"/>다. 에디터에는 공유 시트가 없어 테스트가 바꿔 쓴다.</summary>
+        public Action<byte[], string> ShareToApps { get; set; } = ScreenshotShare.Share;
 
         /// <summary>하우징이 화면을 만들 때 한 번 부른다.</summary>
         /// <param name="housing">홈 하우징. 입력 잠금과 홈 카메라를 쓴다.</param>
@@ -77,6 +82,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.ShutterClicked += Shoot;
             _view.PopupCloseClicked += ClosePhoto;
             _view.SaveClicked += Save;
+            _view.ShareClicked += Share;
             if (_hud) _hud.ScreenshotRequested += Enter;
         }
 
@@ -132,10 +138,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _photo = photo;
             _photoGeneration++;
             _saving = false;
+            _view.HideToast();
             _view.Flash();
             _view.SetShutterVisible(false);
             _view.ShowPopup(_photo);
-            _view.SetStatus(Ask, true);
+            _view.SetSaveEnabled(true);
         }
 
         /// <summary>결과 팝업을 닫고 사진을 버린 뒤 촬영으로 돌아간다.</summary>
@@ -153,7 +160,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!_photo || _saving || SaveToGallery == null) return;
             _saving = true;
             _saveDeadline = Time.realtimeSinceStartupAsDouble + SaveTimeoutSeconds;
-            _view.SetStatus(Saving, false);
+            _view.SetSaveEnabled(false);
+            _view.ShowToast(Saving, 0);
             int generation = _photoGeneration;
             int sequence = ++_saveSequence;
             byte[] png = _photo.EncodeToPNG();
@@ -164,8 +172,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     // 저장을 기다리는 사이 팝업을 닫았거나, 새로 찍었거나, 기다리다 실패로 본 뒤의 늦은 결과는 그리지 않는다.
                     if (this == null || generation != _photoGeneration || sequence != _saveSequence || !_photo) return;
                     _saving = false;
-                    if (result == GallerySaveResult.Saved) _view.SetStatus(Saved, false);
-                    else _view.SetStatus(result == GallerySaveResult.PermissionDenied ? PermissionDenied : SaveFailed, true);
+                    _view.SetSaveEnabled(result != GallerySaveResult.Saved);
+                    _view.ShowToast(result == GallerySaveResult.Saved ? Saved
+                        : result == GallerySaveResult.PermissionDenied ? PermissionDenied : SaveFailed, ToastSeconds);
                 });
             }
             catch (Exception error)
@@ -190,7 +199,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             _saving = false;
             _saveSequence++;
-            if (_photo) _view.SetStatus(SaveFailed, true);
+            if (!_photo) return;
+            _view.SetSaveEnabled(true);
+            _view.ShowToast(SaveFailed, ToastSeconds);
+        }
+
+        /// <summary>결과 팝업의 사진을 OS 공유 시트로 넘긴다. 팝업은 그대로 두어 공유한 뒤 저장할 수도 있다.</summary>
+        public void Share()
+        {
+            if (!_photo || ShareToApps == null) return;
+            try { ShareToApps(_photo.EncodeToPNG(), ScreenshotGallery.FileName(DateTime.Now)); }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[촬영] 사진을 공유하지 못했습니다: " + error.Message);
+                _view.ShowToast(ShareFailed, ToastSeconds);
+            }
         }
 
         /// <summary>
@@ -262,6 +285,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.ShutterClicked -= Shoot;
             _view.PopupCloseClicked -= ClosePhoto;
             _view.SaveClicked -= Save;
+            _view.ShareClicked -= Share;
             _view.Destroy();
             _view = null;
         }

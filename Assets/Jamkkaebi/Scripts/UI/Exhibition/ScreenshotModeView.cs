@@ -16,14 +16,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>시안이 없어 시안 크기(1080 너비) px로 짓고 캔버스 너비에 맞춰 줄인다. 띠와 X는 화면 위 안전 영역 아래에, 셔터는 아래 안전 영역 위에 둔다.</item>
     /// <item>사진에 찍히면 안 되는 것(띠·X·셔터)은 <see cref="Chrome"/> 한 묶음이다. 찍는 동안 이 묶음만 끈다.</item>
     /// <item>결과 팝업은 공용 팝업 틀을 쓰지 않는다. 어두운 바탕 위에 흰 테두리를 두른 사진, 사진 오른쪽 위의 X,
-    /// 사진 아래의 「저장할까요?」 줄(저장 결과도 이 줄에 쓴다)과 「취소」·「저장」 버튼이다. 버튼 모양만 공용 버튼(<see cref="CommonPopup.AddButton"/>)이다.</item>
+    /// 사진 아래의 「공유」·「저장」 버튼이다. 버튼 모양만 공용 버튼(<see cref="CommonPopup.AddButton"/>)이다. 닫기는 X 하나다.</item>
+    /// <item>저장 결과는 화면 아래의 토스트(<see cref="Toast"/>)로 알린다. 팝업과 띠 묶음 바깥이라 사진에 찍히지 않게 찍기 전에 걷는다.</item>
     /// </list>
     /// </remarks>
     public sealed class ScreenshotModeView
     {
         public const float DesignWidth = 1080;
         public const string BannerText = "촬영 모드가 켜져 있어요";
-        public const string CloseLabel = "취소";
+        public const string ShareLabel = "공유";
         public const string SaveLabel = "저장";
 
         // 위쪽 띠: 튀는 주황빨강 알약에 흰 굵은 글자. 앞의 흰 점이 깜빡인다(녹화 표시처럼).
@@ -37,7 +38,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float CloseSize = 96;
         private const float CloseRight = 40;
         private const float CloseIcon = 44;
-        private static readonly Color CloseBack = new Color(0, 0, 0, .45f);
+        private static readonly Color CloseBack = new Color(0, 0, 0, .8f);    // 밝은 배경 위에서도 보이게 짙게
         // 셔터: 흰 고리 안에 흰 원과 카메라 그림. 아래 안전 영역 위에서 잰 가운데 높이.
         private const float ShutterBottom = 230;
         private const float ShutterRing = 180;
@@ -58,12 +59,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float PhotoCloseSize = 88;     // 사진 오른쪽 위 X
         private const float PhotoCloseInset = 24;    // 사진 가장자리에서 X까지
         private const float PhotoCloseIcon = 40;
-        private static readonly Color PhotoCloseBack = new Color(0, 0, 0, .55f);
-        private const float StatusGap = 92;          // 사진 아래에서 상태 줄 기준선까지
-        private const float StatusSize = 46;
-        private const float ButtonGap = 56;          // 상태 줄 기준선 아래에서 버튼 위까지
+        private static readonly Color PhotoCloseBack = new Color(0, 0, 0, .8f);   // 밝은 사진 위에서도 보이게 짙게
+        private const float ButtonGap = 64;          // 사진 아래에서 버튼 위까지
         private const float ColumnPitch = 420;
         private const float ScreenMargin = 60;
+        // 토스트: 아래 안전 영역 위, 어두운 알약에 흰 글자. 시간이 다 되기 전 FadeLength 동안 흐려진다.
+        private const float ToastBottom = 120;
+        private const float ToastHeight = 96;
+        private const float ToastTextSize = 40;
+        private const float ToastPadding = 56;
+        private const float FadeLength = .3f;
+        private static readonly Color ToastBack = new Color(0, 0, 0, .8f);
 
         private readonly RectTransform _canvas;
         private readonly RectTransform _root;
@@ -75,6 +81,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Image _flash;
         private readonly RectTransform _window;
         private readonly CommonPopupArt _popupArt;
+        private readonly RectTransform _toast;
+        private readonly CanvasGroup _toastGroup;
+        private float _toastLeft;   // 남은 시간(초). 0 이하면 시간으로 걷지 않는다.
         private RectTransform _popup;
         private RectTransform _card;
         private float _cardHeight;
@@ -90,9 +99,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Button ShutterButton { get; }
         /// <summary>결과 팝업의 사진. 팝업이 없으면 null.</summary>
         public RawImage Preview { get; private set; }
-        /// <summary>결과 팝업의 사진 아래 줄(「저장할까요?」, 저장 결과). 팝업이 없으면 null.</summary>
-        public TMP_Text Status { get; private set; }
-        public Button PopupCloseButton { get; private set; }
+        /// <summary>저장 결과 등을 잠깐 알리는 토스트 글자. 떠 있는지는 <see cref="ToastVisible"/>.</summary>
+        public TMP_Text Toast { get; }
+        public bool ToastVisible => _toast && _toast.gameObject.activeSelf;
+        public Button ShareButton { get; private set; }
         public Button SaveButton { get; private set; }
         /// <summary>사진 오른쪽 위의 X. 팝업이 없으면 null.</summary>
         public Button PopupX { get; private set; }
@@ -109,6 +119,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public event Action ShutterClicked;
         public event Action PopupCloseClicked;
         public event Action SaveClicked;
+        public event Action ShareClicked;
 
         /// <param name="canvas">홈의 카메라 캔버스. 셸의 바가 덮는 곳까지 포함한 화면 전체다.</param>
         /// <param name="art">셔터의 카메라 그림과 공용 팝업 그림을 가져올 홈 그림 묶음. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
@@ -191,6 +202,27 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _window = UIFactory.Rect("Photo Window", _root, Vector2.zero, Vector2.one);
             _window.gameObject.SetActive(false);
 
+            // 토스트: 팝업 위에 뜨도록 창 다음에 둔다. 크기와 자리는 Relayout이 시안 배율로 맞춘다.
+            Image toast = UIFactory.Image("Toast", _root, ToastBack, new Vector2(.5f, 0), new Vector2(.5f, 0));
+            toast.sprite = WorkbenchUI.PillSprite;
+            toast.color = ToastBack;
+            toast.raycastTarget = false;
+            Capsule(toast, ToastHeight);
+            _toast = toast.rectTransform;
+            _toast.pivot = new Vector2(.5f, 0);
+            _toast.sizeDelta = new Vector2(ToastPadding * 2, ToastHeight);
+            _toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
+            _toastGroup.blocksRaycasts = false;
+            Toast = DesignUI.Text("Text", _toast, bold, "", ToastTextSize, Color.white, 0, 0, 800);
+            Toast.fontWeight = FontWeight.SemiBold;
+            Toast.alignment = TextAlignmentOptions.Center;
+            Toast.richText = false;
+            var toastText = (RectTransform)Toast.transform;
+            toastText.anchorMin = Vector2.zero;
+            toastText.anchorMax = Vector2.one;
+            toastText.offsetMin = toastText.offsetMax = Vector2.zero;
+            _toast.gameObject.SetActive(false);
+
             _root.gameObject.SetActive(false);
         }
 
@@ -199,6 +231,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (!visible) HidePopup();
             if (!visible && _flash) _flash.gameObject.SetActive(false);
+            if (!visible) HideToast();
             _flashTime = -1;
             if (_root.gameObject.activeSelf != visible) _root.gameObject.SetActive(visible);
             if (visible)
@@ -214,6 +247,26 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void SetShutterVisible(bool visible)
         {
             if (_shutter && _shutter.gameObject.activeSelf != visible) _shutter.gameObject.SetActive(visible);
+        }
+
+        /// <summary>토스트를 띄운다. 떠 있던 것은 글자를 바꾼다.</summary>
+        /// <param name="text">알릴 글자.</param>
+        /// <param name="seconds">떠 있을 시간(초). 0 이하면 다음 토스트나 <see cref="HideToast"/>까지 그대로 둔다.</param>
+        public void ShowToast(string text, float seconds)
+        {
+            Toast.text = text ?? "";
+            float width = Toast.GetPreferredValues(Toast.text).x + ToastPadding * 2;
+            _toast.sizeDelta = new Vector2(Mathf.Min(DesignWidth - 2 * ScreenMargin, width), ToastHeight);
+            _toastLeft = seconds;
+            _toastGroup.alpha = 1;
+            _toast.gameObject.SetActive(true);
+            _toast.SetAsLastSibling();
+        }
+
+        public void HideToast()
+        {
+            _toastLeft = 0;
+            if (_toast) _toast.gameObject.SetActive(false);
         }
 
         /// <summary>찍은 뒤 화면을 하얗게 번쩍였다가 걷는다.</summary>
@@ -245,8 +298,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             float height = Mathf.Min(PreviewMaxHeight, PreviewMaxWidth / aspect);
             float width = height * aspect;
             float frameHeight = height + 2 * PreviewBorder;
-            float statusBaseline = frameHeight + StatusGap;
-            float buttonTop = statusBaseline + ButtonGap;
+            float buttonTop = frameHeight + ButtonGap;
             _cardHeight = buttonTop + CommonPopup.ButtonHeight;
 
             Image card = UIFactory.Image("Card", _popup, Color.clear, new Vector2(.5f, .5f), new Vector2(.5f, .5f));
@@ -280,26 +332,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             PopupX = DesignUI.Button(x, () => PopupCloseClicked?.Invoke());
             PopupX.navigation = new Navigation { mode = Navigation.Mode.None };
 
-            Status = DesignUI.Text("Status", _card, _popupArt ? _popupArt.BodyFont : null, "", StatusSize, Color.white,
-                center, statusBaseline, CardWidth);
-            Status.fontWeight = FontWeight.SemiBold;
-            Status.richText = false;
-
             float left = center - ColumnPitch / 2 - CommonPopup.ButtonWidth / 2;
-            PopupCloseButton = CommonPopup.AddButton(_card, _popupArt, "Cancel", CloseLabel, CommonPopup.HintInk, left, buttonTop,
-                () => PopupCloseClicked?.Invoke());
+            ShareButton = CommonPopup.AddButton(_card, _popupArt, "Share", ShareLabel, CommonPopup.HintInk, left, buttonTop,
+                () => ShareClicked?.Invoke());
             SaveButton = CommonPopup.AddButton(_card, _popupArt, "Save", SaveLabel, CommonPopup.ConfirmInk, left + ColumnPitch,
                 buttonTop, () => SaveClicked?.Invoke());
             _laidOutCanvas = Vector2.zero;
             Relayout(true);
         }
 
-        /// <summary>상태 줄을 쓰고 저장 버튼을 켜거나 끈다.</summary>
-        public void SetStatus(string text, bool canSave)
-        {
-            if (Status) Status.text = text ?? "";
-            CommonPopup.SetButtonEnabled(SaveButton, canSave);
-        }
+        /// <summary>저장 버튼을 켜거나 끈다(저장 중·저장한 뒤에는 끈다).</summary>
+        public void SetSaveEnabled(bool enabled) => CommonPopup.SetButtonEnabled(SaveButton, enabled);
 
         public void HidePopup()
         {
@@ -314,8 +357,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             PopupX = null;
             PhotoFrame = null;
             Preview = null;
-            Status = null;
-            PopupCloseButton = null;
+            ShareButton = null;
             SaveButton = null;
             if (_window) _window.gameObject.SetActive(false);
         }
@@ -341,6 +383,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     _flash.gameObject.SetActive(false);
                 }
             }
+            if (_toastLeft > 0 && ToastVisible)
+            {
+                _toastLeft -= dt;
+                _toastGroup.alpha = Mathf.Clamp01(_toastLeft / FadeLength);
+                if (_toastLeft <= 0) HideToast();
+            }
             Relayout(false);
         }
 
@@ -365,6 +413,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _banner.anchoredPosition = new Vector2(DesignWidth / 2, -(top + BannerTop));
             _close.anchoredPosition = new Vector2(DesignWidth - CloseRight, -(top + BannerTop + BannerHeight / 2));
             _shutter.anchoredPosition = new Vector2(DesignWidth / 2, -(height - bottom - ShutterBottom));
+            _toast.localScale = new Vector3(unit, unit, 1);
+            _toast.anchoredPosition = new Vector2(0, (bottom + ToastBottom) * unit);
 
             if (!_card) return;
             // 노치·홈 표시줄 안쪽 높이에 맞추고, 그 가운데에 둔다.

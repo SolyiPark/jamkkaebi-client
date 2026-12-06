@@ -232,7 +232,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             var before = new HashSet<string>(Directory.Exists(ScreenshotGallery.EditorFolder)
                 ? Directory.GetFiles(ScreenshotGallery.EditorFolder) : Array.Empty<string>());
             yield return Press(_mode.View.SaveButton);
-            yield return WaitFor(() => _mode.View.Status.text == ScreenshotMode.Saved, "저장");
+            yield return WaitFor(() => _mode.View.Toast.text == ScreenshotMode.Saved, "저장");
             string[] written = Array.FindAll(Directory.GetFiles(ScreenshotGallery.EditorFolder), f => !before.Contains(f));
             Assert.That(written.Length, Is.EqualTo(1), "사진 파일 하나");
             Assert.That(new FileInfo(written[0]).Length, Is.GreaterThan(0));
@@ -240,7 +240,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_mode.View.SaveButton.interactable, Is.False);
             yield return CaptureScreen("4-saved");
 
-            yield return Press(_mode.View.PopupCloseButton);
+            yield return Press(_mode.View.PopupX);
             Assert.That(_mode.View.PopupVisible, Is.False);
             Assert.That(_mode.IsActive, Is.True);
 
