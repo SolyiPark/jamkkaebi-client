@@ -167,6 +167,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.TimerVisible, Is.False, "무료 상자가 있으면 숨긴다");
         }
 
+        /// <summary>
+        /// 열 것이 있으면 원래 색에 점을 붙이고, 없으면(구매만 남음) 꺼진 버튼처럼 흐리게 그리고 점을 떼되 누를 수는 있는지,
+        /// 남은 시간 글자는 흐려지지 않는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void IconDimsLikeADisabledButtonWhenNothingIsFree()
+        {
+            int clicked = 0;
+            _view.IconClicked += () => clicked++;
+            Color lit = _view.IconImage.color;
+
+            _view.SetIcon(true, false, 24 * 60);
+            Assert.That(_view.IconImage.color, Is.EqualTo(lit * DesignUI.DisabledTint), "구매만 남으면 꺼진 버튼의 색");
+            Assert.That(_view.Dot.activeSelf, Is.False, "구매만 남으면 점이 없다");
+            Assert.That(_view.IconButton.interactable, Is.True, "흐려도 누르면 팝업이 뜬다(구매)");
+            _view.IconButton.onClick.Invoke();
+            Assert.That(clicked, Is.EqualTo(1));
+            Assert.That(_view.Timer.color.a, Is.EqualTo(1).Within(.0001f), "남은 시간은 흐리게 하지 않는다");
+
+            _view.SetIcon(true, true, null);
+            Assert.That(_view.IconImage.color, Is.EqualTo(lit), "무료·선물 상자가 있으면 원래 색");
+            Assert.That(_view.Dot.activeSelf, Is.True);
+
+            _view.SetIcon(true, false);
+            Assert.That(_view.IconImage.color, Is.EqualTo(lit * DesignUI.DisabledTint), "다시 흐려진다");
+        }
+
         [Test]
         public void IconButtonAnnouncesThePress()
         {

@@ -278,6 +278,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
             Assert.That(_desk.Status.FreeAvailable, Is.True);
             Assert.That(_view.Dot.activeSelf, Is.True, "열 수 있는 무료 상자가 있으면 점이 켜진다");
+            Assert.That(_view.IconImage.color, Is.EqualTo(Color.white), "열 수 있는 상자가 있으면 원래 색");
             Assert.That(_view.TimerVisible, Is.False, "무료 상자가 있으면 남은 시간이 없다");
             Graphic bar = BarGraphic;
             Assert.That(bar, Is.Not.Null, "하단 바에 그래픽이 있다");
@@ -356,7 +357,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         /// <summary>
         /// 무료 상자가 없으면 아이콘을 눌렀을 때 공용 팝업에 선물 상자와 상자 구매 두 가지만 뜨고, 팝업이 화면 너비에 맞으며,
-        /// 선물 상자를 고르면 팝업이 걷히고 상자 연출이 떠 누르면 결과가 뜨는지 확인한다.
+        /// 선물 상자를 고르면 팝업이 걷히고 상자 연출이 떠 누르면 결과가 뜨는지 확인한다. 모의 선물 상자는 하나뿐이라 연 뒤에는 구매만 남아
+        /// 아이콘이 꺼진 버튼처럼 흐려지고 점이 없으며, 그래도 눌러 팝업에서 구매할 수 있는지도 확인한다.
         /// </summary>
         [UnityTest]
         public IEnumerator WithoutAFreeBoxTheIconOffersGiftOrPurchase()
@@ -392,6 +394,17 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(Reveal.CloseButton);
             Assert.That(_screen.IsOpen, Is.False);
             yield return WaitFor(() => ToolbarVisible && _view.IconVisible && _host.BarDim <= 0, "탭 줄과 아이콘이 돌아옴");
+            Assert.That(_desk.Status.GiftAvailable, Is.False, "모의 선물 상자는 하나뿐이라 열면 없어진다");
+            Assert.That(_view.Dot.activeSelf, Is.False, "구매만 남으면 점이 없다");
+            Assert.That(_view.IconImage.color, Is.EqualTo(DesignUI.DisabledTint), "구매만 남으면 꺼진 버튼처럼 흐리다");
+            yield return Capture("5b-home-icon-purchase-only");
+
+            yield return OpenPopup();
+            Assert.That(_view.OptionButtons[0].interactable, Is.False, "쓴 선물 상자는 잠긴다");
+            Assert.That(_view.RowCaption(0), Is.EqualTo(GachaDataBuilder.GiftNone));
+            Assert.That(_view.OptionButtons[1].interactable, Is.True, "흐린 아이콘도 눌러 구매할 수 있다");
+            yield return Press(_view.CloseButton);
+            Assert.That(_screen.IsOpen, Is.False);
         }
 
         /// <summary>구매는 누르면 바로 열지 않고 가격과 함께 한 번 더 묻고, 그만두면 보내지 않으며, 사면 정성을 써서 연 상자의 연출이 뜨는지 확인한다.</summary>
@@ -565,6 +578,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_desk.Status.FreeAvailable, Is.True, "무료 상자는 남아 있다");
             yield return null;
             Assert.That(_view.Dot.activeSelf, Is.False, "열 수 없으면 점을 끈다");
+            Assert.That(_view.IconImage.color, Is.EqualTo(DesignUI.DisabledTint), "열 수 없으면 꺼진 버튼처럼 흐리다");
+            yield return Capture("6b-home-icon-dimmed");
 
             yield return OpenPopup();
             Assert.That(_desk.Opening, Is.False, "가득 찼으면 무료 상자를 바로 열지 않는다");

@@ -368,7 +368,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return now;
         }
 
-        /// <summary>아이콘에 "지금 볼 것이 있다"는 점을 붙일지. 상태를 모르면 붙이지 않는다.</summary>
+        /// <summary>
+        /// 아이콘을 원래 색으로 그리고 "지금 볼 것이 있다"는 점을 붙일지. 무료·선물 상자를 열 수 있거나, 결과를 받지 못한 요청이나 아직 보지 않은
+        /// 결과가 있으면 true다. 구매만 남았거나, 작업대가 가득 찼거나, 상태를 모르면 false이고 아이콘을 꺼진 버튼처럼 흐리게 그린다.
+        /// </summary>
         public static bool HasSomethingToOpen(BoxStatus status, bool hasPending, bool hasUnseen)
         {
             if (hasPending || hasUnseen) return true;

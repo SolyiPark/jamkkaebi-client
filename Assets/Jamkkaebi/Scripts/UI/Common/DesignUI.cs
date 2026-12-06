@@ -59,6 +59,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             return label;
         }
 
+        /// <summary>꺼진 버튼의 색. 배경 그림에 곱해 흐리게 한다(<see cref="Button"/>의 꺼진 색).</summary>
+        public static readonly Color DisabledTint = new Color(.85f, .85f, .85f, .6f);
+
         /// <summary>배경 그림에 Button을 붙인다. 누르면 조금 어두워지고, 꺼지면 흐려진다. 글자는 부르는 쪽이 자식으로 넣는다.</summary>
         public static Button Button(Image background, Action click)
         {
@@ -70,7 +73,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             button.onClick.AddListener(() => click());
             ColorBlock colors = button.colors;
             colors.pressedColor = new Color(.8f, .8f, .8f);
-            colors.disabledColor = new Color(.85f, .85f, .85f, .6f);
+            colors.disabledColor = DisabledTint;
             button.colors = colors;
             return button;
         }
