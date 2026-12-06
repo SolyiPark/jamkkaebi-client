@@ -547,7 +547,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const string AskPopupName = "Ask Popup";
 
         /// <summary>추가 파일을 받을지 묻는 팝업의 제목.</summary>
-        public const string AskPopupTitle = "추가 파일";
+        public const string AskPopupTitle = "추가 파일 다운로드";
 
         // 묻는 팝업의 배치(틀 왼쪽 위 기준, 시안 px). 범용 팝업의 건물 알림과 같은 크기의 글(Pretendard SemiBold 34, #706969)을
         // 가운데 맞춤으로 줄마다 50씩 내려 쓰고, 그 아래에 공용 버튼 둘(나중에·받기)을 40 띄워 나란히, 맨 아래에 "다시 묻지 않기" 글 버튼을 둔다.
