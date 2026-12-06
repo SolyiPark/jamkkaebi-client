@@ -209,6 +209,41 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ASaveWithoutAResultFailsAfterTheTimeoutAndIgnoresTheLateResult()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            View.SaveButton.onClick.Invoke();
+            var late = _saved;
+
+            Assert.That(Mode.ExpireSave(Time.realtimeSinceStartupAsDouble), Is.False, "제한 시간 전에는 기다린다");
+            Assert.That(Mode.ExpireSave(Time.realtimeSinceStartupAsDouble + ScreenshotMode.SaveTimeoutSeconds + 1), Is.True);
+            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed));
+            Assert.That(View.SaveButton.interactable, Is.True, "다시 누를 수 있다");
+
+            late(GallerySaveResult.Saved, "/photos/late.png");
+            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed), "실패로 본 뒤의 늦은 결과는 그리지 않는다");
+
+            View.SaveButton.onClick.Invoke();
+            Assert.That(_saves, Is.EqualTo(2));
+            _saved(GallerySaveResult.Saved, "/photos/b.png");
+            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.Saved));
+        }
+
+        [Test]
+        public void ASaveThatThrowsReportsAFailure()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            Mode.SaveToGallery = (png, name, done) => throw new System.IO.IOException("저장 공간 부족");
+
+            View.SaveButton.onClick.Invoke();
+
+            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed));
+            Assert.That(View.SaveButton.interactable, Is.True);
+        }
+
+        [Test]
         public void ADeniedOrFailedSaveCanBeTriedAgain()
         {
             Enter();

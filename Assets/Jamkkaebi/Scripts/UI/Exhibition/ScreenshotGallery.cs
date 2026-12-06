@@ -21,7 +21,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <list type="bullet">
     /// <item>에디터에는 갤러리가 없어 NativeGallery가 파일을 쓰지 않는다. 그래서 에디터에서는 <see cref="EditorFolder"/>에 PNG로 쓴다.</item>
     /// <item>iOS 14부터는 권한 없이 저장하는 방식(NativeGallery의 PermissionFreeMode)이라 앨범 대신 기본 사진 보관함에 들어간다.</item>
-    /// <item>결과는 저장이 끝난 뒤 한 번 알린다. 기기에서는 권한 창 때문에 다음 프레임 이후가 될 수 있다.</item>
+    /// <item>결과는 저장이 끝난 뒤 한 번 알린다. 기기에서는 권한 창 때문에 다음 프레임 이후가 될 수 있다.
+    /// 패키지가 쓰기 실패를 알리지 못해 결과가 오지 않을 수도 있으므로, 부르는 쪽은 제한 시간을 둔다.</item>
     /// </list>
     /// </remarks>
     public static class ScreenshotGallery
@@ -61,17 +62,40 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 done(GallerySaveResult.Failed, null);
             }
 #else
-            // 권한을 묻는 일까지 NativeGallery가 한다. 권한이 없으면 success가 false로 온다.
-            NativeGallery.RequestPermissionAsync(permission =>
+            // 결과는 한 번만 알린다. 아래에서 잡은 예외와 패키지의 늦은 콜백이 둘 다 오는 일을 막는다.
+            bool reported = false;
+            void Report(GallerySaveResult result, string path)
             {
-                if (permission != NativeGallery.Permission.Granted)
+                if (reported) return;
+                reported = true;
+                done(result, path);
+            }
+            void Fail(Exception error)
+            {
+                Debug.LogWarning("[촬영] 사진을 저장하지 못했습니다: " + error.Message);
+                Report(GallerySaveResult.Failed, null);
+            }
+            // 권한을 묻는 일까지 NativeGallery가 한다. 권한이 없으면 success가 false로 온다.
+            // 패키지는 권한 콜백 안에서 임시 파일을 쓰며 쓰기 실패(저장 공간 부족 등)를 알리지 않는다. 바로 던지는 예외는 여기서 잡고,
+            // 끝내 결과가 오지 않는 경우는 촬영 모드가 제한 시간(ScreenshotMode.SaveTimeoutSeconds)으로 실패 처리한다.
+            try
+            {
+                NativeGallery.RequestPermissionAsync(permission =>
                 {
-                    done(GallerySaveResult.PermissionDenied, null);
-                    return;
-                }
-                NativeGallery.SaveImageToGallery(png, Album, fileName,
-                    (success, path) => done(success ? GallerySaveResult.Saved : GallerySaveResult.Failed, path));
-            }, NativeGallery.PermissionType.Write, NativeGallery.MediaType.Image);
+                    if (permission != NativeGallery.Permission.Granted)
+                    {
+                        Report(GallerySaveResult.PermissionDenied, null);
+                        return;
+                    }
+                    try
+                    {
+                        NativeGallery.SaveImageToGallery(png, Album, fileName,
+                            (success, path) => Report(success ? GallerySaveResult.Saved : GallerySaveResult.Failed, path));
+                    }
+                    catch (Exception error) { Fail(error); }
+                }, NativeGallery.PermissionType.Write, NativeGallery.MediaType.Image);
+            }
+            catch (Exception error) { Fail(error); }
 #endif
         }
     }

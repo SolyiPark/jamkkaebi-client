@@ -31,12 +31,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public const string PermissionDenied = "사진 권한이 없어 저장하지 못했어요";
         public const string SaveFailed = "저장하지 못했어요. 다시 시도해 주세요";
 
+        /// <summary>
+        /// 저장 결과를 기다리는 가장 긴 시간(초). 갤러리 패키지가 기기 저장 공간 부족 같은 쓰기 실패를 알리지 못하면 결과가 오지 않으므로,
+        /// 이만큼 지나면 실패로 보고 다시 누를 수 있게 한다. 권한 창에 답하는 시간도 들어 있어 넉넉히 둔다.
+        /// </summary>
+        public const float SaveTimeoutSeconds = 30f;
+
         private ExhibitionHousing _housing;
         private MirrorSceneRoot _root;
         private HomeHud _hud;
         private ScreenshotModeView _view;
         private Texture2D _photo;
         private bool _saving;
+        private int _saveSequence;
+        private double _saveDeadline;
         private int _photoGeneration;
 
         public ScreenshotModeView View => _view;
@@ -144,17 +152,45 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (!_photo || _saving || SaveToGallery == null) return;
             _saving = true;
+            _saveDeadline = Time.realtimeSinceStartupAsDouble + SaveTimeoutSeconds;
             _view.SetStatus(Saving, false);
             int generation = _photoGeneration;
+            int sequence = ++_saveSequence;
             byte[] png = _photo.EncodeToPNG();
-            SaveToGallery(png, ScreenshotGallery.FileName(DateTime.Now), (result, path) =>
+            try
             {
-                // 저장을 기다리는 사이 팝업을 닫았거나 새로 찍었으면 늦은 결과를 그리지 않는다.
-                if (this == null || generation != _photoGeneration || !_photo) return;
-                _saving = false;
-                if (result == GallerySaveResult.Saved) _view.SetStatus(Saved, false);
-                else _view.SetStatus(result == GallerySaveResult.PermissionDenied ? PermissionDenied : SaveFailed, true);
-            });
+                SaveToGallery(png, ScreenshotGallery.FileName(DateTime.Now), (result, path) =>
+                {
+                    // 저장을 기다리는 사이 팝업을 닫았거나, 새로 찍었거나, 기다리다 실패로 본 뒤의 늦은 결과는 그리지 않는다.
+                    if (this == null || generation != _photoGeneration || sequence != _saveSequence || !_photo) return;
+                    _saving = false;
+                    if (result == GallerySaveResult.Saved) _view.SetStatus(Saved, false);
+                    else _view.SetStatus(result == GallerySaveResult.PermissionDenied ? PermissionDenied : SaveFailed, true);
+                });
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[촬영] 사진을 저장하지 못했습니다: " + error.Message);
+                if (sequence == _saveSequence) FailSave();
+            }
+        }
+
+        /// <summary>저장 결과를 <see cref="SaveTimeoutSeconds"/> 넘게 기다렸으면 실패로 보고 다시 누를 수 있게 한다.</summary>
+        /// <param name="now">지금 시각(<see cref="Time.realtimeSinceStartupAsDouble"/>).</param>
+        /// <returns>실패로 돌렸으면 true.</returns>
+        internal bool ExpireSave(double now)
+        {
+            if (!_saving || now < _saveDeadline) return false;
+            Debug.LogWarning("[촬영] 저장 결과가 오지 않아 실패로 봅니다.");
+            FailSave();
+            return true;
+        }
+
+        private void FailSave()
+        {
+            _saving = false;
+            _saveSequence++;
+            if (_photo) _view.SetStatus(SaveFailed, true);
         }
 
         /// <summary>
@@ -211,6 +247,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (_photo) ClosePhoto();
                 else Exit();
             }
+            ExpireSave(Time.realtimeSinceStartupAsDouble);
             _view?.Tick(Time.unscaledDeltaTime);
         }
 

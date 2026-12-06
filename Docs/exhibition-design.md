@@ -863,3 +863,10 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - `ExhibitionHousing`에서 `Picker`·`IsPicking`·`PlacementRequested`·`RequestPlacement`·`OpenPlacementPicker`·`PlacementOptions`와 탭 상수를 지웠다. 시점 이동·선택·홈 아이콘·가챠 아이콘의 "목록이 떠 있는 동안" 조건도 함께 빠졌다.
 - `HomeHud`의 도깨비·유물/건물 아이콘은 늘 각각 `SpiritArrangeRequested`·`ArrangeRequested`만 낸다.
 - 목록을 검사하던 테스트는 배치 모드 API(`ArrangeOptions`·`ArrangeMessage`·`ArrangeSpiritOptions`·`IsSpiritPlaced`·`BeginPlacement`)로 옮기거나, 목록에만 있던 동작(탭 나누기·유물 제외)의 검사는 지웠다.
+
+## PR #110 리뷰 반영 (2026-12-06)
+
+- **서버 배치 전 유물 막기:** 서버 모드에서 서버 배치를 불러오기 전에는 건물뿐 아니라 유물도 놓거나 옮기지 못한다(`ArrangePlace`·`ArrangeMove`·`BeginPlacement`). 먼저 놓은 유물이 저장된 건물 칸을 차지하면 그 건물을 되살리지 못하고 다음 송신에서 회수로 나가기 때문이다. 그동안 유물 서랍은 비어 있고 "홈 배치를 불러오는 중/불러오지 못했습니다/인터넷에 연결되면 홈 배치를 불러옵니다" 안내를 보인다. 도깨비는 막힌 칸이면 가까운 빈칸에 세워지므로 그대로 둔다.
+- **도깨비 스텐실 슬롯:** 흐린 도깨비의 스텐실 값을 배치 ID의 나머지로 정하던 것을, 지금 서 있는 도깨비마다 겹치지 않는 슬롯(0~14)을 나눠 주는 방식으로 바꿨다(`ExhibitionHousing.StencilSlotOf`, `DokkaebiClarityLook.FreeSlot`). 배치 ID는 다시 쓰지 않아 걷고 놓기를 되풀이하면 두 도깨비가 같은 값을 받아 겹친 부분이 빠져 보였다. 걷힌 도깨비의 슬롯은 다음에 나눌 때 거둔다. 15마리를 넘으면 가장 적게 쓰인 슬롯을 함께 쓴다.
+- **갤러리 저장 제한 시간:** NativeGallery는 권한 콜백 안에서 임시 파일을 쓰며 쓰기 실패를 알리지 않아, 저장 공간이 모자라면 「저장하는 중…」에 머물 수 있었다. `ScreenshotGallery`는 바로 던지는 예외를 실패로 알리고 결과를 한 번만 알린다. `ScreenshotMode`는 30초(`SaveTimeoutSeconds`) 안에 결과가 없으면 실패로 보고 다시 누를 수 있게 하며, 그 뒤 늦게 온 결과는 그리지 않는다.
+- 검증: 컴파일 오류 없음. `ArrangeModeTests`·`ScreenshotModeTests`·`ExhibitionServerSyncTests`·`HousingBuildingTests`·`DokkaebiPlacementTests`·`HomeHudTests`를 필터로 돌려 통과(새 검사 포함). 실기기의 저장 공간 부족 상황은 확인하지 않았다.
