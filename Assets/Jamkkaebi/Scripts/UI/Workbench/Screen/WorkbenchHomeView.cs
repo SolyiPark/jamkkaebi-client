@@ -59,6 +59,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 슬롯 도깨비: 시안(SlotSpiritRef)처럼 원래 크기(발 너비 102)로, 발 가운데를 슬롯 가운데·슬롯 위에서 441에 둔다.
         private const float SlotFeetWidth = 102;
         private const float SlotFeetY = 441;
+        private const float BubbleHeight = 156; // 슬롯 말풍선 높이(슬롯 칸 맨 위에 붙음)
 
         // 목록 패널(시트). 시트 맨 위는 선택한 탭의 윗변이다. 무대(책상과 슬롯)는 움직이지 않는다.
         // 펼치면 패널 윗변이 슬롯 말풍선 위(StageDrop + SlotTop - CoverMargin)까지 올라와 책상과 슬롯 도깨비를 모두 가린다.
@@ -86,7 +87,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float TabLabelTop = 20; // 탭 위에서 글자 그림까지
 
         // 정령 카드(시안 x 107·404·702, 278 너비, 줄 간격 25). 세로는 너비의 4/3인 세로로 긴 카드다.
-        private const int Columns = 3;
+        private const int Columns = 3; // 시안의 칸 수. 넓은 화면에서는 늘어난다(_columns).
         private const float CardWidth = 278;
         private const float CardHeight = 370;
         private const float CardPitchX = 297.5f;
@@ -173,6 +174,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private RectTransform _unsentBox; // 보내지 못한 결과의 안내 상자. 보이지 않으면 null.
         private RectTransform _stage;
         private RectTransform _sheet;
+        // 시트를 담는 자리(세로는 시안 영역, 가로는 캔버스 전체).
+        private RectTransform _sheetArea;
+        // 시트를 지을 때의 캔버스 너비와, 그 너비에서 정한 정령 카드 칸 수·패널이 시안보다 한쪽으로 넓어진 길이·카드 줄을 옮긴 거리.
+        private float _builtWidth;
+        private int _columns = Columns;
+        private float _panelExtra;
+        private float _gridShift;
         private RectTransform _chevron;
         private RectTransform _listContent;
         private CanvasGroup _listGroup; // 목록(카드 또는 건물 안내). 숨김에서 투명하다.
@@ -273,12 +281,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Fill("Window", room, _art ? _art.window : null, Color.clear, 0, WindowTop, DesignWidth, 990);
             Fill("Desk", room, _art ? _art.desk : null, DeskFallback, 0, StageDrop + 1140, DesignWidth, 807);
 
-            // 무대(슬롯). 펼쳐도 움직이지 않고 목록 패널이 덮는다. 슬롯은 커지지 않는다.
-            _stage = Rect("Stage", design, 0, StageDrop, DesignWidth, DesignHeight);
+            // 무대(슬롯). 펼쳐도 움직이지 않고 목록 패널이 덮는다. 슬롯 칸과 도깨비는 방 그림과 함께 커지고, 글자(말풍선·안내)는 그대로다.
+            _stage = Rect("Stage", Room(design, "Slots"), 0, StageDrop, DesignWidth, DesignHeight);
             BuildSlots(_stage, data);
             Fill("Shade", Room(design, "Shade Layer"), _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199);
 
-            BuildSheet(design, data);
+            BuildSheet(data);
             BuildStatus();
             _statusBox.gameObject.SetActive(false);
             PlaceStatus();
@@ -339,6 +347,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>패널 움직임을 시간만큼 진행하고 화면에 반영한다. 패널의 Update가 부른다.</summary>
         public void Advance(float deltaTime)
         {
+            // 캔버스 너비가 바뀌면(폴드를 펼침 등) 목록의 칸 수와 가운데 자리가 달라지므로 시트만 다시 짓는다.
+            if (_data != null && _sheet && !Mathf.Approximately(CanvasWidth(), _builtWidth))
+            {
+                RebuildSheet();
+                return;
+            }
             _motion.Step(deltaTime);
             if (Mathf.Approximately(_appliedProgress, _motion.Progress) &&
                 _appliedExpanded == _motion.IsExpanded) return;
@@ -404,6 +418,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ApplyReveal(dokkaebi, slot.RevealLevel);
 
             Image bubble = Fill("Bubble", hit.rectTransform, _art ? _art.bubble : null, Color.white, 27, 0, 274, 156);
+            // 말풍선은 글자라 커지지 않는다. 아래 가운데(꼬리 끝)를 중심으로 크기를 지켜 커진 도깨비 머리 위에 그대로 붙는다.
+            // 떠다니는 움직임이 처음 자리를 기억하기 전에 중심을 옮긴다.
+            bubble.rectTransform.pivot = new Vector2(.5f, 0);
+            bubble.rectTransform.anchoredPosition = new Vector2(27 + 274 / 2f, -156);
+            DesignUI.KeepSize(bubble.rectTransform);
             var floating = bubble.gameObject.AddComponent<WorkbenchFloat>();
             floating.phase = index * 0.37f % 1;
             // 말풍선 제목은 굵은 세종학당체(Bold)로 쓴다. 굵은 글꼴이 없으면 말풍선 글꼴(Regular)로 대신한다.
@@ -440,8 +459,81 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             card.rectTransform.localScale = Vector3.one * scale;
             Press(card, () => RegisterClicked?.Invoke());
             if (!_art || !_art.slotEmpty)
-                Label("Caption", card.rectTransform, null, "새로운 유물을\n뽑아보세요", 34, BubbleInk,
-                    TextAlignmentOptions.Center, 0, 0, 331, 420);
+            {
+                TMP_Text caption = Label("Caption", card.rectTransform, null, EmptyCaptionText, 34, BubbleInk,
+                    TextAlignmentOptions.Center, EmptyCaption.x, EmptyCaption.y, EmptyCaption.width, EmptyCaption.height);
+                KeepCentered(caption.rectTransform);
+                return;
+            }
+            KeepEmptyCaption(card);
+        }
+
+        /// <summary>빈 슬롯 그림에 그려진 안내 글자 자리(그림 px, 왼쪽 위 기준. 글자 50~279 × 177~261에 4씩 여유).</summary>
+        private static readonly Rect EmptyCaption = new Rect(46, 173, 238, 93);
+
+        /// <summary>글자 자리를 메울 빈 바탕 자리(그림 px). 글자 자리 바로 아래의 같은 크기 빈칸이다.</summary>
+        private static readonly Rect EmptyBlank = new Rect(46, 266, 238, 93);
+
+        private const string EmptyCaptionText = "새로운 유물을\n뽑아보세요";
+
+        /// <summary>그림에 박힌 안내 글자에 맞춘 TMP 글자(세종학당체 Regular 41, 줄 간격 46px, #303030).</summary>
+        private const float EmptyCaptionSize = 41;
+        private const float EmptyCaptionLineSpacing = -21.3f;
+        private static readonly Color EmptyCaptionInk = new Color32(48, 48, 48, 255);
+
+        /// <summary>
+        /// 넓은 화면에서 빈 슬롯 칸은 방 그림과 함께 커지지만 안내 글자는 그대로 둔다.
+        /// 그림에 글자가 박혀 있어서, 그림을 글자 자리만 빼고 다섯 조각(위·아래·왼쪽·오른쪽·빈 바탕)으로 그리고
+        /// 글자는 원래 크기의 TMP로 다시 쓴다. 버튼의 누름 색은 조각 모두에 넘긴다.
+        /// 아틀라스에 돌려·촘촘히 묶인 그림이면 그대로 둔다(글자도 함께 커진다).
+        /// </summary>
+        private void KeepEmptyCaption(Image card)
+        {
+            Sprite sprite = card.sprite;
+            if (!sprite || !sprite.texture) return;
+            if (sprite.packed && (sprite.packingMode == SpritePackingMode.Tight || sprite.packingRotation != SpritePackingRotation.None))
+                return;
+            Vector2 size = card.rectTransform.sizeDelta;
+            RectTransform pieces = Rect("Pieces", card.rectTransform, 0, 0, size.x, size.y);
+            var tint = pieces.gameObject.AddComponent<GraphicTintGroup>();
+            Rect caption = EmptyCaption;
+            Piece(pieces, sprite, "Top", new Rect(0, 0, size.x, caption.yMin), null);
+            Piece(pieces, sprite, "Bottom", new Rect(0, caption.yMax, size.x, size.y - caption.yMax), null);
+            Piece(pieces, sprite, "Left", new Rect(0, caption.y, caption.xMin, caption.height), null);
+            Piece(pieces, sprite, "Right", new Rect(caption.xMax, caption.y, size.x - caption.xMax, caption.height), null);
+            Piece(pieces, sprite, "Blank", caption, EmptyBlank);
+            // 원본 그림은 누르는 자리로만 남긴다(투명해도 눌린다).
+            card.color = new Color(1, 1, 1, 0);
+            if (card.TryGetComponent(out Button button)) button.targetGraphic = tint;
+
+            TMP_Text label = Label("Caption", pieces, _art ? _art.bubbleFont : null, EmptyCaptionText, EmptyCaptionSize,
+                EmptyCaptionInk, TextAlignmentOptions.Center, caption.x, caption.y, caption.width, caption.height);
+            label.lineSpacing = EmptyCaptionLineSpacing;
+            label.overflowMode = TextOverflowModes.Overflow;
+            KeepCentered(label.rectTransform);
+        }
+
+        /// <summary>그림의 한 부분(source, 그림 px)을 카드의 dest 자리에 그린다. source가 없으면 같은 자리를 쓴다.</summary>
+        private static void Piece(RectTransform parent, Sprite sprite, string name, Rect dest, Rect? source)
+        {
+            Rect from = source ?? dest;
+            var image = Rect(name, parent, dest.x, dest.y, dest.width, dest.height).gameObject.AddComponent<RawImage>();
+            image.raycastTarget = false;
+            Texture texture = sprite.texture;
+            Rect area = sprite.textureRect;
+            // 그림 px(왼쪽 위 기준)을 텍스처 UV(왼쪽 아래 기준)로 바꾼다.
+            image.texture = texture;
+            image.uvRect = new Rect((area.xMin + from.x) / texture.width, (area.yMax - from.yMax) / texture.height,
+                from.width / texture.width, from.height / texture.height);
+        }
+
+        /// <summary>사각형의 가운데를 중심으로 크기를 지킨다(방 그림 층이 커져도 그대로).</summary>
+        private static void KeepCentered(RectTransform rect)
+        {
+            Vector2 size = rect.sizeDelta;
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition += new Vector2(size.x / 2, -size.y / 2);
+            DesignUI.KeepSize(rect);
         }
 
         /// <summary>단계별 모습: 봉인 중에는 검은 실루엣, 봉인을 풀면 흑백, 기억을 되찾으면 원래 색.</summary>
@@ -477,22 +569,29 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 목록 패널 ----------
 
-        private void BuildSheet(RectTransform design, WorkbenchHomeData data)
+        private void BuildSheet(WorkbenchHomeData data)
         {
+            MeasureList();
+            // 시트 자리: 세로는 시안 영역과 같고(아래 붙임, 높이 2400) 가로는 캔버스 전체다. 넓은 화면에서 패널이 양옆까지 넓어진다.
+            _sheetArea = UIFactory.Rect("Sheet Area", _root, Vector2.zero, new Vector2(1, 0));
+            _sheetArea.pivot = new Vector2(.5f, 0);
+            _sheetArea.sizeDelta = new Vector2(0, DesignHeight);
             // 시트: 선택한 탭 윗변에서 시안 아래 끝까지. 펼치면 위로 올라가며 패널이 늘어난다. 끌기는 받지 않고 꺾쇠로만 움직인다.
-            _sheet = UIFactory.Rect("Sheet", design, Vector2.zero, new Vector2(1, 1));
+            _sheet = UIFactory.Rect("Sheet", _sheetArea, Vector2.zero, new Vector2(1, 1));
             _sheet.offsetMin = Vector2.zero;
             _sheet.offsetMax = new Vector2(0, -HiddenSheetTop());
             _sheet.gameObject.AddComponent<WorkbenchSheetTicker>().Initialize(Advance);
 
             // 탭은 패널 뒤에 있다. 고른 탭이 위로 올라와 보인다.
-            BuildTab(_sheet, "Tab_Spirits", ListTab.Spirits, 97, _art ? _art.labelSpirits : null, "도깨비");
-            BuildTab(_sheet, "Tab_Buildings", ListTab.Buildings, 299, _art ? _art.labelBuildings : null, "건물");
+            // 탭은 정령 카드 첫 칸 위에 둔다(시안 x 97·299). 넓은 화면에서는 카드 줄과 함께 옮긴다.
+            BuildTab(_sheet, "Tab_Spirits", ListTab.Spirits, 97 + _gridShift, _art ? _art.labelSpirits : null, "도깨비");
+            BuildTab(_sheet, "Tab_Buildings", ListTab.Buildings, 299 + _gridShift, _art ? _art.labelBuildings : null, "건물");
 
-            Image panel = UIFactory.Image("Panel", _sheet, PanelFallback, Vector2.zero, new Vector2(0, 1));
-            panel.rectTransform.pivot = new Vector2(0, 1);
+            // 패널은 양옆 여백(시안 15·14)만 두고 캔버스 너비로 넓어진다.
+            Image panel = UIFactory.Image("Panel", _sheet, PanelFallback, Vector2.zero, Vector2.one);
+            panel.rectTransform.pivot = new Vector2(.5f, 1);
             panel.rectTransform.offsetMin = new Vector2(PanelLeft, 0);
-            panel.rectTransform.offsetMax = new Vector2(PanelLeft + PanelWidth, -PanelTop);
+            panel.rectTransform.offsetMax = new Vector2(-(DesignWidth - PanelLeft - PanelWidth), -PanelTop);
             if (_art && _art.panel)
             {
                 panel.sprite = _art.panel;
@@ -505,12 +604,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             Image chevron = Fill("Chevron", panel.rectTransform, _art ? _art.chevron : null,
                 new Color(.85f, .85f, .85f),
-                468, 110, 113, 29);
+                468 + _panelExtra, 110, 113, 29);
             _chevron = chevron.rectTransform;
             _chevron.pivot = new Vector2(.5f, .5f);
             _chevron.anchoredPosition += new Vector2(113 / 2f, -29 / 2f);
             // 꺾쇠는 작아서 누를 자리를 넓게 둔다.
-            Image chevronHit = Fill("Chevron Hit", panel.rectTransform, null, Color.clear, 374, 60, 300, 130);
+            Image chevronHit = Fill("Chevron Hit", panel.rectTransform, null, Color.clear, 374 + _panelExtra, 60, 300, 130);
             Press(chevronHit, _motion.Toggle);
 
             _listContent = MakeScroll(panel.rectTransform);
@@ -525,11 +624,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (data.Spirits.Count == 0)
             {
                 Label("Empty", _listContent, _art ? _art.bodyFont : null, "정화를 모두 마친 정령이 여기에 모여요.", 32,
-                    MutedInk, TextAlignmentOptions.Center, 0, 40, PanelWidth, 80);
+                    MutedInk, TextAlignmentOptions.Center, _panelExtra, 40, PanelWidth, 80);
             }
             for (int i = 0; i < data.Spirits.Count; i++)
-                BuildCard(_listContent, data.Spirits[i], CardLeft + i % Columns * CardPitchX,
-                    ListPaddingTop + i / Columns * CardPitchY);
+                BuildCard(_listContent, data.Spirits[i], CardLeft + _gridShift + i % _columns * CardPitchX,
+                    ListPaddingTop + i / _columns * CardPitchY);
             LayoutList();
         }
 
@@ -615,11 +714,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             {
                 Label("Empty", content, _art ? _art.bodyFont : null,
                     buildings == null ? WorkbenchText.BuildingsUnknown : WorkbenchText.BuildingsEmpty, 32,
-                    MutedInk, TextAlignmentOptions.Center, 0, 40, PanelWidth, 80);
+                    MutedInk, TextAlignmentOptions.Center, _panelExtra, 40, PanelWidth, 80);
                 return;
             }
+            // 건물 카드는 정령 세 칸 너비 그대로 패널 가운데에 둔다.
             for (int i = 0; i < buildings.Count; i++)
-                BuildBuildingCard(content, buildings[i], CardLeft, ListPaddingTop + i * CardPitchY);
+                BuildBuildingCard(content, buildings[i], CardLeft + _panelExtra, ListPaddingTop + i * CardPitchY);
         }
 
         /// <summary>
@@ -817,7 +917,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!_listContent || _data == null) return;
             // 건물은 한 줄에 한 장, 정령은 한 줄에 세 장.
             int rows = Tab == ListTab.Buildings ? _data.Buildings?.Count ?? 0
-                : (_data.Spirits.Count + Columns - 1) / Columns;
+                : (_data.Spirits.Count + _columns - 1) / _columns;
             float cards = rows > 0 ? (rows - 1) * CardPitchY + CardHeight : 120;
             _listContent.sizeDelta =
                 new Vector2(0, ListPaddingTop + cards + ListPaddingBottom + _bottomInset * CanvasHeight());
@@ -876,7 +976,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             float height = CanvasHeight();
             float topBarBottom = DesignHeight - height + _topInset * height; // 시안 y로 센 상단 바 아래 끝
-            return Mathf.Max(StageDrop + SlotTop - CoverMargin - PanelTop, topBarBottom + TopBarMargin);
+            return Mathf.Max(SlotVisualTop() - CoverMargin - PanelTop, topBarBottom + TopBarMargin);
         }
 
         /// <summary>탭이 튀어나온 정도(0 숨김 ~ 1 제자리). 진행도 TabPopStart부터 살짝 넘쳤다가(back ease-out) 제자리에 붙는다.</summary>
@@ -931,10 +1031,71 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DiscardButton = null;
             _stage = null;
             _sheet = null;
+            _sheetArea = null;
             _chevron = null;
             _listContent = null;
             _listGroup = null;
             _tabs.Clear();
+        }
+
+        /// <summary>캔버스 너비. 아직 배치 전이면 시안 너비로 본다.</summary>
+        private float CanvasWidth()
+        {
+            float width = _root.rect.width;
+            return width > 1 ? width : DesignWidth;
+        }
+
+        /// <summary>방 그림·슬롯 층의 배율(<see cref="DesignCoverZoom"/>와 같은 값). 캔버스가 시안보다 넓을 때만 1보다 크다.</summary>
+        private float RoomZoom() => Mathf.Max(1, CanvasWidth() / DesignWidth);
+
+        /// <summary>
+        /// 슬롯이 보이는 위 끝(시안 y). 넓은 화면에서 방 그림과 함께 커진 칸까지 펼친 패널이 덮도록 한다.
+        /// </summary>
+        private float SlotVisualTop()
+        {
+            // 슬롯 칸(누르는 자리)의 위 끝. 칸은 방 그림과 함께 커지고 말풍선은 크기를 지키므로, 커진 칸 위 끝이 가장 높다.
+            return RoomFocus.y - (RoomFocus.y - (StageDrop + SlotTop)) * RoomZoom();
+        }
+
+        /// <summary>
+        /// 목록 패널의 너비에 맞춰 정령 카드 칸 수와 가로 자리를 정한다. 시안(패널 1051)에서는 3칸·시안 자리이고,
+        /// 넓어진 만큼 카드 간격(297.5)이 들어가면 칸을 늘리고 카드 줄을 패널 가운데에 둔다.
+        /// </summary>
+        private void MeasureList()
+        {
+            _builtWidth = CanvasWidth();
+            float panelWidth = Mathf.Max(PanelWidth, _builtWidth - (DesignWidth - PanelWidth));
+            _panelExtra = (panelWidth - PanelWidth) / 2;
+            int extra = Mathf.Max(0, Mathf.FloorToInt((panelWidth - PanelWidth) / CardPitchX));
+            _columns = Columns + extra;
+            _gridShift = _panelExtra - extra * CardPitchX / 2;
+        }
+
+        /// <summary>시트(탭·패널·목록)만 다시 짓는다. 방·슬롯·안내 문구는 그대로다.</summary>
+        private void RebuildSheet()
+        {
+            if (Scroll) Scroll.StopMovement();
+            if (_sheetArea)
+            {
+                GameObject old = _sheetArea.gameObject;
+                old.SetActive(false);
+                // EditMode 테스트에서는 Destroy를 쓸 수 없다.
+                if (Application.isPlaying) UnityEngine.Object.Destroy(old);
+                else UnityEngine.Object.DestroyImmediate(old);
+            }
+            _sheetArea = null;
+            _sheet = null;
+            _chevron = null;
+            _listContent = null;
+            _listGroup = null;
+            Scroll = null;
+            _tabs.Clear();
+            BuildSheet(_data);
+            // 안내 문구·보내지 못한 결과 상자보다 아래에 그린다(방 다음).
+            int design = _root.Find("Design") is Transform room ? room.GetSiblingIndex() : 0;
+            _sheetArea.SetSiblingIndex(design + 1);
+            ApplyMotion();
+            Rebuilt?.Invoke();
         }
 
         /// <summary>캔버스 높이. 아직 배치 전이면 시안 높이로 본다.</summary>

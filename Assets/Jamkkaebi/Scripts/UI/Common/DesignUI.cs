@@ -58,6 +58,17 @@ namespace Jamkkaebi.Scripts.UI.Common
         }
 
         /// <summary>
+        /// <see cref="ZoomLayer"/> 안의 사각형을 층과 함께 옮기되 크기는 그대로 둔다(글자처럼 커지면 안 되는 것). 층 안이 아니면 아무것도 하지 않는다.
+        /// 크기를 지키는 중심은 그 사각형의 pivot이다.
+        /// </summary>
+        public static void KeepSize(RectTransform rect)
+        {
+            if (!rect) throw new ArgumentNullException(nameof(rect));
+            DesignCoverZoom zoom = rect.GetComponentInParent<DesignCoverZoom>();
+            if (zoom) zoom.KeepSize(rect);
+        }
+
+        /// <summary>
         /// 시안 영역(<paramref name="design"/>)을 꽉 채운 빈 층을 만든다. 캔버스가 시안보다 넓으면 이 층이 시안 좌표
         /// <paramref name="focus"/>(왼쪽 위 원점)를 중심으로 캔버스 너비에 닿을 만큼 같은 비율로 커진다(<see cref="DesignCoverZoom"/>).
         /// 배경 그림을 이 층에 그리면 넓은 화면의 양옆이 그림으로 찬다. 층 안의 좌표는 시안 그대로다.

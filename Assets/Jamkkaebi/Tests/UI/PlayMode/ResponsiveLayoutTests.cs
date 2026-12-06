@@ -5,6 +5,7 @@ using System.Linq;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -103,6 +104,42 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Assert.LessOrEqual(at.xMax, width + Tolerance, slot.name + "은 화면 안");
             }
             yield return Shot($"{name}-2-workbench");
+
+            // 목록 패널을 펼치면 커진 슬롯 칸과 말풍선까지 덮고, 패널은 화면 양옆 여백(15·14 × 배율)만 둔다.
+            WorkbenchHomeView view = workbench.GetComponentInChildren<WorkbenchScreenController>(true).Home;
+            view.Sheet.SetExpanded(true, true);
+            yield return Frames(5);
+            Rect panel = ContentRect(workbench, (RectTransform)Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+                .First(rect => rect.name == "Panel" && rect.GetComponentInParent<WorkbenchScreenController>(true)));
+            Assert.AreEqual(width - 29 * scale, panel.width, Tolerance, "패널은 화면 너비에서 양옆 여백만 뺀 너비");
+            foreach (RectTransform slot in Slots())
+                Assert.LessOrEqual(ContentRect(workbench, slot).yMax, panel.yMax + Tolerance, "펼친 패널은 " + slot.name + "을 덮는다");
+            RectTransform bubble = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).FirstOrDefault(rect => rect.name == "Bubble");
+            if (bubble) Assert.LessOrEqual(ContentRect(workbench, bubble).yMax, panel.yMax + Tolerance, "펼친 패널은 슬롯 말풍선을 덮는다");
+            yield return Shot($"{name}-2-workbench-expanded");
+            view.Sheet.SetExpanded(false, true);
+            yield return Frames(2);
+
+            // 최초 정화 중인 유물 상세와 정령 상세도 찍는다(눈으로 보는 용도).
+            WorkbenchScreenController controller = workbench.GetComponentInChildren<WorkbenchScreenController>(true);
+            // 상세를 열면 홈 목록이 꺼지므로 정령 카드는 먼저 찾아 둔다.
+            RectTransform spiritCard = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+                .FirstOrDefault(rect => rect.name.StartsWith("Spirit_", System.StringComparison.Ordinal) && rect.GetComponentInParent<WorkbenchScreenController>(true));
+            RectTransform relicSlot = Slots().FirstOrDefault(slot => slot.name.StartsWith("Slot_", System.StringComparison.Ordinal));
+            if (relicSlot && int.TryParse(relicSlot.name.Substring("Slot_".Length), out int relicId))
+            {
+                controller.OpenDetail(relicId);
+                yield return Frames(20);
+                yield return Shot($"{name}-2-workbench-relic");
+            }
+            if (spiritCard && int.TryParse(spiritCard.name.Substring("Spirit_".Length), out int spiritId))
+            {
+                controller.OpenDetail(spiritId);
+                yield return Frames(20);
+                yield return Shot($"{name}-2-workbench-spirit");
+            }
+            controller.ShowHome();
+            yield return Frames(5);
 
             // 도감·친구: 캔버스 배율이 셸과 같고, 본문은 가운데 시안 너비 띠에 있다.
             foreach (string tab in new[] { "Collection", "Friends" })
