@@ -28,6 +28,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public const float DesignWidth = 1080;
         public const string RelicTabLabel = "유물";
         public const string BuildingTabLabel = "건물";
+        /// <summary>도깨비 모드의 하나뿐인 탭.</summary>
+        public const string SpiritTabLabel = "도깨비";
 
         // 제목(시안 「배치 모드」 83.3pt, 흰 글자에 어두운 외곽선). 글자 상자 위 99, 아래 179.
         private const float TitleBaseline = 172;
@@ -86,6 +88,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         // 건물 카드는 작업대 건물 목록과 같다(WorkbenchBuildingCard, 873×370). 한 줄에 한 장, 줄 간격 25.
         private const float BuildingRowPitch = WorkbenchBuildingCard.Height + 25;
         private const float BuildingCardX = (ListWidth - WorkbenchBuildingCard.Width) / 2;
+        // 도깨비 카드는 작업대 정령 카드(278×370)를 선명도 칩 없이 쓴다. 칸 간격·줄 간격도 작업대와 같다(297.5, 370 + 25).
+        private const float SpiritColumnPitch = 297.5f;
+        private const float SpiritRowPitch = WorkbenchHomeView.CardHeight + 25;
+        private const float SpiritCardX = (ListWidth - (Columns - 1) * SpiritColumnPitch - WorkbenchHomeView.CardWidth) / 2;
+        // 놓인 도깨비 카드의 확인 표시: 작업대 선명도 칩 자리(왼쪽 위 14, 14)의 흰 원에 확정 아이콘.
+        private const float PlacedBadgeInset = 14;
+        private const float PlacedBadgeSize = 72;
+        private const float PlacedIconSize = 42;
+        // 서랍 위로 보이는 곳의 위 끝(제목·안내 아래).
+        private const float OpenAreaTopInset = MessageTop + MessageHeight;
         // 카드 안 그림 상자와 이름 띠(레이어 31: 330×135를 290 너비로 줄여 카드 202 아래에).
         // 시안 그룹 29: 카드(사각형 12, 107,1500)에 유물 그림(매병)과 이름 띠(레이어 31)가 클리핑 마스크로 붙어 있다.
         // 그림은 카드 위 19px부터 아래 끝 가까이(높이 252)까지 차지하고 아래쪽은 띠 뒤로 들어간다.
@@ -110,7 +122,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static readonly float[] MenuAngles = { 150, 30, 210, 330 };
         private static readonly Color MenuInk = new Color32(55, 49, 47, 255);
 
-        /// <summary>서랍 카드 하나: 고를 때 돌려받을 키와 이름, 그림, 시대 번호(이름표 색), 건물이면 buildingId.</summary>
+        /// <summary>
+        /// 서랍 카드 하나: 고를 때 돌려받을 키와 이름, 그림, 시대 번호(이름표 색), 건물이면 buildingId.
+        /// 도깨비면 작업대 정령 카드의 내용과 놓였는지를 담는다.
+        /// </summary>
         public readonly struct Item
         {
             public readonly string Key;
@@ -122,11 +137,25 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             /// <summary>건물이면 서버 buildingId(1부터), 아니면 0. 건물은 작업대와 같은 건물 카드로 그린다.</summary>
             public readonly int BuildingId;
 
+            /// <summary>도깨비면 작업대 정령 카드의 내용, 아니면 null.</summary>
+            public readonly SpiritCardData Spirit;
+            /// <summary>도깨비가 홈에 놓여 있는지. 카드에 확인 표시가 붙는다.</summary>
+            public readonly bool Placed;
+
             public bool IsBuilding => BuildingId > 0;
+            public bool IsSpirit => Spirit != null;
 
             public Item(string key, string name, Sprite sprite, int era = -1, int buildingId = 0)
             {
-                Key = key; Name = name; Sprite = sprite; Era = era; BuildingId = buildingId;
+                Key = key; Name = name; Sprite = sprite; Era = era; BuildingId = buildingId; Spirit = null; Placed = false;
+            }
+
+            /// <exception cref="ArgumentNullException">spirit이 null인 경우.</exception>
+            public Item(string key, SpiritCardData spirit, bool placed)
+            {
+                Spirit = spirit ?? throw new ArgumentNullException(nameof(spirit));
+                Key = key; Name = spirit.SpiritName; Sprite = null; Era = WorkbenchHomeView.EraIndexOf(spirit.EraName); BuildingId = 0;
+                Placed = placed;
             }
         }
 
@@ -149,6 +178,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly TMP_FontAsset _font;
         private readonly List<Button> _cards = new List<Button>();
         private readonly List<TMP_Text> _cardNames = new List<TMP_Text>();
+        private readonly List<bool> _cardPlaced = new List<bool>();
         private float _height = 2400;
         private float _top;
         private float _bottom;
@@ -173,6 +203,15 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public TMP_Text Message { get; }
         public IReadOnlyList<Button> Cards => _cards;
         public IReadOnlyList<TMP_Text> CardNames => _cardNames;
+        /// <summary>카드마다 놓인 도깨비의 확인 표시가 붙었는지(<see cref="Cards"/>와 같은 순서).</summary>
+        public IReadOnlyList<bool> CardPlaced => _cardPlaced;
+        /// <summary>도깨비 모드인지(탭 하나, 도깨비 카드).</summary>
+        public bool SpiritMode { get; private set; }
+
+        /// <summary>서랍을 펼쳤을 때 그 위로 보이는 곳의 위 끝(제목·안내 아래, 시안 px 판, 아래로 +). 새 도깨비 자리를 잴 때 쓴다.</summary>
+        public float OpenAreaTop => _top + OpenAreaTopInset;
+        /// <summary>서랍을 펼쳤을 때 그 위로 보이는 곳의 아래 끝(펼친 서랍 판의 위, 시안 px 판, 아래로 +).</summary>
+        public float OpenAreaBottom => _height - DrawerOpenHeight;
 
         public bool Visible => _root && _root.gameObject.activeSelf;
         /// <summary>서랍이 펼쳐져 있는지(움직이는 중이면 향하는 쪽).</summary>
@@ -338,6 +377,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Relayout(true);
         }
 
+        /// <summary>
+        /// 도깨비 모드면 제목을 「도깨비 배치」로, 첫 탭을 「도깨비」로 쓰고 둘째 탭(건물)을 숨긴다. 아니면 「배치 모드」 제목에 「유물」·「건물」 두 탭이다.
+        /// </summary>
+        public void SetSpiritMode(bool spirits)
+        {
+            SpiritMode = spirits;
+            Title.text = spirits ? ArrangeMode.SpiritTitle : ArrangeMode.Title;
+            if (_tabLabels[0]) _tabLabels[0].text = spirits ? SpiritTabLabel : RelicTabLabel;
+            if (_tabs[1] && _tabs[1].gameObject.activeSelf == spirits) _tabs[1].gameObject.SetActive(!spirits);
+        }
+
         /// <summary>고른 탭을 표시한다(색과 높이). 목록은 부르는 쪽이 <see cref="ShowItems"/>로 바꾼다.</summary>
         public void SetTab(int tab)
         {
@@ -366,10 +416,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (card) DestroyObject(card.gameObject);
             _cards.Clear();
             _cardNames.Clear();
+            _cardPlaced.Clear();
             int count = items?.Count ?? 0;
-            for (int i = 0; i < count; i++) _cards.Add(Card(items[i], i));
+            for (int i = 0; i < count; i++)
+            {
+                _cards.Add(Card(items[i], i));
+                _cardPlaced.Add(items[i].IsSpirit && items[i].Placed);
+            }
             float height = 0;
-            if (count > 0 && items[0].IsBuilding)
+            if (count > 0 && items[0].IsSpirit)
+                height = CardY + ((count + Columns - 1) / Columns - 1) * SpiritRowPitch + WorkbenchHomeView.CardHeight + 40;
+            else if (count > 0 && items[0].IsBuilding)
                 height = CardY + (count - 1) * BuildingRowPitch + WorkbenchBuildingCard.Height + 40;
             else if (count > 0)
                 height = CardY + ((count + Columns - 1) / Columns - 1) * RowPitch + CardSize + 40;
@@ -494,6 +551,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private Button Card(Item item, int index)
         {
             if (item.IsBuilding) return BuildingCard(item, index);
+            if (item.IsSpirit) return SpiritCard(item, index);
             int column = index % Columns, row = index / Columns;
             float x = CardX + column * ColumnPitch, y = CardY + row * RowPitch;
             // 카드 바탕은 작업대 정령 카드 모양(WorkbenchCardBase 274×274)을 그대로 쓴다.
@@ -547,6 +605,48 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Button button = DesignUI.Button(card, () => ItemChosen?.Invoke(key));
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             return button;
+        }
+
+        /// <summary>
+        /// 도깨비 카드: 작업대 정령 카드(<see cref="WorkbenchHomeView.BuildSpiritCard"/>)를 선명도 칩 없이 세 칸씩 놓는다.
+        /// 놓인 도깨비는 칩 자리에 확인 표시를 붙인다.
+        /// </summary>
+        private Button SpiritCard(Item item, int index)
+        {
+            int column = index % Columns, row = index / Columns;
+            Image card = WorkbenchHomeView.BuildSpiritCard("Card " + item.Key, _content, _workbench, item.Spirit,
+                SpiritCardX + column * SpiritColumnPitch, CardY + row * SpiritRowPitch, false);
+            var name = card.transform.Find("SpiritName");
+            if (name) _cardNames.Add(name.GetComponent<TMP_Text>());
+            if (item.Placed) PlacedBadge(card.rectTransform);
+            string key = item.Key;
+            Button button = DesignUI.Button(card, () => ItemChosen?.Invoke(key));
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
+        }
+
+        /// <summary>놓인 도깨비 카드의 확인 표시: 동그란 메뉴의 흰 원 버튼 그림에 확정 아이콘.</summary>
+        private void PlacedBadge(RectTransform card)
+        {
+            Image circle = DesignUI.Fill("Placed", card, _art ? _art.Button : WorkbenchUI.PillSprite, Color.white, PlacedBadgeInset,
+                PlacedBadgeInset, PlacedBadgeSize, PlacedBadgeSize);
+            circle.color = Color.white;
+            circle.raycastTarget = false;
+            if (!_art || !_art.Button) Capsule(circle, PlacedBadgeSize);
+            float inset = (PlacedBadgeSize - PlacedIconSize) / 2;
+            if (_art && _art.Confirm)
+            {
+                Image icon = DesignUI.Fill("Icon", circle.rectTransform, _art.Confirm, MenuInk, inset, inset, PlacedIconSize,
+                    PlacedIconSize);
+                icon.color = MenuInk;
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                return;
+            }
+            TMP_Text label = DesignUI.Text("Label", circle.rectTransform, _font, "V", 34, MenuInk, PlacedBadgeSize / 2,
+                PlacedBadgeSize * .66f, PlacedBadgeSize);
+            label.richText = false;
+            label.raycastTarget = false;
         }
 
         private Button MenuButton(string name, int index, Sprite icon, string fallback, Action click)

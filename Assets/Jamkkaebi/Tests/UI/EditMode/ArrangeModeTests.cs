@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -550,6 +551,109 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(draft.Objects.Count, Is.EqualTo(1));
             Assert.That(draft.Objects[0].Key, Does.StartWith("BUILDING:1"));
+        }
+
+        // ---------- 도깨비 ----------
+
+        [Test]
+        public void DokkaebiIconOpensTheSpiritDrawerWithOneTabAndEveryOwnedSpirit()
+        {
+            _housing.Inventory.Set(new[] { Relic(5), Spirit(5), Spirit(9) });
+            _housing.Hud.View.DokkaebiButton.onClick.Invoke();
+
+            Assert.That(Mode.IsActive, Is.True);
+            Assert.That(Mode.SpiritMode, Is.True);
+            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
+            Assert.That(Mode.View.RelicTabButton.GetComponentInChildren<TMPro.TMP_Text>().text,
+                Is.EqualTo(ArrangeModeView.SpiritTabLabel));
+            Assert.That(Mode.View.Title.text, Is.EqualTo(ArrangeMode.SpiritTitle));
+            Assert.That(Mode.View.BuildingTabButton.gameObject.activeSelf, Is.False, "탭은 하나뿐이다");
+            Assert.That(CardNames(), Is.EqualTo(new[] { "도깨비 5", "도깨비 9" }));
+            Assert.That(Mode.View.Cards[0].transform.Find("Clarity"), Is.Null, "작업대 카드에서 선명도 칩만 뺀다");
+            Assert.That(Mode.View.Cards[0].transform.Find("SpiritName"), Is.Not.Null, "작업대 정령 카드를 그대로 쓴다");
+
+            Mode.Exit();
+            Mode.Enter();
+            Assert.That(Mode.SpiritMode, Is.False);
+            Assert.That(Mode.View.BuildingTabButton.gameObject.activeSelf, Is.True, "건물·유물 모드로 켜면 두 탭으로 돌아온다");
+            Assert.That(Mode.View.Title.text, Is.EqualTo(ArrangeMode.Title));
+            Assert.That(Mode.View.RelicTabButton.GetComponentInChildren<TMPro.TMP_Text>().text,
+                Is.EqualTo(ArrangeModeView.RelicTabLabel));
+        }
+
+        [Test]
+        public void TappingASpiritCardPlacesItAndTappingAgainRecallsIt()
+        {
+            int placed = 0, recalled = 0;
+            _housing.SpiritPlaced += _ => placed++;
+            _housing.SpiritRecalled += _ => recalled++;
+            Mode.EnterSpirits();
+            Assert.That(Mode.View.CardPlaced, Is.EqualTo(new[] { false }));
+
+            Mode.View.Cards[0].onClick.Invoke();
+
+            Assert.That(_housing.IsSpiritPlaced(5), Is.True, "자리를 고르지 않고 바로 세운다");
+            Assert.That(placed, Is.EqualTo(1));
+            Assert.That(Mode.IsEditing, Is.False, "동그란 메뉴·바닥 표시 없이 끝난다");
+            Assert.That(Mode.View.DrawerOpen, Is.True, "서랍은 펼친 채 둔다");
+            Assert.That(Mode.View.CardPlaced, Is.EqualTo(new[] { true }));
+            Assert.That(Mode.View.Cards[0].transform.Find("Placed"), Is.Not.Null, "놓인 도깨비 카드에는 확인 표시가 붙는다");
+
+            Mode.View.Cards[0].onClick.Invoke();
+
+            Assert.That(_housing.IsSpiritPlaced(5), Is.False);
+            Assert.That(_housing.Wanderers, Is.Empty);
+            Assert.That(recalled, Is.EqualTo(1));
+            Assert.That(Mode.View.CardPlaced, Is.EqualTo(new[] { false }));
+        }
+
+        [Test]
+        public void SpiritModeDoesNotEditPlacedBuildings()
+        {
+            int id = PlaceBuilding(1, new Vector2Int(2, 2));
+            Mode.EnterSpirits();
+
+            Mode.Tap(PointOf(_housing.PlacedObject(id).transform.position));
+
+            Assert.That(Mode.IsEditing, Is.False);
+            Assert.That(Mode.Edit(id), Is.False);
+        }
+
+        [Test]
+        public void WandererFollowsTheSpiritClarityAsOnePicture()
+        {
+            var art = ScriptableObject.CreateInstance<HomeHudArt>();
+            var shader = Shader.Find("Jamkkaebi/Sprite/Clarity");
+            Assert.That(shader, Is.Not.Null);
+            try
+            {
+                art.ConfigureDokkaebiClarity(shader);
+                SetField(_housing, "_hudArt", art);
+                _housing.Inventory.SetSpiritStates(new[] { new WorkbenchSpirit(5, "도깨비 5", Clarity.Resealed, 0) });
+                Mode.EnterSpirits();
+                Mode.ToggleSpirit("SPIRIT:5");
+                var wanderer = _housing.FindWanderer(5);
+                var parts = wanderer.GetComponentsInChildren<SpriteRenderer>(true);
+                int[] orders = parts.Select(part => part.sortingOrder).ToArray();
+                var look = wanderer.GetComponentInChildren<DokkaebiClarityLook>();
+
+                Assert.That(look.Clarity, Is.EqualTo(Clarity.Resealed));
+                Assert.That(parts.All(part => part.sharedMaterial == look.Material), Is.True, "모든 파츠가 한 재질을 쓴다");
+                Assert.That(look.Material.shader, Is.SameAs(shader));
+                Assert.That(look.Material.GetFloat("_Saturation"), Is.EqualTo(0), "재봉인은 흑백");
+                Assert.That(look.Material.GetFloat("_Alpha"), Is.EqualTo(DokkaebiClarityLook.DimmedAlpha).Within(.001f));
+                Assert.That(orders.Max(), Is.LessThanOrEqualTo(0), "앞 파츠부터 그리게 정렬 순서를 뒤집는다");
+
+                _housing.Inventory.SetSpiritStates(new[] { new WorkbenchSpirit(5, "도깨비 5", Clarity.Faded, 0) });
+                Assert.That(look.Material.GetFloat("_Saturation"), Is.EqualTo(1), "흐려짐은 색을 지킨다");
+                Assert.That(look.Material.GetFloat("_Alpha"), Is.EqualTo(DokkaebiClarityLook.DimmedAlpha).Within(.001f));
+
+                _housing.Inventory.SetSpiritStates(new[] { new WorkbenchSpirit(5, "도깨비 5", Clarity.Clear, 0) });
+                Assert.That(look.Dimmed, Is.False);
+                Assert.That(parts.Any(part => part.sharedMaterial && part.sharedMaterial.shader == shader), Is.False, "선명은 원래 재질");
+                Assert.That(parts.Select(part => part.sortingOrder), Is.EqualTo(orders.Select(order => -order)), "정렬 순서를 되돌린다");
+            }
+            finally { Object.DestroyImmediate(art); }
         }
     }
 }

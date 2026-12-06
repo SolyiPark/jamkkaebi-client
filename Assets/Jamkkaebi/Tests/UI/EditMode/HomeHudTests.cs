@@ -167,13 +167,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void DokkaebiIconOpensThePickerOnTheSpiritTab()
+        public void DokkaebiIconTurnsOnTheSpiritArrangeMode()
         {
             _housing.Hud.View.DokkaebiButton.onClick.Invoke();
 
-            Assert.That(_housing.IsPicking, Is.True);
-            Assert.That(_housing.Picker.SelectedTab, Is.EqualTo(ExhibitionHousing.SpiritTab));
-            Assert.That(_housing.Hud.CanShow(), Is.False, "목록이 떠 있는 동안에는 숨긴다");
+            Assert.That(_housing.Arrange.IsActive, Is.True);
+            Assert.That(_housing.Arrange.SpiritMode, Is.True);
+            Assert.That(_housing.IsPicking, Is.False, "예전 목록은 열지 않는다");
+            Assert.That(_housing.Hud.CanShow(), Is.False, "배치 모드 동안에는 숨긴다");
         }
 
         [Test]
@@ -237,7 +238,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void WindowsAreBuiltInsideTheSafeArea()
         {
-            _housing.Hud.View.DokkaebiButton.onClick.Invoke();
+            _housing.OpenPlacementPicker(ExhibitionHousing.SpiritTab);
 
             Assert.That(_housing.SafeArea.Find("Placement Picker"), Is.Not.Null, "배치 목록은 하단 탭에 가리지 않는다");
             Assert.That(_housing.SafeArea.Find("Gacha Window"), Is.Not.Null, "가챠 창은 상단 바에 가리지 않는다");

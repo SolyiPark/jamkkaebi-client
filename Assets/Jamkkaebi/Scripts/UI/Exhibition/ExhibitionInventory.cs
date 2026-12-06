@@ -19,6 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     public sealed class ExhibitionInventory : MonoBehaviour
     {
         private readonly List<ExhibitionPlaceable> _items = new List<ExhibitionPlaceable>();
+        private readonly Dictionary<int, WorkbenchSpirit> _spirits = new Dictionary<int, WorkbenchSpirit>();
         private ReadOnlyCollection<ExhibitionPlaceable> _readOnly;
         private int _generation;
 
@@ -45,6 +46,23 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (item != null && keys.Add(item.Key)) next.Add(item);
             _items.Clear();
             _items.AddRange(next);
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// 이 정령의 작업대 상태(선명도·이름 등). 마지막 작업대 조회에서 받은 값이며, 받은 적이 없으면 false.
+        /// 도깨비 배치 모드의 카드와 전시관 도깨비의 선명도 표현이 쓴다.
+        /// </summary>
+        public bool TryGetSpirit(int relicId, out WorkbenchSpirit spirit) => _spirits.TryGetValue(relicId, out spirit);
+
+        /// <summary>정령들의 작업대 상태를 통째로 바꾼다. 작업대 조회 결과를 넣고, 테스트도 쓴다.</summary>
+        /// <exception cref="ArgumentNullException">spirits가 null인 경우.</exception>
+        public void SetSpiritStates(IEnumerable<WorkbenchSpirit> spirits)
+        {
+            if (spirits == null) throw new ArgumentNullException(nameof(spirits));
+            _spirits.Clear();
+            foreach (var spirit in spirits)
+                if (spirit != null) _spirits[spirit.RelicId] = spirit;
             Changed?.Invoke();
         }
 
@@ -128,6 +146,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                         spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, spirit.RelicId, spirit.SpiritName));
                     // 복원을 마친 유물(정령이 깨어난 유물)은 받침대에 올려 전시관에 놓을 수 있다.
                     foreach (var spirit in snapshot.Spirits) spirits.Add(RelicOf(spirit.RelicId, spirit.SpiritName));
+                    // 상태를 먼저 넣는다. 목록이 바뀐 것을 듣는 쪽(서랍·도깨비 표현)이 새 선명도를 읽게 한다.
+                    _spirits.Clear();
+                    foreach (var spirit in snapshot.Spirits) _spirits[spirit.RelicId] = spirit;
                     SetSpirits(spirits);
                 },
                 error =>

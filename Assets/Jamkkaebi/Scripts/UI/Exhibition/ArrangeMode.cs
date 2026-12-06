@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -7,8 +8,8 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 홈의 건물·유물 배치 모드. 홈 왼쪽 아래 유물/건물 배치 아이콘(<see cref="HomeHud.ArrangeRequested"/>)으로 켠다.
-    /// 도깨비 배치는 따로 다룬다(지금은 예전 목록 흐름 그대로다).
+    /// 홈의 배치 모드. 홈 왼쪽 아래 유물/건물 배치 아이콘(<see cref="HomeHud.ArrangeRequested"/>)으로 건물·유물을,
+    /// 도깨비 배치 아이콘(<see cref="HomeHud.SpiritArrangeRequested"/>)으로 도깨비를 놓는 모드로 켠다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
@@ -23,11 +24,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>서랍에서 물건을 고르면 서랍이 접히고, 화면 가운데에서 가장 가까운 빈자리에 미리 놓은 뒤 시점을 그리로 옮긴다.</item>
     /// <item>유물은 서버 배치에 없는 종류라 보내지 않는다. 놓은 자리는 Play 세션 동안만 남는다.</item>
     /// <item>나가기 아이콘이나 뒤로 가기(Escape)로 나간다. 편집 중이면 뒤로 가기는 편집만 취소한다. 나가면 확정하지 않은 편집은 버린다.</item>
+    /// <item>도깨비 모드(<see cref="SpiritMode"/>)는 서랍에 「도깨비」 탭 하나만 두고, 보유한 도깨비를 작업대 정령 카드(선명도 칩 없이)로 모두 보인다.
+    /// 카드를 누르면 놓고(자리는 고르지 않는다: 서랍 위로 보이는 곳 가운데에서 가장 가까운 빈칸), 다시 누르면 회수한다.
+    /// 놓인 도깨비의 카드에는 왼쪽 위에 확인 표시가 붙는다. 이 모드에서는 놓인 건물·유물을 눌러도 편집하지 않는다.</item>
     /// </list>
     /// </remarks>
     public sealed class ArrangeMode : MonoBehaviour
     {
         public const string Title = "배치 모드";
+        /// <summary>도깨비 모드의 제목.</summary>
+        public const string SpiritTitle = "도깨비 배치";
         public const string NoRoom = "놓을 빈자리가 없어요";
         public const string CannotPlace = "이곳에는 놓을 수 없어요";
         public const int RelicTab = 0;
@@ -91,7 +97,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool EditFlipped => _flipped;
         /// <summary>지금 자리에 놓을 수 있는지(격자 안, 다른 배치물·도깨비와 겹치지 않음).</summary>
         public bool CanConfirm => _editing && _housing && _housing.Layout.CanPlace(_cell, _size, _editId);
-        /// <summary>서랍의 탭(<see cref="RelicTab"/> 또는 <see cref="BuildingTab"/>).</summary>
+        /// <summary>도깨비를 놓는 모드인지. 아니면 건물·유물을 놓는 모드다.</summary>
+        public bool SpiritMode { get; private set; }
+        /// <summary>서랍의 탭(<see cref="RelicTab"/> 또는 <see cref="BuildingTab"/>). 도깨비 모드에서는 늘 <see cref="RelicTab"/>(첫 탭)이다.</summary>
         public int Tab { get; private set; }
         /// <summary>바닥 표시(편집 중에만 보인다).</summary>
         public MeshRenderer Footprint => _footprintRenderer;
@@ -122,12 +130,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.ConfirmClicked += OnConfirmClicked;
             _view.RecallClicked += OnRecallClicked;
             _view.RotateClicked += Rotate;
-            if (_hud) _hud.ArrangeRequested += Enter;
+            if (_hud)
+            {
+                _hud.ArrangeRequested += Enter;
+                _hud.SpiritArrangeRequested += EnterSpirits;
+            }
             CreateFootprint(material);
         }
 
-        /// <summary>배치 모드를 켠다. 홈 아이콘을 보일 수 없는 때(다른 창이 열림 등)나 고칠 수 없는 화면, 이미 켜져 있으면 아무것도 하지 않는다.</summary>
-        public void Enter()
+        /// <summary>건물·유물 배치 모드를 켠다. 홈 아이콘을 보일 수 없는 때(다른 창이 열림 등)나 고칠 수 없는 화면, 이미 켜져 있으면 아무것도 하지 않는다.</summary>
+        public void Enter() => Open(false);
+
+        /// <summary>도깨비 배치 모드를 켠다. 켜지지 않는 조건은 <see cref="Enter"/>와 같다.</summary>
+        public void EnterSpirits() => Open(true);
+
+        private void Open(bool spirits)
         {
             if (IsActive || _view == null || !_housing || _housing.InteractionLocked || !_housing.CanArrange) return;
             if (_hud && !_hud.CanShow()) return;
@@ -140,7 +157,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 _root.SetHideShellBars(true);
             }
             Subscribe(true);
+            SpiritMode = spirits;
             Tab = RelicTab;
+            _view.SetSpiritMode(spirits);
             _view.SetTab(Tab);
             _view.SetVisible(true);
             RefreshItems();
@@ -153,6 +172,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!IsActive) return;
             Cancel();
             IsActive = false;
+            SpiritMode = false;
             Subscribe(false);
             _view?.SetVisible(false);
             if (_housing)
@@ -171,7 +191,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void SelectTab(int tab)
         {
             if (!IsActive) return;
-            Tab = tab == BuildingTab ? BuildingTab : RelicTab;
+            // 도깨비 모드에는 탭이 하나뿐이다.
+            Tab = tab == BuildingTab && !SpiritMode ? BuildingTab : RelicTab;
             _view.SetTab(Tab);
             _view.SetDrawerOpen(true);
             RefreshItems();
@@ -191,6 +212,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool Choose(string key)
         {
             if (!IsActive || !_housing.Inventory) return false;
+            if (SpiritMode) return ToggleSpirit(key);
             var item = _housing.Inventory.Find(key);
             if (item == null || !(item.IsBuilding || item.IsRelic)) return false;
             Cancel();
@@ -208,11 +230,64 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return true;
         }
 
-        /// <summary>놓인 건물·유물의 편집을 시작한다. 편집 중이면 무시한다.</summary>
+        /// <summary>
+        /// 도깨비 모드에서 고른 도깨비를 놓거나 회수한다. 놓여 있지 않으면 서랍 위로 보이는 곳 가운데에서 가장 가까운 빈칸에 세우고,
+        /// 놓여 있으면 걷는다. 서랍은 펼친 채 둔다.
+        /// </summary>
+        /// <returns>놓거나 걷었으면 true. 세울 빈칸이 없으면 안내를 띄우고 false.</returns>
+        public bool ToggleSpirit(string key)
+        {
+            if (!IsActive || !SpiritMode || !_housing.Inventory) return false;
+            var item = _housing.Inventory.Find(key);
+            if (item == null || !item.IsSpirit) return false;
+            bool done;
+            if (_housing.IsSpiritPlaced(item.ServerId)) done = _housing.ArrangeRecallSpirit(item.ServerId);
+            else
+            {
+                done = _housing.ArrangeAddSpirit(item, SpiritOrigin());
+                if (!done) _view.ShowMessage(NoRoom);
+            }
+            RefreshItems();
+            return done;
+        }
+
+        /// <summary>
+        /// 새 도깨비를 세울 기준 칸. 서랍 위로 보이는 곳(제목 아래 ~ 펼친 서랍 위)에 서는 빈칸 가운데 그곳의 가로 가운데·아래쪽 끝에서
+        /// 가장 가까운 칸이다. 기본 시점에서는 상판의 앞쪽 절반이 서랍에 가리므로, 보이는 상판의 앞쪽 가장자리 근처가 된다.
+        /// 보이는 빈칸이 없으면 상판 한가운데다(하우징이 그 근처 빈칸을 찾는다).
+        /// </summary>
+        private Vector2Int SpiritOrigin()
+        {
+            var surface = _housing.Surface;
+            var camera = _housing.SceneCamera;
+            var grid = surface.Grid.Size;
+            Vector2Int best = grid / 2;
+            if (!camera) return best;
+            // 도깨비 몸이 서랍에 가리지 않게 발이 서랍 위에서 이만큼 떨어진 칸만 본다(시안 px).
+            const float drawerMargin = 140;
+            float top = _view.OpenAreaTop, bottom = _view.OpenAreaBottom - drawerMargin;
+            var target = new Vector2(ArrangeModeView.DesignWidth / 2, bottom);
+            float bestDistance = float.MaxValue;
+            for (int x = 0; x < grid.x; x++)
+                for (int y = 0; y < grid.y; y++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    if (!_housing.Layout.CanAddWalker(cell)) continue;
+                    Vector2 point = _view.ViewportToDesign(camera.WorldToViewportPoint(surface.CellWorldPosition(cell)));
+                    if (point.y < top || point.y > bottom || point.x < 0 || point.x > ArrangeModeView.DesignWidth) continue;
+                    float distance = (point - target).sqrMagnitude;
+                    if (distance >= bestDistance) continue;
+                    bestDistance = distance;
+                    best = cell;
+                }
+            return best;
+        }
+
+        /// <summary>놓인 건물·유물의 편집을 시작한다. 편집 중이거나 도깨비 모드면 무시한다.</summary>
         /// <returns>시작했으면 true.</returns>
         public bool Edit(int placementId)
         {
-            if (!IsActive || _editing || !_housing.IsArrangeable(placementId)) return false;
+            if (!IsActive || SpiritMode || _editing || !_housing.IsArrangeable(placementId)) return false;
             var placement = _housing.Layout.GetPlacement(placementId);
             var obj = _housing.PlacedObject(placementId);
             if (placement == null || !obj) return false;
@@ -227,7 +302,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>전시관을 눌렀다(끌지 않음). 편집 중이 아니면 그 자리의 건물·유물 편집을 시작한다.</summary>
         public void Tap(Vector2 texturePoint)
         {
-            if (!IsActive || _editing) return;
+            if (!IsActive || _editing || SpiritMode) return;
             int id = _housing.ArrangeableAt(texturePoint);
             if (id != 0) Edit(id);
         }
@@ -441,9 +516,26 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return eras != null && buildingId >= 1 && buildingId <= eras.Count ? eras[buildingId - 1]?.BuildingIllustration : null;
         }
 
+        /// <summary>도깨비 카드의 내용. 작업대 정령 카드와 같은 값(이름·유물 이름·선명도·시대·봉인 매개체)이다.</summary>
+        private SpiritCardData SpiritCardOf(ExhibitionPlaceable item)
+        {
+            bool known = WorkbenchRelicSeed.Instance.TryFind(item.ServerId, out WorkbenchRelicInfo info);
+            return new SpiritCardData(item.ServerId, item.DisplayName, known ? info.RealName : WorkbenchText.UnknownRelic,
+                _housing.SpiritClarityOf(item.ServerId), known ? info.EraName : WorkbenchText.UnknownEra,
+                known ? info.SealMedium : (SealMedium?)null);
+        }
+
         private void RefreshItems()
         {
             if (!IsActive || _view == null) return;
+            if (SpiritMode)
+            {
+                _items.Clear();
+                foreach (var item in _housing.ArrangeSpiritOptions())
+                    _items.Add(new ArrangeModeView.Item(item.Key, SpiritCardOf(item), _housing.IsSpiritPlaced(item.ServerId)));
+                _view.ShowItems(_items, _housing.ArrangeSpiritMessage());
+                return;
+            }
             bool buildings = Tab == BuildingTab;
             _items.Clear();
             foreach (var item in _housing.ArrangeOptions(buildings))
@@ -603,7 +695,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void OnDestroy()
         {
             Exit();
-            if (_hud) _hud.ArrangeRequested -= Enter;
+            if (_hud)
+            {
+                _hud.ArrangeRequested -= Enter;
+                _hud.SpiritArrangeRequested -= EnterSpirits;
+            }
             if (_view != null)
             {
                 _view.ExitClicked -= Exit;

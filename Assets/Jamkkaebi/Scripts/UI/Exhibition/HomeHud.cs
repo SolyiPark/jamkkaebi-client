@@ -9,7 +9,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>도깨비 배치는 놓을 대상 목록을 도깨비 탭으로 연다. 고른 뒤 빈칸을 터치해 놓는 흐름은 하우징의 것 그대로다.</item>
+    /// <item>도깨비 배치는 <see cref="SpiritArrangeRequested"/>를 알리고, 배치 모드(<see cref="ArrangeMode"/>)가 도깨비 서랍으로 켜진다.
+    /// 듣는 쪽이 없으면 예전처럼 목록을 도깨비 탭으로 연다.</item>
     /// <item>유물·건물 배치는 <see cref="ArrangeRequested"/>를 알리고, 배치 모드(<see cref="ArrangeMode"/>)가 켜진다.
     /// 듣는 쪽이 없으면 예전처럼 목록을 건물 탭으로 연다.</item>
     /// <item>스크린샷 모드는 누르면 <see cref="ScreenshotRequested"/>를 알리고, 촬영 모드(<see cref="ScreenshotMode"/>)가 켜진다.</item>
@@ -34,6 +35,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>유물·건물 배치 아이콘을 눌렀다. 배치 모드(<see cref="ArrangeMode"/>)가 듣는다.</summary>
         public event Action ArrangeRequested;
+
+        /// <summary>도깨비 배치 아이콘을 눌렀다. 배치 모드(<see cref="ArrangeMode.EnterSpirits"/>)가 듣는다.</summary>
+        public event Action SpiritArrangeRequested;
 
         /// <summary>하우징이 화면을 만들 때 한 번 부른다.</summary>
         /// <exception cref="ArgumentNullException">housing이나 canvas가 null인 경우.</exception>
@@ -62,7 +66,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return !_housing.InteractionLocked && !_housing.IsPicking && !_housing.IsDraggingSpirit && !_housing.IsEditingCell;
         }
 
-        private void OpenSpirits() => _housing.OpenPlacementPicker(ExhibitionHousing.SpiritTab);
+        private void OpenSpirits()
+        {
+            if (SpiritArrangeRequested != null) SpiritArrangeRequested.Invoke();
+            else _housing.OpenPlacementPicker(ExhibitionHousing.SpiritTab);
+        }
 
         private void OpenBuildings()
         {

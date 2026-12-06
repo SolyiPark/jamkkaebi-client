@@ -88,8 +88,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // 정령 카드(시안 x 107·404·702, 278 너비, 줄 간격 25). 세로는 너비의 4/3인 세로로 긴 카드다.
         private const int Columns = 3; // 시안의 칸 수. 넓은 화면에서는 늘어난다(_columns).
-        private const float CardWidth = 278;
-        private const float CardHeight = 370;
+        /// <summary>정령 카드 크기. 홈 도깨비 배치 모드의 서랍도 같은 카드(<see cref="BuildSpiritCard"/>)를 쓴다.</summary>
+        internal const float CardWidth = 278;
+        internal const float CardHeight = 370;
         private const float CardPitchX = 297.5f;
         private const float CardPitchY = CardHeight + 25;
         private const float CardLeft = 92; // 목록 왼쪽(패널 왼쪽)에서 첫 카드까지
@@ -647,56 +648,70 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
         }
 
-        /// <summary>정령 카드: 매개체 바탕 위의 도깨비, 시대 색 띠 위의 정령·유물 이름, 왼쪽 위의 선명도 칩. 바탕과 도깨비는 선명도를 따른다.</summary>
+        /// <summary>정령 카드를 짓고 누르면 그 정령의 상세를 연다.</summary>
         private void BuildCard(RectTransform content, SpiritCardData spirit, float x, float y)
         {
+            Image card = BuildSpiritCard("Spirit_" + spirit.RelicId, content, _art, spirit, x, y, true);
+            int relicId = spirit.RelicId;
+            Press(card, () => SpiritSelected?.Invoke(relicId));
+        }
+
+        /// <summary>
+        /// 정령 카드: 매개체 바탕 위의 도깨비, 시대 색 띠 위의 정령·유물 이름, 왼쪽 위의 선명도 칩. 바탕과 도깨비는 선명도를 따른다.
+        /// 작업대 정령 목록과 홈 도깨비 배치 모드의 서랍(선명도 칩 없이)이 같이 쓴다. 누를 때의 동작은 부르는 쪽이 붙인다.
+        /// </summary>
+        /// <param name="art">작업대 그림 묶음. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
+        /// <param name="clarityChip">왼쪽 위에 선명도 칩을 붙일지.</param>
+        /// <returns>카드 바탕 이미지(누를 곳, 카드 모양 마스크).</returns>
+        internal static Image BuildSpiritCard(string objectName, RectTransform content, WorkbenchHomeArt art, SpiritCardData spirit,
+            float x, float y, bool clarityChip)
+        {
             int era = EraIndexOf(spirit.EraName);
-            Image card = Fill("Spirit_" + spirit.RelicId, content, _art ? _art.cardBase : null, Color.white, x, y,
+            Image card = Fill(objectName, content, art ? art.cardBase : null, Color.white, x, y,
                 CardWidth, CardHeight);
             // 둥근 모서리를 지키며 세로로 늘인다(테두리는 UiArtTextureImporter가 넣는다).
             if (card.sprite && card.sprite.border != Vector4.zero) card.type = Image.Type.Sliced;
             // 카드 모양으로 안의 그림을 자른다.
             card.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            int relicId = spirit.RelicId;
-            Press(card, () => SpiritSelected?.Invoke(relicId));
 
-            BuildBackdrop(card.rectTransform, spirit.SealMedium, spirit.Clarity);
+            BuildBackdrop(art, card.rectTransform, spirit.SealMedium, spirit.Clarity);
 
-            if (_art && _art.TryGetPortrait(spirit.RelicId, out WorkbenchHomeArt.Portrait portrait))
+            if (art && art.TryGetPortrait(spirit.RelicId, out WorkbenchHomeArt.Portrait portrait))
             {
                 // 몸통을 카드 가운데에 같은 크기로 놓는다. 장식이 카드 밖으로 나가면 카드 모양에 잘린다.
                 Rect at = PortraitRect(portrait, CardWidth / 2, CardFeetY, CardFeetWidth);
                 Image dokkaebi = Fill("Dokkaebi", card.rectTransform, portrait.sprite, Color.white, at.x, at.y,
                     at.width, at.height);
-                ApplyClarity(dokkaebi, spirit.Clarity);
+                ApplyClarity(art, dokkaebi, spirit.Clarity);
             }
 
             // 바탕·도깨비만 어둡게 하고 띠·이름·선명도 칩은 그대로 읽히게 그 아래에 둔다.
-            BuildClarityShade(card.rectTransform, spirit.Clarity);
+            BuildClarityShade(art, card.rectTransform, spirit.Clarity);
 
             // 시대 색 띠. 모르는 시대는 조선 띠를 회색으로 물들이고, 그림이 없으면 시대 색으로 채운다.
-            Sprite banner = _art ? _art.BannerOf(era) : null;
+            Sprite banner = art ? art.BannerOf(era) : null;
             Color tint = Color.white;
             if (!banner)
             {
-                banner = _art ? _art.bannerJoseon : null;
+                banner = art ? art.bannerJoseon : null;
                 tint = banner ? new Color(.6f, .6f, .6f) : era >= 0 ? EraFallback[era] : new Color(.45f, .45f, .45f);
             }
 
             Fill("Banner", card.rectTransform, banner, tint, -28, BannerTop, 330, BannerHeight).color = tint;
 
             // 세종학당체 Bold는 45pt에서 줄 높이가 60을 조금 넘는다. 상자가 줄보다 낮으면 TMP가 글자를 모두 줄임표로 지우므로 넉넉히 잡는다.
-            TMP_Text spiritName = Label("SpiritName", card.rectTransform, _art ? _art.titleFont : null,
+            TMP_Text spiritName = Label("SpiritName", card.rectTransform, art ? art.titleFont : null,
                 spirit.SpiritName, SpiritNameSize, Color.white, TextAlignmentOptions.Midline, (CardWidth - NameWidth) / 2,
                 SpiritNameMid - 32, NameWidth, 64);
-            Material outline = _art ? _art.NameOutlineOf(era) : null;
+            Material outline = art ? art.NameOutlineOf(era) : null;
             if (outline) spiritName.fontSharedMaterial = outline;
-            TMP_Text relic = Label("RelicName", card.rectTransform, _art ? _art.bodyFont : null, spirit.RelicName,
+            TMP_Text relic = Label("RelicName", card.rectTransform, art ? art.bodyFont : null, spirit.RelicName,
                 RelicNameSize, Color.white, TextAlignmentOptions.Midline, (CardWidth - NameWidth) / 2, RelicNameMid - 20,
                 NameWidth, 40);
             relic.fontWeight = FontWeight.Bold;
 
-            BuildChip(card.rectTransform, spirit.Clarity, spirit.ClarityName);
+            if (clarityChip) BuildChip(art, card.rectTransform, spirit.Clarity, spirit.ClarityName);
+            return card;
         }
 
         /// <summary>건물 탭 목록. 모르면(null) 불러오지 못했다고, 비었으면 얻는 법을 알린다.</summary>
@@ -727,12 +742,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 카드 바탕: 매개체의 봉인된 배경에 페이즈 밝기를 곱하고, 그 위에 깨어난(밝은) 배경을 페이즈 비율만큼 겹친다.
         /// 재봉인은 페이즈 1(봉인된 배경), 흐려짐은 2(반쯤 섞음), 선명은 3(깨어난 배경)이다. 그림이 없으면 회색으로 채운다.
         /// </summary>
-        private void BuildBackdrop(RectTransform card, SealMedium? medium, Clarity clarity)
+        private static void BuildBackdrop(WorkbenchHomeArt art, RectTransform card, SealMedium? medium, Clarity clarity)
         {
-            (Sprite dormant, Sprite awakened) = _art ? _art.BackdropsOf(medium) : (null, null);
+            (Sprite dormant, Sprite awakened) = art ? art.BackdropsOf(medium) : (null, null);
             Image back = Fill("Backdrop", card, dormant, BackdropFallback, 0, 0, CardWidth, CardHeight);
             if (!dormant) return;
-            (Color tint, float awakening) = _art.BackdropToneOf(clarity);
+            (Color tint, float awakening) = art.BackdropToneOf(clarity);
             back.color = tint;
             Envelope(back, dormant);
             if (!awakened || awakening <= 0) return;
@@ -750,7 +765,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>선명도별 도깨비 모습: 선명은 그대로, 흐려짐은 조금 투명하게, 재봉인은 조금 투명한 흑백(재질이 없으면 회색).</summary>
-        private void ApplyClarity(Image image, Clarity clarity)
+        private static void ApplyClarity(WorkbenchHomeArt art, Image image, Clarity clarity)
         {
             switch (clarity)
             {
@@ -758,9 +773,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     image.color = new Color(1, 1, 1, DimmedAlpha);
                     break;
                 case Clarity.Resealed:
-                    if (_art && _art.grayscale)
+                    if (art && art.grayscale)
                     {
-                        image.material = _art.grayscale;
+                        image.material = art.grayscale;
                         image.color = new Color(1, 1, 1, DimmedAlpha);
                     }
                     else
@@ -779,7 +794,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 선명도별 카드 가장자리 연출: 선명은 없음, 흐려짐은 비네트, 재봉인은 검은 반투명 오버레이 위에 더 진한 비네트.
         /// 카드 마스크 안에 놓여 둥근 카드 모양으로 잘리고, 누름은 카드가 받는다. 비네트 그림이 없으면 오버레이만 깐다.
         /// </summary>
-        private void BuildClarityShade(RectTransform card, Clarity clarity)
+        private static void BuildClarityShade(WorkbenchHomeArt art, RectTransform card, Clarity clarity)
         {
             if (clarity == Clarity.Clear) return;
             if (clarity == Clarity.Resealed)
@@ -788,14 +803,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 overlay.raycastTarget = false;
             }
 
-            Sprite vignette = _art ? _art.cardVignette : null;
+            Sprite vignette = art ? art.cardVignette : null;
             if (!vignette) return;
             Image edge = Fill("Vignette", card, vignette, Color.white, 0, 0, CardWidth, CardHeight);
             edge.color = new Color(1, 1, 1, clarity == Clarity.Resealed ? ResealedVignetteAlpha : FadedVignetteAlpha);
             edge.raycastTarget = false;
         }
 
-        private void BuildChip(RectTransform card, Clarity clarity, string caption)
+        private static void BuildChip(WorkbenchHomeArt art, RectTransform card, Clarity clarity, string caption)
         {
             // 선형 색 공간에서 밝은 바탕의 어두운 글자는 어두운 바탕의 흰 글자보다 가늘어 보인다.
             // 노란 칩(흐려짐)만 한 단계 굵게 써서 다른 칩과 같은 굵기로 보이게 한다.
@@ -805,12 +820,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 Clarity.Resealed => (ChipResealed, Color.white, FontWeight.SemiBold),
                 _ => (ChipClear, Color.white, FontWeight.SemiBold)
             };
-            Sprite art = _art ? _art.ClarityChipOf(clarity) : null;
-            if (art)
+            Sprite chipSprite = art ? art.ClarityChipOf(clarity) : null;
+            if (chipSprite)
             {
                 // 시대 칩을 선명도 색으로 칠한 그림. 시안 칩(123×50)을 높이 44에 맞춰 같은 비율로 줄인다.
-                Image tag = Fill("Clarity", card, art, fill, 14, 14, ClarityChipWidth, ClarityChipHeight);
-                TMP_Text text = Label("Label", tag.rectTransform, _art.bodyFont, caption, 24, ink,
+                Image tag = Fill("Clarity", card, chipSprite, fill, 14, 14, ClarityChipWidth, ClarityChipHeight);
+                TMP_Text text = Label("Label", tag.rectTransform, art.bodyFont, caption, 24, ink,
                     TextAlignmentOptions.Center, 0, 0, ClarityChipWidth, ClarityChipHeight);
                 text.fontWeight = weight;
                 return;
@@ -820,7 +835,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image chip = Fill("Clarity", card, WorkbenchUI.PillSprite, fill, 14, 14, 100, 44);
             chip.color = fill;
             chip.type = Image.Type.Sliced;
-            TMP_Text label = Label("Label", chip.rectTransform, _art ? _art.bodyFont : null, caption, 24, ink,
+            TMP_Text label = Label("Label", chip.rectTransform, art ? art.bodyFont : null, caption, 24, ink,
                 TextAlignmentOptions.Center, 0, 0, 100, 44);
             label.fontWeight = weight;
             // 글자 길이에 맞춰 칩 너비를 잡는다(양옆 여백 18).

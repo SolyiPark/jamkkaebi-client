@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Friends;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -559,8 +560,31 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             _wanderers.Add(wanderer.WalkerId, wanderer);
             _spiritNames[spirit.ServerId] = spirit.DisplayName;
+            // 작업대 도깨비 그림처럼 선명도에 따라 흐리게(흐려짐) 또는 흐린 흑백(재봉인)으로 그린다.
+            visual.AddComponent<DokkaebiClarityLook>();
+            ApplySpiritClarity(wanderer);
             SpiritPlaced?.Invoke(wanderer);
             return true;
+        }
+
+        /// <summary>이 정령의 선명도. 작업대 상태를 받은 적이 없으면 선명으로 친다.</summary>
+        public Clarity SpiritClarityOf(int relicId) =>
+            Inventory && Inventory.TryGetSpirit(relicId, out var spirit) ? spirit.Clarity : Clarity.Clear;
+
+        /// <summary>놓인 도깨비 하나의 모습을 그 정령의 지금 선명도에 맞춘다.</summary>
+        private void ApplySpiritClarity(DokkaebiWanderer wanderer)
+        {
+            var look = wanderer ? wanderer.GetComponentInChildren<DokkaebiClarityLook>(true) : null;
+            if (!look) return;
+            // 도깨비마다 다른 스텐실 값을 써서, 겹친 다른 도깨비는 서로 가리지 않게 한다.
+            look.Apply(SpiritClarityOf(wanderer.RelicId), _hudArt ? _hudArt.DokkaebiClarity : null,
+                DokkaebiClarityLook.StencilFor(wanderer.WalkerId));
+        }
+
+        /// <summary>놓인 도깨비 모두의 모습을 선명도에 맞춘다. 작업대 상태를 다시 받았을 때 부른다.</summary>
+        private void RefreshSpiritClarity()
+        {
+            foreach (var wanderer in _wanderers.Values) ApplySpiritClarity(wanderer);
         }
 
         /// <summary>
@@ -877,6 +901,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private void OnInventoryChanged()
         {
+            RefreshSpiritClarity();
             if (IsPicking) Picker.Show(PlacementOptions(), PickerMessage());
         }
 
@@ -1031,6 +1056,55 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!CanArrange || !IsArrangeable(placementId)) return false;
             RemovePlacedObject(placementId);
             return true;
+        }
+
+        /// <summary>
+        /// 도깨비 배치 모드: 도깨비를 near에서 가장 가까운 빈칸에 세운다. 자리는 플레이어가 고르지 않는다. 입력 잠금은 보지 않는다.
+        /// </summary>
+        /// <returns>세웠으면 true. 이미 놓였거나, 도깨비가 아니거나, 세울 칸이 없거나, 고칠 수 없는 화면이면 false.</returns>
+        public bool ArrangeAddSpirit(ExhibitionPlaceable spirit, Vector2Int near)
+        {
+            if (!CanArrange || spirit == null || !spirit.IsSpirit || IsSpiritPlaced(spirit.ServerId)) return false;
+            var grid = _surface.Grid.Size;
+            near = new Vector2Int(Mathf.Clamp(near.x, 0, grid.x - 1), Mathf.Clamp(near.y, 0, grid.y - 1));
+            if (AddSpirit(spirit, near)) return true;
+            return TryFindNearestFreeCell(near, 0, out var best) && AddSpirit(spirit, best);
+        }
+
+        /// <summary>도깨비 배치 모드: 이 정령의 도깨비를 걷어 보유 목록으로 돌린다. 입력 잠금은 보지 않는다.</summary>
+        /// <returns>걷었으면 true. 놓여 있지 않거나 고칠 수 없는 화면이면 false.</returns>
+        public bool ArrangeRecallSpirit(int relicId)
+        {
+            if (!CanArrange) return false;
+            var wanderer = FindWanderer(relicId);
+            if (!wanderer) return false;
+            int id = wanderer.WalkerId;
+            if (_draggedId == id) _draggedId = 0;
+            Layout.RemoveWalker(id);
+            _wanderers.Remove(id);
+            Discard(wanderer.gameObject);
+            if (_selectedId == id) ResetSelection();
+            SpiritRecalled?.Invoke(relicId);
+            return true;
+        }
+
+        /// <summary>도깨비 배치 모드 서랍에 보일 도깨비. 놓인 것과 놓지 않은 것을 모두 보유 목록 순서대로 돌려준다.</summary>
+        public List<ExhibitionPlaceable> ArrangeSpiritOptions()
+        {
+            var options = new List<ExhibitionPlaceable>();
+            if (!Inventory) return options;
+            foreach (var item in Inventory.Items)
+                if (item.IsSpirit) options.Add(item);
+            return options;
+        }
+
+        /// <summary>도깨비 배치 모드 서랍의 안내(불러오는 중·실패·없음). 보일 도깨비가 있으면 null.</summary>
+        public string ArrangeSpiritMessage()
+        {
+            if (!Inventory || ArrangeSpiritOptions().Count > 0) return null;
+            if (Inventory.Loading) return "도깨비 목록을 불러오는 중입니다.";
+            if (Inventory.Error != null) return "도깨비 목록을 불러오지 못했습니다.";
+            return "아직 깨어난 도깨비가 없습니다.";
         }
 
         /// <summary>배치 모드 서랍에 보일, 아직 놓지 않은 유물이나 건물. 서버 배치를 불러오기 전에는 건물이 없다.</summary>

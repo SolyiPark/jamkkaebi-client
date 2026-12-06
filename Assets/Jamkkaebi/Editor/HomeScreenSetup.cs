@@ -22,6 +22,7 @@ public static class HomeScreenSetup
 {
     private const string ScenePath = "Assets/Jamkkaebi/Scenes/Home.unity";
     private const string HudArtPath = "Assets/Jamkkaebi/Configuration/HomeHudArt.asset";
+    private const string DokkaebiClarityShaderPath = "Assets/Jamkkaebi/Shaders/SpriteClarity.shader";
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Home";
     private const string BasePath = "Assets/Jamkkaebi/Art/Exhibition/Artwork00.png";
     private const string MaterialPath = "Assets/Jamkkaebi/Materials/SpriteUnlit.mat";
@@ -82,6 +83,9 @@ public static class HomeScreenSetup
         art.ConfigurePopup(CommonPopupArtSetup.Build());
         art.ConfigureReveal(GachaRevealArtSetup.Build());
         art.ConfigureArrange(ArrangeModeArtSetup.Build());
+        var clarity = AssetDatabase.LoadAssetAtPath<Shader>(DokkaebiClarityShaderPath);
+        if (!clarity) Debug.LogWarning($"[HomeScreenSetup] 도깨비 선명도 셰이더를 찾지 못했습니다: {DokkaebiClarityShaderPath}");
+        art.ConfigureDokkaebiClarity(clarity);
         EditorUtility.SetDirty(art);
         AssetDatabase.SaveAssetIfDirty(art);
         return art;

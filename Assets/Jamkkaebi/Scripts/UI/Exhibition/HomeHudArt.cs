@@ -29,6 +29,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [SerializeField] private GachaRevealArt _reveal;
         [Tooltip("배치 모드의 서랍·동그란 메뉴·받침대·유물 그림(Configuration/ArrangeModeArt).")]
         [SerializeField] private ArrangeModeArt _arrange;
+        [Tooltip("흐려짐·재봉인 도깨비를 한 덩어리로 흐리게(재봉인은 흑백으로) 그리는 셰이더(Shaders/SpriteClarity).")]
+        [SerializeField] private Shader _dokkaebiClarity;
 
         public Sprite DokkaebiPlacement => _dokkaebiPlacement;
         public Sprite BuildingPlacement => _buildingPlacement;
@@ -39,6 +41,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public CommonPopupArt Popup => _popup;
         public GachaRevealArt Reveal => _reveal;
         public ArrangeModeArt Arrange => _arrange;
+        public Shader DokkaebiClarity => _dokkaebiClarity;
 
         /// <summary>왼쪽 아래 세 그림을 한꺼번에 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void Configure(Sprite dokkaebiPlacement, Sprite buildingPlacement, Sprite screenshot)
@@ -64,5 +67,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>배치 모드 그림을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void ConfigureArrange(ArrangeModeArt arrange) => _arrange = arrange;
+
+        /// <summary>도깨비 선명도 셰이더를 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        public void ConfigureDokkaebiClarity(Shader shader) => _dokkaebiClarity = shader;
     }
 }
