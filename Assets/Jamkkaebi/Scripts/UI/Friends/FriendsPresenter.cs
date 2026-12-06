@@ -96,6 +96,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _root.uiRaycasters = new[] { canvas.GetComponent<GraphicRaycaster>() };
             // 정성 칩: 서버 모드는 세션 계정의 잔액, 모의 모드는 셸의 모의 작업대 잔액을 그린다.
             ServerSession.AccountChanged += ShowJeongseong;
+            // 셸 바가 덮는 높이(노치·하단 탭 줄)가 바뀌면 그만큼 비켜 다시 그린다. 방문 중 탭 줄을 숨기면 아래 여백이 줄어든다.
+            _root.InsetsChanged += OnInsetsChanged;
             _mockWorkbench = SharedRecords.Current ? SharedRecords.Current.Workbench as MockWorkbenchBackend : null;
             if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged += OnMockJeongseong;
             Render();
@@ -332,6 +334,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             if (_rebuilder) { _rebuilder.Changed -= OnVisitChanged; }
             ServerSession.AccountChanged -= ShowJeongseong;
+            if (_root) _root.InsetsChanged -= OnInsetsChanged;
             if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged -= OnMockJeongseong;
             CancelVisit(); if (_socialRequest != null) StopCoroutine(_socialRequest);
         }
@@ -447,6 +450,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _canvas.GetComponent<Canvas>().sortingOrder = visiting ? 3000 : 0;
             // 목록과 방문 HUD는 가운데 1080 띠 안에 그린다(넓은 화면에서 한쪽으로 몰리지 않는다).
             _column = DesignUI.Column("Column", _canvas);
+            // 친구 탭은 셸 바 아래까지 그린다(overlayBars). 위는 노치만큼 내리고, 방문 화면은 아래도 홈 표시줄만큼 올린다.
+            // 목록은 아래를 비키지 않고 탭 줄 뒤까지 스크롤되며(셸이 그 자리를 흐리게 덮는다), 내용 끝에 탭 줄 높이만큼 여백을 둔다.
+            _column.offsetMax = new Vector2(_column.offsetMax.x, -TopInsetPx);
+            _column.offsetMin = new Vector2(_column.offsetMin.x, visiting ? BottomInsetPx : 0);
             _content = visiting ? UIFactory.Rect("Visit HUD", _column, Vector2.zero, Vector2.one,
                 new Vector2(64, 0), new Vector2(-64, 0)) : null;
             if (visiting) BuildVisit();
@@ -491,7 +498,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 y += FriendsListView.RowStep;
             }
             if (State.Friends.Count == 0) FriendsListView.BuildEmpty(_content, _art, UsesServer && _serverBusy ? "친구 목록을 불러오는 중이에요." : "아직 친구가 없어요.\n추가 탭에서 친구 코드로 요청해 보세요.");
-            Height(FriendsListView.ContentHeight(State.Friends.Count));
+            Height(FriendsListView.ContentHeight(State.Friends.Count) + BottomInsetPx);
         }
 
         /// <summary>목록 머리(칩·위 탭·오늘 현황)에 그릴 값.</summary>
@@ -511,7 +518,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _jeongseongLabel = FriendsListView.BuildHeader(_column, _art, HeaderData(), Show, Register, false);
             _content = MakeScroll(_column, 0, FriendsListView.CompactHeaderHeight, 0);
             float height = Page == "Add" ? BuildAdd() : Page == "Requests" ? BuildRequests() : BuildBlocked();
-            Height(height);
+            Height(height + BottomInsetPx);
         }
 
         /// <summary>목록 뷰가 만든 버튼을 이름으로 찾을 수 있게 적어 둔다.</summary>
@@ -853,11 +860,21 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private void Notify(string message)
         {
             // 방문 화면에서는 아래쪽 보상·선물 버튼 위에 띄운다.
-            _toast.Show(message, Page == "Visit" ? ToastAboveActions : ToastBottom);
+            _toast.Show(message, (Page == "Visit" ? ToastAboveActions : ToastBottom) + BottomInsetPx);
         }
-        // 토스트 아래 끝: 목록은 화면 아래 120(촬영 모드 토스트와 같다), 방문 화면은 아래 버튼(아래 54 + 높이 150) 위 40.
+        // 토스트 아래 끝(셸 바가 덮는 높이 위로): 목록은 탭 줄 위 120(촬영 모드 토스트와 같다), 방문 화면은 아래 버튼(아래 54 + 높이 150) 위 40.
         private const float ToastBottom = 120;
         private const float ToastAboveActions = 244;
+        /// <summary>셸 바(노치 포함)가 위쪽을 덮는 높이(캔버스 단위). 셸 없이 열면 0이다.</summary>
+        private float TopInsetPx => _root && _canvas ? _root.TopInset * _canvas.rect.height : 0;
+        /// <summary>셸 하단 탭 줄(홈 표시줄 포함)이 아래쪽을 덮는 높이(캔버스 단위). 방문 중 탭 줄을 숨기면 홈 표시줄 높이뿐이다.</summary>
+        private float BottomInsetPx => _root && _canvas ? _root.BottomInset * _canvas.rect.height : 0;
+
+        private void OnInsetsChanged()
+        {
+            if (_canvas && State != null) Render();
+        }
+
         /// <summary>내부 목록의 콘텐츠 높이를 설정해 세로 스크롤 범위를 조정합니다.</summary>
         private void Height(float height) => _content.sizeDelta = new Vector2(0, height);
     }

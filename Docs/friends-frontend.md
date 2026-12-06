@@ -56,7 +56,7 @@ Unity 6000.3.23f1에서 `Assets/Jamkkaebi/Scenes/UIPrototype.unity`를 열고 Pl
 - **프로필 그림:** 서버 `PlayerCard.spiritId`로 계정 창과 같은 `AccountProfile.FindLook`을 쓴다. 기본 그림이면 회색 도깨비 실루엣을 그린다. 셸 없이 친구 씬만 열면 봉인 매개체 배경 없이 그림만 보인다.
 - **방문 화면:** 위에는 뒤로 화살표(`PlacementBack`), 'OO의 전시관'(세종학당체 흰 글자, 검은 외곽선), 연속 기록·수집률 칩, ··· 버튼이 있다. 아래에는 방문 보상 받기·상자 선물하기 알약 버튼이 있다. 고른 전시물 정보 캡슐은 없앴다. 전시가 비었거나 불러오지 못했거나 서버 주의가 있으면 가운데에 안내하고, 실패면 '다시 시도'를 둔다.
 - **관리 패널:** ···를 누르면 작업대 매듭 틀(`WorkbenchPanel`)이 아래에서 올라온다. 안에 프로필·이름·코드, 친구 삭제·차단하기(340×114 반원 알약, 간격 40), 안내 한 줄, 작업대 회색 닫기가 있다. 삭제·차단은 패널을 닫고 확인 팝업으로 한 번 더 묻는다. 지운(모의 모드 포함) 친구의 전시관에 있으면 목록으로 돌아간다.
-- **확인 팝업:** 선물·삭제·차단·차단 해제 확인 창을 `CommonPopup`으로 바꿨다. 버튼은 관리 패널 버튼과 같은 340×114 반원 알약을 40 간격으로 둔다. 팝업의 막은 친구 씬 안에만 그려지므로, 목록에서 떠 있는 동안 `MirrorSceneRoot.SetShellDim(CommonPopup.DimAlpha)`와 탭 이동 잠금으로 셸 하단 탭 줄도 같은 세기로 어둡게 한다(뽑기 창과 같은 방식). 방문 중에는 탭 줄이 이미 숨어 있어 걸지 않는다.
+- **확인 팝업:** 선물·삭제·차단·차단 해제 확인 창을 `CommonPopup`으로 바꿨다. 버튼은 관리 패널 버튼과 같은 340×114 반원 알약을 40 간격으로 둔다. 팝업의 막은 친구 씬 안에만 그려지므로, 목록에서 떠 있는 동안 `MirrorSceneRoot.SetShellDim(CommonPopup.DimAlpha)`와 탭 이동 잠금으로 셸 하단 탭 줄도 같은 세기로 어둡게 한다(뽑기 창과 같은 방식). 방문 중에는 탭 줄이 이미 숨어 있어 걸지 않는다. 친구 탭은 `overlayBars`를 켜서 탭 줄 아래도 친구 화면이므로, 팝업 막이 탭 줄 자리까지 화면 전체를 덮는다.
 - **알림:** 결과 알림은 계정 창·촬영 모드와 같은 공용 토스트 모양(검은 80% 알약, 높이 96, 흰 글자 40)이다. 목록에서는 화면 아래 120, 방문 화면에서는 아래 버튼 위에 뜨고 2.5초 뒤 사라진다(`FriendsToast`).
 - **그림·글꼴:** `Configuration/FriendsArt.asset`에 모았다. 새 그림은 없고 공용 팝업, 셸, 뽑기 창, 전시관 배치 모드, 작업대, 로딩 화면의 그림과 기존 세종학당체 외곽선 재료를 가리킨다. 메뉴 `Jamkkaebi/Friends/Setup Friends Art`(`Editor/FriendsArtSetup.cs`)가 에셋을 채우고 친구 씬 `FriendsPresenter._art`에 연결한다. 여러 번 실행해도 결과가 같다.
 - **추가·요청·차단 탭:** 위 탭까지만 고정하고(높이 354, 친구 수·오늘 현황은 친구 탭에만) 그 아래를 스크롤한다. 줄은 친구 목록과 같은 흰 알약에 180×88 알약 버튼(초록 글자: 요청·수락·복사·찾기, 회색 글자: 거절·취소·해제, 누를 수 없으면 글자 35%)이다. 줄 자체는 누르지 않는다.
@@ -64,4 +64,7 @@ Unity 6000.3.23f1에서 `Assets/Jamkkaebi/Scenes/UIPrototype.unity`를 열고 Pl
   - **요청:** 받은 요청(거절·수락)과 보낸 요청(취소)을 한 화면에 두 구역으로 둔다. 이름 아래에 'N일 후 만료'를 쓴다. 서버 모드는 `expiresAt`을 날짜로 읽어 세고(`FriendsPreviewState.RequestExpiry`·`ExpiryLabel`), 모의 모드는 요청한 날 + 14일이다.
   - **차단:** 차단한 사람과 친구 코드만 쓴다(차단 날짜는 쓰지 않는다). 해제는 확인 팝업 'OO의 차단을 풀까요?'로 한 번 더 묻는다.
 - **코드:** `FriendsListView.cs`(목록), `FriendsPagesView.cs`(추가·요청·차단 탭의 구역·줄·버튼·입력칸), `FriendsVisitView.cs`(방문 HUD·관리 패널), `FriendsToast.cs`(알림), `FriendsArt.cs`(그림 묶음), `FriendProfile.SpiritId`, `FriendsServerMapper`의 spiritId 읽기.
-- **남은 것:** 하단 탭 줄의 회색 그라데이션과 흐림은 아직 넣지 않았다(`MainTabs.asset`의 친구 탭 `overlayBars`·`toolbarGradient`는 0 그대로).
+- **하단 탭 줄 흐림:** `MainTabs.asset`의 친구 탭은 `overlayBars`=1, `toolbarBlur`=1, `toolbarGradient`=0이다. 목록이 상단 바·하단 탭 아래까지 그려지고, 친구 화면은 `MirrorSceneRoot.TopInset`·`BottomInset`만큼 위를 비우고 목록 끝과 알림 위치에 아래 여백을 더한다(`InsetsChanged`에서 다시 그림). 방문 화면은 탭 줄이 숨으므로 아래를 비우지 않는다.
+  - 셸 `TabHost`가 하단 그라데이션 자리에 'Toolbar Blur' RawImage를 두고, 활성 탭의 렌더 텍스처 중 그 자리 조각을 `uvRect`로 받아 `Shaders/UIToolbarBlur.shader`(5×5 가우스, 반경 16px)로 흐리게 다시 그린다. 화면 복사가 필요 없고 셸 바는 흐림에 섞이지 않는다.
+  - 흐림은 위 끝 투명 → 35% 0.6 → 70%부터 불투명이고, 그 위에 `ShellTabGradient.png`의 투명도 모양으로 #ebeaea를 덮는다. 재질은 `Art/Shell/ShellToolbarBlur.mat`(`TabCatalog.toolbarBlur`)이며 `Setup Friends Art` 메뉴가 만들고 연결한다.
+  - 팝업 때 셸이 바를 어둡게 하는 색은 밝은 그라데이션에만 곱한다. 흐린 화면은 이미 친구 씬의 막으로 어두워져 있다. 탭이 `toolbarBlur`가 아니거나, 셸이 가려졌거나, 탭 줄이 숨으면 층을 끈다.
