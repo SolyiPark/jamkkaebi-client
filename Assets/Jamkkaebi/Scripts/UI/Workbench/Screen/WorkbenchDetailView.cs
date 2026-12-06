@@ -432,13 +432,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             PlaceCard();
         }
 
-        /// <summary>그린 것을 모두 지운다. 홈 위에 뜰 팝업(건물 강화)을 조회하는 동안 앞의 상세가 비치지 않게 한다.</summary>
-        public void Clear()
-        {
-            Begin();
-            End();
-        }
-
         /// <summary>
         /// 최초 정화 중인 유물 상세(시안 WorkbenchDetail_intergrated.psd). 위에서부터 시대 칩·제목 띠·세 단계 매듭·안내가 든 패널,
         /// 책상 위의 도깨비와 정화 버튼이 있다.

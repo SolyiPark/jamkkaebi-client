@@ -21,7 +21,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     /// 시작할 때의 화면 번호가 그대로일 때만 화면을 바꾼다. 그래서 사용자가 다른 화면으로 옮긴 뒤 늦게 온 응답이
     /// 새 화면을 덮지 않는다. 명령이 진행 중(Busy)이면 화면을 떠나는 버튼(뒤로·홈으로·그만두기)을 받지 않는다.
     /// 새 유물 뽑기(상자 열기)는 홈(전시관)에서 하므로 작업대에는 없다.
-    /// 다음 화면을 받아야 넘어가는 곳(처음 여는 홈, 상세 열기, 정화 시작부터 미니게임까지, 결과 보내기)은
+    /// 다음 화면을 받아야 넘어가는 곳(처음 여는 홈, 상세 열기, 건물 강화 팝업 열기, 정화 시작부터 미니게임까지, 결과 보내기)은
     /// 지금 화면을 그대로 둔 채 공용 로딩 화면(<see cref="LoadingOverlay"/>)을 덮고, 받으면 로딩 화면이 다 찬 뒤에 넘어간다.
     /// 받지 못하면 넘어가지 않고 지금 화면에 이유를 보인다.
     /// </summary>
@@ -767,30 +767,51 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         // ---------- 건물 강화 ----------
 
-        /// <summary>건물 상세를 조회해 강화 팝업을 홈 위에 띄운다. 열지 못하면 홈 안내 자리에 이유를 보인다.</summary>
+        /// <summary>
+        /// 건물 상세를 조회해 강화 팝업을 홈 위에 띄운다. 받을 때까지 홈을 그대로 두고 로딩 화면을 덮는다.
+        /// 열지 못하면 홈 안내 자리에 이유를 보인다.
+        /// </summary>
         public void OpenBuilding(int buildingId)
         {
             if (Busy) return;
             if (buildingId != _buildingId) _building = null;
             _buildingId = buildingId;
-            SetPage(Page.BuildingLevelUp);
+            // 앞서 연 건물을 다시 열면(탭에 돌아옴, 닫았다 다시 누름) 앞의 값으로 팝업을 바로 보이고 뒤에서 새로 받는다.
+            // 처음 여는 건물이면 화면 번호만 올리고(앞선 요청의 늦은 응답을 막는다) 팝업은 받은 뒤에 띄운다.
+            bool known = _building != null;
+            SetPage(Page.BuildingLevelUp, show: known);
             if (!isActiveAndEnabled) return;
-            // 같은 건물을 다시 조회하면(탭에 돌아옴) 응답이 올 때까지 앞의 값을 보인다. 아니면 앞의 상세가 홈 위에 비치지 않게 비운다.
-            if (_building != null) RenderBuilding();
-            else _detail.Clear();
+            if (known) RenderBuilding();
+            LoadingTicket loading = known ? null : LoadingOverlay.Begin(this);
             int sequence = _viewSequence;
             Request<BuildingLevelInfo>((done, fail) => _backend.GetBuilding(buildingId, done, fail),
                 detail =>
                 {
-                    if (sequence != _viewSequence) return;
-                    _building = detail;
-                    RenderBuilding();
+                    if (sequence != _viewSequence)
+                    {
+                        loading?.Cancel();
+                        return;
+                    }
+                    Action show = () =>
+                    {
+                        _building = detail;
+                        SetPage(Page.BuildingLevelUp, keepSequence: true);
+                        RenderBuilding();
+                    };
+                    if (loading != null) ShowWhenLoaded(loading, sequence, show);
+                    else show();
                 },
                 error =>
                 {
-                    if (sequence != _viewSequence) return;
+                    if (sequence != _viewSequence)
+                    {
+                        loading?.Cancel();
+                        return;
+                    }
                     _pendingStatus = error;
+                    // 홈을 먼저 열고 로딩을 끝낸다(상세 열기와 같다).
                     ShowHome();
+                    loading?.Cancel();
                 });
         }
 
