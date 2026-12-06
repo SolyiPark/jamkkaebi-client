@@ -77,7 +77,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         // Unity는 씬을 다 읽고 켜기 직전에 진행률을 0.9에서 멈춘다.
         private const float LoadedProgress = 0.9f;
 
-        private static readonly Color ButtonBack = new Color(1f, 0.93f, 0.72f, 1f);
 
         [Tooltip("셸이 뜨기 전에 깔 바탕. 홈 등장 연출이 처음부터 보이는 그림(흰 바탕 0번, 하늘 1번, 달 3번)을 뒤에서 앞 순서로 넣는다.")]
         [SerializeField] private Sprite[] _backgroundLayers;
@@ -94,11 +93,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("진행 막대 위 안내 글의 글꼴(KingSejongInstitute-Regular SDF).")]
         [SerializeField] private TMP_FontAsset _messageFont;
 
-        [Tooltip("공용 팝업의 틀·제목 띠·X·버튼 그림과 글꼴(Configuration/CommonPopupArt). 추가 파일을 받을지 묻는 창에 쓴다.")]
+        [Tooltip("공용 팝업의 틀·제목 띠·X·버튼 그림과 글꼴(Configuration/CommonPopupArt). 추가 파일을 받을지 묻는 창과 \"다시 시도\" 버튼에 쓴다.")]
         [SerializeField] private CommonPopupArt _popupArt;
-
-        [Tooltip("\"다시 시도\" 버튼의 글꼴. 그림이 나오기 전의 임시 모양이다.")]
-        [SerializeField] private Font _font;
 
         [Tooltip("조건을 채운 기기에서 대사 모델(약 1.5GB)을 받을지 묻는다. 꺼 두면 묻지도 받지도 않는다. " +
                  "셸(SharedRecords)의 기기 안의 대사 모델 스위치와 함께 켜고 끈다.")]
@@ -446,15 +442,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _view.Message.text = UnreachableMessage;
             // 버튼은 진행 막대 자리에 뜬다.
             _view.BarVisible = false;
+            // 공용 버튼(325×114)을 진행 막대의 가운데에 맞춘다. 위는 막대 윗변과 같아 안내 글 바로 아래에 온다.
             if (!_retry)
-            {
-                Image image = DesignUI.Fill("Retry", _view.Design, null, ButtonBack, 300, 2174, 480, 96);
-                _retry = DesignUI.Button(image, PressRetry);
-                Text label = LoadingBackdrop.Label("Caption", image.transform, _font, "다시 시도", 36, new Vector2(0.5f, 0.5f), new Vector2(460, 90));
-                label.color = new Color(0.15f, 0.13f, 0.1f);
-            }
+                _retry = CommonPopup.AddButton(_view.Design, _popupArt, RetryButtonName, RetryCaption,
+                    CommonPopup.ConfirmInk, TitleView.BarRect.center.x - CommonPopup.ButtonWidth / 2, TitleView.BarRect.y, PressRetry);
             _retry.gameObject.SetActive(true);
         }
+
+        /// <summary>"다시 시도" 버튼의 오브젝트 이름과 글.</summary>
+        public const string RetryButtonName = "Retry";
+        public const string RetryCaption = "다시 시도";
 
         /// <summary>서버에 닿지 못했다는 안내에서 다시 시도한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
         public void PressRetry()
@@ -627,8 +624,5 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
 
         private void OnDestroy() => _view?.Dispose();
-
-        private Text Label(string name, Transform parent, string text, int size, Vector2 anchor, Vector2 box) =>
-            LoadingBackdrop.Label(name, parent, _font, text, size, anchor, box);
     }
 }

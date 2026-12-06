@@ -73,6 +73,7 @@ public static class LoadingSetup
             for (int i = 0; i <= LastArtwork; i++) artworks[i] = Artwork(i);
             SetSprites(serialized.FindProperty("_backgroundLayers"), artworks);
             serialized.FindProperty("_logo").objectReferenceValue = Load<Sprite>(LogoPath);
+            serialized.FindProperty("_font").objectReferenceValue = Load<Font>(FontPath);
         });
     }
 
@@ -137,7 +138,6 @@ public static class LoadingSetup
 
         var screen = new GameObject(screenName).AddComponent<T>();
         var serialized = new SerializedObject(screen);
-        serialized.FindProperty("_font").objectReferenceValue = Load<Font>(FontPath);
         configure(serialized);
         serialized.ApplyModifiedPropertiesWithoutUndo();
 

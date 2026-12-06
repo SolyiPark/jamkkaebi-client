@@ -1,11 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -456,6 +458,25 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_entered, Is.Zero);
         }
 
+        private static Transform FindDeep(Transform parent, string name)
+        {
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+                if (child.name == name) return child;
+            return null;
+        }
+
+        // 화면을 Logs/Loading/shots에 남긴다(눈으로 확인용). 배치 모드처럼 찍을 수 없으면 건너뛴다.
+        private static IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            Texture2D picture = ScreenCapture.CaptureScreenshotAsTexture();
+            if (!picture) yield break;
+            string folder = Path.Combine(Application.dataPath, "..", "Logs", "Loading", "shots");
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
+            Object.Destroy(picture);
+        }
+
         [UnityTest]
         public IEnumerator LoadingScene_WithAKeptLoginAndNoServer_OffersRetry_AndARejectedTokenLeadsToLogin()
         {
@@ -472,6 +493,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(loading.Message, Is.EqualTo(LoadingScreen.UnreachableMessage));
             Assert.That(loading.NextScenePath, Is.EqualTo(LoadingScreen.LoginScenePath), "아직 어느 씬도 읽지 않았다");
             Assert.That(loading.GetComponentInChildren<GraphicRaycaster>(), Is.Not.Null, "버튼을 누를 수 있어야 한다");
+            // 다시 시도는 공용 버튼(그림·Pretendard 글자)으로 진행 막대 자리에 뜬다.
+            Transform retry = FindDeep(loading.transform, LoadingScreen.RetryButtonName);
+            Assert.That(retry.GetComponent<Image>().sprite, Is.Not.Null, "공용 버튼 그림을 쓴다");
+            Assert.That(retry.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(LoadingScreen.RetryCaption));
+            Assert.That(((RectTransform)retry).sizeDelta, Is.EqualTo(new Vector2(CommonPopup.ButtonWidth, CommonPopup.ButtonHeight)));
+            yield return Shot("loading-retry");
             Assert.That(_sent, Is.EqualTo(new[] { "/api/auth/reissue" }), "스스로 다시 보내지 않는다");
             Assert.That(ServerSession.Secrets.Load(ServerSession.RefreshTokenKey), Is.Not.Null, "남긴 로그인은 그대로다");
             Assert.That(Object.FindFirstObjectByType<LoginScreen>(), Is.Null, "로그인 화면으로 넘기지 않는다");
