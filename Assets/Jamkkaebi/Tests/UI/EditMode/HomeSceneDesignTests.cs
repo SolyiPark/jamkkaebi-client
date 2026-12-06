@@ -21,6 +21,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private const string PopupArtPath = "Assets/Jamkkaebi/Configuration/CommonPopupArt.asset";
         private const string WorkbenchArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
         private const string HudArtPath = "Assets/Jamkkaebi/Configuration/HomeHudArt.asset";
+        private const string ArrangeArtPath = "Assets/Jamkkaebi/Configuration/ArrangeModeArt.asset";
         private const int Sky = 1, Moon = 3, BackHills = 2;
 
         private Scene _scene;
@@ -143,6 +144,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var home = AssetDatabase.LoadAssetAtPath<HomeHudArt>(HudArtPath);
             Assert.That(home, Is.Not.Null);
             Assert.That(home.Popup, Is.SameAs(art), "홈 상자 팝업도 같은 그림");
+        }
+
+        /// <summary>
+        /// 거의 정사각형인 마패(relicId 8)는 받침대 위에서 다른 유물보다 커 보여 줄여 그린다(2026-12-06 사용자 요청).
+        /// 시안의 기준 유물인 매병(5)은 그대로다. 메뉴 Jamkkaebi/Home/Apply Home Design의 결과다.
+        /// </summary>
+        [Test]
+        public void ArrangeArtShrinksTheMapae()
+        {
+            var art = AssetDatabase.LoadAssetAtPath<ArrangeModeArt>(ArrangeArtPath);
+            Assert.That(art, Is.Not.Null);
+            Assert.That(art.RelicScale(8), Is.LessThan(1), "마패");
+            Assert.That(art.RelicScale(5), Is.EqualTo(1), "매병");
         }
 
         [Test]

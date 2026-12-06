@@ -19,6 +19,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [SerializeField] private Sprite _pedestal;
         [Tooltip("복원한 유물 그림. 칸 번호 + 1이 relicId다(1 거북이 모양 연적 … 9 묘작도, 서버 시드 순서).")]
         [SerializeField] private Sprite[] _relics = new Sprite[0];
+        [Tooltip("유물마다 받침대 위 그림 크기 배율(칸 번호 + 1 = relicId). 1이면 기본 상자(칸 너비의 0.6×0.66)에 꽉 맞춘다. 비었거나 0 이하면 1.")]
+        [SerializeField] private float[] _relicScales = new float[0];
         [Tooltip("편집 대상 둘레의 흰 고리.")]
         [SerializeField] private Sprite _ring;
         [Tooltip("고리 위 버튼의 흰 원.")]
@@ -62,11 +64,22 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Sprite Relic(int relicId) =>
             _relics != null && relicId >= 1 && relicId <= _relics.Length ? _relics[relicId - 1] : null;
 
-        /// <summary>받침대와 유물 그림(칸 번호 + 1 = relicId)을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
-        public void ConfigureRelics(Sprite pedestal, Sprite[] relics)
+        /// <summary>
+        /// 이 relicId의 받침대 위 그림 크기 배율. 정하지 않았으면 1이다.
+        /// 거의 정사각형인 그림(마패)은 기본 상자를 가로세로로 꽉 채워 다른 유물보다 커 보이므로 줄인다.
+        /// </summary>
+        public float RelicScale(int relicId) =>
+            _relicScales != null && relicId >= 1 && relicId <= _relicScales.Length && _relicScales[relicId - 1] > 0
+                ? _relicScales[relicId - 1]
+                : 1;
+
+        /// <summary>받침대와 유물 그림(칸 번호 + 1 = relicId), 유물별 크기 배율을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        /// <param name="scales">relicId 순서의 크기 배율. null이면 모두 1.</param>
+        public void ConfigureRelics(Sprite pedestal, Sprite[] relics, float[] scales = null)
         {
             _pedestal = pedestal;
             _relics = relics ?? new Sprite[0];
+            _relicScales = scales ?? new float[0];
         }
 
         /// <summary>동그란 메뉴 그림을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>

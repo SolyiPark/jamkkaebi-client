@@ -39,6 +39,12 @@ public static class ArrangeModeArtSetup
         "Relic07_PhoenixHairpin", "Relic08_Mapae", "Relic09_CatAndSparrow"
     };
 
+    // 받침대 위 유물 그림 크기 배율(relicId 순서, 기본 상자는 칸 너비의 0.6×0.66).
+    // 2026-12-06 사용자가 준 배치 화면 시안 일곱 장에서 유물 높이를 칸 너비에 대한 비로 재어 맞췄다:
+    // 거북이 연적 0.30, 개구리 토우 0.28, 석류 연적 0.45, 나전칠기 0.32, 봉 뒤꽂이 0.37, 마패 0.52, 묘작도 0.74.
+    // 금동대향로(2)·매병(5)은 시안에 없어 1(매병은 HomeArrange.psd의 기준 유물)로 둔다.
+    private static readonly float[] RelicScales = { .65f, 1, .7f, .7f, 1, .8f, .85f, .8f, 1.15f };
+
     /// <summary>배치 모드 그림 묶음을 만들거나 찾아 채우고 저장한다. 그림은 미리 UI 스프라이트로 가져와 있어야 한다.</summary>
     public static ArrangeModeArt Build()
     {
@@ -51,7 +57,7 @@ public static class ArrangeModeArtSetup
         Undo.RecordObject(art, "Build Arrange Mode Art");
         var relics = new Sprite[RelicFiles.Length];
         for (int i = 0; i < relics.Length; i++) relics[i] = Load(RelicFolder, RelicFiles[i]);
-        art.ConfigureRelics(Load(RelicFolder, "RelicPedestal"), relics);
+        art.ConfigureRelics(Load(RelicFolder, "RelicPedestal"), relics, RelicScales);
         art.ConfigureMenu(Load(ArtFolder, "PlacementRing"), Load(ArtFolder, "PlacementButton"), Load(ArtFolder, "PlacementIconConfirm"),
             Load(ArtFolder, "PlacementIconCancel"), Load(ArtFolder, "PlacementIconRotate"), Load(ArtFolder, "PlacementIconRecall"));
         art.ConfigureBack(Load(ArtFolder, "PlacementBack"));

@@ -361,8 +361,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float PedestalWidth = .71f;
         private const float RelicMaxWidth = .6f;
         private const float RelicMaxHeight = .66f;
-        // 받침대 윗면의 가운데에서 유물 밑단까지(칸 너비 비). 받침대 그림의 윗면 가운데가 그림 한가운데와 거의 같다.
-        private const float RelicLift = .02f;
+        // 칸 가운데에서 유물 밑단까지(칸 너비 비, 위로 +). 받침대 그림의 윗면 가운데가 그림 한가운데와 거의 같다.
+        // 사용자가 준 배치 화면 시안(2026-12-06)에서 유물 밑단은 칸 가운데보다 칸 너비의 약 0.05 앞(화면 아래)에 놓인다.
+        private const float RelicLift = -.05f;
 
         /// <summary>편집 가능 여부를 보지 않고 유물을 받침대에 올려 놓는다.</summary>
         private bool AddRelic(ExhibitionPlaceable relic, Vector2Int cell, bool flipped)
@@ -403,7 +404,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 }
                 if (picture)
                 {
-                    var box = new Vector2(cell * RelicMaxWidth, cell * RelicMaxHeight);
+                    // 그림마다 상자를 채우는 정도가 달라 유물별 배율을 곱한다(ArrangeModeArt.RelicScale).
+                    var box = new Vector2(cell * RelicMaxWidth, cell * RelicMaxHeight) * art.RelicScale(relic.ServerId);
                     var size = AddSprite(visual, "Relic", picture, box, 1, Vector2.zero);
                     visual.Find("Relic").localPosition = new Vector3(0, cell * RelicLift + size.y / 2, 0);
                     top = cell * RelicLift + size.y;

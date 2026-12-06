@@ -181,6 +181,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public float DrawerProgress => _drawerT;
         public int SelectedTab => _tab;
         public bool RingVisible => _ringRoot && _ringRoot.gameObject.activeSelf;
+        /// <summary>동그란 메뉴의 가운데(시안 px 판, 왼쪽 위 원점, 아래로 +).</summary>
+        public Vector2 RingCenter => _ringRoot ? new Vector2(_ringRoot.anchoredPosition.x, -_ringRoot.anchoredPosition.y) : Vector2.zero;
         public bool MessageVisible => _messageBox && _messageBox.gameObject.activeSelf;
         /// <summary>서랍 판. 위쪽 가장자리가 펼친 정도를 따라 움직인다.</summary>
         public RectTransform Drawer => _drawer;

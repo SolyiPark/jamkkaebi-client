@@ -184,6 +184,83 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void RelicRingCentersOnTheDrawnRelicSoTallerRelicsRaiseIt()
+        {
+            // 유물 5는 납작한 그림, 9는 키 큰 그림. 같은 빈자리에 미리 놓았을 때 키 큰 쪽의 고리 가운데가 더 위다.
+            var flatTexture = new Texture2D(128, 32);
+            var tallTexture = new Texture2D(32, 128);
+            var flat = Sprite.Create(flatTexture, new Rect(0, 0, 128, 32), new Vector2(.5f, .5f), 100);
+            var tall = Sprite.Create(tallTexture, new Rect(0, 0, 32, 128), new Vector2(.5f, .5f), 100);
+            var relics = new Sprite[9];
+            relics[4] = flat; relics[8] = tall;
+            var arrange = ScriptableObject.CreateInstance<ArrangeModeArt>();
+            arrange.ConfigureRelics(null, relics);
+            var hud = ScriptableObject.CreateInstance<HomeHudArt>();
+            hud.ConfigureArrange(arrange);
+            try
+            {
+                SetField(_housing, "_hudArt", hud);
+                Mode.Enter();
+                Assert.That(Mode.Choose("RELIC:5"), Is.True);
+                LateUpdateMode();
+                Vector2Int cell = Mode.EditCell;
+                Vector2 flatCenter = Mode.View.RingCenter;
+                Mode.Cancel();
+                Assert.That(Mode.Choose("RELIC:9"), Is.True);
+                LateUpdateMode();
+                Assert.That(Mode.EditCell, Is.EqualTo(cell), "같은 자리에 미리 놓는다");
+                Vector2 tallCenter = Mode.View.RingCenter;
+                Assert.That(tallCenter.x, Is.EqualTo(flatCenter.x).Within(.01f));
+                Assert.That(tallCenter.y, Is.LessThan(flatCenter.y - 1), "키 큰 유물의 고리가 더 위(시안 px는 아래로 +)");
+            }
+            finally
+            {
+                Mode.Exit();
+                SetField(_housing, "_hudArt", null);
+                Object.DestroyImmediate(hud);
+                Object.DestroyImmediate(arrange);
+                Object.DestroyImmediate(flat);
+                Object.DestroyImmediate(tall);
+                Object.DestroyImmediate(flatTexture);
+                Object.DestroyImmediate(tallTexture);
+            }
+        }
+
+        [Test]
+        public void PlacedRelicPictureFollowsItsArtScale()
+        {
+            // 같은 정사각형 그림을 유물 5(배율 1)와 9(배율 0.75)에 넣고, 놓인 그림의 크기가 배율만큼 다른지 본다.
+            var texture = new Texture2D(64, 64);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(.5f, .5f), 100);
+            var relics = new Sprite[9];
+            relics[4] = sprite; relics[8] = sprite;
+            var arrange = ScriptableObject.CreateInstance<ArrangeModeArt>();
+            arrange.ConfigureRelics(null, relics, new float[] { 1, 1, 1, 1, 1, 1, 1, 1, .75f });
+            var hud = ScriptableObject.CreateInstance<HomeHudArt>();
+            hud.ConfigureArrange(arrange);
+            try
+            {
+                SetField(_housing, "_hudArt", hud);
+                Assert.That(_housing.ArrangePlace(Relic(5), new Vector2Int(1, 1), false), Is.True);
+                Assert.That(_housing.ArrangePlace(Relic(9), new Vector2Int(4, 4), false), Is.True);
+
+                float full = _housing.FindRelic(5).transform.Find("Visual/Relic").localScale.x;
+                float small = _housing.FindRelic(9).transform.Find("Visual/Relic").localScale.x;
+                Assert.That(small, Is.EqualTo(full * .75f).Within(1e-4f), "배율 0.75인 유물은 0.75배로 그린다");
+                Assert.That(arrange.RelicScale(1), Is.EqualTo(1), "정하지 않은 유물은 1");
+                Assert.That(arrange.RelicScale(10), Is.EqualTo(1), "범위 밖도 1");
+            }
+            finally
+            {
+                SetField(_housing, "_hudArt", null);
+                Object.DestroyImmediate(hud);
+                Object.DestroyImmediate(arrange);
+                Object.DestroyImmediate(sprite);
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        [Test]
         public void DrawerListsUnplacedRelicsAndBuildingsByTab()
         {
             Mode.Enter();

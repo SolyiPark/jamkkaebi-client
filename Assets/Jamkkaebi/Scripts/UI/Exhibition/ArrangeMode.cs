@@ -39,7 +39,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public static readonly Color ValidColor = new Color32(18, 93, 231, 77);
         /// <summary>놓을 수 없는 자리의 바닥 표시.</summary>
         public static readonly Color InvalidColor = new Color32(226, 64, 52, 96);
-        // 동그란 메뉴 반지름(시안 px): 바닥 표시 너비의 비율과 최솟값. 고리 가운데는 바닥 가운데보다 반지름의 이만큼 위다.
+        // 동그란 메뉴 반지름(시안 px): 바닥 표시 너비의 비율과 최솟값. 건물의 고리 가운데는 바닥 가운데보다 반지름의 이만큼 위다.
+        // 유물은 그려진 받침대와 유물 전체(위 끝 ~ 아래 끝)의 세로 가운데에 둔다. 키 큰 유물일수록 고리가 올라간다(2026-12-06 시안).
         private const float RingRadiusPerWidth = .64f;
         private const float RingMinimumRadius = 120;
         private const float RingLift = .3f;
@@ -543,7 +544,30 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             Vector2 center = _view.ViewportToDesign(camera.WorldToViewportPoint(FootprintCenter()));
             float radius = Mathf.Max(RingMinimumRadius, (right - left) * RingRadiusPerWidth);
-            _view.ShowRing(center - new Vector2(0, radius * RingLift), radius, _newItem == null, CanConfirm);
+            if (EditingRelic && TryDrawnSpan(camera, out float top, out float bottom)) center.y = (top + bottom) / 2;
+            else center.y -= radius * RingLift;
+            _view.ShowRing(center, radius, _newItem == null, CanConfirm);
+        }
+
+        private bool EditingRelic => _newItem != null ? _newItem.IsRelic : _object && _object.GetComponent<ExhibitionRelic>();
+
+        /// <summary>편집 대상의 그림 전체가 시안 px 판에서 차지하는 위 끝과 아래 끝(아래로 +). 그린 것이 없으면 false.</summary>
+        private bool TryDrawnSpan(Camera camera, out float top, out float bottom)
+        {
+            top = bottom = 0;
+            if (!_object) return false;
+            bool any = false;
+            var bounds = new Bounds();
+            foreach (var part in _object.GetComponentsInChildren<SpriteRenderer>())
+            {
+                if (!part.sprite || !part.enabled) continue;
+                if (any) bounds.Encapsulate(part.bounds);
+                else { bounds = part.bounds; any = true; }
+            }
+            if (!any) return false;
+            top = _view.ViewportToDesign(camera.WorldToViewportPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z))).y;
+            bottom = _view.ViewportToDesign(camera.WorldToViewportPoint(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z))).y;
+            return true;
         }
 
         private void Update()
