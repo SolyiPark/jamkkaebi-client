@@ -11,7 +11,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
 {
     /// <summary>
     /// 홈 촬영 모드: 켜면 홈 UI와 셸의 바를 걷고 띠·셔터를 띄우며, 찍으면 결과 팝업에 사진을 보이고, 저장 결과를 알리고, 나가면 모두 되돌리는지 확인한다.
-    /// 카메라 그림과 갤러리는 대역으로 바꿔 쓴다(<see cref="ScreenshotMode.Capture"/>, <see cref="ScreenshotMode.SaveToGallery"/>).
+    /// 카메라 그림과 갤러리는 대역으로 바꿔 쓴다(<see cref="ScreenshotMode.Capture"/>, <see cref="ScreenshotMode.SaveToGallery"/>,
+    /// <see cref="ScreenshotMode.ShareToApps"/>).
     /// </summary>
     public sealed class ScreenshotModeTests
     {
@@ -63,6 +64,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private byte[] _savedPng;
         private string _savedName;
         private int _saves;
+        private byte[] _sharedPng;
+        private string _sharedName;
+        private int _shares;
 
         private void UseFakes(int width = 54, int height = 120)
         {
@@ -71,6 +75,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _saved = null;
             _savedPng = null;
             _savedName = null;
+            _shares = 0;
+            _sharedPng = null;
+            _sharedName = null;
+            Mode.ShareToApps = (png, name) =>
+            {
+                _shares++;
+                _sharedPng = png;
+                _sharedName = name;
+            };
             Mode.Capture = () => new Texture2D(width, height, TextureFormat.RGB24, false);
             Mode.SaveToGallery = (png, name, done) =>
             {
@@ -140,15 +153,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(View.ShutterButton.gameObject.activeInHierarchy, Is.False, "팝업이 떠 있으면 셔터를 숨긴다");
             Assert.That(View.Flashing, Is.True, "찍으면 번쩍인다");
             Assert.That(View.SaveButton.interactable, Is.True);
-            Assert.That(View.PopupCloseButton, Is.Not.Null);
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.Ask), "저장할지 묻는다");
+            Assert.That(View.ShareButton, Is.Not.Null);
+            Assert.That(View.ToastVisible, Is.False, "묻는 글자 없이 버튼만 보인다");
+            Assert.That(View.Panel.GetComponentsInChildren<TMPro.TMP_Text>(true),
+                Has.None.Matches<TMPro.TMP_Text>(t => t.text.Contains("저장할까요")), "「저장할까요?」 줄이 없다");
             Assert.That(View.PhotoFrame.color, Is.EqualTo(Color.white), "사진에 흰 테두리를 두른다");
             Assert.That(View.PopupX, Is.Not.Null);
 
             View.ShutterButton.onClick.Invoke();
             Assert.That(Mode.Photo, Is.SameAs(photo), "팝업이 떠 있는 동안은 다시 찍지 않는다");
 
-            View.PopupCloseButton.onClick.Invoke();
+            View.PopupX.onClick.Invoke();
 
             Assert.That(View.PopupVisible, Is.False);
             Assert.That(photo == null, Is.True, "닫으면 사진을 버린다");
@@ -199,13 +214,130 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_saves, Is.EqualTo(1), "저장 중에는 다시 보내지 않는다");
             Assert.That(_savedPng, Is.Not.Null.And.Not.Empty);
             Assert.That(_savedName, Does.Match(@"^Jamkkaebi_\d{8}_\d{6}\.png$"));
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.Saving));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.Saving));
             Assert.That(View.SaveButton.interactable, Is.False);
 
             _saved(GallerySaveResult.Saved, "/photos/a.png");
 
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.Saved));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.Saved));
             Assert.That(View.SaveButton.interactable, Is.False, "저장한 사진은 다시 저장하지 않는다");
+        }
+
+        [Test]
+        public void SavingResultsShowAsAToastThatFadesAway()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            View.SaveButton.onClick.Invoke();
+            Assert.That(View.ToastVisible, Is.True);
+            View.Tick(ScreenshotMode.ToastSeconds + 1);
+            Assert.That(View.ToastVisible, Is.True, "저장 중 토스트는 결과가 올 때까지 남는다");
+
+            _saved(GallerySaveResult.Saved, "/photos/a.png");
+            View.Tick(ScreenshotMode.ToastSeconds - .5f);
+            Assert.That(View.ToastVisible, Is.True);
+            View.Tick(1);
+            Assert.That(View.ToastVisible, Is.False, "결과 토스트는 잠깐 뒤 걷힌다");
+            Assert.That(View.PopupVisible, Is.True, "팝업은 그대로");
+        }
+
+        [Test]
+        public void ShootingHidesTheToastBeforeCapturing()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            View.SaveButton.onClick.Invoke();
+            _saved(GallerySaveResult.Saved, null);
+            View.PopupX.onClick.Invoke();
+            Assert.That(View.ToastVisible, Is.True, "결과 토스트는 팝업을 닫아도 잠깐 남는다");
+            bool toastWhileCapturing = true;
+            Mode.Capture = () =>
+            {
+                toastWhileCapturing = View.ToastVisible;
+                return new Texture2D(4, 4, TextureFormat.RGB24, false);
+            };
+
+            View.ShutterButton.onClick.Invoke();
+
+            Assert.That(toastWhileCapturing, Is.False, "찍는 순간 토스트가 없다");
+        }
+
+        [Test]
+        public void ClosingWhileSavingHidesTheSavingToast()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            View.SaveButton.onClick.Invoke();
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.Saving));
+
+            View.PopupX.onClick.Invoke();
+
+            Assert.That(View.ToastVisible, Is.False, "버린 저장의 「저장하는 중…」이 남지 않는다");
+        }
+
+        [Test]
+        public void ShareFilesAreUniqueAndOldOnesAreCleanedUp()
+        {
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "JamkkaebiShareTest_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string a = ScreenshotShare.UniquePath(folder, "Jamkkaebi_20261207_120000.png");
+                string b = ScreenshotShare.UniquePath(folder, "Jamkkaebi_20261207_120000.png");
+                Assert.That(a, Is.Not.EqualTo(b), "같은 초에 공유해도 다른 파일");
+                Assert.That(System.IO.Path.GetFileName(a), Does.StartWith("Jamkkaebi_20261207_120000_").And.EndWith(".png"));
+
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.WriteAllBytes(a, new byte[] { 1 });
+                System.IO.File.WriteAllBytes(b, new byte[] { 1 });
+                System.IO.File.SetLastWriteTimeUtc(a, DateTime.UtcNow.AddHours(-(ScreenshotShare.KeepHours + 1)));
+
+                Assert.That(ScreenshotShare.DeleteOld(folder, DateTime.UtcNow, ScreenshotShare.KeepHours), Is.EqualTo(1));
+                Assert.That(System.IO.File.Exists(a), Is.False, "오래된 파일은 지운다");
+                Assert.That(System.IO.File.Exists(b), Is.True, "받는 앱이 아직 읽을 수 있는 파일은 남긴다");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void ShareHandsThePhotoToTheShareSheetAndKeepsThePopup()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+
+            Assert.That(View.ShareButton.GetComponentInChildren<TMPro.TMP_Text>().text, Is.EqualTo(ScreenshotModeView.ShareLabel));
+            View.ShareButton.onClick.Invoke();
+
+            Assert.That(_shares, Is.EqualTo(1));
+            Assert.That(_sharedPng, Is.Not.Null.And.Not.Empty);
+            Assert.That(_sharedPng[1], Is.EqualTo((byte)'P'), "PNG로 넘긴다");
+            Assert.That(_sharedName, Does.Match(@"^Jamkkaebi_\d{8}_\d{6}\.png$"));
+            Assert.That(View.PopupVisible, Is.True, "공유한 뒤에도 저장할 수 있게 팝업을 둔다");
+            Assert.That(View.SaveButton.interactable, Is.True);
+        }
+
+        [Test]
+        public void AShareThatThrowsReportsAFailure()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            Mode.ShareToApps = (png, name) => throw new System.IO.IOException("임시 폴더 없음");
+
+            View.ShareButton.onClick.Invoke();
+
+            Assert.That(View.ToastVisible, Is.True);
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.ShareFailed));
+        }
+
+        [Test]
+        public void TheXButtonsHaveADarkBackground()
+        {
+            Enter();
+            View.ShutterButton.onClick.Invoke();
+            Assert.That(View.PopupX.GetComponent<UnityEngine.UI.Image>().color.a, Is.GreaterThanOrEqualTo(.75f), "밝은 사진 위에서도 보인다");
+            Assert.That(View.CloseButton.GetComponent<UnityEngine.UI.Image>().color.a, Is.GreaterThanOrEqualTo(.75f), "나가기 X도 짙다");
         }
 
         [Test]
@@ -218,16 +350,16 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(Mode.ExpireSave(Time.realtimeSinceStartupAsDouble), Is.False, "제한 시간 전에는 기다린다");
             Assert.That(Mode.ExpireSave(Time.realtimeSinceStartupAsDouble + ScreenshotMode.SaveTimeoutSeconds + 1), Is.True);
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.SaveFailed));
             Assert.That(View.SaveButton.interactable, Is.True, "다시 누를 수 있다");
 
             late(GallerySaveResult.Saved, "/photos/late.png");
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed), "실패로 본 뒤의 늦은 결과는 그리지 않는다");
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.SaveFailed), "실패로 본 뒤의 늦은 결과는 그리지 않는다");
 
             View.SaveButton.onClick.Invoke();
             Assert.That(_saves, Is.EqualTo(2));
             _saved(GallerySaveResult.Saved, "/photos/b.png");
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.Saved));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.Saved));
         }
 
         [Test]
@@ -239,7 +371,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             View.SaveButton.onClick.Invoke();
 
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.SaveFailed));
             Assert.That(View.SaveButton.interactable, Is.True);
         }
 
@@ -251,12 +383,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             View.SaveButton.onClick.Invoke();
             _saved(GallerySaveResult.PermissionDenied, null);
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.PermissionDenied));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.PermissionDenied));
             Assert.That(View.SaveButton.interactable, Is.True);
 
             View.SaveButton.onClick.Invoke();
             _saved(GallerySaveResult.Failed, null);
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.SaveFailed));
+            Assert.That(View.Toast.text, Is.EqualTo(ScreenshotMode.SaveFailed));
             Assert.That(_saves, Is.EqualTo(2));
         }
 
@@ -267,12 +399,13 @@ namespace Jamkkaebi.Tests.UI.EditMode
             View.ShutterButton.onClick.Invoke();
             View.SaveButton.onClick.Invoke();
             Action<GallerySaveResult, string> late = _saved;
-            View.PopupCloseButton.onClick.Invoke();
+            View.PopupX.onClick.Invoke();
             View.ShutterButton.onClick.Invoke();
+            Assert.That(View.ToastVisible, Is.False, "찍을 때 저장 중 토스트를 걷는다");
 
             late(GallerySaveResult.Saved, null);
 
-            Assert.That(View.Status.text, Is.EqualTo(ScreenshotMode.Ask), "새 사진의 상태는 그대로");
+            Assert.That(View.ToastVisible, Is.False, "새 사진에는 지난 결과를 알리지 않는다");
             Assert.That(View.SaveButton.interactable, Is.True);
         }
 
