@@ -68,6 +68,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private Func<DateTime> _clock;
         private int _relicId;                  // 상세·정화 중인 유물
+        /// <summary>상세·정화 중인 유물 번호(테스트에서 어느 유물의 상세가 열렸는지 확인한다).</summary>
+        internal int RelicId => _relicId;
         private SpiritDetailData _spirit;      // 보고 있는 정령 상세(난이도를 고를 때 다시 그린다)
         private RelicDetail _spiritDetail;     // 보고 있는 정령 상세의 원래 값. 관리 전의 선명도와 정화 시각을 여기서 얻는다.
         private SpiritDialogueState _careBefore = SpiritDialogueState.Unknown; // 시작한 판의 관리 전 상태
@@ -362,7 +364,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 빈칸의 안내를 눌렀다. 상자는 작업대에서 열지 않고, 전시관(홈)의 가챠 창으로 넘어가 연다.
+        /// 빈칸의 안내를 눌렀다. 상자는 작업대에서 열지 않고, 전시관(홈)으로 넘어가 상자 아이콘을 누른 것처럼 연다.
         /// 셸이 없으면(작업대 씬만 열었을 때) 넘어갈 곳이 없어 안내만 보인다.
         /// </summary>
         private void Register()
@@ -667,7 +669,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 지금 가진 정성. 서버 모드는 계정 프로필의 값(정성이 바뀌는 응답 뒤에 다시 조회해 맞춘다), 모의 모드는 모의 백엔드의 값이다.
         /// 모르면(프로필을 아직 받지 못함, 잔액을 주지 않는 서버, 그 밖의 백엔드) null.
         /// </summary>
-        private int? CurrentJeongseong() => _backend switch
+        private int? CurrentJeongseong() => JeongseongOf(_backend);
+
+        /// <summary>그 백엔드로 아는 지금 가진 정성. 상자 결과 화면도 같은 값을 쓴다. 모르면 null.</summary>
+        internal static int? JeongseongOf(IWorkbenchBackend backend) => backend switch
         {
             MockWorkbenchBackend mock => mock.Jeongseong,
             ServerWorkbenchBackend _ => ServerSession.Account?.Jeongseong,
@@ -1087,10 +1092,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = _root.sceneCamera;
             canvas.planeDistance = 5;
-            CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1600);
-            scaler.matchWidthOrHeight = 0;
+            // 시안(1080×2400) 전체가 화면 안에 들어오는 배율. 셸의 바와 같은 배율이라 바가 덮는 비율도 시안과 같다.
+            DesignUI.FitDesign(canvas.GetComponent<CanvasScaler>());
             return (RectTransform)canvas.transform;
         }
 

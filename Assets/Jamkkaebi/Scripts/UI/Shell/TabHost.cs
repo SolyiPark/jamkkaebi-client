@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
@@ -60,10 +61,37 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const int UnlockWaitFrames = 30;
         private Coroutine _unlockedSelect;
         private bool _shellCovered;
+        // 활성 탭이 프로필 바를 숨겨 달라고 했는지(MirrorSceneRoot.HideShellBars, 촬영 모드).
+        private bool _barsHidden;
         // 셸 장면의 카메라. 콘텐츠가 화면 전체를 직접 그리는 동안(CoverShell) 끈다.
         private Camera _shellCamera;
         // 셸 Overlay 캔버스(배경·미러·바를 담음). 미러를 끈 뒤에는 부모 캔버스를 찾지 못하므로 시작할 때 기억한다.
         private Canvas _shellCanvas;
+        // 활성 탭이 셸의 바를 어둡게 해 달라고 했는지(화면에 반영된 값). 이때는 잠겨도 탭 줄을 숨기지 않는다.
+        private bool _shellDimmed;
+        // 바에 건 어둡기와, 어둡게 하기 전 바 그래픽의 색. 그 사이 다른 코드가 색을 바꾸면(RefreshStyles) 그 색을 원래 색으로 삼는다.
+        private float _barDim;
+        private readonly Dictionary<Graphic, BarTint> _barTints = new Dictionary<Graphic, BarTint>();
+        private readonly List<Graphic> _barGraphics = new List<Graphic>();
+        private readonly List<Graphic> _barScratch = new List<Graphic>();
+
+        // TMP 글자의 외곽선·밑그림·빛 색은 글자 색(정점 색)을 곱하지 않고 재질 값을 그대로 쓴다. 그래서 어둡게 하는 동안만
+        // 재질을 글자마다 복사해 그 색들도 같은 배율로 어둡게 하고, 다 거두면 원래 재질로 되돌린 뒤 복사본을 지운다.
+        // ShaderUtilities의 속성 번호는 정적 필드에 담지 않는다. 처음 읽을 때 Shader.Find를 불러 MonoBehaviour 생성 중에는 쓸 수 없다.
+        private readonly Dictionary<TMP_Text, OutlineTint> _outlineTints = new Dictionary<TMP_Text, OutlineTint>();
+
+        private struct BarTint
+        {
+            public Color Original;
+            public Color Applied;
+        }
+
+        private struct OutlineTint
+        {
+            public Material Original;   // 글자에 원래 걸려 있던 공유 재질(자산). 고치지 않는다.
+            public Material Dimmed;     // 어둡게 하는 동안 대신 거는 복사본
+            public float Scale;         // 복사본에 지금 남겨 둔 밝기(UnderDim의 keep)
+        }
 
         /// <summary>
         /// 탭 씬을 배경 실행 정책에 따라 로드하고 동기 렌더링으로 초기 미리보기를 캡처한 뒤 시작 탭을 표시합니다.
@@ -76,6 +104,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public bool AccountBlocked =>
             IsBusy || (ActiveRoot && (ActiveRoot.NavigationLocked || ActiveRoot.CommandPending))
             || (SharedRecords.Current && SharedRecords.Current.Boxes != null && SharedRecords.Current.Boxes.Opening);
+
+        /// <summary>
+        /// 셸 캔버스를 시안(1080×2400) 전체가 화면 안에 들어오는 배율로 맞춘다. 씬에 저장된 배율 설정보다 이것이 앞선다.
+        /// 20:9보다 길쭉한 화면은 지금처럼 너비에 맞고, 짧거나 넓은 화면은 높이에 맞아 바가 화면 높이에서 차지하는 비율이 시안과 같다.
+        /// 바 배경은 가로로 늘어나고, 하단 탭 칸은 가운데 시안 너비 안에 그대로 둔다(<see cref="BuildToolbar"/>).
+        /// </summary>
+        private void Awake()
+        {
+            Canvas canvas = mirror && mirror.canvas ? mirror.canvas.rootCanvas : GetComponentInParent<Canvas>();
+            if (!canvas || !canvas.TryGetComponent(out CanvasScaler scaler)) return;
+            DesignUI.FitDesign(scaler);
+            ReleaseParentSafeArea();
+            // 다음 프레임을 기다리지 않고 지금 배율을 다시 계산해, Start의 첫 배치와 렌더 텍스처 크기가 새 배율을 쓰게 한다.
+            if (scaler.enabled) { scaler.enabled = false; scaler.enabled = true; }
+        }
 
         private IEnumerator Start()
         {
@@ -120,6 +163,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 try
                 {
                     root.SetPaused(false);
+                    root.ApplyCanvasScales();
                     Canvas.ForceUpdateCanvases();
                     RenderPipeline.SubmitRenderRequest(root.sceneCamera,
                         new RenderPipeline.StandardRequest { destination = root.sceneCamera.targetTexture });
@@ -191,11 +235,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private void Layout(int index)
         {
-            profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered);
+            profileBar.SetActive(catalog.tabs[index].showProfile && !_shellCovered && !_barsHidden);
             bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
-            toolbar.gameObject.SetActive(!locked && !_shellCovered);
+            // 콘텐츠가 바까지 어둡게 덮는 동안(상자 연출)은 잠겨도 탭 줄을 어둡게 보인다.
+            bool showToolbar = (!locked || _shellDimmed) && !_shellCovered;
+            toolbar.gameObject.SetActive(showToolbar);
             // Tabs의 부모가 바탕·그라데이션을 포함한 하단 바입니다.
-            toolbar.parent.gameObject.SetActive(!locked && !_shellCovered);
+            toolbar.parent.gameObject.SetActive(showToolbar);
             if (toolbarShade)
             {
                 toolbarShade.gameObject.SetActive(catalog.tabs[index].toolbarGradient);
@@ -203,6 +249,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             viewport.offsetMin = Vector2.zero;
             viewport.offsetMax = Vector2.zero;
+            MeasureSafeArea();
+            PlaceBarsInSafeArea();
             FitDisplay(mirror, index);
             if (roots != null) for (int i = 0; i < roots.Length; i++) PublishInsets(i);
         }
@@ -217,14 +265,87 @@ namespace Jamkkaebi.Scripts.UI.Shell
             rect.offsetMax = new Vector2(0, -ReservedTop(index));
         }
         /// <summary>바가 겹치지 않는 탭이 화면 위쪽에서 비워 둘 높이입니다.</summary>
+        // 노치·홈 표시줄이 덮는 높이(셸 캔버스 단위). 바를 이만큼 안쪽으로 옮기고 탭 화면에 알리는 여백에 더한다.
+        private float _safeTop;
+        private float _safeBottom;
+        // 바를 옮기기 전 하단 탭 그라데이션의 높이.
+        private float _shadeHeight = -1;
+
+        /// <summary>
+        /// 화면의 안전 영역(<see cref="Screen.safeArea"/>) 대신 쓸 사각형(화면 px). 노치가 없는 에디터·배치 실행에서 노치 화면을 흉내 내는 테스트용이다.
+        /// null이면 실제 안전 영역을 쓴다.
+        /// </summary>
+        public static Rect? SafeAreaOverride { get; set; }
+
+        /// <summary>노치가 덮는 위쪽 높이(셸 캔버스 단위).</summary>
+        public float SafeTop => _safeTop;
+        /// <summary>홈 표시줄이 덮는 아래쪽 높이(셸 캔버스 단위).</summary>
+        public float SafeBottom => _safeBottom;
+
+        /// <summary>화면 px의 안전 영역을 셸 캔버스 단위의 위·아래 여백으로 바꾼다. 가로 여백은 세로 화면이라 쓰지 않는다.</summary>
+        public static Vector2 SafeInsets(Rect safeArea, int screenHeight, float canvasScale)
+        {
+            if (canvasScale <= 0 || screenHeight <= 0) return Vector2.zero;
+            float top = Mathf.Clamp(screenHeight - safeArea.yMax, 0, screenHeight / 2f);
+            float bottom = Mathf.Clamp(safeArea.yMin, 0, screenHeight / 2f);
+            return new Vector2(top, bottom) / canvasScale;
+        }
+
+        /// <summary>
+        /// 바와 탭 화면을 감싼 씬의 <see cref="SafeArea"/>를 끄고 전체 화면으로 펼친다. 안전 영역은 TabHost가 바에만 적용하고
+        /// 탭 화면은 노치 밑까지 그린다. 둘 다 켜 두면 실제 노치 기기에서 바가 여백의 두 배만큼 들어간다.
+        /// </summary>
+        private void ReleaseParentSafeArea()
+        {
+            Transform start = profileBar ? profileBar.transform : transform;
+            foreach (SafeArea area in start.GetComponentsInParent<SafeArea>(true))
+            {
+                area.enabled = false;
+                var rect = (RectTransform)area.transform;
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+            }
+        }
+
+        /// <summary>안전 영역을 다시 읽는다. 여백이 바뀌었으면 true.</summary>
+        private bool MeasureSafeArea()
+        {
+            Canvas canvas = _shellCanvas ? _shellCanvas : (mirror ? mirror.canvas : null);
+            float scale = canvas ? canvas.scaleFactor : 1;
+            Vector2 insets = SafeInsets(SafeAreaOverride ?? Screen.safeArea, Screen.height, scale);
+            if (Mathf.Approximately(insets.x, _safeTop) && Mathf.Approximately(insets.y, _safeBottom)) return false;
+            _safeTop = insets.x;
+            _safeBottom = insets.y;
+            return true;
+        }
+
+        /// <summary>상단 바를 노치 아래로, 하단 탭 줄을 홈 표시줄 위로 옮긴다. 탭 줄의 그라데이션은 화면 아래 끝까지 늘인다.</summary>
+        private void PlaceBarsInSafeArea()
+        {
+            if (profileBar) ((RectTransform)profileBar.transform).anchoredPosition = new Vector2(0, -_safeTop);
+            if (toolbar && toolbar.parent is RectTransform bar) bar.anchoredPosition = new Vector2(bar.anchoredPosition.x, _safeBottom);
+            if (toolbarShade && toolbar && toolbarShade.transform.parent == toolbar.parent)
+            {
+                RectTransform shade = toolbarShade.rectTransform;
+                if (_shadeHeight < 0) _shadeHeight = shade.sizeDelta.y;
+                shade.anchoredPosition = new Vector2(shade.anchoredPosition.x, -_safeBottom);
+                shade.sizeDelta = new Vector2(shade.sizeDelta.x, _shadeHeight + _safeBottom);
+            }
+        }
+
         private float ReservedTop(int index) => catalog.tabs[index].overlayBars ? 0 : ProfileHeight(index);
         /// <summary>바가 겹치지 않는 탭이 화면 아래쪽에서 비워 둘 높이입니다.</summary>
         private float ReservedBottom(int index) => catalog.tabs[index].overlayBars ? 0 : ToolbarHeight(index);
-        /// <summary>그 탭을 보일 때 상단 바의 높이. 프로필을 보이지 않는 탭은 0입니다.</summary>
-        private float ProfileHeight(int index) => catalog.tabs[index].showProfile ? headerHeight : 0;
-        /// <summary>그 탭을 보일 때 하단 탭 줄의 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 0입니다.</summary>
+        /// <summary>그 탭을 보일 때 위쪽에서 바와 노치가 덮는 높이. 프로필을 보이지 않는 탭은 노치 높이뿐입니다.</summary>
+        private float ProfileHeight(int index) => (catalog.tabs[index].showProfile ? headerHeight : 0) + _safeTop;
+        /// <summary>
+        /// 그 탭을 보일 때 아래쪽에서 탭 줄과 홈 표시줄이 덮는 높이. 활성 탭이 탭 이동을 잠가 탭 줄을 숨기면 홈 표시줄 높이뿐입니다
+        /// (바를 어둡게 하는 동안은 숨기지 않습니다).
+        /// </summary>
         private float ToolbarHeight(int index) =>
-            index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked ? 0 : toolbarHeight;
+            (index == ActiveIndex && ActiveRoot && ActiveRoot.NavigationLocked && ActiveRoot.ShellDim <= 0 ? 0 : toolbarHeight) + _safeBottom;
         /// <summary>
         /// 바가 겹치는 탭의 콘텐츠에 바가 덮는 높이를 탭 화면 높이에 대한 비율로 알립니다. 바가 겹치지 않는 탭은 0입니다.
         /// 콘텐츠의 캔버스 배율과 상관없이 쓸 수 있도록 비율로 줍니다.
@@ -260,11 +381,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void LateUpdate()
         {
             if (!IsReady || IsBusy) return;
-            bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
-            if (_navigationLocked != locked)
+            // 안전 영역이 바뀌면(화면 크기 변경 등) 바 자리와 탭 화면 영역을 다시 잡는다. 텍스처 크기는 아래에서 다시 잰다.
+            if (MeasureSafeArea())
             {
+                Layout(ActiveIndex);
+                Canvas.ForceUpdateCanvases();
+            }
+            bool locked = ActiveRoot && ActiveRoot.NavigationLocked;
+            float dim = ActiveRoot ? ActiveRoot.ShellDim : 0;
+            bool barsHidden = ActiveRoot && ActiveRoot.HideShellBars;
+            if (_navigationLocked != locked || _shellDimmed != dim > 0 || _barsHidden != barsHidden)
+            {
+                if (locked && !_navigationLocked) pendingTab = -1;
                 _navigationLocked = locked;
-                if (locked) pendingTab = -1;
+                _shellDimmed = dim > 0;
+                _barsHidden = barsHidden;
                 Layout(ActiveIndex);
                 Canvas.ForceUpdateCanvases();
             }
@@ -299,7 +430,130 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 PublishInsets(i);
             }
             RefreshStyles();
+            // 탭 모양을 고친 뒤에 어둡게 한다. RefreshStyles가 매 프레임 색을 다시 쓰기 때문이다.
+            ApplyBarDim(_shellCovered ? 0 : dim);
         }
+        /// <summary>
+        /// 상단 바와 하단 바의 그래픽 색을 그 위에 알파 dim의 검은 막을 덮은 색으로 바꿉니다(<see cref="UnderDim"/>). 탭 화면을 덮은 막과 밝기가 같습니다.
+        /// 알파는 그대로라 반투명한 곳도 그 아래 화면이 어두워진 만큼만 어둡습니다.
+        /// 어둡게 하는 동안 바는 누르기를 받지 않아, 그 자리를 눌러도 탭 화면(연출)이 받습니다. 0이 되면 원래 색과 누르기를 되돌립니다.
+        /// </summary>
+        private void ApplyBarDim(float dim)
+        {
+            if (dim <= 0 && _barDim <= 0) return;
+            _barDim = dim;
+            float k = 1 - dim;
+            _barGraphics.Clear();
+            profileBar.GetComponentsInChildren(true, _barScratch);
+            _barGraphics.AddRange(_barScratch);
+            toolbar.parent.GetComponentsInChildren(true, _barScratch);
+            _barGraphics.AddRange(_barScratch);
+            foreach (Graphic graphic in _barGraphics)
+            {
+                if (!_barTints.TryGetValue(graphic, out BarTint tint) || graphic.color != tint.Applied) tint.Original = graphic.color;
+                Color original = tint.Original;
+                tint.Applied = dim > 0 ? UnderDim(original, k) : original;
+                graphic.color = tint.Applied;
+                _barTints[graphic] = tint;
+                if (dim > 0 && graphic is TMP_Text text) DimOutline(text, k);
+            }
+            if (dim <= 0)
+            {
+                _barTints.Clear();
+                RestoreOutlines();
+            }
+            // 프로필 바의 CanvasGroup은 탭 전환 연출과 함께 쓴다. 탭이 잠긴 동안에만 어둡게 하므로 전환과 겹치지 않는다.
+            BarGroup(profileBar).blocksRaycasts = dim <= 0;
+            BarGroup(toolbar.parent.gameObject).blocksRaycasts = dim <= 0;
+        }
+        /// <summary>
+        /// 외곽선·밑그림·빛이 있는 TMP 글자의 그 색들을 밝기 k만 남게 어둡게 한다(<see cref="UnderDim"/>). 원래 재질(자산)은 고치지 않고 복사본을 건다.
+        /// 그 사이 다른 코드가 재질을 바꿨으면 그 재질을 새 원래 재질로 삼는다.
+        /// </summary>
+        private void DimOutline(TMP_Text text, float k)
+        {
+            Material shared = text.fontSharedMaterial;
+            _outlineTints.TryGetValue(text, out OutlineTint tint);
+            if (shared != tint.Dimmed)
+            {
+                DestroyMaterial(tint.Dimmed);
+                tint = new OutlineTint { Original = shared };
+            }
+            if (!HasDistanceEffects(tint.Original))
+            {
+                _outlineTints.Remove(text);
+                return;
+            }
+            if (!tint.Dimmed)
+            {
+                tint.Dimmed = new Material(tint.Original)
+                {
+                    name = tint.Original.name + " (Shell Dim)", hideFlags = HideFlags.DontSave
+                };
+                tint.Scale = -1;
+                text.fontSharedMaterial = tint.Dimmed;
+            }
+            if (!Mathf.Approximately(tint.Scale, k))
+            {
+                DimColor(tint, ShaderUtilities.ID_OutlineColor, k);
+                DimColor(tint, ShaderUtilities.ID_UnderlayColor, k);
+                DimColor(tint, ShaderUtilities.ID_GlowColor, k);
+                tint.Scale = k;
+                text.SetMaterialDirty();
+            }
+            _outlineTints[text] = tint;
+        }
+
+        private static void DimColor(OutlineTint tint, int id, float k)
+        {
+            if (!tint.Original.HasProperty(id)) return;
+            Color color = tint.Original.GetColor(id);
+            tint.Dimmed.SetColor(id, UnderDim(color, k));
+        }
+
+        /// <summary>
+        /// 색 위에 알파 (1 - keep)의 검은 막을 덮은 색. 알파는 그대로다. Linear 색 공간에서는 막이 선형 값으로 섞이므로 선형 값에 keep을 곱한다.
+        /// 감마(sRGB) 값에 그대로 곱하면 막을 덮은 탭 화면보다 훨씬 어둡다(알파 0.7이면 흰색이 0.3배, 막 아래는 약 0.58배).
+        /// </summary>
+        /// <param name="keep">남길 밝기(0~1). 1이면 그대로다.</param>
+        public static Color UnderDim(Color color, float keep)
+        {
+            if (keep >= 1) return color;
+            if (QualitySettings.activeColorSpace != ColorSpace.Linear)
+                return new Color(color.r * keep, color.g * keep, color.b * keep, color.a);
+            Color linear = color.linear;
+            return new Color(linear.r * keep, linear.g * keep, linear.b * keep, color.a).gamma;
+        }
+
+        /// <summary>어둡게 하려고 건 재질 복사본을 떼고 원래 재질로 되돌린다. 그 사이 다른 재질로 바뀐 글자는 그대로 둔다.</summary>
+        private void RestoreOutlines()
+        {
+            foreach (KeyValuePair<TMP_Text, OutlineTint> pair in _outlineTints)
+            {
+                if (pair.Key && pair.Key.fontSharedMaterial == pair.Value.Dimmed) pair.Key.fontSharedMaterial = pair.Value.Original;
+                DestroyMaterial(pair.Value.Dimmed);
+            }
+            _outlineTints.Clear();
+        }
+
+        // 외곽선 두께가 있거나 밑그림·빛을 켠 거리장(SDF) 재질인지. 아니면 글자 색만으로 충분히 어두워진다.
+        private static bool HasDistanceEffects(Material material) =>
+            material && material.HasProperty(ShaderUtilities.ID_OutlineColor)
+            && (material.HasProperty(ShaderUtilities.ID_OutlineWidth) && material.GetFloat(ShaderUtilities.ID_OutlineWidth) > 0
+                || material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay)
+                || material.IsKeywordEnabled(ShaderUtilities.Keyword_Glow));
+
+        private static void DestroyMaterial(Material material)
+        {
+            if (!material) return;
+            if (Application.isPlaying) Destroy(material);
+            else DestroyImmediate(material);
+        }
+
+        private static CanvasGroup BarGroup(GameObject bar) =>
+            bar.TryGetComponent(out CanvasGroup group) ? group : bar.AddComponent<CanvasGroup>();
+        /// <summary>바에 지금 걸린 어둡기(0~1). 테스트가 씁니다.</summary>
+        public float BarDim => _barDim;
         /// <summary>
         /// 활성 탭이 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 미러 화면·프로필 바·하단 바와 셸 카메라, 셸 Overlay 캔버스(배경 포함)를 숨깁니다.
         /// 뷰포트 크기는 그대로 두어 렌더 텍스처를 다시 만들지 않습니다. 미러 화면을 끄면 미러 입력도 함께 멈춥니다.
@@ -307,8 +561,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void ApplyShellCover()
         {
             mirror.gameObject.SetActive(!_shellCovered);
-            profileBar.SetActive(!_shellCovered && catalog.tabs[ActiveIndex].showProfile);
-            bool showToolbar = !_shellCovered && !_navigationLocked;
+            profileBar.SetActive(!_shellCovered && !_barsHidden && catalog.tabs[ActiveIndex].showProfile);
+            bool showToolbar = !_shellCovered && (!_navigationLocked || _shellDimmed);
             toolbar.gameObject.SetActive(showToolbar);
             toolbar.parent.gameObject.SetActive(showToolbar);
             if (_shellCamera) _shellCamera.enabled = !_shellCovered;
@@ -485,6 +739,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 하단 바의 바탕이 누르기를 받아야 바 아래의 탭 화면으로 입력이 가지 않는다.
             if (toolbar.parent.TryGetComponent(out Graphic bar)) bar.raycastTarget = true;
             for (int i = toolbar.childCount - 1; i >= 0; i--) Destroy(toolbar.GetChild(i).gameObject);
+            // 탭 칸은 시안 너비(1080)의 가운데 띠에 둔다. 넓은 화면에서 바 배경만 늘어나고 탭 사이는 시안과 같다.
+            toolbar.anchorMin = new Vector2(.5f, 0);
+            toolbar.anchorMax = new Vector2(.5f, 1);
+            toolbar.pivot = new Vector2(.5f, .5f);
+            toolbar.anchoredPosition = Vector2.zero;
+            toolbar.sizeDelta = new Vector2(DesignUI.Width, 0);
             int count = catalog.tabs.Count;
             float half = TabSlotWidth(count) / 2;
             for (int i = 0; i < count; i++)
@@ -512,7 +772,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             RefreshStyles();
         }
-        /// <summary>i번째 탭 칸의 가로 중심(하단 바 너비에 대한 비율). 탭이 하나면 가운데입니다.</summary>
+        /// <summary>i번째 탭 칸의 가로 중심(탭 줄, 곧 시안 너비 1080에 대한 비율). 탭이 하나면 가운데입니다.</summary>
         public static float TabCenter(int index, int count) =>
             count <= 1 ? 0.5f : TabEdge + index * (1 - 2 * TabEdge) / (count - 1);
         /// <summary>
@@ -556,6 +816,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private void OnDestroy()
         {
+            RestoreOutlines();
             if (textures == null) return;
             // 셸이 탭 씬보다 먼저 내려갈 수 있다(로그아웃으로 로딩 씬을 다시 부를 때). 카메라에 걸린 채로 해제하면 오류가 나므로 먼저 뗀다.
             for (int i = 0; i < textures.Length; i++)

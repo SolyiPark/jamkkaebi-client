@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 047460d47c7914b0e925f58bc6a01b17, type: 3}
+  m_Name: HomeHudArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.HomeHudArt
+  _dokkaebiPlacement: {fileID: 21300000, guid: eb8cce095aece4e519d0900299fb646d, type: 3}
+  _buildingPlacement: {fileID: 21300000, guid: 91ddcfb050690434fb314cd5305aebdc, type: 3}
+  _screenshot: {fileID: 21300000, guid: 4b5841a4981d34266a419d3da9da1276, type: 3}
+  _gacha: {fileID: 21300000, guid: a6d5d531fb8fc42b4a8ca881d3f59187, type: 3}
+  _timerFont: {fileID: 11400000, guid: 4312a234ef6eb4fa1a9c8ed086fb3ea2, type: 2}
+  _timerOutline: {fileID: 2100000, guid: b9cb86349626b40cbb7a8b1b2c22de63, type: 2}
+  _popup: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
+  _reveal: {fileID: 11400000, guid: 33d2b6c5aaeca48dfa08fa30673d760e, type: 2}
+  _arrange: {fileID: 11400000, guid: 4d28a6c69a55d442182060e5e3b9628c, type: 2}
+  _dokkaebiClarity: {fileID: 4800000, guid: 00d9684b4b7bd4de49c33fd0cfc87130, type: 3}

@@ -150,16 +150,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.AnchorForTouch(new Vector2Int(3, 4), Vector2Int.one), Is.EqualTo(new Vector2Int(3, 4)), "1×1은 그대로다");
         }
 
-        // ---------- 고르는 목록에서 놓기 ----------
+        // ---------- 보유 건물 놓기 ----------
 
         [Test]
-        public void PickerOffersUnplacedBuildingsAndPlacesTheChosenOneOnATouchedCell()
+        public void UnplacedBuildingIsPlacedOnATouchedCell()
         {
             _housing.Inventory.Set(new[] { Spirit(2), Building(1, "석굴암"), Building(2, "경천사지 십층석탑") });
-            var options = _housing.PlacementOptions();
-            Assert.That(options, Has.Count.EqualTo(3), "도깨비와 건물이 같은 목록에 나온다");
-            Assert.That(options[1].Key, Is.EqualTo("BUILDING:1"));
-            Assert.That(options[1].Label, Is.EqualTo("석굴암"));
 
             Assert.That(_housing.BeginPlacement(_housing.Inventory.Find("BUILDING:1")), Is.True);
             Assert.That(_housing.IsPlacing, Is.True);
@@ -167,41 +163,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_housing.IsPlacing, Is.False);
             Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(2, 3)));
-            Assert.That(_housing.PlacementOptions().ConvertAll(option => option.Key), Is.EqualTo(new[] { "SPIRIT:2", "BUILDING:2" }),
-                "놓은 건물은 목록에서 빠진다");
             Assert.That(_housing.BeginPlacement(_housing.Inventory.Find("BUILDING:1")), Is.False, "이미 놓인 건물은 다시 놓지 못한다");
-        }
-
-        [Test]
-        public void PickerSplitsDokkaebiAndBuildingsIntoTabs()
-        {
-            _housing.Inventory.Set(new[] { Spirit(2), Spirit(8), Building(1, "석굴암") });
-            var options = _housing.PlacementOptions();
-            Assert.That(options.ConvertAll(option => option.Tab),
-                Is.EqualTo(new[] { ExhibitionHousing.SpiritTab, ExhibitionHousing.SpiritTab, ExhibitionHousing.BuildingTab }));
-
-            _housing.RequestPlacement();
-            var picker = _housing.Picker;
-            Assert.That(picker.IsVisible, Is.True);
-            Assert.That(picker.HasTabs, Is.True);
-            Assert.That(picker.SelectedTab, Is.EqualTo(ExhibitionHousing.SpiritTab), "도깨비 탭으로 열린다");
-            Assert.That(picker.VisibleOptionCount, Is.EqualTo(2));
-            Assert.That(MessageOf(picker), Is.Empty);
-
-            picker.SelectTab(ExhibitionHousing.BuildingTab);
-            Assert.That(picker.VisibleOptionCount, Is.EqualTo(1));
-            Assert.That(MessageOf(picker), Is.Empty);
-
-            // 건물을 놓으면 건물 탭만 비고, 안내도 그 탭의 것이다.
-            Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(4, 4)), Is.True);
-            _housing.RequestPlacement();
-            Assert.That(picker.SelectedTab, Is.EqualTo(ExhibitionHousing.SpiritTab), "다시 열면 도깨비 탭이다");
-            Assert.That(MessageOf(picker), Is.Empty);
-            picker.SelectTab(ExhibitionHousing.BuildingTab);
-            Assert.That(picker.VisibleOptionCount, Is.Zero);
-            Assert.That(MessageOf(picker), Is.EqualTo("놓을 수 있는 건물이 없습니다."));
-            picker.SelectTab(ExhibitionHousing.SpiritTab);
-            Assert.That(MessageOf(picker), Is.Empty);
         }
 
         [Test]
@@ -212,29 +174,14 @@ namespace Jamkkaebi.Tests.UI.EditMode
             typeof(ExhibitionHousing).GetProperty(nameof(ExhibitionHousing.ServerSync)).SetValue(_housing, sync);
             _housing.Inventory.Set(new[] { Spirit(2), Building(1, "석굴암") });
 
-            Assert.That(_housing.PlacementOptions().ConvertAll(option => option.Key), Is.EqualTo(new[] { "SPIRIT:2" }),
-                "도깨비는 고를 수 있고 건물은 나오지 않는다");
             Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(4, 4)), Is.False,
                 "먼저 놓은 건물이 서버에 놓여 있던 건물의 자리를 차지하면 그 건물이 회수로 나간다");
 
-            _housing.RequestPlacement();
-            Assert.That(MessageOf(_housing.Picker), Is.Empty, "도깨비 탭의 안내는 그대로다");
-            _housing.Picker.SelectTab(ExhibitionHousing.BuildingTab);
-            Assert.That(_housing.Picker.VisibleOptionCount, Is.Zero);
-            Assert.That(MessageOf(_housing.Picker), Is.EqualTo("인터넷에 연결되면 건물 목록을 불러옵니다."),
-                "없다고 안내하지 않는다. 설정하지 않은 동기화 컴포넌트는 연결도 확인되지 않은 상태다");
-            Assert.That(_housing.BeginPlacement(Building(1)), Is.False, "목록을 거치지 않고도 놓기를 시작하지 못한다");
+            Assert.That(_housing.BeginPlacement(Building(1)), Is.False, "건물은 놓기를 시작하지 못한다");
             Assert.That(_housing.BeginPlacement(Spirit(2)), Is.True);
             _housing.ResetSelection();
 
             Assert.That(_housing.TryRestoreBuilding(Building(1), new Vector2Int(4, 4)), Is.True, "저장된 배치를 되살리는 것은 막지 않는다");
-        }
-
-        private static string MessageOf(HousingPlacementPicker picker)
-        {
-            foreach (var text in picker.GetComponentsInChildren<UnityEngine.UI.Text>(true))
-                if (text.name == "Message") return text.text;
-            return null;
         }
 
         [Test]
@@ -300,10 +247,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var visual = building.transform.Find("Visual");
             Assert.That(building.Flipped, Is.False, "새로 놓은 건물은 기본 방향이다");
             Assert.That(visual.localScale.x, Is.EqualTo(1f));
-
-            _housing.ShowHoldMenu(PointOf(building.transform.position), building.PlacementId);
-            Assert.That(_housing.Menu.AllowsRotate, Is.True, "건물의 회전은 좌우 뒤집기다");
-            Assert.That(_housing.Menu.VisibleActionCount, Is.EqualTo(3));
 
             _housing.ExecuteAction(building.PlacementId, HousingAction.Rotate);
             Assert.That(building.Flipped, Is.True);
@@ -386,7 +329,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.Layout.Placements, Is.Empty);
             Assert.That(removed?.ItemId, Is.EqualTo("BUILDING:1"));
             Assert.That(_housing.Layout.CanAddWalker(new Vector2Int(3, 3)), Is.True, "차지하던 칸이 풀린다");
-            Assert.That(_housing.PlacementOptions(), Has.Count.EqualTo(1), "회수한 건물은 목록에 다시 나온다");
+            Assert.That(_housing.BeginPlacement(Building(1)), Is.True, "회수한 건물은 다시 놓을 수 있다");
+            _housing.ResetSelection();
             Assert.That(_housing.TryAddBuilding(Building(1), new Vector2Int(4, 4)), Is.True);
         }
 

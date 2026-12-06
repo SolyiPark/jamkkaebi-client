@@ -383,7 +383,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = 12500 });
             Assert.That(_bar.jeongseong.gameObject.activeSelf, Is.True);
-            Assert.That(_bar.jeongseong.text, Is.EqualTo("12,500"));
+            // 다섯 자리부터는 천 단위 k로 줄인다(ProfileBar.FormatJeongseong).
+            Assert.That(_bar.jeongseong.text, Is.EqualTo("12.5k"));
 
             _source.SetProfile(new ProfileData { nickname = "달토끼", JeongseongKnown = true, Jeongseong = -3 });
             Assert.That(_bar.jeongseong.text, Is.EqualTo("0"));

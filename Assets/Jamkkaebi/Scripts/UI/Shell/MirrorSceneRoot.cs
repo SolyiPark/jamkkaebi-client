@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -22,6 +23,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public bool CommandPending { get; private set; }
         public void SetCommandPending(bool pending) => CommandPending = pending;
+        /// <summary>
+        /// 콘텐츠가 화면 전체를 어두운 막으로 덮는 동안 셸의 상단 바와 하단 탭 줄도 같은 세기(0~1)로 어둡게 해 달라는 요청입니다.
+        /// 0이 아니면 탭 이동을 잠가도 탭 줄을 숨기지 않고 어둡게 보이며, 바는 누르기를 받지 않아 그 아래 콘텐츠로 넘깁니다.
+        /// </summary>
+        public float ShellDim { get; private set; }
+        /// <param name="dim">어둡게 할 세기(0~1).</param>
+        public void SetShellDim(float dim) => ShellDim = Mathf.Clamp01(dim);
+        /// <summary>
+        /// 콘텐츠 화면(미러)은 그대로 두고 셸의 상단 프로필 바만 숨겨 달라는 요청입니다(홈의 촬영 모드). 하단 탭 줄은 탭 이동을 잠그면
+        /// 이미 숨으므로 함께 <see cref="SetNavigationLocked"/>을 건다. 건 쪽이 false로 되돌린다.
+        /// </summary>
+        public bool HideShellBars { get; private set; }
+        public void SetHideShellBars(bool hide) => HideShellBars = hide;
         /// <summary>콘텐츠가 화면 전체를 직접 그리는 동안(추가 로드한 미니게임 등) 셸의 미러, 프로필, 탭 바를 숨겨 달라는 요청입니다.</summary>
         public bool CoverShell { get; private set; }
         public void SetCoverShell(bool covers) => CoverShell = covers;
@@ -51,6 +65,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
             uiRaycasters = GetComponentsInChildren<GraphicRaycaster>(true);
             // Only the mirror input bridge may raycast these canvases.
             foreach (var raycaster in uiRaycasters) raycaster.enabled = false;
+            ApplyCanvasScales();
+        }
+
+        /// <summary>
+        /// 셸 배율을 따르는 캔버스(<see cref="ShellScaledCanvas"/>)를 지금 렌더 텍스처 크기로 다시 맞춘다.
+        /// 멈춘 탭은 LateUpdate가 돌지 않으므로, 렌더 텍스처를 연결한 직후와 미리보기를 그리기 직전에 부른다.
+        /// </summary>
+        public void ApplyCanvasScales()
+        {
+            foreach (var fit in GetComponentsInChildren<ShellScaledCanvas>(true)) fit.Apply();
         }
         
         public void RegisterSpawnedObject(GameObject obj)

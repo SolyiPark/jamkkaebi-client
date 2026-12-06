@@ -51,7 +51,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float DokkaebiFeetY = 1541;
         private const float DokkaebiFeetWidth = 178;
         // 실루엣 뒤 흰 빛의 불투명도(시안 drop-shadow의 60%).
-        private const float GlowAlpha = .6f;
+        internal const float GlowAlpha = .6f;   // 실루엣 뒤 흰 빛의 투명도. 상자 결과의 새 도깨비도 같은 값을 쓴다.
 
         // ---------- 정령 상세(시안 WorkbenchRelicDetail_integrated.psd, 같은 좌표계) ----------
         // 패널은 유물 상세보다 40 위(329)에 있다. 선명도 매듭·선·이름은 유물 상세의 단계 매듭과 같은 그림·간격이고 44 아래에 있다.
@@ -59,12 +59,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SpiritCardTop = 329;
         private const float SpiritStepOffset = 44;
         // 친밀도 게이지: 테두리(141, 625, 798×44) 안쪽 3px에 채움(높이 39)을 친밀도만큼 늘인다.
-        private const float GaugeLeft = 144;
-        private const float GaugeTop = 628;
-        private const float GaugeWidth = 792;
+        // 홈의 도깨비 상세 화면은 같은 게이지를 높이·글자만 키워 그린다(BuildIntimacyGauge의 scale).
+        private static readonly Rect GaugeFrame = new Rect(141, 625, 798, IntimacyFrameHeight);
+        /// <summary>게이지 테두리 그림(WorkbenchIntimacyFrame)의 높이. 양 끝 반원의 지름이다.</summary>
+        internal const float IntimacyFrameHeight = 44;
+        private const float GaugeInset = 3;
         private const float GaugeHeight = 39;
         // 채움이 이보다 짧으면 "N단계" 흰 글자가 흰 바탕에 놓이므로 글자를 녹색으로 칠한다(글자 오른쪽 끝 218 - 144 + 여유).
         private const float GaugeLevelCover = 90;
+        // 글자 자리(테두리 기준, 배율 1): 위 글자 기준선은 테두리 위 7.1, "친밀도" 가운데는 왼쪽 끝에서 47.6,
+        // "관리 정화 횟수" 가운데는 오른쪽 끝에서 86.5. 단계·횟수 기준선은 테두리 위에서 31.2, 왼쪽 21·오른쪽 23 안쪽.
+        private const float GaugeTextSize = 25;
+        private const float GaugeLabelRise = 7.1f;
+        private const float GaugeIntimacyLabelX = 47.6f;
+        private const float GaugeCareLabelX = 86.5f;
+        private const float GaugeValueBaseline = 31.2f;
+        private const float GaugeLevelX = 21;
+        private const float GaugeCountX = 23;
         // 도깨비: 시안의 거북이(발 너비 0.432)가 432×455로 (324, 1048)에 있다 → 발 너비 186.7, 발 가운데 (540, 1501).
         private const float SpiritFeetY = 1501;
         private const float SpiritFeetWidth = 186.7f;
@@ -110,9 +121,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
         private const float SuccessTitleBaseline = 1675;
         private const float SuccessLineBaseline = 1752;
-        // 그 아래 얻은 것 한 줄(정성). 같은 글꼴·외곽선으로 조금 작게 쓴다.
-        private const float SuccessRewardBaseline = 1812;
-        private const float SuccessRewardSize = 30;
         // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
         // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
         // 확인 버튼이 있던 자리(409, 1850, 261×92)의 가운데 높이 1896(기준선 1909)에 두고, 끝 모습에서도 계속 깜빡인다.
@@ -122,7 +130,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SkipHintPeriod = 1.2f;
         private const float SkipHintMinAlpha = .4f;
         // 가진 정성: 마지막 문장 아래에 강화 팝업의 비용 칸(하트 알약)을 1.5배로 두고, 글이 다 나타나면 판을 시작할 때의 값에서
-        // 얻은 만큼 세어 올린 뒤 알약이 한 번 튄다. 알약이 들어가면 건너뛰기 안내를 그 아래로 내린다.
+        // 얻은 만큼 세어 올린 뒤 알약이 한 번 튄다. 얻은 정성은 세기와 함께 알약 오른쪽 옆에서 "+N"으로 떠올랐다 사라진다
+        // (상자 결과와 같은 JeongseongGainFloat). 알약이 들어가면 건너뛰기 안내를 그 아래로 내린다.
         private const float SuccessJeongseongGap = 30;       // 마지막 문장 기준선에서 알약 위 끝까지
         private const float SuccessJeongseongScale = 1.5f;   // 비용 칸(133×52) 대비 배율
         private const float SuccessJeongseongCount = .9f;    // 세어 올리는 시간(초)
@@ -236,13 +245,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float RenameFieldTextSize = 56;
         private const float RenameErrorBaseline = 470;
         private const float RenameErrorSize = 32;
-        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114)을 가운데에 하나 둔다. 글자는 SemiBold 56pt.
+        // 공용 버튼(미니게임 결과 팝업의 ResultButton, 325×114)을 가운데에 하나 둔다. 글자는 SemiBold 56pt(CommonPopup.AddButton).
         private const float RenameButtonTop = 520;
-        private const float RenameButtonWidth = 325;
-        private const float RenameButtonHeight = 114;
-        private const float RenameButtonTextSize = 56;
-        private const float RenameButtonBaseline = 77;
-        private const float RenameDisabledAlpha = .35f;
+        private const float RenameButtonWidth = CommonPopup.ButtonWidth;
         private static readonly Color RenameHintInk = new Color32(112, 105, 105, 255);       // #706969(팝업 띠와 같은 색)
         private static readonly Color RenamePlaceholderInk = new Color32(188, 188, 188, 255); // #bcbcbc(연필과 같은 색)
         private static readonly Color RenameErrorInk = new Color32(184, 46, 53, 255);        // #b82e35
@@ -291,8 +296,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             new Color32(146, 172, 125, 255), new Color32(113, 152, 184, 255), new Color32(183, 113, 113, 255)
         };
-        // 시대 칩 색(그림이 없을 때). 삼국·고려·조선 띠의 옅은 색.
-        private static readonly Color[] EraChipFallback =
+        // 시대 칩 색(그림이 없을 때). 삼국·고려·조선 띠의 옅은 색. 상자 연출의 결과 화면도 같은 칩을 쓴다(GachaReveal).
+        internal static readonly Color[] EraChipFallback =
         {
             new Color32(191, 162, 87, 255), new Color32(115, 173, 176, 255), new Color32(108, 131, 182, 255)
         };
@@ -314,8 +319,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private DateTime _countdownAt;
         private RectTransform _design;
         private RectTransform _notice;
-        private WorkbenchPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
-        private WorkbenchPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
+        private CommonPopup _difficultyPopup; // 난이도 선택 팝업. 떠 있지 않으면 null.
+        private CommonPopup _renamePopup; // 이름 바꾸기 팝업. 떠 있지 않으면 null.
         private TMP_Text _renameMessage; // 이름 바꾸기 팝업의 이유·진행 줄.
         private TMP_Text _buildingStatus; // 건물 강화 팝업의 진행·결과 줄.
         private readonly List<Image> _buildingStars = new List<Image>(); // 강화 팝업의 큰 별(레벨 순서)
@@ -346,6 +351,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private CanvasGroup _successInfo;
         private RectTransform _successJeongseongPill; // 가진 정성 알약. 그리지 않으면 null.
         private TMP_Text _successJeongseong;
+        private TMP_Text _successGain;                // 떠오르는 "+N". 얻은 것이 없으면 null.
+        private float _successGainBaseline;
         private (int From, int To) _successJeongseongRange;
         private TMP_Text _successHint;
         private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
@@ -466,14 +473,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             End();
         }
 
+        /// <summary>상세 책상 윗면 가운데(시안 좌표). 넓은 화면에서 방 그림을 이 점을 중심으로 키운다.</summary>
+        private static readonly Vector2 RoomFocus = new Vector2(DesignWidth / 2, 1350 + 3);
+
         /// <summary>벽·창문·책상과 책상 아래쪽을 어둡게 하는 그라데이션. 유물 상세와 정령 상세가 같다.</summary>
         private void BuildRoom(RectTransform design)
         {
             // 방 그림은 누르기를 받지 않는다(누를 것은 버튼뿐이다).
-            Fill("Wall", design, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight).raycastTarget = false;
-            Fill("Window", design, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052).raycastTarget = false;
-            Fill("Desk", design, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050).raycastTarget = false;
-            Fill("Shade", design, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199).raycastTarget = false;
+            // 넓은 화면에서는 방 그림 전체가 책상 윗면 가운데를 중심으로 커져 양옆을 채운다. 도깨비·패널·버튼은 커지지 않는다.
+            RectTransform room = DesignUI.ZoomLayer("Room", design, RoomFocus);
+            Fill("Wall", room, _art ? _art.wall : null, DesignWall, 0, 0, DesignWidth, DesignHeight).raycastTarget = false;
+            Fill("Window", room, _art ? _art.detailWindow : null, Color.clear, 0, 122, DesignWidth, 1052).raycastTarget = false;
+            Fill("Desk", room, _art ? _art.detailDesk : null, DeskFallback, 0, 1350, DesignWidth, 1050).raycastTarget = false;
+            Fill("Shade", room, _art ? _art.shade : null, Color.clear, 0, 1201, DesignWidth, 1199).raycastTarget = false;
         }
 
         /// <summary>정화 버튼 아래의 돌아가기 버튼(상세의 닫기 그림 261×92). 누르면 <see cref="BackClicked"/>를 알린다.</summary>
@@ -650,7 +662,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _card.anchoredPosition = new Vector2(_card.anchoredPosition.x, -shift);
         }
 
-        /// <summary>시안 영역(1080×2400)을 캔버스 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다.</summary>
+        /// <summary>
+        /// 시안 영역(1080×2400)을 캔버스 아래쪽 가운데에 붙인다. 위쪽 빈 곳은 벽 색으로 채운다.
+        /// 넓은 화면에서 남는 양옆은 방 그림(<see cref="BuildRoom"/>)이 커져 채운다.
+        /// </summary>
         private RectTransform BuildDesign()
         {
             UIFactory.Image("Backdrop", _fullRoot, DesignWall, Vector2.zero, Vector2.one);
@@ -667,6 +682,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return layer;
         }
 
+        /// <summary>공용 팝업 그림(틀·띠·X·공용 버튼). 그림 묶음이 없으면 null이고 팝업은 단색으로 그린다.</summary>
+        private CommonPopupArt PopupArt => _art ? _art.popup : null;
+
         private static Image Fill(string name, RectTransform parent, Sprite sprite, Color fallback, float x, float y,
             float width, float height) =>
             WorkbenchHomeView.Fill(name, parent, sprite, fallback, x, y, width, height);
@@ -676,21 +694,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 상자 높이는 글자 크기의 3배로 넉넉히 잡아(기준선이 상자 가운데) 줄 높이 때문에 글자가 지워지지 않게 한다.
         /// </summary>
         internal static TMP_Text DesignText(string name, RectTransform parent, TMP_FontAsset font, string text, float size,
-            Color color, float x, float baseline, float width)
-        {
-            float height = size * 3;
-            RectTransform rect = WorkbenchHomeView.Rect(name, parent, x - width / 2, baseline - height / 2, width, height);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            if (font) label.font = font;
-            label.text = text;
-            label.fontSize = size;
-            label.color = color;
-            label.alignment = TextAlignmentOptions.Baseline;
-            label.raycastTarget = false;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.overflowMode = TextOverflowModes.Overflow;
-            return label;
-        }
+            Color color, float x, float baseline, float width) =>
+            DesignUI.Text(name, parent, font, text, size, color, x, baseline, width);
 
         /// <summary>
         /// 최초 정화를 마친 정령의 상세(시안 WorkbenchRelicDetail_integrated.psd). 위에서부터 시대 칩·이름 띠(누르면 이름 바꾸기)·
@@ -805,36 +810,66 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 SpiritStepOffset);
         }
 
+        private void BuildIntimacy(RectTransform card, IntimacyGauge gauge) => BuildIntimacyGauge(card, _art, gauge, GaugeFrame);
+
         /// <summary>
         /// 친밀도 게이지. 위에 "친밀도"·"관리 정화 횟수", 막대 안 왼쪽에 단계, 오른쪽에 이번 단계의 관리 횟수(현재/필요)를 쓴다.
         /// 최고 단계면 막대를 가득 채우고 오른쪽에 "최고"라고 쓴다.
         /// </summary>
-        private void BuildIntimacy(RectTransform card, IntimacyGauge gauge)
+        /// <remarks>
+        /// 작업대 정령 상세는 시안 크기(798×44, 글자 25pt)로 그린다. 홈의 도깨비 상세 화면은 높이와 글자를 scale배로 키우고
+        /// 너비는 따로 정해 그린다. 그때 테두리는 양 끝 반원이 찌그러지지 않게 9-slice한 frameSprite를 받는다.
+        /// </remarks>
+        /// <param name="frame">테두리 자리(parent 기준 시안 px, 왼쪽 위 원점). 높이는 <see cref="IntimacyFrameHeight"/> × scale이어야 한다.</param>
+        /// <param name="gauge">친밀도. 모르면 null이고, 막대를 채우지 않고 단계와 횟수 자리에 unknown을 쓴다.</param>
+        /// <param name="scale">높이·글자·여백 배율. 1이면 작업대 시안 그대로.</param>
+        /// <param name="frameSprite">늘일 수 있게 테두리를 잡은 테두리 그림. null이면 작업대 그림을 그대로(늘이지 않고) 쓴다.</param>
+        /// <param name="unknown">모르는 값 대신 쓸 글자.</param>
+        /// <returns>단계 글자와 횟수 글자.</returns>
+        internal static (TMP_Text level, TMP_Text count) BuildIntimacyGauge(RectTransform parent, WorkbenchHomeArt art,
+            IntimacyGauge? gauge, Rect frame, float scale = 1, Sprite frameSprite = null, string unknown = "–")
         {
-            TMP_FontAsset font = _art ? _art.bodyFont : null;
-            DesignText("IntimacyLabel", card, font, "친밀도", 25, GaugeInk, 188.6f, 617.9f, 200).fontWeight = FontWeight.Regular;
-            DesignText("CareLabel", card, font, "관리 정화 횟수", 25, GaugeInk, 852.5f, 617.9f, 300).fontWeight =
-                FontWeight.Regular;
+            TMP_FontAsset font = art ? art.bodyFont : null;
+            float size = GaugeTextSize * scale;
+            float labelBaseline = frame.y - GaugeLabelRise * scale;
+            DesignText("IntimacyLabel", parent, font, "친밀도", size, GaugeInk, frame.x + GaugeIntimacyLabelX * scale, labelBaseline,
+                200 * scale).fontWeight = FontWeight.Regular;
+            DesignText("CareLabel", parent, font, "관리 정화 횟수", size, GaugeInk, frame.xMax - GaugeCareLabelX * scale, labelBaseline,
+                300 * scale).fontWeight = FontWeight.Regular;
 
-            Fill("IntimacyFrame", card, _art ? _art.intimacyFrame : null, Color.white, 141, 625, 798, 44);
-            float width = GaugeWidth * Mathf.Clamp01(gauge.Fill);
+            Image border = Fill("IntimacyFrame", parent, frameSprite ? frameSprite : art ? art.intimacyFrame : null, Color.white,
+                frame.x, frame.y, frame.width, frame.height);
+            if (frameSprite) Stretch(border, scale);
+            float inset = GaugeInset * scale, height = GaugeHeight * scale;
+            float width = gauge.HasValue ? (frame.width - inset * 2) * Mathf.Clamp01(gauge.Value.Fill) : 0;
             if (width > 0)
             {
                 // 양 끝 반원(지름 39)이 찌그러지지 않게 너비는 높이보다 작게 하지 않는다.
-                Image fill = Fill("IntimacyFill", card, _art ? _art.intimacyFill : null, GaugeFillFallback, GaugeLeft, GaugeTop,
-                    Mathf.Max(width, GaugeHeight + 1), GaugeHeight);
-                if (fill.sprite) fill.type = Image.Type.Sliced;
+                Image fill = Fill("IntimacyFill", parent, art ? art.intimacyFill : null, GaugeFillFallback, frame.x + inset,
+                    frame.y + inset, Mathf.Max(width, height + 1), height);
+                if (fill.sprite) Stretch(fill, scale);
             }
 
-            TMP_Text level = DesignText("IntimacyLevel", card, font, $"{gauge.Level}단계", 25,
-                width >= GaugeLevelCover ? Color.white : GaugeInk, 162 + 100, 656.2f, 200);
+            float valueBaseline = frame.y + GaugeValueBaseline * scale;
+            TMP_Text level = DesignText("IntimacyLevel", parent, font, gauge.HasValue ? $"{gauge.Value.Level}단계" : unknown, size,
+                width >= GaugeLevelCover * scale ? Color.white : GaugeInk, frame.x + GaugeLevelX * scale + 100 * scale, valueBaseline,
+                200 * scale);
             level.fontWeight = FontWeight.SemiBold;
             level.alignment = TextAlignmentOptions.BaselineLeft;
 
-            TMP_Text count = DesignText("IntimacyCount", card, font, gauge.IsMax ? "최고" : $"{gauge.Current}/{gauge.Max}", 25,
-                GaugeInk, 916 - 100, 656.2f, 200);
+            string countText = !gauge.HasValue ? unknown : gauge.Value.IsMax ? "최고" : $"{gauge.Value.Current}/{gauge.Value.Max}";
+            TMP_Text count = DesignText("IntimacyCount", parent, font, countText, size, GaugeInk,
+                frame.xMax - GaugeCountX * scale - 100 * scale, valueBaseline, 200 * scale);
             count.fontWeight = FontWeight.SemiBold;
             count.alignment = TextAlignmentOptions.BaselineRight;
+            return (level, count);
+
+            // 9-slice 그림의 양 끝(반원)을 높이와 같은 배율로 키운다.
+            static void Stretch(Image image, float factor)
+            {
+                image.type = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = 1 / factor;
+            }
         }
 
         /// <summary>
@@ -842,18 +877,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// </summary>
         private void BuildClarityLines(RectTransform design, SpiritDetailData data, DateTime now)
         {
-            TMP_FontAsset font = _art ? _art.boldFont : null;
-            Material outline = _art ? _art.noticeOutline : null;
-
             if (data.ClarityChangesAt.HasValue && data.Clarity != Clarity.Resealed)
             {
                 _countdownNext = data.Clarity.StepDown();
                 _countdownAt = data.ClarityChangesAt.Value;
-                _countdown = DesignText("Countdown", design, font,
-                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 33.33f, CountdownInk, 540.3f, CountdownBaseline,
-                    900);
-                if (outline) _countdown.fontSharedMaterial = outline;
+                _countdown = CountdownText("Countdown", design, _art,
+                    WorkbenchText.ClarityCountdown(_countdownNext, _countdownAt - now), 540.3f, CountdownBaseline, 900);
             }
+        }
+
+        /// <summary>
+        /// 다음 선명도까지 남은 시간 줄의 글자(Pretendard Bold 33.33pt 붉은 글자). 작업대는 어두운 책상 위라 외곽선을 두르고,
+        /// 홈의 도깨비 상세 화면은 밝은 판 위라 외곽선 없이 같은 글자를 쓴다.
+        /// </summary>
+        internal static TMP_Text CountdownText(string name, RectTransform parent, WorkbenchHomeArt art, string text, float x,
+            float baseline, float width, bool outline = true)
+        {
+            TMP_Text label = DesignText(name, parent, art ? art.boldFont : null, text, 33.33f, CountdownInk, x, baseline, width);
+            if (outline && art && art.noticeOutline) label.fontSharedMaterial = art.noticeOutline;
+            return label;
         }
 
         /// <summary>
@@ -870,7 +912,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (data == null) throw new ArgumentNullException(nameof(data));
             HideDifficultyPopup();
 
-            _difficultyPopup = WorkbenchPopup.Open(_fullRoot, _art, "DifficultyPopup", WorkbenchText.DifficultyPopupTitle,
+            _difficultyPopup = CommonPopup.Open(_fullRoot, PopupArt, "DifficultyPopup", WorkbenchText.DifficultyPopupTitle,
                 PopupHeight, HideDifficultyPopup, closeOnDim: false); // 고르다 바깥을 잘못 눌러 닫히지 않게 X로만 닫는다
             RectTransform panel = _difficultyPopup.Panel;
             Register("PopupClose", _difficultyPopup.CloseButton);
@@ -1044,7 +1086,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             HideRenameSheet();
 
             // 정령 상세는 캔버스 전체(fullRoot)에 그려져 root보다 위에 보이므로, 팝업도 fullRoot의 맨 위에 띄운다.
-            _renamePopup = WorkbenchPopup.Open(_fullRoot, _art, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
+            _renamePopup = CommonPopup.Open(_fullRoot, PopupArt, RenamePopupName, WorkbenchText.RenamePopupTitle, RenamePopupHeight,
                 () => RenameCancelled?.Invoke(), closeOnDim: false);
             RectTransform panel = _renamePopup.Panel;
             Register("RenameClose", _renamePopup.CloseButton);
@@ -1052,12 +1094,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             TMP_Text hint = DesignText("Hint", panel, _art ? _art.bodyFont : null,
                 $"{SpiritNameRule.MinLength}~{SpiritNameRule.MaxLength}자. 비워 두면 기본 이름으로 돌아가요.", RenameHintSize,
-                RenameHintInk, WorkbenchPopup.Width / 2, RenameHintBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                RenameHintInk, CommonPopup.Width / 2, RenameHintBaseline, CommonPopup.Width - 2 * RenameSideMargin);
             hint.fontWeight = FontWeight.SemiBold;
 
             // 입력칸: 정령 상세의 흰 이름 띠(430×68)를 같은 비율로 키운다. 글자는 상세의 정령 이름처럼 세종학당체로 가운데에 쓴다.
             Image field = Fill("Name Input", panel, _art ? _art.spiritNameBar : null, Color.white,
-                (WorkbenchPopup.Width - RenameFieldWidth) / 2, RenameFieldTop, RenameFieldWidth, RenameFieldHeight);
+                (CommonPopup.Width - RenameFieldWidth) / 2, RenameFieldTop, RenameFieldWidth, RenameFieldHeight);
             field.raycastTarget = true;
             // 입력칸은 꺼 둔 채로 글자 칸을 다 연결한 뒤 켠다. 켜질 때(OnEnable) 글자 칸이 있어야
             // 입력칸이 커서·선택 표시를 만들고 글자 변화를 듣는다. 켠 채로 붙이면 커서가 없어 눌러도 입력 중인지 보이지 않는다.
@@ -1085,12 +1127,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             RenameInput = input;
 
             _renameMessage = DesignText("Error", panel, _art ? _art.bodyFont : null, "", RenameErrorSize, RenameErrorInk,
-                WorkbenchPopup.Width / 2, RenameErrorBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                CommonPopup.Width / 2, RenameErrorBaseline, CommonPopup.Width - 2 * RenameSideMargin);
             _renameMessage.fontWeight = FontWeight.SemiBold;
 
             // 취소는 X와 같은 일이라 따로 두지 않고 저장만 가운데에 둔다.
             Button save = RenameButton(panel, "RenameSave", WorkbenchText.RenameSave, RenameSaveInk,
-                (WorkbenchPopup.Width - RenameButtonWidth) / 2, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
+                (CommonPopup.Width - RenameButtonWidth) / 2, () => RenameSubmitted?.Invoke(RenameInput ? RenameInput.text : ""));
 
             input.onValueChanged.AddListener(value =>
             {
@@ -1135,28 +1177,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Button RenameButton(RectTransform panel, string id, string caption, Color ink, float left, Action click) =>
             CommonButton(panel, id, caption, ink, left, RenameButtonTop, click);
 
-        /// <summary>공용 버튼(흰 캡슐)을 틀 안 (left, top)에 놓는다.</summary>
+        /// <summary>공용 버튼(흰 캡슐, <see cref="CommonPopup.AddButton"/>)을 틀 안 (left, top)에 놓고 검증용으로 등록한다.</summary>
         private Button CommonButton(RectTransform panel, string id, string caption, Color ink, float left, float top, Action click)
         {
-            Image image = Fill(id, panel, _art ? _art.commonButton : null, Color.white, left, top, RenameButtonWidth,
-                RenameButtonHeight);
-            Button button = WorkbenchUI.Button(image, click);
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            Button button = CommonPopup.AddButton(panel, PopupArt, id, caption, ink, left, top, click);
             Register(id, button);
-            TMP_Text label = DesignText("Caption", image.rectTransform, _art ? _art.bodyFont : null, caption, RenameButtonTextSize,
-                ink, RenameButtonWidth / 2, RenameButtonBaseline, RenameButtonWidth);
-            label.fontWeight = FontWeight.SemiBold;
             return button;
         }
 
         /// <summary>저장 버튼을 켜고 끈다. 꺼지면 글자도 함께 흐려진다.</summary>
-        private static void SetRenameSaveEnabled(Button save, bool enabled)
-        {
-            if (!save) return;
-            save.interactable = enabled;
-            TMP_Text caption = save.GetComponentInChildren<TMP_Text>(true);
-            if (caption) caption.alpha = enabled ? 1 : RenameDisabledAlpha;
-        }
+        private static void SetRenameSaveEnabled(Button save, bool enabled) => CommonPopup.SetButtonEnabled(save, enabled);
 
         /// <summary>
         /// 정화 중. 미니게임이 셸을 가리는 동안에는 보이지 않고, 미니게임이 내려간 뒤 보고 응답을 기다리는 동안 보인다.
@@ -1232,7 +1262,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             BuildSuccessKnots(data.KnotStates);
             _successInfoEnd = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
-            float lastBaseline = BuildSuccessInfo(data.Line, data.Reward);
+            float lastBaseline = BuildSuccessInfo(data.Line);
             _successTotal = _successInfoEnd;
             if (data.Jeongseong is { } range)
             {
@@ -1240,6 +1270,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _successTotal += SuccessJeongseongCount + SuccessJeongseongPunchTime;
                 // 안내를 알약 아래로 내린다. 기준선만 바꾸므로 안내 글자 상자를 그만큼 옮긴다.
                 hintRect.anchoredPosition += new Vector2(0, -(pillBottom + SkipHintBelowJeongseong - SkipHintBaseline));
+            }
+            if (data.Gained > 0)
+            {
+                BuildSuccessGain(data.Gained, lastBaseline, data.Jeongseong.HasValue);
+                _successTotal = Mathf.Max(_successTotal, _successInfoEnd + JeongseongGainFloat.Length);
             }
             // 도장 연출도 없고 도깨비 모습도 그대로인 판(선명할 때의 관리 플레이)은 보일 변화가 없으므로
             // 글이 다 나타난 모습에서 시작한다. 가진 정성을 세어 올리는 연출은 그대로 이어진다.
@@ -1250,9 +1285,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static Sprite SpriteOf(WorkbenchHomeArt.Portrait portrait, DokkaebiLook look) =>
             portrait.SpriteFor(look == DokkaebiLook.Silhouette ? RevealLevel.Silhouette : RevealLevel.Named);
 
-        /// <summary>도깨비 아래의 제목·정산 문장. 연출이 끝날 때 나타난다.</summary>
+        /// <summary>도깨비 아래의 제목·변화 문장. 연출이 끝날 때 나타난다. 얻은 정성은 문장으로 쓰지 않고 "+N"으로 떠오른다.</summary>
         /// <returns>마지막 줄의 기준선(시안 좌표).</returns>
-        private float BuildSuccessInfo(string message, string reward)
+        private float BuildSuccessInfo(string message)
         {
             float last = SuccessTitleBaseline;
             RectTransform info = DesignLayer("SuccessInfo");
@@ -1271,17 +1306,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
                 last = SuccessLineBaseline;
             }
-
-            // 얻은 것(정성)은 변화 줄 아래에 조금 작게 쓴다. 변화 줄이 없으면 그 자리에 쓴다.
-            if (!string.IsNullOrEmpty(reward))
-            {
-                float baseline = string.IsNullOrEmpty(message) ? SuccessLineBaseline : SuccessRewardBaseline;
-                TMP_Text line = DesignText("SuccessReward", info, _art ? _art.boldFont : null, reward, SuccessRewardSize,
-                    Color.white, 540, baseline, 1000);
-                if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
-                last = baseline;
-            }
             return last;
+        }
+
+        /// <summary>
+        /// 얻은 정성 "+N". 알약이 있으면 알약 오른쪽 옆(숫자와 같은 기준선)에서, 없으면 알약이 놓일 자리 가운데에서 떠오른다.
+        /// 글과 함께 나타나는 묶음 밖에 두어 제 투명도로만 보인다.
+        /// </summary>
+        private void BuildSuccessGain(int gained, float lastBaseline, bool besidePill)
+        {
+            float top = lastBaseline + SuccessJeongseongGap;
+            _successGainBaseline = top + BuildingCostBaseline * SuccessJeongseongScale;
+            float x = besidePill
+                ? DesignWidth / 2 + BuildingCostWidth * SuccessJeongseongScale / 2 + JeongseongGainFloat.Gap
+                : DesignWidth / 2;
+            _successGain = JeongseongGainFloat.Create(DesignLayer("SuccessGain"), _art ? _art.boldFont : null,
+                _art ? _art.noticeOutline : null, "+" + gained.ToString("N0"), x, _successGainBaseline, besidePill);
         }
 
         /// <summary>마지막 문장 아래의 가진 정성 알약. 글과 함께 나타나고, 숫자는 <see cref="SetSuccessTime"/>이 세어 올린다.</summary>
@@ -1361,6 +1401,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 float scale = 1 + SuccessJeongseongPunch * Mathf.Sin(Mathf.PI * punch);
                 _successJeongseongPill.localScale = new Vector3(scale, scale, 1);
             }
+            if (_successGain) JeongseongGainFloat.Apply(_successGain, _successElapsed - _successInfoEnd, _successGainBaseline);
             if (_successHint)
             {
                 // 코사인은 1에서 시작하므로 또렷한 상태에서 흐려지기 시작한다. 끝 모습에서도 계속 깜빡인다.
@@ -1583,24 +1624,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
             UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, NoticePopupName, data.Title, NoticePopupHeight,
+            CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, NoticePopupName, data.Title, NoticePopupHeight,
                 () => NoticeConfirmed?.Invoke(), closeOnDim: false);
             RectTransform panel = popup.Panel;
             Register("NoticeClose", popup.CloseButton);
 
             TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
-                WorkbenchPopup.Width / 2, NoticeNameBaseline, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                CommonPopup.Width / 2, NoticeNameBaseline, CommonPopup.Width - 2 * RenameSideMargin);
             // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
             name.richText = false;
             for (int i = 0; i < data.Lines.Count; i++)
             {
                 TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
-                    RenameHintInk, WorkbenchPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
-                    WorkbenchPopup.Width - 2 * RenameSideMargin);
+                    RenameHintInk, CommonPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
+                    CommonPopup.Width - 2 * RenameSideMargin);
                 line.fontWeight = FontWeight.SemiBold;
             }
             CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
-                (WorkbenchPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
+                (CommonPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
             End();
         }
 
@@ -1621,9 +1662,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float rowsBottom = BuildingRowTop + Mathf.Max(0, rowCount - 1) * BuildingRowPitch + BuildingRowHeight;
             float buttonTop = rowsBottom + BuildingButtonGap;
             float height = buttonTop + BuildingButtonHeight + BuildingBottom;
-            const float center = WorkbenchPopup.Width / 2;
+            const float center = CommonPopup.Width / 2;
 
-            WorkbenchPopup popup = WorkbenchPopup.Open(_fullRoot, _art, BuildingPopupName, WorkbenchText.LevelUpTitle, height,
+            CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, BuildingPopupName, WorkbenchText.LevelUpTitle, height,
                 () => BackClicked?.Invoke(), closeOnDim: false);
             RectTransform panel = popup.Panel;
             Register("BuildingClose", popup.CloseButton);
@@ -1675,7 +1716,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Button levelUp = WorkbenchUI.Button(background, () =>
             {
                 if (canLevelUp) LevelUpClicked?.Invoke();
-                else ShowNotice(hint, center, noticeBottom, "BuildingNotice", BuildingNoticeRise, panel, WorkbenchPopup.Width);
+                else ShowNotice(hint, center, noticeBottom, "BuildingNotice", BuildingNoticeRise, panel, CommonPopup.Width);
             });
             levelUp.navigation = new Navigation { mode = Navigation.Mode.None };
             // 꺼진 모습은 비용 칸까지 함께 흐리게 한다(버튼 색 대신 묶음의 투명도로).
@@ -1696,7 +1737,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
 
             _buildingStatus = DesignText("Status", panel, _art ? _art.bodyFont : null, "", BuildingStatusSize,
-                RenameErrorInk, center, buttonTop + BuildingButtonHeight + BuildingStatusGap, WorkbenchPopup.Width - 2 * RenameSideMargin);
+                RenameErrorInk, center, buttonTop + BuildingButtonHeight + BuildingStatusGap, CommonPopup.Width - 2 * RenameSideMargin);
             _buildingStatus.fontWeight = FontWeight.SemiBold;
             End();
         }
@@ -1801,7 +1842,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             string text = string.IsNullOrEmpty(row.Emphasis) ? row.Text
                 : $"{row.Text}<color={BuildingEmphasisColor}><b>{row.Emphasis}</b></color>";
             DesignText("Effect", rect, _art ? _art.bubbleFont : null, text, BuildingEffectSize, TextInk,
-                WorkbenchPopup.Width / 2 - BuildingRowLeft, BuildingEffectBaseline, BuildingEffectWidth);
+                CommonPopup.Width / 2 - BuildingRowLeft, BuildingEffectBaseline, BuildingEffectWidth);
 
             Image cost = Fill("Cost", rect, _art ? _art.levelUpCostPill : null, BuildingCostFallback, BuildingCostLeft,
                 BuildingCostTop, BuildingCostWidth, BuildingCostHeight);
@@ -1893,6 +1934,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _successHint = null;
             _successJeongseongPill = null;
             _successJeongseong = null;
+            _successGain = null;
             if (_successBlend)
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(_successBlend);

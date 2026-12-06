@@ -138,21 +138,41 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void FocusPutsTheSpiritOnTheStageAboveTheChoicesAndZoomsPastTheViewLimit()
+        public void FocusPutsTheSpiritAboveThePanelAndZoomsPastTheViewLimit()
         {
             Tap(ClearCell);
+            _view.SetReveal(1);
             _cameraController.Apply();
 
             Vector3 feet = _camera.WorldToViewportPoint(_clear.transform.position);
-            Assert.That(feet.x, Is.EqualTo(.5f).Within(.001f));
-            Assert.That(feet.y, Is.EqualTo(1 - DokkaebiDetailScreen.FeetFromTop).Within(.001f));
-            Assert.That(1 - feet.y, Is.LessThan(DokkaebiDetailView.ChoicesTop), "바닥 접점이 교감 요소보다 위에 있어야 버튼에 가려지지 않는다");
+            Assert.That(feet.x, Is.EqualTo(.5f).Within(.001f), "도깨비는 가운데에 선다");
+            Assert.That(feet.y, Is.EqualTo(1 - _view.FeetFromTop).Within(.001f));
+            var design = (RectTransform)_view.Panel.parent;
+            float panelTop = -_view.Panel.anchoredPosition.y / design.sizeDelta.y;
+            Assert.That(1 - feet.y, Is.LessThan(panelTop), "바닥 접점이 아래 판보다 위에 있어야 판에 가려지지 않는다");
 
             Vector3 head = _camera.WorldToViewportPoint(_clear.transform.position + Vector3.up * .45f);
-            Assert.That(head.y - feet.y, Is.EqualTo(DokkaebiDetailScreen.BodyHeightFraction).Within(.01f), "더미 도깨비의 키가 무대에 맞게 확대된다");
+            Assert.That(head.y - feet.y, Is.EqualTo(DokkaebiDetailView.BodyFraction).Within(.01f), "더미 도깨비의 키가 무대에 맞게 확대된다");
             Assert.That(_camera.orthographicSize,
                 Is.LessThan(ExhibitionCameraController.CalculateOrthographicSize(_camera.aspect, ExhibitionCameraController.MaximumViewZoom)),
                 "기본 시점의 2배 상한보다 더 확대한다");
+        }
+
+        [Test]
+        public void OpeningHidesBothShellBarsAndFocusUsesTheWholeScreen()
+        {
+            // 상세 화면은 배치 모드처럼 위아래 바를 모두 숨기고 화면 전체에 그린다. 바의 자리를 빼고 맞추면 도깨비가 내려앉는다.
+            const float top = 250f / 2400;
+            _sceneRoot.SetShellInsets(top, 0);
+            Tap(ClearCell);
+            _cameraController.Apply();
+
+            Assert.That(_sceneRoot.HideShellBars, Is.True, "위쪽 프로필 바를 숨긴다");
+            Assert.That(_sceneRoot.NavigationLocked, Is.True, "하단 탭 줄을 숨긴다");
+            Vector3 feet = _camera.WorldToViewportPoint(_clear.transform.position);
+            Assert.That(feet.y, Is.EqualTo(1 - _view.FeetFromTop).Within(.001f), "바닥 접점은 화면 전체의 비율 자리다");
+            Vector3 head = _camera.WorldToViewportPoint(_clear.transform.position + Vector3.up * .45f);
+            Assert.That(head.y - feet.y, Is.EqualTo(DokkaebiDetailView.BodyFraction).Within(.01f), "키도 화면 전체 높이에 맞춘다");
         }
 
         [Test]
@@ -192,10 +212,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.BeginSpiritDrag(_faded.WalkerId, PointOf(FadedCell)), Is.False, "다른 도깨비도 끌 수 없다");
             Assert.That(_housing.IsDraggingSpirit, Is.False);
 
-            _housing.ShowHoldMenu(PointOf(FadedCell), _faded.WalkerId);
-            Assert.That(_housing.Menu.IsVisible, Is.False);
-            _housing.RequestPlacement();
-            Assert.That(_housing.IsPicking, Is.False);
             Assert.That(_housing.BeginPlacement(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, 5, "넷")), Is.False);
 
             _housing.ExecuteAction(_faded.WalkerId, HousingAction.Recall);
@@ -259,6 +275,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.CanEdit, Is.True);
             Assert.That(_clear.Held || _clear.Paused, Is.False, "도깨비가 다시 걷는다");
             Assert.That(_sceneRoot.NavigationLocked, Is.False, "하단 탭 줄이 돌아온다");
+            Assert.That(_sceneRoot.HideShellBars, Is.False, "위쪽 프로필 바가 돌아온다");
             Assert.That(_cameraController.HasFocus, Is.False);
             Assert.That(_dialogue.Cancels, Does.Contain(2), "진행 중 대사 요청을 버린다");
             Assert.That(Logged("닫힘 relicId=2"), Is.True);
@@ -291,6 +308,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_screen.IsOpen, Is.False);
             Assert.That(_housing.InteractionLocked, Is.False, "대사 경계의 취소가 실패해도 홈 잠금이 남으면 안 된다");
             Assert.That(_sceneRoot.NavigationLocked, Is.False);
+            Assert.That(_sceneRoot.HideShellBars, Is.False);
             Assert.That(_clear.Held, Is.False);
             Assert.That(_cameraController.HasFocus, Is.False);
             Assert.That(_view.IsVisible, Is.False);
@@ -366,13 +384,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_view.NameLabel.text, Is.EqualTo("목록 이름"));
             Assert.That(_view.ClarityLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown));
-            Assert.That(_view.SummaryLabel.text, Does.Not.Contain("0"), "모르는 값을 0으로 채우지 않는다");
+            Assert.That(_view.IntimacyLevelLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown), "모르는 값을 0으로 채우지 않는다");
+            Assert.That(_view.IntimacyCountLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown));
+            Assert.That(_view.CountdownLabel.text, Is.Empty);
 
             _backend.Release();
 
             Assert.That(_view.NameLabel.text, Is.EqualTo(_backend.DetailOf(2).SpiritName));
             Assert.That(_view.ClarityLabel.text, Is.EqualTo("반짝"));
-            Assert.That(_view.SummaryLabel.text, Is.EqualTo("Lv.1 · 관리 0회 · 마지막 관리 3일 전"));
+            Assert.That(_view.IntimacyLevelLabel.text, Is.EqualTo("1단계"), "작업대 정령 상세와 같은 게이지");
+            Assert.That(_view.IntimacyCountLabel.text, Is.EqualTo("0/3"));
+            Assert.That(_view.CountdownLabel.text, Does.StartWith("흐릿 상태까지 "), "작업대와 같은 남은 시간 줄");
             Assert.That(_view.WorkbenchEmphasized, Is.False);
             Assert.That(_backend.DetailRequests, Is.EqualTo(1), "열 때 한 번만 조회한다");
         }
@@ -420,7 +442,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_screen.IsOpen, Is.True, "수치를 못 받아도 화면은 열린다");
             Assert.That(_view.ClarityLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown));
-            Assert.That(_view.SummaryLabel.text, Is.EqualTo("Lv.– · 관리 –회 · 마지막 관리 –"), "모의 값으로 바꾸지 않는다");
+            Assert.That(_view.IntimacyLevelLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown), "모의 값으로 바꾸지 않는다");
+            Assert.That(_view.CountdownLabel.text, Is.Empty);
             Assert.That(_backend.DetailRequests, Is.EqualTo(1), "그 자리에서 다시 보내지 않는다");
             Assert.That(Logged("상세 조회 실패 relicId=2"), Is.True);
         }

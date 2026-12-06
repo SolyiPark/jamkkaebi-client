@@ -105,18 +105,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>배경 상자에 Button을 붙인다. 글자는 호출 측이 자식으로 넣는다.</summary>
-        public static Button Button(Image background, Action click)
-        {
-            background.raycastTarget = true;
-            Button button = background.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
-            button.onClick.AddListener(() => click());
-            ColorBlock colors = button.colors;
-            colors.pressedColor = new Color(.8f, .8f, .8f);
-            colors.disabledColor = new Color(.85f, .85f, .85f, .6f);
-            button.colors = colors;
-            return button;
-        }
+        public static Button Button(Image background, Action click) => DesignUI.Button(background, click);
 
         /// <summary>
         /// 오브젝트를 비활성화하고 부모에서 떼어 낸 뒤 파괴한다. 같은 프레임에 다시 그려도 겹쳐 보이지 않고,

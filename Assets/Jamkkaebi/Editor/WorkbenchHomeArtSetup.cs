@@ -28,7 +28,6 @@ public static class WorkbenchHomeArtSetup
 {
     private const string AssetPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Workbench";
-    private const string CommonButtonPath = "Assets/Jamkkaebi/Art/Common/ResultPanel/ResultButton.png";
     private const string PortraitFolder = "Assets/Jamkkaebi/Art/Characters/Portraits";
     private const string SealMediumCatalogPath = "Assets/Jamkkaebi/ScriptableObjects/SealMediums/SealMediumCatalog.asset";
     private const string PhaseCatalogPath = "Assets/Jamkkaebi/ScriptableObjects/Phases/PhaseCatalog.asset";
@@ -207,16 +206,12 @@ public static class WorkbenchHomeArtSetup
         art.levelUpButtonCost = Load("WorkbenchLevelUpButtonCost");
         art.levelUpLock = Load("WorkbenchLevelUpLock");
 
-        art.popupFrame = Load("WorkbenchPopupFrame");
-        art.popupHeader = Load("WorkbenchPopupHeader");
-        art.popupClose = Load("WorkbenchPopupClose");
+        // 팝업 틀·띠·X·공용 버튼은 어느 화면에서나 쓰는 공용 그림 묶음이다(Art/Common/Popup).
+        art.popup = CommonPopupArtSetup.Build();
         art.difficultyCards = new[]
         {
             Load("WorkbenchDifficultyCardEasy"), Load("WorkbenchDifficultyCardNormal"), Load("WorkbenchDifficultyCardHard")
         };
-        // 공용 버튼은 미니게임 결과 팝업(ResultPopupSetup)이 쓰는 그림을 그대로 쓴다.
-        art.commonButton = AssetDatabase.LoadAssetAtPath<Sprite>(CommonButtonPath);
-        if (!art.commonButton) Debug.LogWarning($"[WorkbenchHomeArtSetup] 공용 버튼 그림을 찾지 못했습니다: {CommonButtonPath}");
 
         art.sealMediums = AssetDatabase.LoadAssetAtPath<SealMediumCatalog>(SealMediumCatalogPath);
         if (!art.sealMediums) Debug.LogWarning($"[WorkbenchHomeArtSetup] 봉인 매개체 카탈로그를 찾지 못했습니다: {SealMediumCatalogPath}");
@@ -343,16 +338,8 @@ public static class WorkbenchHomeArtSetup
     /// 아틀라스 여백을 다 쓰는 외곽선 재질. 굵기 표 값을 0으로 두어 두께와 키움을 여백 끝(4텍셀)까지 쓸 수 있게 한다.
     /// 이미 있으면 두께는 그대로 두고 굵기 표 값만 맞춘다.
     /// </summary>
-    private static Material FullPaddingOutline(TMP_FontAsset font, string suffix, Color color, float thickness)
-    {
-        Material material = TmpOutlineMaterials.GetOrCreate(font, suffix, color, thickness, thickness);
-        if (!material) return null;
-        material.SetFloat(ShaderUtilities.ID_WeightNormal, 0);
-        material.SetFloat(ShaderUtilities.ID_WeightBold, 0);
-        ShaderUtilities.UpdateShaderRatios(material);
-        EditorUtility.SetDirty(material);
-        return material;
-    }
+    private static Material FullPaddingOutline(TMP_FontAsset font, string suffix, Color color, float thickness) =>
+        TmpOutlineMaterials.GetOrCreateFullPadding(font, suffix, color, thickness);
 
     private static bool Assign(Scene scene, WorkbenchHomeArt art)
     {

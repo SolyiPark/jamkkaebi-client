@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
+using Jamkkaebi.Scripts.UI.Common;
 using TMPro;
 using UnityEngine;
 
@@ -203,17 +204,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         [Tooltip("잠긴 레벨 줄의 별 위에 놓는 흰 자물쇠(34×45).")]
         public Sprite levelUpLock;
 
-        [Header("팝업(난이도 선택·이름 바꾸기)")]
-        [Tooltip("범용 팝업 틀. 흰 테·#706969 테·#f4f3f3 바탕의 9-slice(테두리 72).")]
-        public Sprite popupFrame;
-        [Tooltip("팝업 위쪽의 #706969 제목 띠. 틀의 어두운 테와 이어지는 9-slice(좌우·위 72).")]
-        public Sprite popupHeader;
-        [Tooltip("제목 띠 오른쪽의 흰 X(닫기).")]
-        public Sprite popupClose;
+        [Header("팝업(난이도 선택·이름 바꾸기·건물 알림·건물 강화)")]
+        [Tooltip("공용 팝업의 틀·제목 띠·X·공용 버튼 그림과 글꼴(Configuration/CommonPopupArt). 홈의 상자 팝업과 같은 자산이다.")]
+        public CommonPopupArt popup;
         [Tooltip("난이도 선택 카드. 쉬움·보통·어려움 순서(녹색·파랑·빨강).")]
         public Sprite[] difficultyCards = new Sprite[3];
-        [Tooltip("공용 버튼(흰 캡슐에 회색 테, 325×114). 미니게임 결과 팝업의 버튼과 같은 그림이다.")]
-        public Sprite commonButton;
 
         /// <summary>난이도 버튼 그림. 없으면 null.</summary>
         public Sprite DifficultyButtonOf(MinigameDifficulty difficulty) => ItemOf(difficultyButtons, difficulty);

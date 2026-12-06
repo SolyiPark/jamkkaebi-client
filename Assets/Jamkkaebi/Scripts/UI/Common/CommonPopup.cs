@@ -1,0 +1,184 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Jamkkaebi.Scripts.UI.Common
+{
+    /// <summary>
+    /// 어느 화면에서나 쓰는 범용 팝업. 화면 전체를 어둡게 가리고, 가운데에 틀(흰 테·#706969 테·밝은 바탕)을 띄운다.
+    /// 틀 위쪽에는 테두리와 같은 색의 제목 띠가 있고, 띠 가운데에 제목, 오른쪽에 닫기(X)가 있다.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>작업대에서 처음 만들어(난이도 선택·이름 바꾸기·건물 알림·건물 강화) 홈의 상자 팝업과 함께 쓴다. 그림과 글꼴은 <see cref="CommonPopupArt"/>다.</item>
+    /// <item>내용은 <see cref="Panel"/>에 틀 왼쪽 위를 원점으로 하는 좌표(시안 px, 아래로 +)로 놓는다(<see cref="DesignUI"/>).
+    /// 제목 띠 아래(<see cref="HeaderHeight"/>)부터 쓴다. 부모가 시안 px로 그려지지 않으면 Panel의 localScale로 맞춘다.</item>
+    /// <item>X를 누르면 만든 쪽이 준 닫기 동작을 부른다. 어두운 바깥도 닫기로 쓸지는 만든 쪽이 고른다(<c>closeOnDim</c>).
+    /// 바깥을 닫기로 쓰지 않아도 어두운 바탕은 누르기를 막아 뒤의 화면이 눌리지 않는다. 지우기는 만든 쪽이 <see cref="Destroy"/>로 한다.</item>
+    /// <item>틀 안을 누르면 바깥 누르기로 새지 않도록 틀과 어두운 바탕을 형제로 둔다(부모로 두면 누르기가 부모의 버튼까지 올라간다).</item>
+    /// </list>
+    /// </remarks>
+    public sealed class CommonPopup
+    {
+        /// <summary>틀 너비. 시안(1080)의 양옆에 48씩 남긴다.</summary>
+        public const float Width = 984;
+
+        /// <summary>제목 띠 높이(틀 위 끝부터).</summary>
+        public const float HeaderHeight = 150;
+
+        /// <summary>내용 글자의 양옆 여백. 틀의 겹 테두리(72) 안쪽이다.</summary>
+        public const float SideMargin = 72;
+
+        /// <summary>공용 버튼(흰 캡슐) 크기. 그림 크기 그대로다.</summary>
+        public const float ButtonWidth = 325;
+        public const float ButtonHeight = 114;
+
+        /// <summary>안내 문장 색 #706969(제목 띠와 같은 색).</summary>
+        public static readonly Color HintInk = new Color32(112, 105, 105, 255);
+        /// <summary>본문 글자 색 #383838.</summary>
+        public static readonly Color TextInk = new Color32(56, 56, 56, 255);
+        /// <summary>하겠다는 버튼의 글자 색 #2b806e(미니게임 결과 팝업의 '다음 단계').</summary>
+        public static readonly Color ConfirmInk = new Color32(43, 128, 110, 255);
+
+        /// <summary>어두운 바깥의 투명도. 셸의 바를 같은 세기로 어둡게 할 때도 쓴다.</summary>
+        public const float DimAlpha = .7f;
+        private const float TitleSize = 62.5f;
+        // 글자(외곽선 포함)의 위아래 가운데가 어두운 띠(틀의 어두운 테 위 끝 7 ~ 띠 아래 150)의 가운데 78.5에 오는 기준선.
+        private const float TitleBaseline = 107.5f;
+        // 닫기: X 그림(72×72)을 띠 오른쪽에 두고, 누르는 자리는 사방 26씩 넓힌다.
+        private const float CloseLeft = 872;
+        private const float CloseTop = 39;
+        private const float CloseSize = 72;
+        private const float CloseHitMargin = 26;
+        // 공용 버튼 글자: 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold.
+        private const float ButtonTextSize = 56;
+        private const float ButtonBaseline = 77;
+        private const float DisabledTextAlpha = .35f;
+
+        private static readonly Color FrameFallback = new Color32(244, 243, 243, 255); // #f4f3f3
+        private static readonly Color HeaderFallback = new Color32(112, 105, 105, 255); // #706969
+
+        /// <summary>어두운 바탕과 틀을 담은 층. 부모 전체를 덮는다.</summary>
+        public RectTransform Root { get; }
+
+        /// <summary>틀. 내용은 여기에 놓는다.</summary>
+        public RectTransform Panel { get; }
+
+        /// <summary>제목 띠의 글자.</summary>
+        public TMP_Text Title { get; }
+
+        public Button CloseButton { get; }
+
+        /// <summary>어두운 바깥. closeOnDim이면 누르면 닫기와 같고, 아니면 누르기만 막고 아무 일도 하지 않는다.</summary>
+        public Button DimButton { get; }
+
+        private CommonPopup(RectTransform root, RectTransform panel, TMP_Text title, Button close, Button dim)
+        {
+            Root = root;
+            Panel = panel;
+            Title = title;
+            CloseButton = close;
+            DimButton = dim;
+        }
+
+        /// <summary>부모 맨 위에 팝업을 띄운다. 틀은 부모의 가운데에 놓인다.</summary>
+        /// <param name="parent">팝업이 덮을 곳(캔버스 전체).</param>
+        /// <param name="art">틀·띠·X 그림과 제목 글꼴. 없으면 단색 상자와 TMP 기본 글꼴로 그린다(EditMode 테스트).</param>
+        /// <param name="name">층 오브젝트 이름.</param>
+        /// <param name="title">제목 띠에 쓸 글자.</param>
+        /// <param name="height">틀 높이(제목 띠 포함).</param>
+        /// <param name="close">X를 눌렀을 때(closeOnDim이면 바깥을 눌렀을 때도) 부를 동작.</param>
+        /// <param name="closeOnDim">어두운 바깥을 눌러도 닫을지. false면 X로만 닫힌다.</param>
+        /// <exception cref="ArgumentNullException">parent나 close가 null인 경우.</exception>
+        public static CommonPopup Open(RectTransform parent, CommonPopupArt art, string name, string title, float height,
+            Action close, bool closeOnDim = true)
+        {
+            if (!parent) throw new ArgumentNullException(nameof(parent));
+            if (close == null) throw new ArgumentNullException(nameof(close));
+
+            RectTransform root = UIFactory.Rect(name, parent, Vector2.zero, Vector2.one);
+            root.SetAsLastSibling();
+
+            Image dim = UIFactory.Image("Dim", root, new Color(0, 0, 0, DimAlpha), Vector2.zero, Vector2.one);
+            // 바깥으로 닫지 않는 팝업도 바탕이 누르기를 받아 뒤의 화면으로 새지 않게 한다.
+            Button dimButton = DesignUI.Button(dim, closeOnDim ? close : () => { });
+            dimButton.transition = Selectable.Transition.None;
+            dimButton.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            // 틀: 부모 가운데. 틀 그림이 누르기를 받아 바깥 누르기로 새지 않게 한다.
+            Sprite frameSprite = art ? art.Frame : null;
+            Image frame = UIFactory.Image("Frame", root, frameSprite ? Color.white : FrameFallback,
+                new Vector2(.5f, .5f), new Vector2(.5f, .5f));
+            frame.sprite = frameSprite;
+            if (frame.sprite) frame.type = Image.Type.Sliced;
+            frame.raycastTarget = true;
+            RectTransform panel = frame.rectTransform;
+            panel.pivot = new Vector2(.5f, .5f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(Width, height);
+
+            Image header = DesignUI.Fill("Header", panel, art ? art.Header : null, HeaderFallback, 0, 0, Width, HeaderHeight);
+            if (header.sprite) header.type = Image.Type.Sliced;
+            header.raycastTarget = false;
+
+            TMP_Text label = DesignUI.Text("Title", panel, art ? art.TitleFont : null, title, TitleSize, Color.white, Width / 2,
+                TitleBaseline, Width - 2 * (Width - CloseLeft));
+            if (art && art.TitleOutline) label.fontSharedMaterial = art.TitleOutline;
+
+            // 닫기: 투명한 넓은 자리가 누르기를 받고, X 그림은 그 가운데에 있다.
+            Image hit = DesignUI.Fill("Close", panel, null, Color.clear, CloseLeft - CloseHitMargin,
+                CloseTop - CloseHitMargin, CloseSize + CloseHitMargin * 2, CloseSize + CloseHitMargin * 2);
+            Image x = DesignUI.Fill("X", hit.rectTransform, art ? art.Close : null, Color.white, CloseHitMargin,
+                CloseHitMargin, CloseSize, CloseSize);
+            x.raycastTarget = false;
+            Button closeButton = DesignUI.Button(hit, close);
+            closeButton.targetGraphic = x;
+            closeButton.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            return new CommonPopup(root, panel, label, closeButton, dimButton);
+        }
+
+        /// <summary>
+        /// 공용 버튼(흰 캡슐, <see cref="ButtonWidth"/>×<see cref="ButtonHeight"/>)을 틀 안 (left, top)에 놓는다.
+        /// 글자는 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold다.
+        /// </summary>
+        /// <param name="panel">버튼을 놓을 틀(<see cref="Panel"/>).</param>
+        /// <param name="art">버튼 그림과 글꼴. 없으면 흰 상자와 TMP 기본 글꼴로 그린다.</param>
+        /// <param name="id">버튼 오브젝트 이름.</param>
+        /// <param name="caption">버튼 글자.</param>
+        /// <param name="ink">글자 색. 하겠다는 버튼은 <see cref="ConfirmInk"/>, 그만두는 버튼은 <see cref="HintInk"/>를 쓴다.</param>
+        /// <exception cref="ArgumentNullException">panel이나 click이 null인 경우.</exception>
+        public static Button AddButton(RectTransform panel, CommonPopupArt art, string id, string caption, Color ink, float left,
+            float top, Action click)
+        {
+            if (!panel) throw new ArgumentNullException(nameof(panel));
+            if (click == null) throw new ArgumentNullException(nameof(click));
+            Image image = DesignUI.Fill(id, panel, art ? art.Button : null, Color.white, left, top, ButtonWidth, ButtonHeight);
+            Button button = DesignUI.Button(image, click);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            TMP_Text label = DesignUI.Text("Caption", image.rectTransform, art ? art.BodyFont : null, caption, ButtonTextSize,
+                ink, ButtonWidth / 2, ButtonBaseline, ButtonWidth);
+            label.fontWeight = FontWeight.SemiBold;
+            return button;
+        }
+
+        /// <summary>공용 버튼을 켜고 끈다. 꺼지면 글자도 함께 흐려진다.</summary>
+        public static void SetButtonEnabled(Button button, bool enabled)
+        {
+            if (!button) return;
+            button.interactable = enabled;
+            TMP_Text caption = button.GetComponentInChildren<TMP_Text>(true);
+            if (caption) caption.alpha = enabled ? 1 : DisabledTextAlpha;
+        }
+
+        /// <summary>팝업을 지운다. 여러 번 불러도 된다.</summary>
+        public void Destroy()
+        {
+            if (!Root) return;
+            Root.gameObject.SetActive(false);
+            if (Application.isPlaying) UnityEngine.Object.Destroy(Root.gameObject);
+            else UnityEngine.Object.DestroyImmediate(Root.gameObject);
+        }
+    }
+}

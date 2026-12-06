@@ -17,7 +17,7 @@ MonoBehaviour:
     title: "\uD648"
     scenePath: Assets/Jamkkaebi/Scenes/Home.unity
     showProfile: 1
-    overlayBars: 0
+    overlayBars: 1
     toolbarGradient: 0
     icon: {fileID: 21300000, guid: bd1b6dc56bc1b446f8ce2646f2394e7b, type: 3}
     background: {fileID: 0}
@@ -72,4 +72,4 @@ MonoBehaviour:
   initialTab: 0
   font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
   surface: {r: 0.985, g: 0.985, b: 0.975, a: 1}
-  maximumTextureWidth: 1080
+  maximumTextureWidth: 1440

@@ -34,7 +34,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             transform.TransformPoint(_grid.ToLocal((Vector2)cell + (Vector2)size * .5f));
 
         /// <summary>
-        /// 선택된 오브젝트에서 옵션이 켜진 경우에만 에디터 격자를 그립니다. 게임 화면에는 격자선을 표시하지 않습니다.
+        /// 선택된 오브젝트에서 옵션이 켜진 경우에만 에디터 격자를 그립니다. 게임 화면의 격자선은 편집 중에만 <see cref="ExhibitionGridLines"/>가 그립니다.
         /// </summary>
         private void OnDrawGizmosSelected()
         {

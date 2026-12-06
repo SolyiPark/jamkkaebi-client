@@ -53,3 +53,13 @@ Unity Editor를 닫고 저장소 루트에서 실행합니다.
 ## 2026-11-05 홈·방문 공용 동작 검증
 
 화면 정책·공용 카메라·공용 선택과 홈/방문 어댑터·씬 연결 후 단계별 검사와 전체 검증을 수행했다. 일반 실행은 EditMode 288 통과/HTTP 3 생략·Player 377 통과, 가장자리 종이 배경 덮임 보강 후 최종 실제 HTTP 실행은 EditMode 291 통과·생략 0/Player 402 통과·빌드와 Player 종료 0·GPU 종료 오류/Exception 0이다. 단계별 디버깅, 캡처, 정확한 증거와 미검증 범위는 [공용 동작 검증](exhibition-shared-behavior-validation.md)을 확인한다. 선택 포커스 기본값은 꺼짐이며 Android/iOS·운영 OAuth 검증을 포함하지 않는다.
+
+## 2026-12-06 PlayMode 게임 화면 크기
+
+- 화면을 보는 PlayMode 테스트(`BuildingDetailShellTests`, `DokkaebiDetailShellTests`, `GachaShellTests`, `LoadingScreenFlowTests`)는 시안 크기 1080×2400 세로에서 돈다. 전에는 1080×1920이었다(처음 만든 로딩 테스트의 값을 뒤의 테스트가 따라 썼다).
+- 크기는 실행 전체에 한 번 맞춘다. `Tests/UI/PlayMode/TestScreenSize.cs`(`IPrebuildSetup`·`IPostBuildCleanup`)가 플레이 모드에 들어가기 전에 고르고, 실행이 끝난 뒤 원래 고른 항목으로 되돌린다. 위 클래스가 하나라도 실행에 들어 있으면 그 실행의 모든 테스트가 같은 크기다. 전에는 각 클래스가 테스트마다 크기를 바꿨다 되돌려서, Game 뷰가 Free Aspect인 채 전체를 돌리면 나머지 테스트는 창 크기로 돌고 실행 도중 화면 크기가 계속 바뀌었다(사용자 지적). 그 무렵 `DokkaebiDetailShellTests.ClarityChangesTheChoices`가 한 번 정령 9를 누르지 못하고 실패했다. 다시 돌리면 통과해 원인을 하나로 짚지는 못했다.
+- 같은 크기의 사용자 항목(예: 「1080x2400 Portrait」)이 있으면 그것을 고르고, 없을 때만 「Jamkkaebi PlayMode test」 항목을 잠시 더했다가 지운다. 예전 테스트가 되돌릴 때마다 남긴 항목(「Gacha portrait」, 「… previous」 등)도 함께 지운다. 항목을 고르고 지우는 공개 API가 없어 에디터 내부 형식을 리플렉션으로 쓰며, 찾지 못하면 로그만 남긴다.
+- 크기 항목 목록은 사용자 설정(`~/Library/Preferences/Unity/Editor-5.x/GameViewSizes.asset`)이라 같은 PC의 모든 프로젝트·편집기가 함께 쓴다. 이 정리 코드가 없는 브랜치나 클론에서 테스트를 돌리면 옛 항목이 다시 생긴다(확인 중에 다른 클론의 배치 실행이 옛 항목을 다시 써 넣었고, 이 에디터의 다음 실행이 지웠다).
+- 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, Game 뷰가 Free Aspect인 상태에서 임시 TestRunnerApi 스크립트로 PlayMode 전체): 127개 통과. 준비·정리가 실행 전후 한 번씩 돌았고(로그 `Executing IPrebuildSetup for: Jamkkaebi.Tests.UI.PlayMode.TestScreenSize.`), 도깨비 상세 테스트가 화면 1080×2400을 기록했다. 끝난 뒤 Game 뷰는 Free Aspect로 돌아오고 크기 목록에는 사용자 항목만 남았다.
+- `ResponsiveLayoutTests`(같은 날 추가)는 예외로 테스트 안에서 화면 크기를 여러 번 바꾼다(화면 비율 대응 회귀). 테스트마다 정리에서 1080×2400으로 되돌려, 뒤에 도는 테스트는 실행 기본 크기에서 돈다. 크기 항목은 `TestScreenSize.EntryName` 하나만 쓰고 실행이 끝나면 지워진다.
+- **확인하지 않은 것:** 명령줄 배치 실행(`-batchmode -runTests`). 그때는 Game 뷰가 없어 항목을 고르지 않고 크기만 맞추는데, 그 경로는 실행해 보지 않았다. 이 테스트 클래스들을 뺀 실행은 Game 뷰의 크기를 바꾸지 않는다.

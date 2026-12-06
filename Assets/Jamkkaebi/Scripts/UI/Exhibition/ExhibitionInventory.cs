@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
@@ -10,6 +11,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <summary>
     /// 전시관에 놓을 수 있는 보유 객체 목록. 도깨비는 셸 공유 기록의 작업대 조회(최초 정화를 마친 정령)에서 읽는다.
     /// 건물은 서버 모드에서는 내 전시관 조회의 보유 건물이고, 모의 모드에서는 도감 기록에서 건물을 받은 시대다.
+    /// 유물은 도깨비와 같은 조회에서 정령이 깨어난 유물마다 하나씩 만든다(클라이언트 전용, <see cref="ExhibitionPlaceable.RelicType"/>).
     /// </summary>
     /// <remarks>
     /// 조회에 실패해도 모의 데이터로 바꾸지 않고 이전 목록을 그대로 둔다. 숨겨지거나 다시 조회하면 앞선 조회의 늦은 응답은 버린다.
@@ -17,6 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     public sealed class ExhibitionInventory : MonoBehaviour
     {
         private readonly List<ExhibitionPlaceable> _items = new List<ExhibitionPlaceable>();
+        private readonly Dictionary<int, WorkbenchSpirit> _spirits = new Dictionary<int, WorkbenchSpirit>();
         private ReadOnlyCollection<ExhibitionPlaceable> _readOnly;
         private int _generation;
 
@@ -46,6 +49,23 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 이 정령의 작업대 상태(선명도·이름 등). 마지막 작업대 조회에서 받은 값이며, 받은 적이 없으면 false.
+        /// 도깨비 배치 모드의 카드와 전시관 도깨비의 선명도 표현이 쓴다.
+        /// </summary>
+        public bool TryGetSpirit(int relicId, out WorkbenchSpirit spirit) => _spirits.TryGetValue(relicId, out spirit);
+
+        /// <summary>정령들의 작업대 상태를 통째로 바꾼다. 작업대 조회 결과를 넣고, 테스트도 쓴다.</summary>
+        /// <exception cref="ArgumentNullException">spirits가 null인 경우.</exception>
+        public void SetSpiritStates(IEnumerable<WorkbenchSpirit> spirits)
+        {
+            if (spirits == null) throw new ArgumentNullException(nameof(spirits));
+            _spirits.Clear();
+            foreach (var spirit in spirits)
+                if (spirit != null) _spirits[spirit.RelicId] = spirit;
+            Changed?.Invoke();
+        }
+
         /// <summary>Key가 같은 보유 객체를 찾는다. 없으면 null.</summary>
         public ExhibitionPlaceable Find(string key)
         {
@@ -67,7 +87,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Set(next);
         }
 
-        /// <summary>건물은 그대로 두고 도깨비만 통째로 바꾼다.</summary>
+        /// <summary>
+        /// 복원한 유물 하나. 이름은 작업대 유물 목록(서버 시드와 같은 relicId)의 실제 유물 이름이고, 목록에 없으면 fallbackName이다.
+        /// </summary>
+        public static ExhibitionPlaceable RelicOf(int relicId, string fallbackName)
+        {
+            string name = WorkbenchRelicSeed.Instance.TryFind(relicId, out var info) ? info.RealName : fallbackName;
+            return new ExhibitionPlaceable(ExhibitionPlaceable.RelicType, relicId, name);
+        }
+
+        /// <summary>건물은 그대로 두고 도깨비·유물만 통째로 바꾼다.</summary>
         private void SetSpirits(List<ExhibitionPlaceable> spirits)
         {
             foreach (var item in _items)
@@ -115,6 +144,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     var spirits = new List<ExhibitionPlaceable>();
                     foreach (var spirit in snapshot.Spirits)
                         spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, spirit.RelicId, spirit.SpiritName));
+                    // 복원을 마친 유물(정령이 깨어난 유물)은 받침대에 올려 전시관에 놓을 수 있다.
+                    foreach (var spirit in snapshot.Spirits) spirits.Add(RelicOf(spirit.RelicId, spirit.SpiritName));
+                    // 상태를 먼저 넣는다. 목록이 바뀐 것을 듣는 쪽(서랍·도깨비 표현)이 새 선명도를 읽게 한다.
+                    _spirits.Clear();
+                    foreach (var spirit in snapshot.Spirits) _spirits[spirit.RelicId] = spirit;
                     SetSpirits(spirits);
                 },
                 error =>

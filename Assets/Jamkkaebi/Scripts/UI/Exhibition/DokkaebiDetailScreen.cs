@@ -14,7 +14,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>열려 있는 동안 홈의 선택·길게 누르기·목록·끌기를 잠그고, 하단 탭 줄을 숨기고, 그 도깨비를 제자리에 세운다.</item>
+    /// <item>열려 있는 동안 홈의 선택·길게 누르기·목록·끌기를 잠그고, 셸의 하단 탭 줄과 상단 프로필 바를 숨기고(배치 모드와 같다),
+    /// 그 도깨비를 제자리에 세운다.</item>
     /// <item>수치는 셸의 작업대 백엔드로 유물 상세를 한 번 조회해 채운다. API 클라이언트를 따로 만들지 않는다.
     /// 실패하면 모의 값으로 바꾸지 않고 모르는 값으로 둔다.</item>
     /// <item>대사는 대사 요청 경계(<see cref="ISpiritDialogueSource"/>)에 요청한다. 셸이 NPC 대사 생성기를 붙여 둔다.
@@ -27,12 +28,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     {
         /// <summary>하우징이 도깨비 선택에 붙이는 대상 ID 머리말. 뒤에 relicId가 온다.</summary>
         public const string SelectionPrefix = "home-npc:";
-
-        /// <summary>도깨비의 바닥 접점이 놓이는 높이. 화면 위에서부터의 비율이다. 교감 요소(51%~)보다 위라 버튼에 가려지지 않는다.</summary>
-        public const float FeetFromTop = .47f;
-
-        /// <summary>도깨비가 차지할 세로 길이. 화면 높이에 대한 비율이며 무대(8~51%)의 3분의 2쯤이다.</summary>
-        public const float BodyHeightFraction = .29f;
 
         private const float MinimumFocusZoom = 1.5f;
         private const float MaximumFocusZoom = 8f;
@@ -73,8 +68,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public DokkaebiDetailView View => _view;
 
         /// <summary>하우징이 화면을 만들 때 한 번 부른다. 도깨비 선택을 구독한다.</summary>
+        /// <param name="canvas">홈의 카메라 캔버스(화면 전체). 셸의 바를 숨기므로 바가 덮던 곳까지 쓴다.</param>
+        /// <param name="art">홈 그림 묶음. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
         /// <exception cref="ArgumentNullException">housing이나 canvas가 null인 경우.</exception>
-        public void Configure(ExhibitionHousing housing, RectTransform canvas, Font font)
+        public void Configure(ExhibitionHousing housing, RectTransform canvas, HomeHudArt art = null)
         {
             if (!housing) throw new ArgumentNullException(nameof(housing));
             if (!canvas) throw new ArgumentNullException(nameof(canvas));
@@ -84,7 +81,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _selection = housing.SelectionController;
             if (_selection) _selection.SelectionChanged += OnSelectionChanged;
 
-            _view = new DokkaebiDetailView(canvas, font);
+            _view = new DokkaebiDetailView(canvas, art);
             _view.CloseClicked += Close;
             _view.AskStatusClicked += AskStatus;
             _view.ListenStoryClicked += ListenStory;
@@ -101,7 +98,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _dialogue = source;
         }
 
-        /// <summary>검증용. 셸의 공유 기록 대신 쓸 백엔드와 시계(UTC)를 넣는다. 날 수는 그 시계의 한국 날짜로 센다.</summary>
+        /// <summary>검증용. 셸의 공유 기록 대신 쓸 백엔드와 시계(UTC)를 넣는다. 남은 시간은 그 시계로 센다.</summary>
         internal void SetBackend(IWorkbenchBackend backend, Func<DateTime> clock)
         {
             _backend = backend;
@@ -139,13 +136,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _detail = null;
             _fallbackName = _housing.SpiritNameOf(RelicId);
 
-            // 잠금이 선택을 해제하며 반투명 강조를 걷고 포커스도 지운다. 포커스는 그 뒤에 건다.
+            // 잠금이 선택을 해제하며 포커스도 지운다. 포커스는 그 뒤에 건다. 도깨비 자리는 화면 배치가 정하므로 먼저 그린다.
             _housing.SetInteractionLocked(true);
             wanderer.SetHeld(true);
-            ApplyFocus();
-            if (_root) _root.SetNavigationLocked(true);
+            if (_root)
+            {
+                _root.SetNavigationLocked(true);
+                _root.SetHideShellBars(true);
+            }
 
             Render();
+            ApplyFocus();
             _openedAt = Time.unscaledTime;
             _view.SetReveal(Application.isPlaying ? 0 : 1);
             DokkaebiDetailLog.Write($"열림 relicId={RelicId}");
@@ -183,7 +184,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 _target = null;
                 _detail = null;
                 if (_housing) _housing.SetInteractionLocked(false);
-                if (_root) _root.SetNavigationLocked(false);
+                if (_root)
+                {
+                    _root.SetNavigationLocked(false);
+                    _root.SetHideShellBars(false);
+                }
                 _view.Hide();
                 DokkaebiDetailLog.Write($"닫힘 relicId={relicId}");
             }
@@ -216,16 +221,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 : $"작업대 상세로 이동하지 못함 relicId={relicId} (셸이나 작업대 화면을 찾지 못함)");
         }
 
-        /// <summary>도깨비가 무대에 서도록 카메라를 맞춘다. 탭 줄이 숨겨지며 화면 비율이 바뀌므로 열려 있는 동안 계속 맞춘다.</summary>
+        /// <summary>
+        /// 도깨비가 화면 배치의 무대(칩과 판 사이 가운데)에 서도록 카메라를 맞춘다. 탭 줄이 숨겨지며 화면 비율이 바뀌므로 열려 있는 동안 계속 맞춘다.
+        /// </summary>
+        /// <remarks>화면은 셸의 바를 숨기고 카메라 화면 전체에 그리므로 비율도 화면 전체 기준이다.</remarks>
         private void ApplyFocus()
         {
             var controller = CameraController;
             if (!controller || !_target) return;
             var sceneCamera = controller.SceneCamera;
             float aspect = sceneCamera ? sceneCamera.aspect : DefaultAspect;
-            float zoom = Mathf.Clamp(ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), BodyHeightFraction),
+            float zoom = Mathf.Clamp(
+                ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), DokkaebiDetailView.BodyFraction),
                 MinimumFocusZoom, MaximumFocusZoom);
-            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - FeetFromTop));
+            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - _view.FeetFromTop));
         }
 
         /// <summary>바닥 접점에서 터치 영역 위쪽 끝까지의 길이. 터치 영역이 없으면 더미 도깨비의 값.</summary>
@@ -240,16 +249,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void Render()
         {
             // 들려줄 이야기가 없는 정령은 이야기 듣기를 내놓지 않는다. 자료가 있는지는 대사 경계가 안다.
-            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, Today(),
-                hasStories: Dialogue.HasStories(RelicId)));
+            _view.Render(DokkaebiDetailDataBuilder.Build(RelicId, _fallbackName, _detail, hasStories: Dialogue.HasStories(RelicId)),
+                Now());
         }
 
-        /// <summary>오늘의 한국 달력 날짜. 셸의 게임 시계(서버 날짜)를 쓰고, 셸이 없으면 기기 시계로 센다.</summary>
-        private DateTime Today()
-        {
-            if (_clock != null) return GameClock.ToKorea(_clock()).Date;
-            return SharedRecords.Current?.GameClock?.Today ?? GameClock.ToKorea(DateTime.UtcNow).Date;
-        }
+        /// <summary>남은 시간을 셀 지금 시각(UTC). 작업대 정령 상세처럼 기기 시계를 쓴다.</summary>
+        private DateTime Now() => _clock != null ? _clock() : DateTime.UtcNow;
 
         /// <summary>유물 상세를 조회한다. 끝나면(성공이든 실패든) 첫 대사를 요청한다.</summary>
         /// <returns>조회를 보냈으면 true. 백엔드가 없어 보내지 못했으면 false.</returns>
@@ -412,6 +417,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!IsOpen) return;
             // 서 있던 도깨비가 사라지면(씬 다시 로드 등) 화면도 닫는다.
             if (!_target || !_target.gameObject.activeInHierarchy) { Close(); return; }
+            _view.Tick(Now(), Time.unscaledDeltaTime);
             ApplyFocus();
             _view.SetReveal((Time.unscaledTime - _openedAt) / RevealSeconds);
         }
