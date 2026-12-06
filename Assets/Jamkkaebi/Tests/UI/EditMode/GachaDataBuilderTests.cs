@@ -42,19 +42,36 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(GachaDataBuilder.GiftReady, gift.Caption);
         }
 
-        /// <summary>팝업의 안내가 다음 무료 상자가 언제 생기는지 알려 주는지 검사합니다.</summary>
+        /// <summary>팝업이 다음 무료 상자까지 남은 시간을 시안처럼 안내 아래에 크게 쓰는지 검사합니다.</summary>
         [Test]
-        public void List_TellsWhenTheNextFreeBoxComes()
+        public void List_TellsHowLongUntilTheNextFreeBox()
         {
-            // 한국 시간 내일 05:00.
-            DateTime next = new DateTime(2026, 12, 4, 20, 0, 0, DateTimeKind.Utc);
-            Assert.AreEqual("다음 무료 상자: 내일 05:00", List(Status(free: false, next: next)).Notice);
-            Assert.AreEqual("다음 무료 상자: 오늘 23:30",
-                List(Status(free: false, next: new DateTime(2026, 12, 4, 14, 30, 0, DateTimeKind.Utc))).Notice);
-            Assert.AreEqual("다음 무료 상자: 12월 7일 05:00",
-                List(Status(free: false, next: new DateTime(2026, 12, 6, 20, 0, 0, DateTimeKind.Utc))).Notice);
-            Assert.AreEqual(GachaDataBuilder.FreeUsed, List(Status(free: false)).Notice);
-            Assert.AreEqual(GachaDataBuilder.FreeReady, List(Status(free: true)).Notice, "팝업이 떠 있는 사이 무료 상자가 생겼다");
+            GachaData data = List(Status(free: false, next: Now.AddMinutes(5 * 60 + 12.2)));
+            Assert.AreEqual(GachaDataBuilder.NextFreeLabel, data.Notice);
+            Assert.AreEqual("05:13", data.Countdown, "분은 올림");
+            Assert.AreEqual(GachaDataBuilder.FreeUsed, List(Status(free: false)).Notice, "다음 시각을 모른다");
+            Assert.AreEqual("", List(Status(free: false)).Countdown);
+            GachaData ready = List(Status(free: true));
+            Assert.AreEqual(GachaDataBuilder.FreeReady, ready.Notice, "팝업이 떠 있는 사이 무료 상자가 생겼다");
+            Assert.AreEqual("", ready.Countdown);
+            Assert.AreEqual("", List(Status(free: false, next: Now.AddHours(1)), error: "실패").Countdown, "실패 이유를 먼저 알린다");
+        }
+
+        /// <summary>제목 띠의 알약: 선물 상자는 있으면 1, 없으면 0이고, 가진 정성은 받은 값이며, 모르면 그리지 않는지 검사합니다.</summary>
+        [Test]
+        public void List_CountsGiftsAndJeongseongForTheHeader()
+        {
+            GachaData data = GachaDataBuilder.List(Status(gift: true), false, false, false, BoxSource.Free, Now, null, 120);
+            Assert.IsTrue(data.Choices);
+            Assert.AreEqual(1, data.Gifts);
+            Assert.AreEqual(120, data.Jeongseong);
+            Assert.AreEqual(0, List(Status(gift: false)).Gifts);
+            Assert.IsNull(List(Status()).Jeongseong, "가진 정성을 모르면 그리지 않는다");
+            Assert.IsNull(List(null).Gifts, "상태를 모르면 선물 수를 그리지 않는다");
+            Assert.AreEqual("1", data.Options[0].Cost);
+            Assert.AreEqual("50", data.Options[1].Cost);
+            Assert.AreEqual("", List(Status(price: null)).Options[1].Cost, "가격을 모르면 비운다");
+            Assert.IsFalse(GachaDataBuilder.Confirm(Status()).Choices, "구매 확인은 공용 버튼으로 그린다");
         }
 
         /// <summary>

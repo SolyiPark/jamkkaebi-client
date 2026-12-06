@@ -20,8 +20,6 @@ namespace Jamkkaebi.Scripts.UI.Common
         public TMP_Text nickname;
         public TMP_Text streak;
         public TMP_Text jeongseong;
-        /// <summary>정성 칸. 숫자 글자의 부모로, 바탕 알약과 하트 그림이다. 숫자가 없으면 null.</summary>
-        public Transform JeongseongSlot => jeongseong ? jeongseong.transform.parent : null;
         public Image avatar;
         [Tooltip("프로필 그림 뒤의 바탕. 프로필 값에 바탕이 없으면 씬에 넣어 둔 그림을 그대로 둔다.")]
         public Image avatarBackdrop;

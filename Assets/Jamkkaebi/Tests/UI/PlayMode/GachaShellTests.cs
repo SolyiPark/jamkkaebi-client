@@ -363,9 +363,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>
-        /// 무료 상자가 없으면 아이콘을 눌렀을 때 공용 팝업에 선물 상자와 상자 구매 두 가지만 뜨고, 팝업이 화면 너비에 맞으며,
-        /// 팝업의 어두운 막은 셸의 바 아래까지 화면 전체를 덮고, 셸의 바(탭 줄 포함)도 막과 같은 세기로 어두워지되 상단 바의 정성 칸만
-        /// 원래 밝기로 남는지 확인한다. 선물 상자를 고르면 팝업이 걷히고 상자 연출이 떠 누르면 결과가 뜨는지 확인한다. 모의 선물 상자는 하나뿐이라 연 뒤에는 구매만 남아
+        /// 무료 상자가 없으면 아이콘을 눌렀을 때 「유물 뽑기」 팝업에 선물 열기와 상자 구매 두 그림 버튼과 값 알약, 제목 띠의 선물·정성 알약,
+        /// 다음 무료 상자까지 남은 시간이 뜨고, 팝업이 화면 너비에 맞으며, 팝업의 어두운 막은 셸의 바 아래까지 화면 전체를 덮고,
+        /// 셸의 바(탭 줄과 상단 바의 정성 칸 포함)도 막과 같은 세기로 어두워지는지 확인한다. 선물 상자를 고르면 팝업이 걷히고 상자 연출이 떠 누르면 결과가 뜨는지 확인한다. 모의 선물 상자는 하나뿐이라 연 뒤에는 구매만 남아
         /// 아이콘이 꺼진 버튼처럼 흐려지고 점이 없으며, 그래도 눌러 팝업에서 구매할 수 있는지도 확인한다.
         /// </summary>
         [UnityTest]
@@ -380,30 +380,32 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             ProfileBar profile = Object.FindFirstObjectByType<ProfileBar>();
             Assert.That(profile.jeongseong.gameObject.activeInHierarchy, Is.True, "모의 모드는 가진 정성을 안다");
-            Image pill = profile.JeongseongSlot.GetComponent<Image>();
-            Color pillColor = pill.color, amountColor = profile.jeongseong.color, streakColor = profile.streak.color;
+            Color amountColor = profile.jeongseong.color, streakColor = profile.streak.color;
             Color barColor = BarGraphic.color;
 
             yield return OpenPopup();
             yield return WaitFor(() => _host.BarDim >= CommonPopup.DimAlpha - .001f, "팝업과 함께 셸의 바가 어두워짐");
-            Assert.That(_home.ShellDimKeepsJeongseong, Is.True, "팝업은 정성 칸을 밝게 둔다");
             Assert.That(ToolbarVisible, Is.True, "탭 줄도 숨기지 않고 어둡게 덮는다");
             Assert.That(BarGraphic.color.r, Is.EqualTo(UnderDim(barColor.r, CommonPopup.DimAlpha)).Within(.01f), "하단 바가 막과 같은 세기로 어둡다");
             Assert.That(profile.streak.color.b, Is.EqualTo(UnderDim(streakColor.b, CommonPopup.DimAlpha)).Within(.01f), "상단 바도 어둡다");
-            Assert.That(pill.color, Is.EqualTo(pillColor), "정성 칸 바탕(하트)은 원래 밝기");
-            Assert.That(profile.jeongseong.color, Is.EqualTo(amountColor), "가진 정성 숫자는 원래 밝기");
+            Assert.That(profile.jeongseong.color.r, Is.EqualTo(UnderDim(amountColor.r, CommonPopup.DimAlpha)).Within(.01f),
+                "정성 칸도 다른 바와 함께 어둡다");
             Assert.That(BarBlocksTouches, Is.False, "어두운 바는 누르기를 팝업의 막으로 넘긴다");
             Rect dim = ViewportRect(_view.DimButton);
             Assert.That(dim.width, Is.EqualTo(1).Within(.01f), "팝업의 막은 화면 전체를 덮는다");
             Assert.That(dim.height, Is.EqualTo(1).Within(.01f), "셸의 바 아래까지");
             Assert.That(PopupTitle, Is.EqualTo(GachaDataBuilder.Title));
-            Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.GiftTitle));
-            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseTitle));
-            Assert.That(_view.RowCaption(1), Is.EqualTo($"정성 {MockWorkbenchBackend.PurchasePrice}"), "모의 백엔드의 구매 가격");
+            Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.GiftChoice));
+            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseChoice));
+            Assert.That(_view.CostLabels[0].text, Is.EqualTo("1"), "선물 열기는 선물 상자 하나를 쓴다");
+            Assert.That(_view.CostLabels[1].text, Is.EqualTo($"{MockWorkbenchBackend.PurchasePrice}"), "모의 백엔드의 구매 가격");
+            Assert.That(_view.GiftCountLabel.text, Is.EqualTo("1"), "모의 선물 상자는 하나");
+            Assert.That(_view.JeongseongLabel.text, Is.EqualTo(profile.jeongseong.text), "가진 정성은 상단 바와 같다");
             Assert.That(_view.OptionButtons[0].interactable, Is.True);
             Assert.That(_view.OptionButtons[1].interactable, Is.True);
             Assert.That(_view.FooterButton, Is.Null, "선택지는 두 가지뿐이다");
-            Assert.That(_view.NoticeLabel.text, Does.StartWith("다음 무료 상자:"));
+            Assert.That(_view.NoticeLabel.text, Is.EqualTo(GachaDataBuilder.NextFreeLabel));
+            Assert.That(_view.CountdownLabel.text, Does.Match(@"^(24:00|23:5\d)$"), "다음 무료 상자까지 하루");
             Assert.That(_desk.Opening, Is.False, "고르기 전에는 열지 않는다");
             Rect panel = ViewportRect(_view.Panel);
             Debug.Log($"[가챠] 팝업 x={panel.xMin:F3}~{panel.xMax:F3} y={panel.yMin:F3}~{panel.yMax:F3}");
@@ -415,8 +417,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Press(_view.OptionButtons[0]);
             Assert.That(_view.WindowVisible, Is.False, "고르면 팝업을 걷고 연출을 띄운다");
             Assert.That(Reveal.Current, Is.EqualTo(GachaReveal.Stage.Waiting));
-            yield return WaitFor(() => ToolbarVisible && _host.BarDim > 0 && !_home.ShellDimKeepsJeongseong, "연출로 바뀌어도 바는 어둡다");
-            Assert.That(profile.jeongseong.color.r, Is.LessThan(amountColor.r), "연출은 정성 칸도 함께 어둡게 한다");
+            yield return WaitFor(() => ToolbarVisible && _host.BarDim > 0, "연출로 바뀌어도 바는 어둡다");
             yield return TapThroughToResult("선물 상자 결과");
 
             yield return WaitForCloseButton();
@@ -424,7 +425,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_screen.IsOpen, Is.False);
             yield return WaitFor(() => ToolbarVisible && _view.IconVisible && _host.BarDim <= 0, "탭 줄과 아이콘이 돌아옴");
             Assert.That(profile.jeongseong.color, Is.EqualTo(amountColor), "닫으면 정성 칸도 원래 색");
-            Assert.That(pill.color, Is.EqualTo(pillColor));
             Assert.That(_desk.Status.GiftAvailable, Is.False, "모의 선물 상자는 하나뿐이라 열면 없어진다");
             Assert.That(_view.Dot.activeSelf, Is.False, "구매만 남으면 점이 없다");
             Assert.That(_view.IconImage.color, Is.EqualTo(DesignUI.DisabledTint), "구매만 남으면 꺼진 버튼처럼 흐리다");
@@ -433,6 +433,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return OpenPopup();
             Assert.That(_view.OptionButtons[0].interactable, Is.False, "쓴 선물 상자는 잠긴다");
             Assert.That(_view.RowCaption(0), Is.EqualTo(GachaDataBuilder.GiftNone));
+            Assert.That(_view.GiftCountLabel.text, Is.EqualTo("0"), "쓴 선물 상자는 0으로 센다");
             Assert.That(_view.OptionButtons[1].interactable, Is.True, "흐린 아이콘도 눌러 구매할 수 있다");
             yield return Press(_view.CloseButton);
             Assert.That(_screen.IsOpen, Is.False);
@@ -458,7 +459,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return Capture("6-popup-confirm");
 
             yield return Press(_view.FooterButton);
-            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseTitle), "그만두면 선택지로 돌아온다");
+            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseChoice), "그만두면 선택지로 돌아온다");
             Assert.That(_desk.Opening, Is.False);
 
             BoxOpenOutcome opened = null;

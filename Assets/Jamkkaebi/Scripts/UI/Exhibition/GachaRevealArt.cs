@@ -5,12 +5,13 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 상자를 여는 연출과 「도깨비 발견!」 화면의 그림 묶음(시안 Design/Jamkkaebi/UI/Home/HomeGacha.psd).
-    /// 에디터 메뉴 Jamkkaebi/Home/Build Gacha Reveal Art가 채운다.
+    /// 상자 팝업의 선택지 그림과 상자를 여는 연출·「도깨비 발견!」 화면의 그림 묶음
+    /// (시안 Design/Jamkkaebi/UI/Home/HomeGachaPopup_integrated.psd, HomeGacha.psd). 에디터 메뉴 Jamkkaebi/Home/Build Gacha Reveal Art가 채운다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>상자·조각·실루엣·정성 칩·N 딱지는 HomeGacha.psd에서 내보낸 Art/Home/Gacha의 그림이다.</item>
+    /// <item>상자·조각·실루엣·정성 칩·N 딱지는 HomeGacha.psd에서, 팝업의 선물·카트 그림과 이름 글자 그림, 알약의 작은 선물·하트는
+    /// HomeGachaPopup_integrated.psd에서 시안 크기 그대로 내보낸 Art/Home/Gacha의 그림이다.</item>
     /// <item>도깨비 초상·실루엣·흰 빛, 시대 칩·닫기 버튼·정화하러 가기 버튼과 그 글꼴·외곽선은 작업대 그림 묶음(<see cref="WorkbenchHomeArt"/>)의 것을
     /// 그대로 쓴다. 같은 도깨비·시대·버튼이 화면마다 같게 보인다.</item>
     /// <item>빛·빛살·반짝이는 그림이 없어 코드로 만든다(<see cref="GachaRevealTextures"/>).</item>
@@ -32,6 +33,18 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [SerializeField] private Sprite _jeongseongChip;
         [Tooltip("새 도깨비 실루엣의 왼쪽 위에 붙는 빨간 N 딱지(85×85).")]
         [SerializeField] private Sprite _newBadge;
+        [Tooltip("팝업의 선물 열기 그림. 빨간 선물 상자(185×191).")]
+        [SerializeField] private Sprite _popupGift;
+        [Tooltip("팝업의 상자 구매 그림. 파란 카트(221×191).")]
+        [SerializeField] private Sprite _popupCart;
+        [Tooltip("「선물 열기」 글자 그림. 세종학당체 Bold에 세 겹 외곽선(173×59).")]
+        [SerializeField] private Sprite _popupGiftLabel;
+        [Tooltip("「상자 구매」 글자 그림(174×59).")]
+        [SerializeField] private Sprite _popupBuyLabel;
+        [Tooltip("알약 안의 작은 선물 상자(41×43).")]
+        [SerializeField] private Sprite _popupGiftSmall;
+        [Tooltip("알약 안의 정성 하트(38×34).")]
+        [SerializeField] private Sprite _popupHeart;
         [Tooltip("도깨비 초상·시대 칩·닫기 버튼을 가져올 작업대 그림 묶음(Configuration/WorkbenchHomeArt).")]
         [SerializeField] private WorkbenchHomeArt _workbench;
         [Tooltip("도깨비 이름(세종학당체 Bold 62.5pt)의 #2b2b2b 바깥 5px 외곽선.")]
@@ -45,6 +58,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Sprite NewBadge => _newBadge;
         public Material NameOutline => _nameOutline;
         public WorkbenchHomeArt Workbench => _workbench;
+        public Sprite PopupGift => _popupGift;
+        public Sprite PopupCart => _popupCart;
+        public Sprite PopupGiftLabel => _popupGiftLabel;
+        public Sprite PopupBuyLabel => _popupBuyLabel;
+        public Sprite PopupGiftSmall => _popupGiftSmall;
+        public Sprite PopupHeart => _popupHeart;
 
         /// <summary>닫기 버튼 그림(작업대 상세의 회색 「돌아가기」 버튼과 같은 261×92).</summary>
         public Sprite CloseButton => _workbench ? _workbench.closeButton : null;
@@ -85,6 +104,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _crystalTop = top;
             _crystalBottom = bottom;
             _silhouette = silhouette;
+        }
+
+        /// <summary>상자 팝업의 선택지 그림(선물·카트), 이름 글자 그림, 알약의 작은 선물·하트를 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        public void ConfigurePopup(Sprite gift, Sprite cart, Sprite giftLabel, Sprite buyLabel, Sprite giftSmall, Sprite heart)
+        {
+            _popupGift = gift;
+            _popupCart = cart;
+            _popupGiftLabel = giftLabel;
+            _popupBuyLabel = buyLabel;
+            _popupGiftSmall = giftSmall;
+            _popupHeart = heart;
         }
 
         /// <summary>결과 화면의 정성 칩·N 딱지·이름 외곽선과 초상을 가져올 작업대 그림 묶음을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>

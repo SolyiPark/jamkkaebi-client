@@ -5,11 +5,13 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// 상자를 여는 연출과 「도깨비 발견!」 화면의 그림 묶음(<see cref="GachaRevealArt"/>)을 만들어 채우고 홈 아이콘 그림 묶음에 잇는 에디터 도구.
+/// 상자 팝업의 선택지 그림과 상자를 여는 연출·「도깨비 발견!」 화면의 그림 묶음(<see cref="GachaRevealArt"/>)을 만들어 채우고
+/// 홈 아이콘 그림 묶음에 잇는 에디터 도구.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>상자·조각·실루엣·정성 칩·N 딱지는 시안 HomeGacha.psd에서 시안 크기 그대로 내보낸 Art/Home/Gacha의 그림이다.</item>
+/// <item>상자·조각·실루엣·정성 칩·N 딱지는 시안 HomeGacha.psd에서, 팝업의 GachaPopup* 그림은 HomeGachaPopup_integrated.psd에서
+/// 시안 크기 그대로 내보낸 Art/Home/Gacha의 그림이다.</item>
 /// <item>도깨비 초상·시대 칩·닫기 버튼·정화 버튼은 작업대 그림 묶음(WorkbenchHomeArt)을 가리켜 함께 쓴다.</item>
 /// <item>이름 글자는 세종학당체 Bold에 #2b2b2b 바깥 외곽선이다(시안 62.5pt에 5px).</item>
 /// <item>홈 아이콘 그림 묶음(HomeHudArt)이 있으면 이 자산을 가리키게 한다. 씬은 바꾸지 않는다. 여러 번 실행해도 결과가 같다.</item>
@@ -59,6 +61,8 @@ public static class GachaRevealArtSetup
         }
         Undo.RecordObject(art, "Build Gacha Reveal Art");
         art.ConfigureCrystal(Load("GachaCrystal"), Load("GachaCrystalTop"), Load("GachaCrystalBottom"), Load("GachaSilhouette"));
+        art.ConfigurePopup(Load("GachaPopupGift"), Load("GachaPopupCart"), Load("GachaPopupGiftLabel"), Load("GachaPopupBuyLabel"),
+            Load("GachaPopupGiftSmall"), Load("GachaPopupHeart"));
 
         var nameFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(NameFontPath);
         if (!nameFont) Debug.LogWarning($"[GachaRevealArtSetup] 이름 글꼴을 찾지 못했습니다: {NameFontPath}");

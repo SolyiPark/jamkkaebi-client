@@ -59,23 +59,37 @@ namespace Jamkkaebi.Tests.UI.EditMode
             return new Vector2(rect.anchoredPosition.x, -rect.anchoredPosition.y);
         }
 
+        /// <summary>
+        /// 상자를 고르는 팝업이 시안(HomeGachaPopup_integrated.psd)처럼 제목 띠의 선물·정성 알약, 다음 무료 상자까지 남은 시간,
+        /// 나란한 선물 열기·상자 구매 그림 버튼과 값 알약을 그리고, 틀이 캔버스 너비에 맞는지 확인한다.
+        /// </summary>
         [Test]
         public void ChoicesSitSideBySideAndTheFrameFitsTheCanvasWidth()
         {
-            _view.Render(List(Status()));
+            _view.Render(GachaDataBuilder.List(Status(), false, false, false, BoxSource.Free, Now, null, 1234));
 
             Assert.That(_view.WindowVisible, Is.True);
             Assert.That(_view.TitleLabel.text, Is.EqualTo(GachaDataBuilder.Title));
-            Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.GiftTitle));
-            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseTitle));
+            Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.GiftChoice));
+            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseChoice));
             Assert.That(_view.FooterButton, Is.Null);
+            Assert.That(_view.GiftCountLabel.text, Is.EqualTo("1"));
+            Assert.That(_view.JeongseongLabel.text, Is.EqualTo("1,234"));
+            Assert.That(_view.NoticeLabel.text, Is.EqualTo(GachaDataBuilder.NextFreeLabel));
+            Assert.That(_view.CountdownLabel.text, Is.EqualTo("05:00"));
+            Assert.That(_view.CostLabels[0].text, Is.EqualTo("1"));
+            Assert.That(_view.CostLabels[1].text, Is.EqualTo("50"));
             Vector2 gift = TopLeft(_view.OptionButtons[0]), buy = TopLeft(_view.OptionButtons[1]);
             Assert.That(gift.y, Is.EqualTo(buy.y), "한 줄에 나란히");
             Assert.That(gift.x, Is.LessThan(buy.x), "선물이 왼쪽");
-            Assert.That((gift.x + buy.x + CommonPopup.ButtonWidth) / 2, Is.EqualTo(CommonPopup.Width / 2).Within(.01f), "줄이 틀 가운데");
+            Assert.That(gift.y, Is.EqualTo(325.5f).Within(.01f), "시안의 그림 위");
+            Assert.That(TopLeft(_view.CountdownLabel).y, Is.GreaterThan(TopLeft(_view.NoticeLabel).y), "남은 시간은 안내 아래");
+            Vector2 header = TopLeft(_view.GiftCountLabel.transform.parent);
+            Assert.That(header.y + 54, Is.LessThanOrEqualTo(CommonPopup.HeaderHeight), "알약은 제목 띠 안");
+            float right = buy.x + RectOf(_view.OptionButtons[1]).sizeDelta.x;
             Assert.That(gift.x, Is.GreaterThanOrEqualTo(CommonPopup.SideMargin), "틀의 테두리 안");
-            Assert.That(buy.x + CommonPopup.ButtonWidth, Is.LessThanOrEqualTo(CommonPopup.Width - CommonPopup.SideMargin));
-            Assert.That(gift.y + CommonPopup.ButtonHeight, Is.LessThan(_view.Panel.sizeDelta.y), "버튼이 틀 안에 든다");
+            Assert.That(right, Is.LessThanOrEqualTo(CommonPopup.Width - CommonPopup.SideMargin));
+            Assert.That(gift.y + RectOf(_view.OptionButtons[0]).sizeDelta.y, Is.LessThan(_view.Panel.sizeDelta.y), "버튼이 틀 안에 든다");
             Assert.That(_view.Panel.sizeDelta.x, Is.EqualTo(CommonPopup.Width));
             Assert.That(_view.Panel.localScale.x, Is.EqualTo(CanvasWidth / 1080).Within(.0001f), "시안 px로 짓고 캔버스 너비에 맞춰 줄인다");
         }
@@ -87,10 +101,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_view.FooterButton, Is.Not.Null);
             Vector2 footer = TopLeft(_view.FooterButton), gift = TopLeft(_view.OptionButtons[0]);
-            Assert.That(footer.y, Is.GreaterThan(gift.y + CommonPopup.ButtonHeight), "아래 줄");
+            Assert.That(footer.y, Is.GreaterThan(gift.y + RectOf(_view.OptionButtons[0]).sizeDelta.y), "아래 줄");
             Assert.That(footer.x + CommonPopup.ButtonWidth / 2, Is.EqualTo(CommonPopup.Width / 2).Within(.01f), "가운데");
+            Assert.That(footer.y + CommonPopup.ButtonHeight, Is.LessThan(_view.Panel.sizeDelta.y), "틀 안");
             Assert.That(_view.OptionButtons[0].interactable, Is.False);
-            Assert.That(_view.OptionButtons[0].GetComponentInChildren<TMP_Text>().alpha, Is.LessThan(1), "잠긴 버튼은 글자도 흐리다");
+            Assert.That(_view.CostLabels[0].color.a, Is.LessThan(1), "잠긴 선택지는 알약 숫자도 흐리다");
         }
 
         [Test]

@@ -625,7 +625,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 
 위 "보물상자 아이콘과 가챠 창 (2026-12-04)"의 아이콘 동작과 창 모양을 시안(Home.psd, HomeGacha.psd)에 맞춰 바꿨다. 상태 조회·요청의 주인(`BoxDesk`)·다시 보내기·잠금은 그 단락 그대로다.
 
-- 아이콘을 누르면 무료 상자가 있을 때는 팝업 없이 바로 열고, 없으면 선물 상자와 상자 구매 두 가지를 고르는 팝업을 띄운다(`GachaDataBuilder.OpensFreeDirectly`). 상태를 모르면 물어 보고 정한다. 작업대의 빈 슬롯에서 넘어올 때(`GachaScreen.RequestOpen`)도 같다. 모의 백엔드의 무료 상자는 연 뒤 24시간 닫힌다. 선물 상자는 처음에 하나(`MockWorkbenchBackend.StartingGifts`) 있고 열면 쓰여 다시 생기지 않는다(같은 날 사용자 요청으로 고침. 전에는 늘 열 수 있었다). 다 쓴 뒤 열면 「받은 선물 상자가 없어요.」로 거절하고 뽑지 않는다. 같은 요청 번호의 재시도는 처음 결과를 그대로 준다.
+- 아이콘을 누르면 무료 상자가 있을 때는 팝업 없이 바로 열고, 없으면 선물 열기와 상자 구매 두 가지를 고르는 팝업을 띄운다(모양은 아래 「상자 팝업 새 시안」)(`GachaDataBuilder.OpensFreeDirectly`). 상태를 모르면 물어 보고 정한다. 작업대의 빈 슬롯에서 넘어올 때(`GachaScreen.RequestOpen`)도 같다. 모의 백엔드의 무료 상자는 연 뒤 24시간 닫힌다. 선물 상자는 처음에 하나(`MockWorkbenchBackend.StartingGifts`) 있고 열면 쓰여 다시 생기지 않는다(같은 날 사용자 요청으로 고침. 전에는 늘 열 수 있었다). 다 쓴 뒤 열면 「받은 선물 상자가 없어요.」로 거절하고 뽑지 않는다. 같은 요청 번호의 재시도는 처음 결과를 그대로 준다.
 - 아이콘 그림은 Home.psd "레이어 23"(`Art/Home/HomeIconGacha.png`)이다. 무료 상자가 없으면 다음 무료 상자까지 남은 시간을 시:분(「24:00」, 분 올림)으로 아이콘 아래쪽에 겹쳐 쓰고, 그 시각이 지나면 상태를 한 번 다시 묻는다.
 - 아이콘 색(같은 날 사용자 요청): 무료·선물 상자를 열 수 있을 때만 원래 색에 빨간 점을 붙인다. 결과를 받지 못한 요청이나 아직 보지 않은 결과가 있을 때도 같다(`GachaDataBuilder.HasSomethingToOpen`). 구매만 남았거나, 작업대가 가득 찼거나, 상태를 모르면 점을 떼고 흐리게 그린다. 비활성 그림이 따로 없어 보통 버튼이 꺼졌을 때의 색(`DesignUI.DisabledTint`, 0.85 회색·투명도 0.6)을 그림에 곱한다. 누르기는 막지 않아 팝업에서 구매할 수 있고, 남은 시간 글자는 흐리게 하지 않는다. 모의 모드에서는 무료 상자와 처음 받은 선물 상자 하나를 다 열면 흐린 아이콘이 보인다.
   - 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다): 컴파일 오류 없음. EditMode 1890개 중 1887 통과·3 생략(`WorkbenchServerContractTests`), PlayMode 127개 모두 통과. 새 테스트 `GachaViewTests.IconDimsLikeADisabledButtonWhenNothingIsFree`(흐린 색·점 없음·누르기·남은 시간은 그대로), `MockWorkbenchBackendTests.OpenBox_GiftIsUsedUp`(하나 쓰면 상태가 꺼지고, 다시 열면 뽑지 않고 거절, 같은 요청의 재시도는 처음 결과). `GachaShellTests`는 무료 상자가 있을 때 원래 색, 무료·선물 상자를 다 연 뒤 흐린 아이콘과 잠긴 선물 줄·열린 구매 줄, 작업대가 가득 찼을 때 흐린 아이콘을 본다(작업대를 채우는 반복은 선물 대신 구매로 연다). `Logs/Gacha/shots/0-home-icon`·`4-home-timer`(원래 색과 점)·`5b-home-icon-purchase-only`(흐린 아이콘, 점 없음, 24:00은 그대로)를 눈으로 확인했다.
@@ -636,13 +636,26 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 
 ### 팝업이 셸의 바도 덮음 (2026-12-06 사용자 요청)
 
-상자 팝업의 어두운 막이 셸의 바 사이(탭 화면)만 덮어 상단 바와 하단 바가 밝게 남았다. 이제 화면 전체를 덮고, 재화를 확인해야 하므로 상단 바의 정성 칸만 그 위에 덧그린 것처럼 밝게 둔다.
+상자 팝업의 어두운 막이 셸의 바 사이(탭 화면)만 덮어 상단 바와 하단 바가 밝게 남았다. 이제 화면 전체를 덮고 셸의 바도 정성 칸까지 같이 어둡게 한다.
 
 - 팝업의 어두운 바깥(`CommonPopup.DimAlpha` 0.7)을 홈 화면 전체(셸의 바 아래까지)로 늘린다(`GachaView.CoverStage`). 창의 자리는 그대로다.
-- 셸의 상단·하단 바도 같은 세기로 어둡게 한다(`MirrorSceneRoot.SetShellDim(DimAlpha, keepJeongseong: true)`). 하단 탭 줄은 숨기지 않고 어둡게 보이며, 바는 누르기를 받지 않아 바 자리를 누르면 팝업의 어두운 바깥이 받는다. 바의 색은 막을 덮은 탭 화면과 같은 밝기다(`mobile-ui-scene-contract.md`의 "2026-12-06 셸의 바 어둡게 하기").
-- 정성 칸(알약·하트·숫자, `ProfileBar.JeongseongSlot`)만 원래 밝기로 남긴다. 상자를 고르면 연출로 넘어가고, 연출은 전처럼 정성 칸까지 어둡게 한다(결과 화면에 자체 정성 칩이 있다). 팝업을 닫으면 바의 색과 누르기, 정성 칸의 색이 돌아온다.
-- 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다): 컴파일 오류 없음. EditMode 1890개 중 1887 통과·3 생략(`WorkbenchServerContractTests`), PlayMode 127개 모두 통과. `GachaShellTests.WithoutAFreeBoxTheIconOffersGiftOrPurchase`가 팝업이 뜨면 바가 막과 같은 밝기로 어둡고 탭 줄이 보이며 누르기를 넘기는지, 정성 칸의 바탕과 숫자는 원래 색인지, 막이 화면 전체(뷰포트 1×1)를 덮는지, 연출로 넘어가면 정성 칸도 어두워지는지, 닫으면 돌아오는지 본다. 이 테스트는 모의 상자가 이미 가진 정령 9를 뽑게 고정했다(새 도깨비가 나오면 작업대 세 칸이 차서 구매 줄이 잠겨, 무작위 결과에 따라 실패했다). 셸까지 담은 게임 화면 `Logs/Gacha/shots/5s-popup-choices-screen.png`(1080×2400)를 눈으로 확인했다. 팝업 아래 홈 배경과 바의 그림이 같은 밝기(흰 바탕 236 → 약 138)이고 정성 칸만 밝다.
+- 셸의 상단·하단 바도 같은 세기로 어둡게 한다(`MirrorSceneRoot.SetShellDim(DimAlpha)`). 하단 탭 줄은 숨기지 않고 어둡게 보이며, 바는 누르기를 받지 않아 바 자리를 누르면 팝업의 어두운 바깥이 받는다. 바의 색은 막을 덮은 탭 화면과 같은 밝기다(`mobile-ui-scene-contract.md`의 "2026-12-06 셸의 바 어둡게 하기").
+- 처음에는 재화를 확인하라고 상단 바의 정성 칸(알약·하트·숫자)만 밝게 남겼다. 같은 날 새 시안(아래 「상자 팝업 새 시안」)이 가진 정성을 팝업 제목 띠에 직접 그려, 사용자 결정으로 시안처럼 정성 칸도 같이 어둡게 하고 그 기능(`keepJeongseong`, `ShellDimKeepsJeongseong`, `ProfileBar.JeongseongSlot`)을 없앴다. 팝업을 닫으면 바의 색과 누르기가 돌아온다.
+- 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다): 컴파일 오류 없음. EditMode 1890개 중 1887 통과·3 생략(`WorkbenchServerContractTests`), PlayMode 127개 모두 통과. `GachaShellTests.WithoutAFreeBoxTheIconOffersGiftOrPurchase`가 팝업이 뜨면 바가 막과 같은 밝기로 어둡고 탭 줄이 보이며 누르기를 넘기는지, 막이 화면 전체(뷰포트 1×1)를 덮는지, 닫으면 돌아오는지 본다(정성 칸을 밝게 두던 때의 단언은 새 시안 작업에서 정성 칸도 어둡다로 바꿨다). 이 테스트는 모의 상자가 이미 가진 정령 9를 뽑게 고정했다(새 도깨비가 나오면 작업대 세 칸이 차서 구매 줄이 잠겨, 무작위 결과에 따라 실패했다). 셸까지 담은 게임 화면 `Logs/Gacha/shots/5s-popup-choices-screen.png`(1080×2400)를 눈으로 확인했다. 팝업 아래 홈 배경과 바의 그림이 같은 밝기(흰 바탕 236 → 약 138)이다.
 - **확인하지 않은 것:** 사람이 직접 누르는 에디터 Play, 서버 모드, 다른 화면 비율, 기기 화면.
+
+### 상자 팝업 새 시안 (2026-12-06 사용자 요청)
+
+시안 `Design/Jamkkaebi/UI/Home/HomeGachaPopup_integrated.psd`(1080×2400)대로 상자를 고르는 팝업을 다시 그렸다(`GachaData.Choices`, `GachaView.RenderChoices`). 틀·제목 띠·X는 그대로 공용 팝업이다.
+
+- 제목은 「유물 뽑기」(`GachaDataBuilder.Title`, 전에는 「오늘의 상자」).
+- 제목 띠 왼쪽에 반투명 흰 알약 둘: 열 수 있는 선물 상자 수(작은 선물 그림)와 가진 정성(하트). 서버는 선물 상자가 있는지만 알려 주고 선물권은 받은 날 하나만 쓸 수 있어 1 아니면 0이다. 상자 상태나 가진 정성을 모르면 그 알약을 그리지 않는다. 가진 정성은 셸과 같은 값(`WorkbenchScreenController.JeongseongOf`)이다.
+- 안내: 무료 상자가 없고 다음 시각을 알면 「다음 무료 상자까지」 아래에 남은 시간(시:분, 분은 올림, 초록 #3D736C Pretendard Bold)을 크게 쓴다. 팝업이 떠 있는 동안 분이나 가진 정성이 바뀌면 다시 그린다(`GachaScreen.RefreshChoices`). 그 밖의 안내(묻는 중·여는 중·실패 이유·작업대 가득 참·무료 상자가 생김)는 같은 자리에 문장으로 쓰고, 길면 그 높이만큼 그림 버튼과 틀을 늘린다.
+- 선택지: 선물 열기(빨간 선물 상자)와 상자 구매(파란 카트) 그림, 그 아래 이름 글자 그림(세종학당체, 세 겹 외곽선), 쓰는 값 알약(선물 「1」, 구매는 가격, 빨간 #BD3F3E 숫자). 그림·이름·알약을 한 덩어리로 누른다. 열 수 없으면 덩어리 전체를 꺼진 버튼 색(`DesignUI.DisabledTint`)으로 흐리게 한다. 예전의 덧붙임(받은 선물이 없어요, 오늘 산 수)은 데이터에 남아 있지만 시안에 자리가 없어 그리지 않는다.
+- 작업대가 가득 차면 「작업대로」 공용 버튼을 알약 아래 가운데에 둔다. 구매 확인·결과 다시 확인·묻는 중의 팝업은 전처럼 공용 버튼으로 그린다.
+- 그림: 메뉴 `Jamkkaebi/Home/Build Gacha Reveal Art`가 `Art/Home/Gacha/GachaPopup*.png` 여섯 장(시안 레이어 44·45·「선물 열기」·「상자 구매」·50·48을 시안 크기 그대로 내보냄)을 `GachaRevealArt`에 넣는다(`ConfigurePopup`). 그림이 없으면 단색 판과 글자로 그린다(EditMode 테스트). 시안의 틀 둘레 밝은 사각형은 캡처 잔상으로 보고 그리지 않았다. 팝업은 창 가운데에 두므로 시안보다 약 47px 위에 온다.
+- 확인(2026-12-06, 이 PC, Unity 6000.3.23f1 에디터, 임시 TestRunnerApi 스크립트로 전체를 돌리고 지웠다): 컴파일 오류 없음. EditMode 1891개 중 1888 통과·3 생략(`WorkbenchServerContractTests`), PlayMode 127개 모두 통과. 새·바꾼 테스트 `GachaDataBuilderTests.List_TellsHowLongUntilTheNextFreeBox`·`List_CountsGiftsAndJeongseongForTheHeader`, `GachaViewTests.ChoicesSitSideBySideAndTheFrameFitsTheCanvasWidth`·`AThirdButtonGoesToItsOwnRowUnderTheChoices`, `GachaShellTests.WithoutAFreeBoxTheIconOffersGiftOrPurchase`(알약 값 1·0과 가진 정성, 남은 시간, 값 알약). `Logs/Gacha/shots/5s-popup-choices-screen.png`를 시안과 나란히 놓고 눈으로 비교했다.
+- **확인하지 않은 것:** 서버 모드(실제 선물 상자·가격·잔액), 사람이 직접 누르는 에디터 Play, 다른 화면 비율, 기기 화면.
 
 ## 상자 여는 연출과 「도깨비 발견!」 (2026-12-06)
 

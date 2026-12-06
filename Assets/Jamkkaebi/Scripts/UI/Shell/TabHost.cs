@@ -336,16 +336,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 상단 바와 하단 바의 그래픽 색을 그 위에 알파 dim의 검은 막을 덮은 색으로 바꿉니다(<see cref="UnderDim"/>). 탭 화면을 덮은 막과 밝기가 같습니다.
         /// 알파는 그대로라 반투명한 곳도 그 아래 화면이 어두워진 만큼만 어둡습니다.
         /// 어둡게 하는 동안 바는 누르기를 받지 않아, 그 자리를 눌러도 탭 화면(연출)이 받습니다. 0이 되면 원래 색과 누르기를 되돌립니다.
-        /// 탭 화면이 정성 칸을 밝게 두라고 하면(<see cref="MirrorSceneRoot.ShellDimKeepsJeongseong"/>) 그 칸만 원래 색으로 둡니다.
         /// </summary>
         private void ApplyBarDim(float dim)
         {
             if (dim <= 0 && _barDim <= 0) return;
             _barDim = dim;
             float k = 1 - dim;
-            // 재화를 쓰는 창은 정성 칸을 밝게 둬, 어두운 막 위에 가진 정성만 덧그린 것처럼 보이게 한다.
-            Transform kept = dim > 0 && ActiveRoot && ActiveRoot.ShellDimKeepsJeongseong
-                && profileBar.TryGetComponent(out ProfileBar profile) ? profile.JeongseongSlot : null;
             _barGraphics.Clear();
             profileBar.GetComponentsInChildren(true, _barScratch);
             _barGraphics.AddRange(_barScratch);
@@ -355,11 +351,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
             {
                 if (!_barTints.TryGetValue(graphic, out BarTint tint) || graphic.color != tint.Applied) tint.Original = graphic.color;
                 Color original = tint.Original;
-                float scale = kept && graphic.transform.IsChildOf(kept) ? 1 : k;
-                tint.Applied = dim > 0 ? UnderDim(original, scale) : original;
+                tint.Applied = dim > 0 ? UnderDim(original, k) : original;
                 graphic.color = tint.Applied;
                 _barTints[graphic] = tint;
-                if (dim > 0 && graphic is TMP_Text text) DimOutline(text, scale);
+                if (dim > 0 && graphic is TMP_Text text) DimOutline(text, k);
             }
             if (dim <= 0)
             {
