@@ -106,7 +106,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             List<string> lines = new List<string>
             {
                 era == null ? "한 시대의 유물을 모두 깨워 건물을 얻었어요." : $"{era}의 유물을 모두 깨워 건물을 얻었어요.",
-                "홈의 빈 곳을 길게 눌러 배치할 수 있어요."
+                "홈에서 배치할 수 있어요."
             };
             return new BuildingNoticeData(building.BuildingId, WorkbenchText.BuildingAwardedTitle, name, lines.AsReadOnly());
         }
