@@ -22,6 +22,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         private static Sprite _pill;
 
+        /// <summary><see cref="PillSprite"/>의 9-slice 모서리 반지름(픽셀). Image.pixelsPerUnitMultiplier로 반지름을 바꿀 때 쓴다.</summary>
+        public const float PillRadius = 31;
+
         /// <summary>
         /// 양 끝이 둥근 알약 모양(9-slice, 반지름 31). 칩·안내 상자의 바탕으로 쓴다. 처음 쓸 때 한 번 만들어 계속 쓴다.
         /// 높이가 62보다 낮으면 Image가 모서리를 줄여 완전한 알약이 된다.

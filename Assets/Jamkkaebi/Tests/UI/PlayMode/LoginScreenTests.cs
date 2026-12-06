@@ -111,6 +111,37 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator LoginScene_ShowsRoundedProviderButtonsWithTheirLogos()
+        {
+            SignedOutClient();
+            yield return SceneManager.LoadSceneAsync(LoadingScreen.LoginScenePath, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoginScreen>();
+            yield return null;
+
+            Assert.That(screen.ProvidersEnabled, Is.True);
+            // 구글: 둥근 흰 버튼에 G 로고와 Pretendard 글자.
+            Transform google = FindDeep(screen.transform, "Google");
+            Assert.That(google.GetComponent<Image>().type, Is.EqualTo(Image.Type.Sliced), "구글 버튼은 꼭짓점이 둥글다");
+            Assert.That(FindDeep(google, "Logo").GetComponent<Image>().sprite, Is.Not.Null, "G 로고");
+            Assert.That(google.GetComponentInChildren<TMP_Text>().font.name, Does.StartWith("Pretendard"));
+            // 카카오: 공식 표준 버튼 그림을 고치지 않고 비율대로 쓴다.
+            Transform kakao = FindDeep(screen.transform, "Kakao");
+            Image kakaoImage = kakao.GetComponent<Image>();
+            Assert.That(kakaoImage.sprite.name, Is.EqualTo("KakaoLoginButton"), "카카오 공식 버튼 그림");
+            Assert.That(kakaoImage.preserveAspect, Is.True, "비율을 바꾸지 않는다");
+            Assert.That(kakaoImage.color, Is.EqualTo(Color.white), "색을 입히지 않는다");
+            Assert.That(kakao.GetComponentInChildren<TMP_Text>(), Is.Null, "글자를 덧씌우지 않는다");
+            Assert.That(((RectTransform)google).rect.size, Is.EqualTo(((RectTransform)kakao).rect.size), "구글 버튼은 카카오 버튼과 같은 크기");
+            Assert.That(FindDeep(google, "Fill"), Is.Null, "구글 버튼에 테두리를 두지 않는다");
+            float gap = ((RectTransform)google).anchoredPosition.y - ((RectTransform)kakao).anchoredPosition.y - ((RectTransform)kakao).rect.height;
+            Assert.That(gap, Is.EqualTo(24).Within(.01f), "두 버튼 사이는 24");
+            Assert.That(screen.Message, Is.Empty, "평소에는 안내 글이 없다");
+            Assert.That(FindDeep(screen.transform, "Guest"), Is.Null, "게스트 로그인은 없다");
+            yield return null;
+            RenderCanvas(screen.GetComponentInChildren<Canvas>(), "login-buttons");
+        }
+
+        [UnityTest]
         public IEnumerator EntryNotice_IsShownOnceInsteadOfThePrompt_UntilALoginStarts()
         {
             SignedOutClient();
@@ -465,16 +496,47 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             return null;
         }
 
-        // 화면을 Logs/Loading/shots에 남긴다(눈으로 확인용). 배치 모드처럼 찍을 수 없으면 건너뛴다.
-        private static IEnumerator Shot(string name)
+        // 로그인 씬은 배치 모드에서 프레임 끝이 오지 않아 화면을 찍지 못한다. 캔버스를 잠깐 카메라에 붙여 렌더 텍스처로 직접 그려 남긴다.
+        private static void RenderCanvas(Canvas canvas, string name)
         {
-            yield return new WaitForEndOfFrame();
-            Texture2D picture = ScreenCapture.CaptureScreenshotAsTexture();
-            if (!picture) yield break;
+            var texture = new RenderTexture(1080, 2400, 24);
+            var camera = new GameObject("Shot Camera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.orthographic = true;
+            camera.targetTexture = texture;
+            RenderMode mode = canvas.renderMode;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = 1;
+            Canvas.ForceUpdateCanvases();
+            camera.Render();
+
+            RenderTexture.active = texture;
+            var picture = new Texture2D(texture.width, texture.height, TextureFormat.RGB24, false);
+            picture.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            picture.Apply();
+            RenderTexture.active = null;
             string folder = Path.Combine(Application.dataPath, "..", "Logs", "Loading", "shots");
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), picture.EncodeToPNG());
+
+            canvas.renderMode = mode;
+            canvas.worldCamera = null;
             Object.Destroy(picture);
+            Object.Destroy(camera.gameObject);
+            texture.Release();
+            Object.Destroy(texture);
+        }
+
+        // 화면을 Logs/Loading/shots에 남긴다(눈으로 확인용). 프레임 끝을 기다리지 않고 Unity에 맡긴 뒤 몇 프레임만 기다린다.
+        // 로그인 씬에서는 배치 모드에서 WaitForEndOfFrame이 돌아오지 않아 테스트가 멈췄다. 찍히지 않아도 테스트는 이어 간다.
+        private static IEnumerator Shot(string name)
+        {
+            string folder = Path.Combine(Application.dataPath, "..", "Logs", "Loading", "shots");
+            Directory.CreateDirectory(folder);
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+            for (int i = 0; i < 5; i++) yield return null;
         }
 
         [UnityTest]

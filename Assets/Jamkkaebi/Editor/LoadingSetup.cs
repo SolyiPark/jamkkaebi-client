@@ -31,6 +31,12 @@ public static class LoadingSetup
     private const string TitleArtFolder = "Assets/Jamkkaebi/Art/Title";
     private const string CoverPath = TitleArtFolder + "/TitleCover.png";
     private const string LogoPath = TitleArtFolder + "/TitleLogo.png";
+    private const string LoginArtFolder = "Assets/Jamkkaebi/Art/Login";
+    // 구글 공식 로그인 버튼 자료(signin-assets)에서 G 로고 부분만 잘라 낸 그림. 색과 모양을 바꾸지 않는다.
+    private const string GoogleLogoPath = LoginArtFolder + "/GoogleLogo.png";
+    // 카카오 공식 표준 로그인 버튼(Kakao Login 리소스의 kakao_login_kr_large @4x)을 고치지 않고 그대로 둔 그림.
+    private const string KakaoButtonPath = LoginArtFolder + "/KakaoLoginButton.png";
+    private const string ButtonFontPath = "Assets/Jamkkaebi/Fonts/TMP/Pretendard-Medium SDF.asset";
 
     /// <summary>홈의 그림 번호: 0 흰 바탕부터 10까지.</summary>
     private const int LastArtwork = 10;
@@ -74,13 +80,16 @@ public static class LoadingSetup
             SetSprites(serialized.FindProperty("_backgroundLayers"), artworks);
             serialized.FindProperty("_logo").objectReferenceValue = Load<Sprite>(LogoPath);
             serialized.FindProperty("_font").objectReferenceValue = Load<Font>(FontPath);
+            serialized.FindProperty("_buttonFont").objectReferenceValue = Load<TMP_FontAsset>(ButtonFontPath);
+            serialized.FindProperty("_googleLogo").objectReferenceValue = Load<Sprite>(GoogleLogoPath);
+            serialized.FindProperty("_kakaoButton").objectReferenceValue = Load<Sprite>(KakaoButtonPath);
         });
     }
 
-    /// <summary>타이틀 그림을 UI Sprite로 가져오게 한다. 덮개는 시안 크기(1080×2400) 그대로 쓰므로 최대 크기를 넉넉히 둔다.</summary>
+    /// <summary>타이틀·로그인 그림을 UI Sprite로 가져오게 한다. 덮개는 시안 크기(1080×2400) 그대로 쓰므로 최대 크기를 넉넉히 둔다.</summary>
     private static void ConfigureTitleArt()
     {
-        foreach (string path in new[] { CoverPath, LogoPath })
+        foreach (string path in new[] { CoverPath, LogoPath, GoogleLogoPath, KakaoButtonPath })
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter importer))
                 throw new InvalidOperationException("타이틀 그림이 없습니다: " + path);
