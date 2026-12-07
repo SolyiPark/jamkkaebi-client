@@ -107,6 +107,30 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Play_PopupSoundStopsEveryButtonSoundOfTheSameFrame()
+        {
+            AudioClip back = NewClip("back");
+            AudioClip open = NewClip("open");
+            SetField(_library.Find(SoundEffect.UiBack), "_clips", new[] { back });
+            SetField(_library.Find(SoundEffect.PopupOpen), "_clips", new[] { open });
+            yield return null;
+
+            // 같은 프레임에 버튼 소리가 둘(UiTap → UiBack) 난 뒤 팝업 소리가 오면 둘 다 끊는다.
+            Assert.That(SoundManager.Play(SoundEffect.UiTap), Is.True);
+            Assert.That(SoundManager.Play(SoundEffect.UiBack), Is.True);
+            AudioSource tapVoice = SoundManager.InstanceForTests.VoicesForTests.Single(v => v.clip == _tap);
+            AudioSource backVoice = SoundManager.InstanceForTests.VoicesForTests.Single(v => v.clip == back);
+            bool wasPlaying = tapVoice.isPlaying && backVoice.isPlaying;
+            Assert.That(SoundManager.Play(SoundEffect.PopupOpen), Is.True);
+            if (wasPlaying)
+            {
+                Assert.That(tapVoice.isPlaying, Is.False, "먼저 낸 버튼 소리도 끊는다");
+                Assert.That(backVoice.isPlaying, Is.False, "나중에 낸 버튼 소리도 끊는다");
+            }
+            else Debug.Log("[SoundManagerTests] 소리 장치가 없어 버튼 소리 끊기는 확인하지 못했습니다.");
+        }
+
+        [UnityTest]
         public IEnumerator Loop_RepeatsFollowsTheEffectsVolumeAndStops()
         {
             AudioClip drag = NewClip("drag");

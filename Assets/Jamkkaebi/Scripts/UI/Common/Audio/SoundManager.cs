@@ -35,7 +35,8 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         private readonly Dictionary<SoundEffect, float> _lastPlayed = new Dictionary<SoundEffect, float>();
         // 버튼 소리와 팝업 소리가 같은 누르기에서 겹치지 않게, 이번 프레임에 낸 것을 기억한다.
         private int _buttonFrame = -1;
-        private AudioSource _buttonVoice;
+        // _buttonFrame에 낸 버튼 소리통 전부. 같은 프레임에 버튼 소리가 둘 이상 나도 팝업 소리가 모두 끊는다.
+        private readonly List<AudioSource> _buttonVoices = new List<AudioSource>();
         private int _popupFrame = -1;
         // 되풀이 소리(StartLoop). 번호로 찾아 멈춘다. 효과음 소리통과 따로 두어 짧은 소리가 끊지 않게 한다.
         private readonly Dictionary<int, (AudioSource Source, SoundEffectEntry Entry)> _loops =
@@ -197,15 +198,18 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
 
             if (button)
             {
+                if (_buttonFrame != frame) _buttonVoices.Clear();
                 _buttonFrame = frame;
-                _buttonVoice = voice;
+                _buttonVoices.Add(voice);
             }
             else if (ReplacesButtonSound(sound))
             {
                 _popupFrame = frame;
-                // 같은 프레임에 먼저 낸 버튼 소리는 끊는다. 버튼의 onClick 순서와 상관없이 팝업 소리 하나만 들린다.
-                if (_buttonFrame == frame && _buttonVoice && _buttonVoice != voice) _buttonVoice.Stop();
-                _buttonVoice = null;
+                // 같은 프레임에 먼저 낸 버튼 소리는 모두 끊는다. 버튼의 onClick 순서와 상관없이 팝업 소리 하나만 들린다.
+                if (_buttonFrame == frame)
+                    foreach (AudioSource buttonVoice in _buttonVoices)
+                        if (buttonVoice && buttonVoice != voice) buttonVoice.Stop();
+                _buttonVoices.Clear();
             }
             return true;
         }
