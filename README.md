@@ -43,7 +43,7 @@
 
 홈의 5번 아트워크 상판은 **화면에 선을 표시하지 않는 7×7 논리 격자**입니다. 원점·두 축·범위는 `Assets/Jamkkaebi/Configuration/ExhibitionGrid.asset`에 있습니다. 게임을 켠 뒤 홈을 처음 보일 때의 등장 연출과 탭을 오갈 때의 배경 시차는 서로 다른 연출입니다.
 
-도깨비의 대사는 `com.jamkkaebi.npc` 패키지가 만듭니다. **지금 씬 그대로는 규칙 기반 기본 대사만 나옵니다.** 기기에서 도는 언어 모델(LLMUnity)로 대사를 만드는 코드와 로딩 화면에서 모델을 받을지 묻는 코드가 있지만, 두 스위치(`Loading.unity`의 `LoadingScreen._offerModelDownload`, `UIPrototype.unity`의 `SharedRecords._deviceSlmEnabled`)가 모두 꺼져 있습니다. 둘은 함께 켜야 하고, 켜도 조건을 채운 Android 기기에서만 움직입니다. 모델 파일은 저장소에 없으며, 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다. 규약과 구조는 [NPC 상호작용 규약](Docs/npc-interaction-contract.md), [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
+도깨비의 대사는 `com.jamkkaebi.npc` 패키지가 만듭니다. **지금 씬 그대로는 규칙 기반 기본 대사만 나옵니다.** 기기에서 도는 언어 모델(LLMUnity)로 대사를 만드는 코드와 로딩 화면에서 모델을 받을지 묻는 코드가 있지만, 두 스위치(`Loading.unity`의 `LoadingScreen._offerModelDownload`, `UIPrototype.unity`의 `SharedRecords._deviceSlmEnabled`)가 모두 꺼져 있습니다. 둘은 함께 켜야 하고, 켜도 조건을 채운 Android 기기에서만 움직입니다. 모델 파일은 저장소에 없으며, 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다. 구조는 [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
 
 ## 구조
 
@@ -82,5 +82,4 @@
 - 규칙과 화면 데이터는 EditMode 테스트로, 씬·입력·생명주기는 PlayMode 테스트와 에디터 Play로 확인합니다.
 - 화면 없이 돌릴 때는 `Unity -batchmode -projectPath <루트> -runTests -testPlatform EditMode -testResults <결과.xml> -logFile <로그>`를 씁니다(`PlayMode`도 같은 방식). 종료 코드와 함께 결과 XML의 통과·실패·생략 수를 봅니다.
 - 실제 서버 HTTP 검증은 작업대뿐입니다. `Tools/serve-workbench-contract.sh <서버 체크아웃>`(macOS·Linux)이 로컬 서버를 띄우고 세션 파일을 만듭니다. 세션 파일이 없으면 `WorkbenchServerContractTests` 3개는 생략됩니다. 일반 테스트 통과를 실제 서버 검증으로 읽지 않습니다.
-- NPC 공통 규약은 `Tools/VerifyNpcInteractionContracts.ps1`(PowerShell 7)로 Unity 없이 검사합니다.
 - Android 빌드는 프로젝트 경로에 한글이 있으면 실패합니다. 영문 경로의 사본에서 빌드합니다.

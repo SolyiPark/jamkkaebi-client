@@ -212,7 +212,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 
 - `Configuration/PrototypeExhibitionItem.asset`을 지웠다. 하우징의 `_defaultItem`·`_initialCell`·`_spawnInitialItem` 필드와 `DefaultItem` 속성, `Home.unity`의 해당 값도 지웠다.
 - 홈은 고정 배치물 없이 시작하고, 고르는 목록에는 아직 놓지 않은 보유 도깨비만 나온다.
-- 고정 배치물을 다루는 코드는 남겼다: `HousingItemDefinition`, `BeginPlacement(HousingItemDefinition)`, `HousingLayout`의 놓기·이동·회전·다칸 점유, 길게 누르기 메뉴의 이동·회수·회전. 게임 안에서 이 경로로 들어가는 입구는 지금 없고, `PlacementRequested`를 구독하는 연결 계층이 생기면 다시 쓴다.
+- 고정 배치물을 다루는 코드(`HousingItemDefinition`, `BeginPlacement(HousingItemDefinition)`, 전시물 회전 분기, `IHousingRotationView`)는 처음에 남겼다가 2026-12-07에 지웠다. 들어가는 입구가 없었고, 배치는 배치 메뉴에서 보유 도깨비·건물·유물로 한다. `HousingLayout`의 놓기·이동·회전·다칸 점유는 그대로 있다.
 - `ExhibitionChecks`에서 기본 전시물 검사를 뺐다. 배치 모드로 실행해 통과를 확인했다(`EXHIBITION_CHECKS_PASSED`).
 
 ## 도깨비 상세 화면 뼈대 (2026-11-29)

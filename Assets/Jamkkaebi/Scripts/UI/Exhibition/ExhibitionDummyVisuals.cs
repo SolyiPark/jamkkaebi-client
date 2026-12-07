@@ -34,15 +34,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Part(parent, "Facing", new Vector2(.1f, .18f), new Vector2(.08f, .035f), Color.white, 3);
         }
 
-        public void SetFacing(Transform parent, int quarterTurns)
-        {
-            var marker = parent.Find("Facing");
-            var directions = new[] { new Vector2(.11f, -.04f), new Vector2(-.11f, -.04f),
-                new Vector2(-.11f, .04f), new Vector2(.11f, .04f) };
-            marker.localPosition = (Vector3)(new Vector2(0, .18f) + directions[quarterTurns % 4]);
-            parent.Find("Relic").localPosition = new Vector3(directions[quarterTurns % 4].x * .4f, .31f, 0);
-        }
-
         public void Dokkaebi(Transform parent)
         {
             Part(parent, "Body", new Vector2(0, .12f), new Vector2(.18f, .22f), new Color(.38f, .65f, .35f), 0);
