@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -665,7 +666,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void Update()
         {
             if (!IsActive || _view == null) return;
-            if (Input.GetKeyDown(KeyCode.Escape))
+            // 뒤로 가기: 옮기는 중이면 그것만 그만두고, 아니면 꾸미기를 끝낸다. 가져가서 종료 묻기 창이 함께 뜨지 않게 한다.
+            if (BackKey.TryConsume())
             {
                 if (_editing) Cancel();
                 else Exit();

@@ -148,6 +148,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _transition = gameObject.AddComponent<TabTransition>();
             _transition.Initialize(this);
             input.ConfigureHost(this);
+            // 뒤로 가기를 누르면 게임을 끝낼지 묻는다. 미니게임처럼 셸 캔버스를 끈 화면에서도 뜨도록 창이 자기 캔버스를 가진다.
+            QuitPrompt.Ensure(settingsArt ? settingsArt.Popup : null);
             // 프로필 바의 설정 버튼을 누르면 설정창이, 프로필 그림을 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
             SettingsPanel settings = null;
             if (profileBar.TryGetComponent(out ProfileBar bar))

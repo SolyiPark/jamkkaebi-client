@@ -154,6 +154,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Start()
         {
+            // 로그인 화면에서도 뒤로 가기를 누르면 게임을 끝낼지 묻는다.
+            QuitPrompt.Ensure(_popupArt);
             _notice = EntryNotice;
             EntryNotice = null;
             JamkkaebiApiClient api = ServerSession.Api;
