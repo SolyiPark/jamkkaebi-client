@@ -182,6 +182,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             foreach (string name in new[] { "DifficultyCard_Easy", "DifficultyCard_Normal", "DifficultyCard_Hard" })
                 Assert.IsNotNull(Find(name), name);
             Assert.AreEqual(1, _view.Buttons.Keys.Count(key => key.StartsWith("DifficultyCard_")), "누를 수 있는 카드는 하나");
+            Assert.IsNull(Find("Reward"), "받는 정성을 모르면 보상 칸을 그리지 않는다");
         }
 
         /// <summary>고를 수 있는 카드를 누르면 그 난이도를 알리고, 고를 수 없는 카드는 버튼이 아닌지 검사합니다.</summary>

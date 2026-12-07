@@ -236,7 +236,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>고를 수 없는 이유. 회색 버튼을 누르면 버튼 위에 띄운다. 고를 수 있으면 null.</summary>
         public string DisabledReason { get; }
 
-        public DifficultyOption(MinigameDifficulty difficulty, RestoreEffect effect, bool enabled = true)
+        /// <summary>이 난이도로 성공하면 받는 정성(완벽·보너스 타일 제외). 모르면 null이고 카드에 보상 칸을 그리지 않는다.</summary>
+        public int? Jeongseong { get; }
+
+        public DifficultyOption(MinigameDifficulty difficulty, RestoreEffect effect, bool enabled = true, int? jeongseong = null)
         {
             Difficulty = difficulty;
             Name = WorkbenchText.DifficultyName(difficulty);
@@ -244,6 +247,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             EffectText = WorkbenchText.RestoreEffectText(effect);
             Enabled = enabled;
             DisabledReason = enabled ? null : WorkbenchText.DifficultyLocked(difficulty, effect);
+            Jeongseong = jeongseong;
         }
     }
 

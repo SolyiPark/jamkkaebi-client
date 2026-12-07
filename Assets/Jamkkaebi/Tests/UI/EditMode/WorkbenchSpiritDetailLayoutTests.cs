@@ -63,7 +63,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 ? new[] { MinigameDifficulty.Easy, MinigameDifficulty.Normal, MinigameDifficulty.Hard }
                 : new[] { MinigameDifficulty.Normal, MinigameDifficulty.Hard };
             var options = new[] { MinigameDifficulty.Easy, MinigameDifficulty.Normal, MinigameDifficulty.Hard }
-                .Select(d => new DifficultyOption(d, RestorePolicy.Default.EffectOf(d), enabled.Contains(d)))
+                .Select(d => new DifficultyOption(d, RestorePolicy.Default.EffectOf(d), enabled.Contains(d),
+                    DifficultyClearRewards.JeongseongOf(d)))
                 .ToList();
             return new SpiritDetailData(2, "거북이", "거북이 모양 연적", "조선", clarity, gauge ?? new IntimacyGauge(2, 1, 4),
                 WorkbenchViewDataBuilder.ClaritySteps(clarity), null, WorkbenchText.PurifyButton,
@@ -247,6 +248,41 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         private static TMP_Text Text(Image card, string name) => card.transform.Find(name).GetComponent<TMP_Text>();
 
+        /// <summary>
+        /// 카드마다 아래쪽 가운데(카드 기준 69.5, 334)에 강화 비용 칸과 같은 하트 알약(133×52)이 있고 받는 정성(+2·+5·+8)을 쓰는지,
+        /// 고를 수 있는 카드는 초록 숫자, 고를 수 없는 카드는 흑백으로 어두운 알약에 회색 숫자인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void DifficultyPopup_CardRewards()
+        {
+            WorkbenchHomeArt art = Art();
+            WorkbenchDetailView view = View(art);
+            view.RenderSpirit(Spirit(Clarity.Faded), Now);
+            view.ShowDifficultyPopup(Spirit(Clarity.Faded));
+
+            var expected = new[] { ("DifficultyCard_Easy", "+2"), ("DifficultyCard_Normal", "+5"), ("DifficultyCard_Hard", "+8") };
+            foreach ((string card, string amount) in expected)
+            {
+                RectTransform reward = FindIn(Find(card), "Reward");
+                AssertRect(new Rect(69.5f, 334, 133, 52), reward, card + " 보상 칸");
+                Assert.AreSame(art.levelUpCostPill, reward.GetComponent<Image>().sprite, card + " 강화 비용 칸 그림");
+                Assert.AreEqual(amount, FindIn(reward, "Amount").GetComponent<TMP_Text>().text, card);
+            }
+
+            Image easy = FindIn(Find("DifficultyCard_Easy"), "Reward").GetComponent<Image>();
+            Assert.AreSame(art.grayscale, easy.material, "고를 수 없으면 흑백");
+            Assert.Less(easy.color.r, 1, "고를 수 없으면 어둡게");
+            Assert.AreEqual((Color32)new Color32(110, 110, 110, 255),
+                (Color32)FindIn(easy.rectTransform, "Amount").GetComponent<TMP_Text>().color, "고를 수 없으면 회색 숫자");
+
+            Image normal = FindIn(Find("DifficultyCard_Normal"), "Reward").GetComponent<Image>();
+            Assert.AreNotSame(art.grayscale, normal.material);
+            Assert.AreEqual(Color.white, normal.color);
+            Assert.AreEqual((Color32)new Color32(43, 128, 110, 255),
+                (Color32)FindIn(normal.rectTransform, "Amount").GetComponent<TMP_Text>().color, "얻는 정성은 초록");
+            Assert.IsFalse(normal.raycastTarget, "보상 칸은 카드의 누름을 가로채지 않는다");
+        }
+
         /// <summary>반짝이면 쉬움도 고를 수 있어 회색 카드가 없고, 쉬움은 "시간 초기화"·"반짝 → 반짝"인지 검사합니다.</summary>
         [Test]
         public void DifficultyPopup_Clear_AllCardsEnabled()
@@ -335,6 +371,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             art.difficultyOutlines = new[] { NewMaterial(), NewMaterial(), NewMaterial() };
             art.difficultyDisabledOutline = NewMaterial();
             art.grayscale = NewMaterial();
+            art.levelUpCostPill = NewSprite();
             art.portraits.Add(new WorkbenchHomeArt.Portrait
             {
                 relicId = 2, sprite = NewSprite(200, 100), feet = new Vector2(.5f, 1), feetWidth = .5f
