@@ -1731,7 +1731,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.SharedRecords
   _collectionCatalog: {fileID: 11400000, guid: 22828c1a012011741b19400997c6af8e, type: 2}
   _serverBaseUrl: 
-  _deviceSlmEnabled: 0
+  _deviceSlmEnabled: 1
   _profile: {fileID: 2096634579}
   _sealMediums: {fileID: 11400000, guid: d4d36a2ec02a9409bba0818e256cf6db, type: 2}
 --- !u!4 &1925573399

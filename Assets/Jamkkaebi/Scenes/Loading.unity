@@ -249,7 +249,7 @@ MonoBehaviour:
   _gaugeArt: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}
   _messageFont: {fileID: 11400000, guid: 26d0f40ea05ee407593da9eb99c556c5, type: 2}
   _popupArt: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
-  _offerModelDownload: 0
+  _offerModelDownload: 1
   _serverBaseUrl: 
 --- !u!4 &1108055112
 Transform:
