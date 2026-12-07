@@ -9,12 +9,15 @@ using UnityEngine;
 namespace Jamkkaebi.Editor.Build
 {
     /// <summary>
-    /// 빌드가 바라볼 서버 주소를 빌드할 때 넣는다. 빌드하는 쪽의 환경 변수 <c>JAMKKAEBI_SERVER_URL</c>을
-    /// Resources의 글 자산으로 써 넣고, 빌드가 끝나면 지운다. 씬과 저장소에는 주소를 두지 않는다.
+    /// 빌드가 바라볼 서버 주소를 빌드할 때 넣는다. 빌드하는 쪽의 환경 변수 <c>JAMKKAEBI_SERVER_URL</c>을,
+    /// 없으면 이 PC에 저장해 둔 주소(<c>Jamkkaebi/Build/Server Address…</c>)를 Resources의 글 자산으로 써 넣고,
+    /// 빌드가 끝나면 지운다. 씬과 저장소에는 주소를 두지 않는다.
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>환경 변수가 없으면 아무것도 넣지 않는다. 그 빌드는 서버 주소가 없는 모의 모드다(실행할 때 환경 변수를 주면 그 주소를 쓴다).</item>
+    /// <item>환경 변수가 저장한 주소보다 먼저다. 터미널에서 켠 Unity는 지금처럼 환경 변수를 쓴다.</item>
+    /// <item>저장한 주소는 EditorPrefs에 있어 PC마다 따로이고 git에 올라가지 않는다. Hub에서 켠 Unity도 이 값을 쓴다.</item>
+    /// <item>둘 다 없으면 아무것도 넣지 않는다. 그 빌드는 서버 주소가 없는 모의 모드다(실행할 때 환경 변수를 주면 그 주소를 쓴다).</item>
     /// <item>주소가 올바르지 않으면 빌드를 멈춘다. 틀린 주소가 든 빌드를 만들지 않는다.</item>
     /// <item>
     /// 빌드가 실패하면 뒤처리가 돌지 않아 글 자산이 남을 수 있다. 다음 빌드가 시작할 때 다시 쓰거나 지우고,
@@ -31,23 +34,75 @@ namespace Jamkkaebi.Editor.Build
         /// <summary>글 자산의 경로.</summary>
         public static string AssetPath => ResourcesFolder + "/" + ServerConnection.BuiltInAddressResource + ".txt";
 
+        /// <summary>이 PC에 저장한 서버 주소의 EditorPrefs 키.</summary>
+        public const string SavedAddressKey = "Jamkkaebi.Build.ServerAddress";
+
+        /// <summary>저장한 주소가 올바르지 않을 때의 사유. 주소 값은 넣지 않는다.</summary>
+        public const string SavedAddressError =
+            "저장된 서버 주소가 올바르지 않습니다. Jamkkaebi/Build/Server Address… 에서 고치거나 지우세요.";
+
+        /// <summary>빌드에 넣을 주소를 어디서 가져왔는지.</summary>
+        public enum AddressSource
+        {
+            None,
+            Environment,
+            Saved,
+        }
+
+        /// <summary>이 PC에 저장한 서버 주소. 없으면 빈 문자열.</summary>
+        public static string SavedAddress
+        {
+            get => EditorPrefs.GetString(SavedAddressKey, string.Empty);
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value)) EditorPrefs.DeleteKey(SavedAddressKey);
+                else EditorPrefs.SetString(SavedAddressKey, value.Trim());
+            }
+        }
+
         public int callbackOrder => 0;
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            string address = Normalize(Environment.GetEnvironmentVariable(ServerConnection.UrlVariable), out string error);
-            if (error != null) throw new BuildFailedException(error);
+            string value = Pick(Environment.GetEnvironmentVariable(ServerConnection.UrlVariable), SavedAddress, out AddressSource source);
+            string address = Normalize(value, out string error);
+            if (error != null) throw new BuildFailedException(source == AddressSource.Saved ? SavedAddressError : error);
             Remove();
             if (address == null)
             {
-                Debug.Log("[Build] " + ServerConnection.UrlVariable + "이 없어 서버 주소를 넣지 않습니다. 이 빌드는 모의 모드입니다.");
+                Debug.Log("[Build] " + ServerConnection.UrlVariable + "도 저장된 서버 주소도 없어 서버 주소를 넣지 않습니다. 이 빌드는 모의 모드입니다.");
                 return;
             }
 
             Directory.CreateDirectory(ResourcesFolder);
             File.WriteAllText(AssetPath, address);
             AssetDatabase.Refresh();
-            Debug.Log("[Build] 환경 변수의 서버 주소를 빌드에 넣었습니다.");
+            Debug.Log(source == AddressSource.Environment
+                ? "[Build] 환경 변수의 서버 주소를 빌드에 넣었습니다."
+                : "[Build] 이 PC에 저장된 서버 주소를 빌드에 넣었습니다.");
+        }
+
+        /// <summary>환경 변수와 저장한 주소 중 빌드에 쓸 값을 고른다. 비어 있지 않은 환경 변수가 먼저다.</summary>
+        /// <param name="environmentValue">환경 변수의 값.</param>
+        /// <param name="savedValue">이 PC에 저장한 주소.</param>
+        /// <param name="source">고른 값이 어디서 왔는지. 둘 다 비어 있으면 <see cref="AddressSource.None"/>.</param>
+        /// <returns>고른 값(다듬기 전). 둘 다 비어 있으면 null.</returns>
+        public static string Pick(string environmentValue, string savedValue, out AddressSource source)
+        {
+            if (!string.IsNullOrWhiteSpace(environmentValue))
+            {
+                source = AddressSource.Environment;
+                return environmentValue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(savedValue))
+            {
+                source = AddressSource.Saved;
+                return savedValue;
+            }
+
+            source = AddressSource.None;
+            return null;
         }
 
         public void OnPostprocessBuild(BuildReport report) => Remove();
