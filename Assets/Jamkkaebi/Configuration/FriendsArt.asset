@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 003ae10cbc12413aa925040273931670, type: 3}
+  m_Name: FriendsArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Friends.FriendsArt
+  _popup: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
+  _pill: {fileID: 21300000, guid: fa526a17e6d34913a9d6754387101d90, type: 3}
+  _avatarRing: {fileID: 21300000, guid: 218ab981ef9f347ae83d7f47d1d48149, type: 3}
+  _streakFlame: {fileID: 21300000, guid: e039f5c404d3d458690bcf6487a0f804, type: 3}
+  _jeongseongPill: {fileID: 21300000, guid: fbec5551fa6a049b99e89263357680f7, type: 3}
+  _gift: {fileID: 21300000, guid: 21dd1578e69a542f797551470e06a64a, type: 3}
+  _heart: {fileID: 21300000, guid: d4be5bdc7b469415496ae47b1788ad42, type: 3}
+  _defaultAvatar: {fileID: 21300000, guid: dd30cc874948841a194b9fa27f5eeb23, type: 3}
+  _back: {fileID: 21300000, guid: 3aa4777afd06448f08a0c2a80cd94946, type: 3}
+  _titleOutline: {fileID: 2100000, guid: ffe224e299d2e4ea08a2385a27847361, type: 2}
+  _portraits: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}

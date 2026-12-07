@@ -160,7 +160,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float NoticeNameSize = 56;
         private const float NoticeLineBaseline = 350;
         private const float NoticeLineGap = 50;
-        private const float NoticeLineSize = 34;
+        private const float NoticeLineSize = CommonPopup.MessageHintSize;
         private const float NoticeButtonTop = 466;
         // 건물 강화 팝업(시안 WorkbenchTowerDetail_integrated.psd). 틀 왼쪽 위 기준 좌표(시안의 틀은 x 48·y 621에서 시작).
         // 위에서부터 건물 그림, 큰 별(레벨), 이름 띠, 레벨 줄(효과·비용, 잠긴 줄은 어둡게), 강화 버튼(비용 칸), 상태 줄.
@@ -1669,7 +1669,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
 
         /// <summary>
-        /// 건물 획득 알림. 범용 팝업에 건물 이름과 안내 두 줄, 확인(공용 버튼)을 놓는다. 확인과 X 모두 <see cref="NoticeConfirmed"/>를 알리고,
+        /// 건물 획득 알림. 범용 팝업에 건물 이름과 안내 두 줄, 확인(공용 버튼)을 놓는다. 확인이 <see cref="NoticeConfirmed"/>를 알리고(같은 일이라 X는 두지 않는다),
         /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다. 바깥을 눌러서는 닫히지 않는다(알림을 놓치지 않게).
         /// </summary>
         public void RenderBuildingNotice(BuildingNoticeData data)
@@ -1680,7 +1680,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, NoticePopupName, data.Title, NoticePopupHeight,
                 () => NoticeConfirmed?.Invoke(), closeOnDim: false);
             RectTransform panel = popup.Panel;
-            Register("NoticeClose", popup.CloseButton);
+            // '확인'이 X와 같은 일을 하므로 X는 두지 않는다.
+            popup.CloseButton.gameObject.SetActive(false);
 
             TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
                 CommonPopup.Width / 2, NoticeNameBaseline, CommonPopup.Width - 2 * RenameSideMargin);
@@ -1691,7 +1692,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
                     RenameHintInk, CommonPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
                     CommonPopup.Width - 2 * RenameSideMargin);
-                line.fontWeight = FontWeight.SemiBold;
+                // 공용 팝업 문장형 본문의 작은 안내와 같은 보통 굵기다(CommonPopup.MessageHintSize).
             }
             CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
                 (CommonPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());

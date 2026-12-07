@@ -235,6 +235,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Press(buttons + "Sign Out");
             Assert.That(_panel.Dialog, Is.EqualTo(SettingsDialog.SignOut));
             Assert.That(_sent, Is.Empty, "묻기만 하고 아직 보내지 않는다");
+            Assert.That(Shown("Dialog/Frame/Close"), Is.False, "'취소'와 같은 일을 하는 X는 두지 않는다");
 
             // 취소하면 아무 일도 없다.
             Press("Dialog/Frame/Cancel");
@@ -340,6 +341,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Find("Dialog/Frame/Confirm").GetComponent<Button>().interactable, Is.False,
                 "서버에 탈퇴 API가 없어 누를 수 없다");
             Assert.That(Text("Dialog/Frame/Message"), Does.Contain("되돌릴 수 없어요"));
+            Assert.That(Shown("Dialog/Frame/Close"), Is.True, "취소 버튼이 없으면 X로 닫는다");
 
             Press("Dialog/Frame/Close");
             Assert.That(_panel.Dialog, Is.EqualTo(SettingsDialog.None));

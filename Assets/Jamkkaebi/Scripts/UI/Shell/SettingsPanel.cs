@@ -58,13 +58,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private const string CopiedNotice = "UID를 복사했어요.";
         private const string SignOutTitle = "로그아웃";
-        private const string SignOutQuestion = "로그아웃할까요?\n다시 로그인하면 이어서 할 수 있어요.";
+        // 확인 창 문장: 본문과 그 아래 작은 안내(CommonPopup.AddMessage).
+        private const string SignOutQuestion = "로그아웃할까요?";
+        private const string SignOutHint = "다시 로그인하면 이어서 할 수 있어요.";
         private const string SigningOutMessage = "로그아웃하는 중이에요…";
         private const string WithdrawTitle = "탈퇴";
         private const string WithdrawWarning = "탈퇴하면 유물·도깨비·홈·친구가 모두 지워지고\n되돌릴 수 없어요.";
         private const string WithdrawNotReady = "탈퇴는 아직 준비 중이에요.";
         private const string DeleteModelTitle = "추가 파일 지우기";
-        private const string DeleteModelQuestion = "받아 둔 추가 파일(약 1.5GB)을 지울까요?\n다음에 앱을 켤 때부터 기본 대사만 써요.";
+        private const string DeleteModelQuestion = "받아 둔 추가 파일(약 1.5GB)을 지울까요?";
+        private const string DeleteModelHint = "다음에 앱을 켤 때부터 기본 대사만 써요.";
         private const string ModelDeletedNotice = "추가 파일을 지웠어요.";
         private const string ModelDeleteFailedNotice = "추가 파일을 지우지 못했어요.";
         private const string ModelStartedNotice = "추가 파일을 받기 시작했어요. 다음에 앱을 켤 때부터 써요.";
@@ -112,12 +115,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float CreditsSize = 36;
 
         // 확인 팝업.
-        private const float DialogHeight = 640;
-        private const float DialogMessageTop = 190;
-        private const float DialogMessageHeight = 250;
-        private const float DialogMessageSize = 38;
-        private const float DialogButtonTop = 466;
-        private const float DialogButtonGap = 40;
 
         private static readonly Color Shade = new Color(0, 0, 0, CommonPopup.DimAlpha);
         private static readonly Color PanelFallback = new Color32(244, 243, 243, 255);
@@ -327,7 +324,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public void AskSignOut()
         {
             if (!IsOpen || Dialog != SettingsDialog.None || !Shown.CanSignOut) return;
-            OpenDialog(SettingsDialog.SignOut, SignOutTitle, SignOutQuestion, SignOutTitle, true, ConfirmSignOut);
+            OpenDialog(SettingsDialog.SignOut, SignOutTitle, SignOutQuestion, SignOutHint, SignOutTitle, true, ConfirmSignOut);
         }
 
         /// <summary>
@@ -345,7 +342,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 return;
             }
             CloseDialog();
-            OpenDialog(SettingsDialog.SigningOut, SignOutTitle, SigningOutMessage, null, false, null);
+            OpenDialog(SettingsDialog.SigningOut, SignOutTitle, SigningOutMessage, null, null, false, null);
             StartCoroutine(SignOut(api));
         }
 
@@ -374,7 +371,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!IsOpen || Dialog != SettingsDialog.None || !Shown.CanSignOut) return;
             // 서버 탈퇴 API(수정 요청 3차 19번)가 생기면 여기서 확인을 받아 보낸다.
-            OpenDialog(SettingsDialog.Withdraw, WithdrawTitle, WithdrawWarning + "\n\n" + WithdrawNotReady, WithdrawTitle, false,
+            OpenDialog(SettingsDialog.Withdraw, WithdrawTitle, WithdrawWarning, WithdrawNotReady, WithdrawTitle, false,
                 () => { });
         }
 
@@ -415,7 +412,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public void AskDeleteModel()
         {
             if (!IsOpen || Dialog != SettingsDialog.None || Model.Status != NpcModelStatus.Ready) return;
-            OpenDialog(SettingsDialog.DeleteModel, DeleteModelTitle, DeleteModelQuestion, "지우기", true, ConfirmDeleteModel);
+            OpenDialog(SettingsDialog.DeleteModel, DeleteModelTitle, DeleteModelQuestion, DeleteModelHint, "지우기", true, ConfirmDeleteModel);
         }
 
         /// <summary>
@@ -539,34 +536,43 @@ namespace Jamkkaebi.Scripts.UI.Shell
             label.color = selected ? Color.white : CommonPopup.HintInk;
         }
 
-        private void OpenDialog(SettingsDialog dialog, string title, string message, string confirm, bool cancellable,
+        /// <summary>
+        /// 공용 팝업의 문장형 확인 창을 띄운다. message는 본문, hint는 그 아래 작은 안내다(<see cref="CommonPopup.AddMessage"/>).
+        /// confirm이 null이면 버튼 없이 문장만 둔다(로그아웃하는 중). cancellable이면 '취소'가 X를 대신한다.
+        /// </summary>
+        private void OpenDialog(SettingsDialog dialog, string title, string message, string hint, string confirm, bool cancellable,
             Action confirmed)
         {
             CommonPopupArt popupArt = _art ? _art.Popup : null;
             Dialog = dialog;
             Notice = string.Empty;
             // 로그아웃하는 동안에는 닫을 수 없다. 닫기와 바깥 누르기가 아무 일도 하지 않는다.
-            _dialogPopup = CommonPopup.Open((RectTransform)_root.transform, popupArt, "Dialog", title, DialogHeight, CancelDialog,
+            _dialogPopup = CommonPopup.Open((RectTransform)_root.transform, popupArt, "Dialog", title, CommonPopup.MessageHeight,
+                CancelDialog,
                 closeOnDim: dialog != SettingsDialog.SigningOut);
-            _dialogPopup.CloseButton.gameObject.SetActive(dialog != SettingsDialog.SigningOut);
+            // X는 닫을 다른 버튼이 없을 때만 둔다. '취소'가 있으면 같은 일이라 두지 않고, 로그아웃하는 중에는 닫을 수 없다.
+            _dialogPopup.CloseButton.gameObject.SetActive(confirm != null && !cancellable);
             RectTransform panel = _dialogPopup.Panel;
-            Paragraph("Message", panel, popupArt ? popupArt.BodyFont : null, message, DialogMessageSize, CommonPopup.TextInk,
-                CommonPopup.SideMargin, DialogMessageTop, CommonPopup.Width - CommonPopup.SideMargin * 2, DialogMessageHeight);
-
-            if (confirm == null) return;
-            float pair = CommonPopup.ButtonWidth * 2 + DialogButtonGap;
-            float left = cancellable ? (CommonPopup.Width - pair) / 2 : (CommonPopup.Width - CommonPopup.ButtonWidth) / 2;
-            Button confirmButton = CommonPopup.AddButton(panel, popupArt, "Confirm", confirm, CommonPopup.ConfirmInk, left,
-                DialogButtonTop, confirmed);
-            if (dialog == SettingsDialog.Withdraw)
+            TMP_Text body = CommonPopup.AddMessage(panel, popupArt, message, hint);
+            float buttonTop = CommonPopup.ButtonTopBelow(body);
+            if (confirm == null)
             {
-                // 탈퇴 API가 없어 누를 수 없다. 닫기(X)와 바깥 누르기로 닫는다.
-                CommonPopup.SetButtonEnabled(confirmButton, false);
+                // 버튼이 없으면 버튼 자리를 빼고 문장 아래에 같은 여백만 둔다.
+                _dialogPopup.SetHeight(buttonTop + CommonPopup.MessageBottomMargin);
                 return;
             }
+            _dialogPopup.SetHeight(CommonPopup.HeightForButtonTop(buttonTop));
+            // 그만두는 버튼이 왼쪽, 하겠다는 버튼이 오른쪽이다(공용 팝업의 다른 확인 창과 같은 순서).
+            float left = CommonPopup.ButtonRowLeft(cancellable ? 2 : 1);
             if (cancellable)
-                CommonPopup.AddButton(panel, popupArt, "Cancel", "취소", CommonPopup.HintInk,
-                    left + CommonPopup.ButtonWidth + DialogButtonGap, DialogButtonTop, CancelDialog);
+            {
+                CommonPopup.AddButton(panel, popupArt, "Cancel", "취소", CommonPopup.HintInk, left, buttonTop, CancelDialog);
+                left += CommonPopup.ButtonWidth + CommonPopup.ButtonGap;
+            }
+            Button confirmButton = CommonPopup.AddButton(panel, popupArt, "Confirm", confirm, CommonPopup.ConfirmInk, left,
+                buttonTop, confirmed);
+            // 탈퇴 API가 없어 누를 수 없다. 닫기(X)와 바깥 누르기로 닫는다.
+            if (dialog == SettingsDialog.Withdraw) CommonPopup.SetButtonEnabled(confirmButton, false);
         }
 
         private void CloseDialog()
@@ -915,21 +921,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
             label.alignment = alignment;
             label.overflowMode = TextOverflowModes.Ellipsis;
             return label;
-        }
-
-        private static void Paragraph(string name, RectTransform parent, TMP_FontAsset font, string text, float size, Color color,
-            float left, float top, float width, float height)
-        {
-            RectTransform rect = DesignUI.Rect(name, parent, left, top, width, height);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            if (font) label.font = font;
-            label.text = text;
-            label.fontSize = size;
-            label.color = color;
-            label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.Normal;
-            label.lineSpacing = 10;
-            label.raycastTarget = false;
         }
     }
 }

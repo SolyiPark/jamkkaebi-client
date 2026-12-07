@@ -573,15 +573,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>추가 파일을 받을지 묻는 팝업의 제목.</summary>
         public const string AskPopupTitle = "추가 파일 다운로드";
 
-        // 묻는 팝업의 배치(틀 왼쪽 위 기준, 시안 px). 범용 팝업의 건물 알림과 같은 크기의 글(Pretendard SemiBold 34, #706969)을
-        // 가운데 맞춤으로 줄마다 50씩 내려 쓰고, 그 아래에 공용 버튼 둘(나중에·받기)을 40 띄워 나란히, 맨 아래에 "다시 묻지 않기" 글 버튼을 둔다.
-        // "다시 묻지 않기"는 공용 버튼(325px, 56pt)에 들어가지 않아 밑줄 친 글로 둔다.
+        // 묻는 팝업의 배치(틀 왼쪽 위 기준, 시안 px). 묻는 글(Pretendard SemiBold 40, #706969)을 가운데 맞춤으로 줄마다 58씩 내려 쓰고,
+        // 그 아래에 공용 버튼 둘(나중에·받기, 340×114 간격 40)을 나란히, 맨 아래에 "다시 묻지 않기" 글 버튼을 둔다.
+        // 글은 공용 팝업의 문장형 본문(CommonPopup.AddMessage)을 쓰지 않고 이 창의 모양을 지킨다(2026-12-07 사용자 결정).
+        // "다시 묻지 않기"는 공용 버튼(340px, 56pt)에 들어가지 않아 밑줄 친 글로 둔다.
         private const float AskLineTop = 250;
         private const float AskLineGap = 58;
         private const float AskLineSize = 40;
-        /// <summary>공용 버튼(325×114)을 이 배율로 줄여 쓴다. 물음 창은 글이 주인공이라 버튼을 조금 작게 둔다.</summary>
-        private const float AskButtonScale = .8f;
-        private const float AskButtonGap = 40;
         private const float AskButtonsBelowText = 60;
         private const float AskNeverBelowButtons = 80;
         private const float AskNeverSize = 30;
@@ -598,7 +596,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             string[] lines = ModelDownloadOffer.Question(mobileData).Split('\n');
             float lastBaseline = AskLineTop + (lines.Length - 1) * AskLineGap;
             float buttonsTop = lastBaseline + AskButtonsBelowText;
-            float neverBaseline = buttonsTop + CommonPopup.ButtonHeight * AskButtonScale + AskNeverBelowButtons;
+            float neverBaseline = buttonsTop + CommonPopup.ButtonHeight + AskNeverBelowButtons;
             float height = neverBaseline + AskBottomMargin;
 
             _askPopup = CommonPopup.Open((RectTransform)_view.Root, _popupArt, AskPopupName, AskPopupTitle, height, PostponeDownload,
@@ -615,14 +613,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 line.fontWeight = FontWeight.SemiBold;
             }
 
-            // 공용 버튼을 왼쪽 위 기준으로 줄인다. 틀 그림·글자가 함께 줄어 공용 버튼과 같은 모양을 지킨다.
-            float buttonWidth = CommonPopup.ButtonWidth * AskButtonScale;
-            float left = (CommonPopup.Width - 2 * buttonWidth - AskButtonGap) / 2;
-            Button later = CommonPopup.AddButton(panel, _popupArt, "Later", "나중에", CommonPopup.HintInk, left, buttonsTop,
-                PostponeDownload);
-            Button accept = CommonPopup.AddButton(panel, _popupArt, "Accept", "받기", CommonPopup.ConfirmInk,
-                left + buttonWidth + AskButtonGap, buttonsTop, AcceptDownload);
-            later.transform.localScale = accept.transform.localScale = Vector3.one * AskButtonScale;
+            float left = CommonPopup.ButtonRowLeft(2);
+            CommonPopup.AddButton(panel, _popupArt, "Later", "나중에", CommonPopup.HintInk, left, buttonsTop, PostponeDownload);
+            CommonPopup.AddButton(panel, _popupArt, "Accept", "받기", CommonPopup.ConfirmInk,
+                left + CommonPopup.ButtonWidth + CommonPopup.ButtonGap, buttonsTop, AcceptDownload);
 
             // "다시 묻지 않기": 밑줄 친 글. 누르는 자리는 글보다 넉넉히 잡는다.
             const float neverWidth = 400, neverHeight = 80;

@@ -168,8 +168,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Assert.AreEqual(1080 * scale, band.width, Tolerance, tab + " 본문 띠 너비는 1080 × 배율");
                 Assert.AreEqual(width / 2f, band.center.x, Tolerance, tab + " 본문 띠는 가운데");
                 if (tab == "Friends")
-                    Assert.AreEqual("Toast Column", canvas.transform.GetChild(canvas.transform.childCount - 1).name,
-                        "알림 띠는 캔버스의 마지막 자식(방문 HUD·친구 추가 가리개보다 위)");
+                    Assert.AreEqual("Toast Layer", canvas.transform.GetChild(canvas.transform.childCount - 1).name,
+                        "알림 층(공용 토스트)은 캔버스의 마지막 자식(목록·방문 HUD보다 위)");
                 yield return Shot($"{name}-3-{tab}");
             }
         }

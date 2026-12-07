@@ -30,7 +30,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
             }
             return new FriendProfile(DisplayName.Clean(name), FriendsPreviewState.NormalizeCode(code), (int?)player["streakDays"] ?? 0,
                 (int?)player["collectionRate"] ?? 0, lastSeen, (string)player["giftState"] == "RECEIVER_FULL", restored,
-                (string)player["giftState"] ?? "AVAILABLE", (bool?)player["requested"] ?? false);
+                (string)player["giftState"] ?? "AVAILABLE", (bool?)player["requested"] ?? false,
+                // 기본 그림이면 서버가 spiritId 키를 보내지 않는다.
+                (int?)player["spiritId"]);
         }
         /// <summary>서버의 친구·요청·추천·차단 응답을 공통 프로필 참조를 사용하는 화면 상태로 변환합니다.</summary>
         public static FriendsPreviewState Create(JToken friends, JToken received, JToken sent, JToken recommendations, JToken blocks)
@@ -58,6 +60,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                     if (profiles.TryGetValue(profile.Code, out var existing)) profile = existing;
                     else profiles[profile.Code] = profile;
                     pair.Item2.Add(profile);
+                    DateTime? expires = ServerDate(row["expiresAt"]);
+                    if (expires.HasValue) state.SetRequestExpiry(profile.Code, expires.Value);
                 }
             foreach (var row in (JArray)blocks["blocks"]) state.Blocked.Add(Profile(row, ServerTime(row["blockedAt"]) + " 차단"));
             state.ApplyServerSummary(FriendsPreviewState.NormalizeCode((string)friends["myFriendCode"]),
@@ -72,14 +76,22 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// </summary>
         public static string ServerTime(JToken token)
         {
+            DateTime? date = ServerDate(token);
+            if (date.HasValue) return date.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            return token?.Type == JTokenType.String ? (string)token : "";
+        }
+
+        /// <summary>서버 시각(오프셋 없는 KST)을 그대로 읽는다. 읽지 못하면 null.</summary>
+        public static DateTime? ServerDate(JToken token)
+        {
             if (token?.Type == JTokenType.Date)
             {
                 object raw = ((JValue)token).Value;
-                return (raw is DateTimeOffset offset ? offset.DateTime : (DateTime)raw).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                return raw is DateTimeOffset offset ? offset.DateTime : (DateTime)raw;
             }
             if (token?.Type == JTokenType.String && DateTime.TryParse((string)token, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-                return date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-            return token?.Type == JTokenType.String ? (string)token : "";
+                return date;
+            return null;
         }
         /// <summary>서버 검색 결과를 프로필로 변환하고 기존 관계 목록의 동일 참조를 재사용합니다.</summary>
         public static FriendProfile Lookup(JToken data, FriendsPreviewState state)

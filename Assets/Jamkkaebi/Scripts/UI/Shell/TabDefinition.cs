@@ -16,6 +16,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public bool overlayBars;
         [Tooltip("하단 탭 아래에 그라데이션을 깝니다.")]
         public bool toolbarGradient;
+        [Tooltip("하단 탭 뒤에 탭 화면을 흐리게 다시 그리고 밝은 그라데이션을 덮습니다(TabCatalog.toolbarBlur 재질). " +
+                 "바가 겹치는 탭(overlayBars)에서만 뜻이 있습니다.")]
+        public bool toolbarBlur;
         public Sprite icon;
         public Sprite background;
         public Sprite selectedBackground;

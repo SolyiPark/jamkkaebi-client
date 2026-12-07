@@ -79,6 +79,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private readonly Dictionary<Graphic, BarTint> _barTints = new Dictionary<Graphic, BarTint>();
         private readonly List<Graphic> _barGraphics = new List<Graphic>();
         private readonly List<Graphic> _barScratch = new List<Graphic>();
+        // 하단 탭 뒤 흐림 층(TabDefinition.toolbarBlur). 켠 탭이 있고 카탈로그에 재질이 있을 때만 시작할 때 짓는다.
+        private RawImage _toolbarBlur;
+        private Material _toolbarBlurMaterial;
+        private static readonly int UVRectId = Shader.PropertyToID("_UVRect");
+        private readonly Vector3[] _blurCorners = new Vector3[4];
+        private readonly Vector3[] _mirrorCorners = new Vector3[4];
 
         // TMP 글자의 외곽선·밑그림·빛 색은 글자 색(정점 색)을 곱하지 않고 재질 값을 그대로 쓴다. 그래서 어둡게 하는 동안만
         // 재질을 글자마다 복사해 그 색들도 같은 배율로 어둡게 하고, 다 거두면 원래 재질로 되돌린 뒤 복사본을 지운다.
@@ -161,6 +167,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 설정창의 로그아웃은 그 창이 부른다.
             gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => settings && settings.SigningOut);
             BuildToolbar();
+            BuildToolbarBlur();
             IsBusy = true;
             int first = Mathf.Clamp(catalog.initialTab, 0, roots.Length - 1);
             Layout(first);
@@ -464,6 +471,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 PublishInsets(i);
             }
             RefreshStyles();
+            UpdateToolbarBlur();
             // 탭 모양을 고친 뒤에 어둡게 한다. RefreshStyles가 매 프레임 색을 다시 쓰기 때문이다.
             ApplyBarDim(_shellCovered ? 0 : dim);
         }
@@ -809,6 +817,51 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             RefreshStyles();
         }
+        /// <summary>
+        /// 하단 탭 뒤 흐림 층을 그라데이션(<see cref="toolbarShade"/>) 바로 뒤에 짓는다. 흐림을 켠 탭이 없거나 재질이 없으면 짓지 않는다.
+        /// 바의 자식이라 팝업 때 바를 어둡게 하면(<see cref="ApplyBarDim"/>) 이 층의 색도 같이 어두워진다. 누르기는 받지 않는다.
+        /// </summary>
+        private void BuildToolbarBlur()
+        {
+            if (!catalog.toolbarBlur || !toolbarShade || !toolbar) return;
+            if (!catalog.tabs.Exists(tab => tab.toolbarBlur)) return;
+            _toolbarBlurMaterial = new Material(catalog.toolbarBlur) { name = catalog.toolbarBlur.name + " (Shell)", hideFlags = HideFlags.DontSave };
+            _toolbarBlur = new GameObject("Toolbar Blur", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            _toolbarBlur.transform.SetParent(toolbarShade.transform.parent, false);
+            _toolbarBlur.transform.SetSiblingIndex(toolbarShade.transform.GetSiblingIndex());
+            _toolbarBlur.material = _toolbarBlurMaterial;
+            _toolbarBlur.raycastTarget = false;
+            _toolbarBlur.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// 흐림 층을 그라데이션 자리에 맞추고, 그 자리에 해당하는 탭 화면 텍스처 조각(uvRect)을 넣는다. 흐림을 켠 탭이 활성일 때만 보인다.
+        /// </summary>
+        private void UpdateToolbarBlur()
+        {
+            if (!_toolbarBlur) return;
+            bool show = ActiveIndex >= 0 && catalog.tabs[ActiveIndex].toolbarBlur && !_shellCovered
+                        && toolbar.gameObject.activeInHierarchy && mirror && mirror.texture;
+            if (_toolbarBlur.gameObject.activeSelf != show) _toolbarBlur.gameObject.SetActive(show);
+            if (!show) return;
+            RectTransform shade = toolbarShade.rectTransform, blur = _toolbarBlur.rectTransform;
+            blur.anchorMin = shade.anchorMin; blur.anchorMax = shade.anchorMax; blur.pivot = shade.pivot;
+            blur.anchoredPosition = shade.anchoredPosition; blur.sizeDelta = shade.sizeDelta;
+            _toolbarBlur.texture = mirror.texture;
+            // 흐림 층이 탭 화면 이미지의 어디를 덮는지(0~1)를 구해 텍스처 좌표로 바꾼다.
+            blur.GetWorldCorners(_blurCorners);
+            mirror.rectTransform.GetWorldCorners(_mirrorCorners);
+            Vector3 min = _mirrorCorners[0], size = _mirrorCorners[2] - _mirrorCorners[0];
+            if (size.x <= 0 || size.y <= 0) return;
+            float x0 = (_blurCorners[0].x - min.x) / size.x, y0 = (_blurCorners[0].y - min.y) / size.y;
+            float x1 = (_blurCorners[2].x - min.x) / size.x, y1 = (_blurCorners[2].y - min.y) / size.y;
+            Rect source = mirror.uvRect;
+            var uv = new Rect(source.x + x0 * source.width, source.y + y0 * source.height,
+                (x1 - x0) * source.width, (y1 - y0) * source.height);
+            _toolbarBlur.uvRect = uv;
+            _toolbarBlurMaterial.SetVector(UVRectId, new Vector4(uv.x, uv.y, uv.width, uv.height));
+        }
+
         /// <summary>i번째 탭 칸의 가로 중심(탭 줄, 곧 시안 너비 1080에 대한 비율). 탭이 하나면 가운데입니다.</summary>
         public static float TabCenter(int index, int count) =>
             count <= 1 ? 0.5f : TabEdge + index * (1 - 2 * TabEdge) / (count - 1);
@@ -854,6 +907,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             RestoreOutlines();
+            DestroyMaterial(_toolbarBlurMaterial);
             if (textures == null) return;
             // 셸이 탭 씬보다 먼저 내려갈 수 있다(로그아웃으로 로딩 씬을 다시 부를 때). 카메라에 걸린 채로 해제하면 오류가 나므로 먼저 뗀다.
             for (int i = 0; i < textures.Length; i++)
