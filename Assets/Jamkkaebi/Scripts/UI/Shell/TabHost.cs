@@ -253,8 +253,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private RenderTexture NewTexture(int index)
         {
             var size = textureSizes[index];
+            // 가장자리는 반복하지 않는다(Clamp). 텍스처가 화면과 몇 px 달라 늘여 그릴 때, 반복이면 화면 가장자리 픽셀이
+            // 반대쪽 끝(밝은 바탕색 등)과 섞여 가장자리에 옅은 줄이 생길 수 있다.
             var texture = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32)
-            { name = "Mirror_" + catalog.tabs[index].id, filterMode = FilterMode.Bilinear };
+            { name = "Mirror_" + catalog.tabs[index].id, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             texture.Create();
             return texture;
         }
