@@ -387,7 +387,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             string Name(int relicId) => GachaDataBuilder.DuplicateName(snapshot, relicId, Info(relicId));
             Assert.AreEqual(Info(4).PoeticAlias, Name(4), "봉인 중은 별칭");
             Assert.AreEqual(Info(5).PoeticAlias, Name(5), "봉인을 풀어도 기억을 되찾기 전이라 별칭");
-            Assert.AreEqual(Info(6).RealName, Name(6), "기억을 되찾으면 실제 유물 이름");
+            Assert.AreEqual(Info(6).RealName + "의 도깨비", Name(6), "기억을 되찾으면 \"실제 유물 이름의 도깨비\"");
             Assert.AreEqual("향산이", Name(2), "정령은 작업대가 준 정령 이름");
             Assert.AreEqual("다시 잠든 도깨비", Name(9), "재봉인돼도 정령 이름");
             Assert.AreEqual(WorkbenchText.UnknownRelic, GachaDataBuilder.DuplicateName(snapshot, 4, null), "유물 정보를 모르는 슬롯");

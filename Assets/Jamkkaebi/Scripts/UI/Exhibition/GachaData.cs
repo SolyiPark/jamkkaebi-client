@@ -108,7 +108,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public string EraName { get; }
         /// <summary>
         /// 새 도깨비는 유물 별칭("조선, 참새를 올려다보는 눈")이다. 이미 가진 도깨비는 작업대에서 보이는 이름이다: 최초 정화 중이면 기억을
-        /// 되찾기 전까지 별칭, 되찾은 뒤 실제 유물 이름, 최초 정화를 마쳤으면 정령 이름(<see cref="GachaDataBuilder.DuplicateName"/>).
+        /// 되찾기 전까지 별칭, 되찾은 뒤 "○○의 도깨비", 최초 정화를 마쳤으면 정령 이름(<see cref="GachaDataBuilder.DuplicateName"/>).
         /// 작업대를 모르면 별칭이다.
         /// </summary>
         public string Name { get; }
@@ -401,7 +401,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         /// <remarks>
         /// <list type="bullet">
-        /// <item>최초 정화 중(작업대 슬롯)이면 작업대 슬롯 제목과 같다. 기억을 되찾기 전까지 별칭, 되찾은 뒤 실제 유물 이름이다.</item>
+        /// <item>최초 정화 중(작업대 슬롯)이면 작업대 슬롯 제목과 같다. 기억을 되찾기 전까지 별칭, 되찾은 뒤 "○○의 도깨비"다.</item>
         /// <item>최초 정화를 마친 정령이면 작업대 정령 카드와 같은 정령 이름(지어 준 이름, 없으면 기본 이름)이다.</item>
         /// </list>
         /// </remarks>
@@ -412,7 +412,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (snapshot == null) return null;
             foreach (WorkbenchSlot slot in snapshot.Slots)
                 if (slot.RelicId == relicId)
-                    return Trimmed(slot.RevealLevel.ShowsRealName() ? info?.RealName : info?.PoeticAlias) ?? WorkbenchText.UnknownRelic;
+                {
+                    if (!slot.RevealLevel.ShowsRealName()) return Trimmed(info?.PoeticAlias) ?? WorkbenchText.UnknownRelic;
+                    string realName = Trimmed(info?.RealName);
+                    return realName != null ? WorkbenchText.DokkaebiOf(realName) : WorkbenchText.UnknownRelic;
+                }
             foreach (WorkbenchSpirit spirit in snapshot.Spirits)
                 if (spirit.RelicId == relicId)
                     return Trimmed(spirit.SpiritName) ?? Trimmed(info?.DefaultSpiritName) ?? UnknownSpirit;
