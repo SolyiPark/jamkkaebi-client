@@ -341,10 +341,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return remaining == null ? change : $"{remaining} · {change}";
         }
 
+        /// <summary>
+        /// 최초 정화 중인 유물의 이름 칸(슬롯 말풍선·유물 상세). 기억을 되찾기 전에는 별칭, 되찾은 뒤에는 "○○의 도깨비"다.
+        /// </summary>
         private static string TitleOf(WorkbenchRelicInfo info, RevealLevel reveal)
         {
             if (info == null) return WorkbenchText.UnknownRelic;
-            return reveal.ShowsRealName() ? info.RealName : info.PoeticAlias;
+            return reveal.ShowsRealName() ? WorkbenchText.DokkaebiOf(info.RealName) : info.PoeticAlias;
         }
 
         private string RealNameOf(int relicId) =>

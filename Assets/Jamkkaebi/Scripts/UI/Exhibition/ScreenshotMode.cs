@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -267,8 +268,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void Update()
         {
             if (!IsActive || _view == null) return;
-            // 뒤로 가기: 팝업이 있으면 팝업만, 없으면 촬영 모드를 닫는다.
-            if (Input.GetKeyDown(KeyCode.Escape))
+            // 뒤로 가기: 팝업이 있으면 팝업만, 없으면 촬영 모드를 닫는다. 가져가서 종료 묻기 창이 함께 뜨지 않게 한다.
+            if (BackKey.TryConsume())
             {
                 if (_photo) ClosePhoto();
                 else Exit();

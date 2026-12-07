@@ -281,7 +281,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             Artwork("Spirit Illustration", spiritPlate.transform, CollectionArtworkKind.Spirit, era.Accent, 38, 12, 165, 141, relic.SpiritIllustration);
             Label("Spirit Caption", spiritPlate.transform, relic.SpiritName, 23, Ink, 8, 150, 224, 45, TextAnchor.MiddleCenter);
             Label("Illustration Caption", plate.transform, relic.Illustration ? "유물과 도깨비의 기록" : "유물 · 도깨비 임시 일러스트", 22, Muted, 32, 481, 650, 42);
-            Label("Description Heading", _content, "유물이 품은 이야기", 36, Ink, 0, 873, ContentWidth, 64);
+            Label("Description Heading", _content, "유물이 품은 이야기", 41, Ink, 0, 873, ContentWidth, 64);
             var description = Label("Description", _content, relic.Description, 29, Ink, 0, 950, ContentWidth, 335, TextAnchor.UpperLeft);
             // 시트에서 받은 본문은 길이가 정해져 있지 않으므로, 넘친 만큼 아래 요소와 스크롤 높이를 밀어냅니다.
             float shift = GrowToFit(description, 335);

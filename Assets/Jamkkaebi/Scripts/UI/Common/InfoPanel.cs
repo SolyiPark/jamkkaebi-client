@@ -65,8 +65,8 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         private void Update()
         {
-            // 안드로이드 뒤로 가기 버튼은 Escape 키로 들어온다
-            if (Input.GetKeyDown(KeyCode.Escape)) Close();
+            // 안드로이드 뒤로 가기 버튼은 Escape 키로 들어온다. 가져가서 종료 묻기 창(QuitPrompt)이 함께 뜨지 않게 한다.
+            if (BackKey.TryConsume()) Close();
         }
 
         // 열 때마다 첫 페이지부터 보여 준다

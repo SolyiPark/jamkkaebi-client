@@ -18,18 +18,25 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <param name="catalog">도깨비 그림을 찾을 도감 카탈로그.</param>
         /// <param name="relics">서버의 유물 번호를 도감 종류 ID로 바꾸는 목록.</param>
         /// <param name="mediums">프로필 그림 뒤에 깔 봉인 매개체 타일을 찾는 목록. null이면 기본 바탕을 둔다.</param>
+        /// <param name="circles">
+        /// 고른 도깨비(null이면 기본 그림)의 동그랗게 구운 프로필 그림(<see cref="SettingsPanelArt.AvatarCircle"/>)을 찾는 함수. 찾으면 계정 창과 같은 그림을
+        /// 마스크 없이 그리고(<see cref="ProfileData.AvatarIsCircle"/>), 없거나 못 찾으면 도감 그림과 매개체 타일로 대신한다.
+        /// </param>
         /// <exception cref="ArgumentNullException">account나 defaults가 null인 경우.</exception>
         public static ProfileData Create(AccountIdentity account, ProfileData defaults, CollectionCatalog catalog,
-            IWorkbenchRelicCatalog relics, SealMediumCatalog mediums = null)
+            IWorkbenchRelicCatalog relics, SealMediumCatalog mediums = null, Func<int?, Sprite> circles = null)
         {
             if (account == null) throw new ArgumentNullException(nameof(account));
             if (defaults == null) throw new ArgumentNullException(nameof(defaults));
 
-            Sprite avatar = FindAvatar(account.SpiritId, catalog, relics);
-            // 바탕은 그림과 짝을 맞춘다. 고른 도깨비의 그림을 찾았을 때만 그 도깨비의 매개체 타일을 깐다.
-            Sprite backdrop = avatar ? FindBackdrop(account.SpiritId, relics, mediums) : null;
+            // 고르지 않은 계정(null)도 기본 그림을 구운 것으로 찾는다. 구운 그림이 없을 때만 씬의 기본 그림과 바탕을 그대로 둔다.
+            Sprite circle = circles?.Invoke(account.SpiritId);
+            Sprite avatar = circle ? circle : FindAvatar(account.SpiritId, catalog, relics);
+            // 바탕은 그림과 짝을 맞춘다. 고른 도깨비의 도감 그림을 찾았을 때만 그 도깨비의 매개체 타일을 깐다(구운 그림에는 바탕이 들어 있다).
+            Sprite backdrop = avatar && !circle ? FindBackdrop(account.SpiritId, relics, mediums) : null;
             return new ProfileData
             {
+                AvatarIsCircle = circle,
                 nickname = account.Nickname ?? defaults.nickname,
                 // 연속 기록을 모르면(아직 받지 못했거나 서버가 주지 않음) 씬의 값을 그대로 둔다.
                 consecutiveDays = account.SuccessStreak?.Days ?? defaults.consecutiveDays,

@@ -95,8 +95,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const string TouchPromptText = WorkbenchText.TapHint;
 
         // "화면을 터치하세요"의 모양: 작업대 결과의 건너뛰기 안내·미니게임 족자 연출(PhaseIntroPanel)과 같다.
-        // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
-        private const float TouchPromptSize = 36;
+        // Pretendard Medium 41pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
+        private const float TouchPromptSize = 41;
         private const float TouchPromptAppear = .2f;
         private const float TouchPromptPeriod = 1.2f;
         private const float TouchPromptMinAlpha = .4f;

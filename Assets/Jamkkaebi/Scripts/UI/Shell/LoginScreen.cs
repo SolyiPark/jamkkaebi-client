@@ -157,6 +157,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             // 타이틀에서 틀어 둔 대표곡을 잇는다(같은 곡이면 그대로 흐른다). 이 씬만 따로 열었을 때도 같은 곡이 흐른다.
             SoundManager.PlayMusic(MusicTrack.MainTheme);
+            // 로그인 화면에서도 뒤로 가기를 누르면 게임을 끝낼지 묻는다.
+            QuitPrompt.Ensure(_popupArt);
             _notice = EntryNotice;
             EntryNotice = null;
             JamkkaebiApiClient api = ServerSession.Api;

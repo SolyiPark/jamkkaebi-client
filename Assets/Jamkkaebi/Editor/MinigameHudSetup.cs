@@ -153,11 +153,11 @@ public static class MinigameHudSetup
         fillRect.anchoredPosition = Vector2.zero;
         fillRect.sizeDelta = new Vector2(0f, gaugeBackground.rectTransform.sizeDelta.y);
 
-        TMP_Text damageLabel = CreateText("Label", gaugeBackground.rectTransform, titleFont, 36f, Color.white, TextAlignmentOptions.Left, FontWeight.Bold);
+        TMP_Text damageLabel = CreateText("Label", gaugeBackground.rectTransform, titleFont, 41f, Color.white, TextAlignmentOptions.Left, FontWeight.Bold);
         PlaceInside(damageLabel.rectTransform, 32f, 0f, 200f, 66f);
         damageLabel.text = "손상도";
 
-        TMP_Text damagePercent = CreateText("Percent", gaugeBackground.rectTransform, numberFont, 36f, DamageRed, TextAlignmentOptions.Right);
+        TMP_Text damagePercent = CreateText("Percent", gaugeBackground.rectTransform, numberFont, 41f, DamageRed, TextAlignmentOptions.Right);
         PlaceInside(damagePercent.rectTransform, 987f - 32f - 200f, 0f, 200f, 66f);
         damagePercent.text = "0%";
 
@@ -870,7 +870,7 @@ public static class MinigameHudSetup
 
         // 족자 아래, 도구 버튼 위(시안 기준 y 1700)에 건너뛰기 안내를 둔다. 배경을 50% 어둡게 덮으므로 흰 글자가 읽힌다
         TMP_FontAsset hintFont = GetOrCreateFontAsset(FindFontFile(PretendardFolder, "Medium"));
-        TMP_Text skipHint = CreateText("SkipHint", panel, hintFont, 36f, Color.white, TextAlignmentOptions.Midline);
+        TMP_Text skipHint = CreateText("SkipHint", panel, hintFont, 41f, Color.white, TextAlignmentOptions.Midline);
         CenterIn(skipHint.rectTransform, new Vector2(0f, -(1700f - ReferenceResolution.y * 0.5f)));
         skipHint.rectTransform.sizeDelta = new Vector2(900f, 60f);
         skipHint.text = "화면을 터치하면 넘어가요";

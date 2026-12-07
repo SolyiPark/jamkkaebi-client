@@ -64,10 +64,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float ChoiceRing = 6;
         private const float ChoiceAvatar = 112;
         // 동그란 칸 안의 도깨비: 발 너비를 지름의 이 비율로 맞추고, 발 바닥을 지름의 이 비율 높이에 둔다(머리와 몸통 윗부분만 보이고 발 쪽은 칸 아래로 잘린다).
-        private const float PortraitFeetWidth = .52f;
-        private const float PortraitFeetY = 1.28f;
+        public const float PortraitFeetWidth = .52f;
+        public const float PortraitFeetY = 1.28f;
         // 실루엣·대체 그림을 칸 안에 넣을 때의 안쪽 여백(지름에 대한 비율).
-        private const float FitPadding = .14f;
+        public const float FitPadding = .14f;
         private const float NameLeft = Inset + AvatarSize + 40;
         private const float NameWidth = CommonPopup.Width - Inset - NameLeft;
         private const float NameSize = 64;
@@ -99,11 +99,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float CellRadius = 20;
 
         private static readonly Color Line = new Color32(220, 216, 216, 255);
-        private static readonly Color AvatarBack = new Color32(227, 225, 225, 255);
+        public static readonly Color AvatarBack = new Color32(227, 225, 225, 255);
         // 공용 팝업 바탕의 밝은 회색 #f4f3f3. 기본 그림의 바탕이다.
-        private static readonly Color PopupBack = new Color32(244, 243, 243, 255);
+        public static readonly Color PopupBack = new Color32(244, 243, 243, 255);
         // 기본 도깨비 실루엣은 흰 그림이라 밝은 바탕에서 보이도록 회색(#bcbcbc, 입력칸 안내 글자색)으로 칠한다.
-        private static readonly Color SilhouetteInk = new Color32(188, 188, 188, 255);
+        public static readonly Color SilhouetteInk = new Color32(188, 188, 188, 255);
         // 고를 그림 칸: 지금 쓰는 그림은 '하겠다는' 초록을 옅게 깔고, 나머지는 흰 칸이다.
         private static readonly Color Cell = Color.white;
         private static readonly Color CurrentCell = new Color32(206, 232, 225, 255);
@@ -172,6 +172,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 없거나 그림이 없으면 고르기 목록이 준 그림(<see cref="AvatarChoice.Art"/>)을 칸에 맞춰 넣는다.
         /// </summary>
         public Func<int?, AvatarLook> AvatarLooks { get; set; }
+
+        /// <summary>
+        /// 도깨비 번호(null이면 기본 그림)로 동그랗게 구운 프로필 그림을 찾는 길. 셸이 넣는다(<see cref="SettingsPanelArt.AvatarCircle"/>).
+        /// 찾으면 마스크로 자르지 않고 그 그림을 칸에 그대로 그려 가장자리가 부드럽다. 없으면 <see cref="AvatarLooks"/>로 잘라 그린다.
+        /// </summary>
+        public Func<int?, Sprite> AvatarCircles { get; set; }
 
         /// <summary>기본 그림(기본 도깨비 실루엣). 셸이 넣는다. 바탕은 팝업 바탕의 밝은 회색이다.</summary>
         public Sprite DefaultAvatar { get; set; }
@@ -522,10 +528,27 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <param name="fallback">portrait가 없을 때 칸에 맞춰 넣을 그림. 없으면 비운다.</param>
         private void Paint(Image backdrop, Image art, float size, int? spiritId, Sprite fallback)
         {
+            RectTransform rect = art.rectTransform;
+            // 구운 그림이 있으면 칸의 마스크를 끄고 그 그림만 칸에 꽉 채운다(바탕도 그림에 들어 있다). 마스크 가장자리의 계단 현상이 없다.
+            Sprite circle = AvatarCircles?.Invoke(spiritId);
+            Mask mask = art.transform.parent ? art.transform.parent.GetComponent<Mask>() : null;
+            if (mask) mask.enabled = !circle;
+            backdrop.enabled = !circle;
+            if (circle)
+            {
+                art.sprite = circle;
+                art.color = Color.white;
+                art.preserveAspect = true;
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition = new Vector2(size / 2, -size / 2);
+                rect.sizeDelta = new Vector2(size, size);
+                art.enabled = true;
+                return;
+            }
+
             AvatarLook look = spiritId.HasValue && AvatarLooks != null ? AvatarLooks(spiritId) : default;
             backdrop.sprite = look.Backdrop;
             backdrop.color = backdrop.sprite ? Color.white : spiritId.HasValue ? AvatarBack : PopupBack;
-            RectTransform rect = art.rectTransform;
             if (look.HasPortrait)
             {
                 Rect at = WorkbenchHomeView.PortraitRect(look.Portrait, size / 2, size * PortraitFeetY, size * PortraitFeetWidth);

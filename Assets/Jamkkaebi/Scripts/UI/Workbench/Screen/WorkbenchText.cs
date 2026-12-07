@@ -18,6 +18,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
         public const string GachaUnavailable = "상자는 전시관에서 열 수 있어요.";
 
+        /// <summary>
+        /// 정체가 드러난 유물의 도깨비 이름 칸에 쓰는 이름. 예: "거북이 모양 연적의 도깨비".
+        /// 기억 회복으로 실제 유물 이름이 드러난 뒤, 최초 정화를 마치기 전까지(정령 이름이 없을 때) 쓴다.
+        /// </summary>
+        public static string DokkaebiOf(string relicName) => $"{relicName}의 도깨비";
+
         /// <summary>결과 화면에 보일, 이번 판으로 얻은 정성.</summary>
         public static string RewardJeongseong(int amount) => $"정성 +{amount}";
 
@@ -101,16 +107,19 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             Phase.Unseal => "완료하면 도깨비의 모습이 나타나요",
             Phase.Recall => "완료하면 도깨비의 색이 돌아와요",
-            Phase.Guard => "완료하면 도깨비가 이름을 알려 줘요",
+            Phase.Guard => "완료하면 도깨비가 완전히 깨어나요",
             _ => null
         };
 
-        /// <summary>성공 화면의 문장: 이번 페이즈를 마쳐 도깨비에게 생긴 변화(<see cref="PhaseReward"/>의 완료형). 모르는 페이즈면 null.</summary>
+        /// <summary>
+        /// 성공 화면의 문장: 이번 페이즈를 마쳐 도깨비에게 생긴 변화(<see cref="PhaseReward"/>의 완료형). 모르는 페이즈면 null.
+        /// 오염 관리(최초 정화 완료)는 길어서 두 줄로 쓴다. 성공 화면은 줄마다 기준선을 내려 그린다.
+        /// </summary>
         public static string PhaseDone(Phase phase) => phase switch
         {
             Phase.Unseal => "도깨비의 모습이 나타났어요",
             Phase.Recall => "도깨비의 색이 돌아왔어요",
-            Phase.Guard => "도깨비가 이름을 알려 줬어요",
+            Phase.Guard => "도깨비가 완전히 깨어났어요!\n이제 도깨비를 전시관에 놓을 수 있어요",
             _ => null
         };
 

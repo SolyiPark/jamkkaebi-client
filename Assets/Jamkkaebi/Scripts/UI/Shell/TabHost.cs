@@ -149,6 +149,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _transition = gameObject.AddComponent<TabTransition>();
             _transition.Initialize(this);
             input.ConfigureHost(this);
+            // 뒤로 가기를 누르면 게임을 끝낼지 묻는다. 미니게임처럼 셸 캔버스를 끈 화면에서도 뜨도록 창이 자기 캔버스를 가진다.
+            QuitPrompt.Ensure(settingsArt ? settingsArt.Popup : null);
             // 프로필 바의 설정 버튼을 누르면 설정창이, 프로필 그림을 누르면 계정 창이 뜬다. 창은 씬에 두지 않고 처음 열 때 짓는다.
             SettingsPanel settings = null;
             if (profileBar.TryGetComponent(out ProfileBar bar))
@@ -163,6 +165,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 WorkbenchHomeArt portraits = settingsArt ? settingsArt.Portraits : null;
                 account.AvatarLooks = spiritId => AccountProfile.FindLook(spiritId, portraits, WorkbenchRelicSeed.Instance,
                     SharedRecords.Current ? SharedRecords.Current.SealMediums : null);
+                // 미리 동그랗게 구운 그림이 있으면 계정 창과 프로필 바 모두 그 그림을 마스크 없이 그린다(가장자리가 부드럽다).
+                Func<int?, Sprite> circles = settingsArt ? new Func<int?, Sprite>(settingsArt.AvatarCircle) : null;
+                account.AvatarCircles = circles;
+                if (SharedRecords.Current) SharedRecords.Current.AvatarCircles = circles;
                 account.Initialize(bar, () => AccountBlocked, input.Cancel);
                 // 프로필 그림으로 고를 도깨비는 셸의 작업대 조회에서 읽는다. 셸의 공유 기록이 없으면 고르기를 감춘다.
                 account.AvatarChoices = (loaded, failed) =>
@@ -248,8 +254,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private RenderTexture NewTexture(int index)
         {
             var size = textureSizes[index];
+            // 가장자리는 반복하지 않는다(Clamp). 텍스처가 화면과 몇 px 달라 늘여 그릴 때, 반복이면 화면 가장자리 픽셀이
+            // 반대쪽 끝(밝은 바탕색 등)과 섞여 가장자리에 옅은 줄이 생길 수 있다.
             var texture = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGB32)
-            { name = "Mirror_" + catalog.tabs[index].id, filterMode = FilterMode.Bilinear };
+            { name = "Mirror_" + catalog.tabs[index].id, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             texture.Create();
             return texture;
         }

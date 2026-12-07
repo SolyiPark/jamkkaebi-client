@@ -689,6 +689,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void AccountProfile_UsesTheBakedDefaultCircleWhenNoDokkaebiIsChosen()
+        {
+            Sprite fallback = NewSprite();
+            Sprite defaultCircle = NewSprite();
+            var defaults = new ProfileData { avatar = fallback };
+            try
+            {
+                // 고르지 않은 계정(null)에도 구운 기본 그림을 찾는다.
+                ProfileData shown = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼"), defaults, null, null,
+                    circles: id => id.HasValue ? null : defaultCircle);
+                Assert.That(shown.avatar, Is.SameAs(defaultCircle));
+                Assert.That(shown.AvatarIsCircle, Is.True);
+
+                // 구운 그림이 없으면 씬의 기본 그림을 그대로 둔다.
+                ProfileData plain = AccountProfile.Create(new AccountIdentity(AccountA, "달토끼"), defaults, null, null,
+                    circles: _ => null);
+                Assert.That(plain.avatar, Is.SameAs(fallback));
+                Assert.That(plain.AvatarIsCircle, Is.False);
+            }
+            finally
+            {
+                DestroySprite(fallback);
+                DestroySprite(defaultCircle);
+            }
+        }
+
+        [Test]
         public void AccountProfile_LaysTheChosenDokkaebisSealMediumTileBehindTheAvatar()
         {
             Sprite spirit = NewSprite();

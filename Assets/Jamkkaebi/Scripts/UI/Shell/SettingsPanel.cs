@@ -86,7 +86,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float TabWidth = 280;
         private const float TabHeight = 76;
         private const float TabGap = 20;
-        private const float TabTextSize = 36;
+        private const float TabTextSize = 41;
         private const float TabRadius = 18;
         private const float BodyLeft = 60;
         private const float BodyTop = 234;
@@ -113,7 +113,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float SliderTrack = 22;
         private const float SmallButtonScale = .62f;
         private const float WideButtonGap = 40;
-        private const float CreditsSize = 36;
+        private const float CreditsSize = 41;
 
         // 확인 팝업.
 

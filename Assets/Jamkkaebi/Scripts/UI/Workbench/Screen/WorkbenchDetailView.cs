@@ -122,11 +122,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 도깨비 아래: 「정화 성공」 제목(세종학당체 62.5pt), 도깨비에게 생긴 변화 한 줄(Pretendard Bold 33.3pt, 경과일 줄과 같은 외곽선).
         private const float SuccessTitleBaseline = 1675;
         private const float SuccessLineBaseline = 1752;
+        private const float SuccessLineGap = 50; // 변화 문장이 두 줄이면 둘째 줄 기준선을 이만큼 내린다(33.3pt의 1.5배)
         // 연출 중 아래에 깜빡이는 건너뛰기 안내. 미니게임 족자 연출(PhaseIntroPanel)과 같은 모양이다:
-        // Pretendard Medium 36pt 흰색, 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
+        // Pretendard Medium 41pt 흰색(1차 빌드 뒤 작은 글자를 36에서 키움), 0.2초 동안 나타난 뒤 1.2초 주기로 투명도 0.4~1을 오간다.
         // 확인 버튼이 있던 자리(409, 1850, 261×92)의 가운데 높이 1896(기준선 1909)에 두고, 끝 모습에서도 계속 깜빡인다.
         private const float SkipHintBaseline = 1909;
-        private const float SkipHintSize = 36;
+        private const float SkipHintSize = 41;
         private const float SkipHintAppear = .2f;
         private const float SkipHintPeriod = 1.2f;
         private const float SkipHintMinAlpha = .4f;
@@ -236,7 +237,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float RenamePopupHeight = 700;
         private const float RenameSideMargin = 72;
         private const float RenameHintBaseline = 240;
-        private const float RenameHintSize = 36;
+        private const float RenameHintSize = 41;
         // 정령 상세의 이름 띠 430×68을 같은 비율(약 1.77배)로 키운다.
         private const float RenameFieldWidth = 760;
         private const float RenameFieldHeight = 120;
@@ -1384,10 +1385,16 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             if (!string.IsNullOrEmpty(message))
             {
-                TMP_Text line = DesignText("SuccessLine", info, _art ? _art.boldFont : null, message, 33.33f, Color.white, 540,
-                    SuccessLineBaseline, 1000);
-                if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
-                last = SuccessLineBaseline;
+                // 줄마다 따로 기준선에 놓는다(DesignText는 한 줄 기준). 첫 줄은 "SuccessLine", 다음 줄부터 "SuccessLine2"…다.
+                string[] lines = message.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    float baseline = SuccessLineBaseline + i * SuccessLineGap;
+                    TMP_Text line = DesignText(i == 0 ? "SuccessLine" : "SuccessLine" + (i + 1), info,
+                        _art ? _art.boldFont : null, lines[i], 33.33f, Color.white, 540, baseline, 1000);
+                    if (_art && _art.noticeOutline) line.fontSharedMaterial = _art.noticeOutline;
+                    last = baseline;
+                }
             }
             return last;
         }

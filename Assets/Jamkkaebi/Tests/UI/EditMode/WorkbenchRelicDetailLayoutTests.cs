@@ -223,7 +223,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(0, dim.color.a, 1e-4f, "처음에는 가리지 않음");
             TMP_Text hint = Find("SuccessSkipHint").GetComponent<TMP_Text>();
             Assert.AreEqual("화면을 터치하면 넘어가요", hint.text);
-            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1909); // 확인 버튼이 있던 자리
+            AssertText("SuccessSkipHint", 41, new Color(1, 1, 1, 0), 540, 1909); // 확인 버튼이 있던 자리
             Assert.AreSame(art.portraits[0].silhouette, before.sprite);
             Assert.AreEqual(Color.black, before.color);
             Assert.AreSame(art.portraits[0].sprite, after.sprite);
@@ -281,7 +281,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             // 문장(기준선 1752) 아래 30에 133×52의 1.5배(위 끝 1782), 안내는 알약 아래 끝(1860)에서 70 아래.
             // 튀도록 pivot을 가운데로 옮겨 위치는 알약 가운데(540, 1821)다.
             AssertRect(new Rect(540, 1821, 199.5f, 78), pill, "SuccessJeongseong");
-            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1930);
+            AssertText("SuccessSkipHint", 41, new Color(1, 1, 1, 0), 540, 1930);
             Assert.IsNull(Find("SuccessReward"), "고정된 \"정성 +N\" 줄은 없다");
             TMP_Text gain = Find("SuccessGain").Find("Gain").GetComponent<TMP_Text>();
             Assert.AreEqual("+36", gain.text);
@@ -320,7 +320,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form));
             Assert.IsNull(Find("SuccessJeongseong"), "모르면 그리지 않는다");
-            AssertText("SuccessSkipHint", 36, new Color(1, 1, 1, 0), 540, 1909);
+            AssertText("SuccessSkipHint", 41, new Color(1, 1, 1, 0), 540, 1909);
+        }
+
+        /// <summary>변화 문장이 두 줄(오염 관리 완료)이면 줄마다 기준선을 50씩 내려 놓는지 검사합니다.</summary>
+        [Test]
+        public void RenderSuccess_TwoLineMessage_StacksLines()
+        {
+            WorkbenchDetailView view = View(Art());
+
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Color, DokkaebiLook.Color,
+                WorkbenchText.PhaseDone(Phase.Guard)));
+
+            AssertText("SuccessLine", 33.33f, Color.white, 540, 1752);
+            AssertText("SuccessLine2", 33.33f, Color.white, 540, 1802);
+            Assert.AreEqual("도깨비가 완전히 깨어났어요!", Find("SuccessLine").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("이제 도깨비를 전시관에 놓을 수 있어요", Find("SuccessLine2").GetComponent<TMP_Text>().text);
+            Assert.IsNull(Find("SuccessLine3"));
         }
 
         /// <summary>

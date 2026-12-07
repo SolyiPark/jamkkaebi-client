@@ -822,7 +822,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private float BuildBlocked()
         {
             float y = FirstSectionTop;
-            FriendsPagesView.Section(_content, _art, "차단", State.Blocked.Count, "풀어도 친구로 돌아오지 않아요", y);
+            FriendsPagesView.Section(_content, _art, "차단", State.Blocked.Count, null, y);
             y = Rows(State.Blocked, y + FriendsPagesView.SectionGap, profile => profile.Code, "차단한 사람이 없어요.", (row, profile) =>
                 FriendsPagesView.RowButton(row, _art, "Unblock_" + profile.Code, "해제", FriendsPagesView.RightButton,
                     FriendsPagesView.Ink.Quiet, true,

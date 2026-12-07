@@ -227,6 +227,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 대표곡은 타이틀에서 틀어 로그인·홈까지 끊지 않고 잇는다(같은 곡을 다시 부르면 처음부터 틀지 않는다).
             // 그래서 여기서는 StopMusic을 부르지 않는다.
             SoundManager.PlayMusic(MusicTrack.MainTheme);
+            // 타이틀·로딩 중에도 뒤로 가기를 누르면 게임을 끝낼지 묻는다.
+            QuitPrompt.Ensure(_popupArt);
             Stage = TitleStage.Deciding;
             NextScenePath = DecideNextScene(_serverBaseUrl);
             if (NextScenePath == LoginScenePath)

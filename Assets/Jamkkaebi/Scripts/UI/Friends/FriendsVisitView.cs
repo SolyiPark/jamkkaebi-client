@@ -66,6 +66,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
 
             TMP_Text title = Label("Title", column, popup ? popup.NameFont : null, profile.Name + "의 전시관", 60, Color.white,
                 540, 132, 760, TextAlignmentOptions.Center);
+            // 이름이 길면(닉네임 최대 10자 + "의 전시관") 자르지 않고 글자를 줄여 한 줄에 다 보인다. 그래도 넘치면 말줄임한다.
+            title.enableAutoSizing = true;
+            title.fontSizeMax = 60;
+            title.fontSizeMin = 40;
             title.overflowMode = TextOverflowModes.Ellipsis;
             if (art && art.TitleOutline) title.fontSharedMaterial = art.TitleOutline;
 
