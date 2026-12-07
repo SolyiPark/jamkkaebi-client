@@ -41,6 +41,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             }
         }
 
+        private static Transform FindDeep(Transform parent, string name)
+        {
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+                if (child.name == name) return child;
+            return null;
+        }
+
+        /// <summary>"터치하세요"가 뜨기를 기다렸다가, 입력을 막는 판을 누른 것처럼 클릭 이벤트를 보낸다.</summary>
         private static IEnumerator TapToStart(LoadingScreen screen)
         {
             yield return WaitFor(() => !screen || screen.Stage == TitleStage.WaitingForTouch, "터치하세요");
@@ -213,6 +221,42 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             return transport;
         }
 
+        /// <summary>
+        /// 대상 기기면 공용 팝업으로 받을지 묻고, 답하기 전에는 홈이 준비돼도 타이틀이 터치를 기다리지 않으며,
+        /// 「나중에」로 미루면 선택을 남기지 않고 한 바이트도 받지 않은 채 들어가는지 확인한다.
+        /// 묻는 조건 자체는 ModelDownloadTests가 본다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EligibleDeviceIsAskedAndPostponingEntersWithoutDownloading()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided, mobileData: true);
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return null;
+
+            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Ask));
+            Assert.That(screen.Asking, Is.True, "받을지 묻는 창이 뜬다");
+            Transform popup = screen.View.Root.Find(LoadingScreen.AskPopupName);
+            Assert.That(popup, Is.Not.Null, "공용 팝업으로 묻는다");
+            foreach (string id in new[] { "Later", "Accept", "Never" })
+                Assert.That(FindDeep(popup, id)?.GetComponent<Button>(), Is.Not.Null, id + " 버튼");
+
+            // 셸은 뒤에서 읽고 홈도 준비되지만, 답하기 전에는 덮개를 걷지 않는다.
+            yield return WaitFor(() => screen.ShownProgress >= 1f, "홈 준비");
+            float until = Time.realtimeSinceStartup + .3f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(screen.Stage, Is.LessThan(TitleStage.WaitingForTouch), "물음에 답하기 전에는 터치를 기다리지도 않는다");
+            Assert.That(screen.Asking, Is.True);
+
+            screen.PostponeDownload();
+
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+            Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Undecided), "나중에는 남기지 않는다. 다음에 다시 묻는다");
+            Assert.That(transport.Calls, Is.EqualTo(0), "받겠다고 하기 전에는 한 바이트도 받지 않는다");
+            Assert.That(ModelDownloader.Current, Is.Null);
+        }
+
         [UnityTest]
         public IEnumerator AcceptingStartsTheDownloadWhichContinuesAfterEnteringTheGame()
         {
@@ -221,7 +265,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
             var screen = Object.FindFirstObjectByType<LoadingScreen>();
             yield return null;
-            Assume.That(screen.Asking, Is.True);
+            Assert.That(screen.Asking, Is.True, "받을지 묻는 창이 뜬다");
 
             screen.AcceptDownload();
 
@@ -250,7 +294,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
             var screen = Object.FindFirstObjectByType<LoadingScreen>();
             yield return null;
-            Assume.That(screen.Asking, Is.True);
+            Assert.That(screen.Asking, Is.True, "받을지 묻는 창이 뜬다");
 
             // 묻는 동안 Wi-Fi에서 모바일 데이터로 바뀌었고, Wi-Fi에서만 받기가 켜져 있다.
             _mobileData = true;

@@ -174,6 +174,27 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Object.Destroy(picture);
         }
 
+        private IEnumerator OpenPopup()
+        {
+            yield return Press(_view.IconButton);
+            yield return WaitFor(() => _screen.IsOpen && _view.WindowVisible, "상자 팝업 열림");
+            yield return WaitFor(() => !_desk.LoadingStatus, "상자 상태 조회");
+            yield return null;
+        }
+
+        /// <summary>모의 무료 상자는 연 뒤 24시간 동안 없다. 창구로 직접 열어 써 버린다.</summary>
+        private IEnumerator UseTheFreeBox()
+        {
+            Assert.That(_desk.Open(BoxSource.Free), Is.True);
+            yield return WaitFor(() => !_desk.Opening, "무료 상자 열기");
+            _desk.TakeUnseen();
+            Assert.That(_desk.Status, Is.Not.Null);
+            Assert.That(_desk.Status.FreeAvailable, Is.False, "모의 무료 상자는 하루 뒤에 다시 생긴다");
+            yield return null;
+        }
+
+        private string PopupTitle => _view.TitleLabel ? _view.TitleLabel.text : null;
+
         private GachaReveal Reveal => _view.Reveal;
 
         /// <summary>모의 상자가 뽑을 유물을 정한다. 모의 백엔드는 무작위로 뽑으므로 새 도깨비·중복을 골라 보려면 고정한다.</summary>
@@ -323,6 +344,41 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(timer.center.x, Is.EqualTo(icon.center.x).Within(.02f), "아이콘 가운데 아래에 쓴다");
             Assert.That(timer.center.y, Is.LessThan(icon.center.y));
             yield return Capture("4-home-timer");
+        }
+
+        /// <summary>
+        /// 구매는 누르면 바로 열지 않고 가격과 함께 한 번 더 묻고, 그만두면 보내지 않으며, 사면 정성을 써서 상자를 여는지 확인한다.
+        /// 확인 화면의 데이터·배치는 GachaDataBuilderTests·GachaViewTests가 보고, 여기서는 화면 컨트롤러가 확인 단계를 거치는지만 본다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PurchaseAsksBeforeSpending()
+        {
+            yield return LoadShell();
+            yield return FinishIntro();
+            yield return UseTheFreeBox();
+            yield return OpenPopup();
+
+            yield return Press(_view.OptionButtons[1]);
+            Assert.That(PopupTitle, Is.EqualTo(GachaDataBuilder.PurchaseTitle));
+            Assert.That(_desk.Opening, Is.False, "묻는 동안에는 보내지 않는다");
+
+            yield return Press(_view.FooterButton);
+            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseChoice), "그만두면 선택지로 돌아온다");
+            Assert.That(_desk.Opening, Is.False, "그만두면 보내지 않는다");
+
+            BoxOpenOutcome opened = null;
+            Action<BoxOpenOutcome> record = outcome => opened = outcome;
+            _desk.Opened += record;
+            try
+            {
+                yield return Press(_view.OptionButtons[1]);
+                yield return Press(_view.OptionButtons[0]);
+                Assert.That(Reveal.Visible, Is.True, "사면 연출이 뜬다");
+                yield return TapThroughToResult("구매 결과");
+            }
+            finally { _desk.Opened -= record; }
+            Assert.That(opened, Is.Not.Null);
+            Assert.That(opened.JeongseongSpent, Is.EqualTo(MockWorkbenchBackend.PurchasePrice), "구매로 열었다");
         }
 
         /// <summary>
