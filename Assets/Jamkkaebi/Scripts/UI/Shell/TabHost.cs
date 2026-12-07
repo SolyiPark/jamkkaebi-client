@@ -142,6 +142,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             textureSizes = new Vector2Int[roots.Length];
             _shellCamera = FindShellCamera();
             _shellCanvas = mirror.canvas ? mirror.canvas.rootCanvas : null;
+            // 탭 씬 팝업이 키보드를 피할 때 텍스처 픽셀을 화면 픽셀로 바꿀 수 있게, 텍스처가 보이는 화면 자리를 알려 준다.
+            _screenRectOf = MirrorScreenRect;
+            TextureDisplay.ScreenRectOf = _screenRectOf;
             _transition = gameObject.AddComponent<TabTransition>();
             _transition.Initialize(this);
             input.ConfigureHost(this);
@@ -901,11 +904,29 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 로드된 탭 루트를 반환하며 초기화 전이거나 인덱스가 범위를 벗어나면 null을 반환합니다.
         /// </summary>
         public MirrorSceneRoot GetRoot(int index) => roots != null && index >= 0 && index < roots.Length ? roots[index] : null;
+        private static readonly Vector3[] MirrorCorners = new Vector3[4];
+        // TextureDisplay에 등록한 함수. 내려갈 때 내 것일 때만 지운다.
+        private Func<RenderTexture, Rect?> _screenRectOf;
+
+        /// <summary>
+        /// 텍스처가 지금 탭 화면 이미지에 보이면 그 이미지의 화면 사각형(화면 픽셀)입니다. 아니면 null입니다.
+        /// </summary>
+        private Rect? MirrorScreenRect(RenderTexture texture)
+        {
+            if (!mirror || !texture || mirror.texture != texture || !mirror.isActiveAndEnabled) return null;
+            Canvas canvas = _shellCanvas ? _shellCanvas : mirror.canvas;
+            Camera camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            mirror.rectTransform.GetWorldCorners(MirrorCorners);
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(camera, MirrorCorners[0]);
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(camera, MirrorCorners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
         /// <summary>
         /// 호스트가 소유한 렌더 텍스처의 GPU 자원과 Unity 객체를 해제합니다.
         /// </summary>
         private void OnDestroy()
         {
+            if (_screenRectOf != null && TextureDisplay.ScreenRectOf == _screenRectOf) TextureDisplay.ScreenRectOf = null;
             RestoreOutlines();
             DestroyMaterial(_toolbarBlurMaterial);
             if (textures == null) return;

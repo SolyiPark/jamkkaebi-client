@@ -1,5 +1,6 @@
 using Jamkkaebi.Scripts.UI.Common;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
@@ -77,6 +78,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(KeyboardInset.Approach(299.8f, 300, 1f / 60), Is.EqualTo(300), "거의 닿으면 붙인다");
             Assert.That(KeyboardInset.Approach(120, 0, 10), Is.Zero);
             Assert.That(KeyboardInset.Approach(50, 50, 0), Is.EqualTo(50));
+        }
+
+        [Test]
+        public void TextureDisplay_MapsTexturePixelsToTheShownScreenRect()
+        {
+            // 1440×3200 화면에 1080×2160 텍스처를 프로필 바(위 240px)·탭 줄(아래 400px)을 비운 자리에 보인다.
+            var shown = Rect.MinMaxRect(0, 400, 1440, 2960);
+            Assert.That(TextureDisplay.ToScreenY(0, 2160, shown), Is.EqualTo(400));
+            Assert.That(TextureDisplay.ToScreenY(2160, 2160, shown), Is.EqualTo(2960));
+            Assert.That(TextureDisplay.ToScreenY(1080, 2160, shown), Is.EqualTo(1680));
+            // 거리 역변환: 화면 2560px은 텍스처 2160px이다.
+            Assert.That(TextureDisplay.ToTextureDistance(2560, 2160, shown), Is.EqualTo(2160));
+            Assert.That(TextureDisplay.ToTextureDistance(128, 2160, shown), Is.EqualTo(108));
         }
     }
 }
