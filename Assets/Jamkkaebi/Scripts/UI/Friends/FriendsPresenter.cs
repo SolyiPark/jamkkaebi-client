@@ -666,8 +666,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 FriendsPreviewState.RequestDays + "일이 지나면 사라져요", y);
             y = Rows(State.Received, y + FriendsPagesView.SectionGap, ExpiryOf, "받은 요청이 없어요.", (row, profile) =>
             {
-                FriendsPagesView.RowButton(row, _art, "Reject_" + profile.Code, "거절", FriendsPagesView.LeftButton,
-                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "reject"), Register);
+                ButtonSound.Attach(FriendsPagesView.RowButton(row, _art, "Reject_" + profile.Code, "거절", FriendsPagesView.LeftButton,
+                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "reject"), Register), SoundEffect.UiBack);
                 FriendsPagesView.RowButton(row, _art, "Accept_" + profile.Code, "수락", FriendsPagesView.RightButton,
                     FriendsPagesView.Ink.Accept, true, () => ActOnRequest(profile, "accept"), Register);
             });
