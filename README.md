@@ -7,8 +7,13 @@
 ## 실행
 
 1. Git LFS를 설치하고 저장소 루트에서 `git lfs pull`을 실행합니다.
-2. Unity Hub에 **이 저장소 루트**를 추가하고 Unity **6000.3.23f1**로 엽니다.
-3. `Assets/Jamkkaebi/Scenes/UIPrototype.unity`(셸)를 열고 Play를 실행합니다.
+2. 라이선스가 있는 소리 파일은 비공개 저장소 `SolyiPark/jamkkaebi-licensed-assets`에 있고, `Assets/_Licensed`에 git submodule로 붙어 있습니다.
+   - 권한이 있으면 GitHub Desktop으로 클론할 때 함께 받습니다. 이미 클론한 저장소에서는 **Repository > Open in Terminal**에서 `git submodule update --init`을 한 번 실행합니다.
+   - 권한이 없으면 이 폴더가 비고 배경음·효과음만 나지 않습니다. 컴파일과 실행은 됩니다.
+   - **출시 빌드는 비공개 저장소 권한이 있는 곳에서만 만듭니다.**
+   - 소리 파일을 바꿀 때는 비공개 저장소와 클라이언트에 두 번 커밋합니다. 자세한 순서는 [사운드 시스템](Docs/sound-system.md)을 봅니다.
+3. Unity Hub에 **이 저장소 루트**를 추가하고 Unity **6000.3.23f1**로 엽니다.
+4. `Assets/Jamkkaebi/Scenes/UIPrototype.unity`(셸)를 열고 Play를 실행합니다.
    `Prototype > Open UI Prototype` 메뉴로 세로형 Game 뷰도 설정할 수 있습니다.
 
 서버 주소를 주지 않으면 **모의 모드**로 돕니다. 로그인 화면을 거치지 않고, 유물·도감·배치·친구 같은 가짜 게임 데이터는 Play 세션 동안만 유지됩니다. 도깨비와의 대화 기억만은 모의 모드에서도 기기 파일(`Application.persistentDataPath`의 `npc_memory.json`)에 남아 다음 실행으로 이어집니다.
