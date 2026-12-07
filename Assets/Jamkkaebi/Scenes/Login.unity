@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &170347169
+--- !u!1 &212243204
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,70 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 170347171}
-  - component: {fileID: 170347170}
-  m_Layer: 0
-  m_Name: Login Screen
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &170347170
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 170347169}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c04ab7c205e5478498431450a1c9411f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.LoginScreen
-  _backgroundLayers:
-  - {fileID: 21300000, guid: b034870f56a9f49b09b19c4f5eee8350, type: 3}
-  - {fileID: 21300000, guid: 6590f870996f401488bd63afe3a72a39, type: 3}
-  - {fileID: 21300000, guid: 55102fa02918262418a35ec609760fc0, type: 3}
-  - {fileID: 21300000, guid: d7bbaf0f16a19b44d9e6f0be4c5ea3c9, type: 3}
-  - {fileID: 21300000, guid: fea02815b7f9d414fa32402911dc2e55, type: 3}
-  - {fileID: 21300000, guid: d930acda77e60df4fbe8f0b970d6c2e7, type: 3}
-  - {fileID: 21300000, guid: 1438704d52ee9274ca7361e890314e82, type: 3}
-  - {fileID: 21300000, guid: a9bcec631b3dc85488f9e7bf398da3a1, type: 3}
-  - {fileID: 21300000, guid: 97621575bcf52874c8cd1addf835c3de, type: 3}
-  - {fileID: 21300000, guid: 470957da8c8900545a1b8a1aa9450ff5, type: 3}
-  - {fileID: 21300000, guid: a3ffe0e70b4a8cc4b9d1905f235dbc2f, type: 3}
-  _logo: {fileID: 21300000, guid: dc92ad66321e24ab5a22b06a5b841e5f, type: 3}
-  _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
-  _buttonFont: {fileID: 11400000, guid: 86e6b31f0cb6c459f8cfe62e50c830b9, type: 2}
-  _googleLogo: {fileID: 21300000, guid: 3021c5ec630084bde8a8f1a59de67994, type: 3}
-  _kakaoButton: {fileID: 21300000, guid: b778ea07b1f2241c9b6b2f944d97c3b2, type: 3}
---- !u!4 &170347171
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 170347169}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1735527069
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1735527072}
-  - component: {fileID: 1735527071}
-  - component: {fileID: 1735527070}
+  - component: {fileID: 212243207}
+  - component: {fileID: 212243206}
+  - component: {fileID: 212243205}
   m_Layer: 0
   m_Name: Login Camera
   m_TagString: MainCamera
@@ -198,21 +137,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &1735527070
+--- !u!81 &212243205
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1735527069}
+  m_GameObject: {fileID: 212243204}
   m_Enabled: 1
---- !u!20 &1735527071
+--- !u!20 &212243206
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1735527069}
+  m_GameObject: {fileID: 212243204}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -257,13 +196,76 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &1735527072
+--- !u!4 &212243207
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1735527069}
+  m_GameObject: {fileID: 212243204}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1758723624
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1758723626}
+  - component: {fileID: 1758723625}
+  m_Layer: 0
+  m_Name: Login Screen
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1758723625
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1758723624}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c04ab7c205e5478498431450a1c9411f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Shell.LoginScreen
+  _backgroundLayers:
+  - {fileID: 21300000, guid: b034870f56a9f49b09b19c4f5eee8350, type: 3}
+  - {fileID: 21300000, guid: 6590f870996f401488bd63afe3a72a39, type: 3}
+  - {fileID: 21300000, guid: 55102fa02918262418a35ec609760fc0, type: 3}
+  - {fileID: 21300000, guid: d7bbaf0f16a19b44d9e6f0be4c5ea3c9, type: 3}
+  - {fileID: 21300000, guid: fea02815b7f9d414fa32402911dc2e55, type: 3}
+  - {fileID: 21300000, guid: d930acda77e60df4fbe8f0b970d6c2e7, type: 3}
+  - {fileID: 21300000, guid: 1438704d52ee9274ca7361e890314e82, type: 3}
+  - {fileID: 21300000, guid: a9bcec631b3dc85488f9e7bf398da3a1, type: 3}
+  - {fileID: 21300000, guid: 97621575bcf52874c8cd1addf835c3de, type: 3}
+  - {fileID: 21300000, guid: 470957da8c8900545a1b8a1aa9450ff5, type: 3}
+  - {fileID: 21300000, guid: a3ffe0e70b4a8cc4b9d1905f235dbc2f, type: 3}
+  _logo: {fileID: 21300000, guid: dc92ad66321e24ab5a22b06a5b841e5f, type: 3}
+  _messageFont: {fileID: 11400000, guid: f49eba15c36944e49ba34c1f014fc26c, type: 2}
+  _messageOutline: {fileID: 2100000, guid: ffe224e299d2e4ea08a2385a27847361, type: 2}
+  _buttonFont: {fileID: 11400000, guid: 86e6b31f0cb6c459f8cfe62e50c830b9, type: 2}
+  _googleLogo: {fileID: 21300000, guid: 3021c5ec630084bde8a8f1a59de67994, type: 3}
+  _kakaoButton: {fileID: 21300000, guid: b778ea07b1f2241c9b6b2f944d97c3b2, type: 3}
+  _popupArt: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
+--- !u!4 &1758723626
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1758723624}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -276,5 +278,5 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1735527072}
-  - {fileID: 170347171}
+  - {fileID: 212243207}
+  - {fileID: 1758723626}

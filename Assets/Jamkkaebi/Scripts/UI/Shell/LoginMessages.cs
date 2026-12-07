@@ -19,7 +19,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const string Google = "구글 로그인";
         public const string Kakao = "카카오 로그인";
 
-        public const string NicknamePrompt = "게임에서 쓸 이름을 정해 주세요.\n2~10자로 지을 수 있어요.";
+        public const string NicknameTitle = "이름 정하기";
+        // 앞 두 줄은 문단을 나누지 않는 줄바꿈(\v)으로 잇고, 마지막 줄만 문단을 나눠(\n) 문단 간격만큼 떨어뜨린다(LoginScreen).
+        public const string NicknamePrompt = "게임에서 쓸 이름을 정해 주세요.\v2~10자로 지을 수 있어요.\n이름은 언제든지 바꿀 수 있어요.";
         public const string NicknameSaving = "이름을 정하는 중이에요…";
         public const string NicknamePlaceholder = "이름";
         public const string NicknameConfirm = "시작하기";

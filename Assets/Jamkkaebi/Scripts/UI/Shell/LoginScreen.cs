@@ -30,8 +30,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 에디터처럼 메모리에만 두는 곳에서는 앱이 꺼지면 값도 사라져 다시 로그인하라는 안내가 뜬다.
     /// </item>
     /// <item>
-    /// 새로 가입한 계정은 타이틀 화면으로 가기 전에 닉네임을 정한다. 제공자 버튼 자리에 입력 칸과 확인 버튼이 뜨고, 서버가 붙여 준 이름이 먼저 들어 있다.
-    /// 그대로 시작하면 서버에 보내지 않는다. 거절되면(길이, 글자, 금칙어) 사유를 보이고 고쳐서 다시 누르게 한다.
+    /// 새로 가입한 계정은 타이틀 화면으로 가기 전에 닉네임을 정한다. 로그인에서 돌아오면 공용 팝업(<see cref="CommonPopup"/>)이 뜨고,
+    /// 계정 창의 이름 바꾸기와 같은 입력칸에 서버가 붙여 준 이름이 먼저 들어 있다. X와 바깥 닫기는 없고 '시작하기'로만 닫힌다.
+    /// 그대로 시작하면 서버에 보내지 않는다. 거절되면(길이, 글자, 금칙어) 사유를 팝업에 보이고 고쳐서 다시 누르게 한다.
+    /// 키보드가 팝업을 가리면 팝업을 키보드 위로 올린다(<see cref="KeyboardAvoider"/>).
     /// 이 단계는 가입한 그 로그인에서만 뜬다. 정하기 전에 앱을 끄면 다음 로그인에서는 서버가 붙인 이름으로 들어간다.
     /// </item>
     /// <item>토큰, 인계 코드, 돌아온 주소를 기록하지 않는다.</item>
@@ -48,11 +50,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         // 그림이 없을 때(테스트에서 맨 컴포넌트로 띄울 때)만 쓰는 대신 색. 실제 씬은 공식 그림을 쓴다.
         private static readonly Color KakaoBack = new Color32(0xFE, 0xE5, 0x00, 255);
         private static readonly Color KakaoText = new Color(0f, 0f, 0f, 0.85f);
-        private static readonly Color InputBack = new Color(1f, 1f, 1f, 0.95f);
-        private static readonly Color InputText = new Color(0.15f, 0.15f, 0.15f);
-        private static readonly Color InputHint = new Color(0.15f, 0.15f, 0.15f, 0.45f);
-        private static readonly Color ConfirmBack = new Color(1f, 0.93f, 0.72f, 1f);
-        private static readonly Color ConfirmText = new Color(0.15f, 0.13f, 0.1f);
+
+        // 이름 정하기 팝업의 자리(시안 px, 틀 왼쪽 위 원점, 아래로 +). 계정 창의 이름 바꾸기 단계와 같다.
+        private const float NicknamePopupHeight = 780;
+        // 글은 칸 안에서 위아래 가운데라, 마지막 줄을 띄운 거리의 절반만큼 칸을 내려 위 두 줄 자리를 지킨다.
+        private const float NicknameMessageTop = 170 + NicknameParagraphGap / 2;
+        // 안내 글 칸 높이. 세 줄(정해 주세요·글자 수·언제든 바꿀 수 있음)이 입력칸 위에 여유를 두고 들어간다.
+        private const float NicknameMessageHeight = 200;
+        // 안내의 마지막 줄('언제든지 바꿀 수 있어요')을 위 두 줄에서 더 띄우는 거리(시안 px).
+        private const float NicknameParagraphGap = 20;
+        // 입력칸 위 끝. 세 줄 안내와 떨어지도록 계정 창 자리보다 10 내린다.
+        private const float NicknameInputTop = NicknameInput.Top + 10;
+        private const float NicknameInset = 96;
+        private const float NicknameButtonFromBottom = 200;
 
         [Tooltip("홈 배경 그림. 칸 번호가 그림 번호다(0 흰 바탕, 1~10). 홈과 같은 자산이다.")]
         [SerializeField] private Sprite[] _backgroundLayers;
@@ -60,10 +70,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("타이틀 로고. 타이틀 화면과 같은 그림·자리다.")]
         [SerializeField] private Sprite _logo;
 
-        [Tooltip("안내 문구와 이름 입력 칸의 글꼴.")]
-        [SerializeField] private Font _font;
+        // 안내 글 크기. 셸 프로필 바의 닉네임과 같다.
+        private const float MessageSize = 42;
 
-        [Tooltip("구글·시작하기 버튼 글자의 글꼴(Pretendard).")]
+        [Tooltip("안내 문구의 글꼴. 셸 프로필 바의 닉네임과 같은 세종학당체 Bold다.")]
+        [SerializeField] private TMP_FontAsset _messageFont;
+
+        [Tooltip("안내 문구의 테두리 재질. 셸 프로필 바의 닉네임과 같은 'Outline Ink'(#303030 테두리)다.")]
+        [SerializeField] private Material _messageOutline;
+
+        [Tooltip("구글 버튼 글자의 글꼴(Pretendard).")]
         [SerializeField] private TMP_FontAsset _buttonFont;
 
         [Tooltip("구글 버튼의 G 로고. 구글 공식 로그인 버튼 자료에서 잘라 낸 그림이다. 색과 모양을 바꾸지 않는다.")]
@@ -72,10 +88,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("카카오 표준 로그인 버튼(kakao_login_kr_large). 카카오 디자인 가이드에 따라 그림을 고치거나 늘이지 않고 비율대로 쓴다.")]
         [SerializeField] private Sprite _kakaoButton;
 
-        private Text _message;
+        [Tooltip("공용 팝업의 틀·제목 띠·버튼 그림과 글꼴(Configuration/CommonPopupArt). 이름 정하기 팝업에 쓴다.")]
+        [SerializeField] private CommonPopupArt _popupArt;
+
+        private TMP_Text _message;
         private Button _google;
         private Button _kakao;
-        private InputField _nickname;
+        private CommonPopup _nicknamePopup;
+        private TMP_InputField _nickname;
+        private TMP_Text _nicknameMessage;
         private Button _confirm;
         private bool _nicknameFilled;
         private DeepLinkListener _links;
@@ -107,8 +128,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>구글·카카오 버튼을 누를 수 있는지.</summary>
         public bool ProvidersEnabled => _google && _google.gameObject.activeSelf && _google.interactable;
 
-        /// <summary>닉네임 단계(입력 칸과 확인 버튼)가 보이는지.</summary>
-        public bool NicknameVisible => _nickname && _nickname.gameObject.activeSelf;
+        /// <summary>닉네임 단계(이름 정하기 팝업)가 보이는지.</summary>
+        public bool NicknameVisible => _nicknamePopup != null && _nicknamePopup.Root && _nicknamePopup.Root.gameObject.activeSelf;
+
+        /// <summary>이름 정하기 팝업의 안내·오류 글.</summary>
+        public string NicknameMessage => _nicknameMessage ? _nicknameMessage.text : null;
 
         /// <summary>닉네임 입력 칸의 글. 테스트가 입력을 흉내 낼 때 넣는다.</summary>
         public string NicknameText
@@ -246,13 +270,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (_entering)
             {
                 if (_nickname) _nickname.interactable = false;
-                if (_confirm) _confirm.interactable = false;
+                if (_confirm) CommonPopup.SetButtonEnabled(_confirm, false);
                 return;
             }
             SetStep(false);
         }
 
-        // 닉네임 단계: 제공자 버튼 자리에 입력 칸과 확인 버튼을 보인다.
+        // 닉네임 단계: 제공자 버튼을 감추고 이름 정하기 팝업을 띄운다.
         private void ShowNickname()
         {
             if (!_nicknameFilled)
@@ -265,16 +289,17 @@ namespace Jamkkaebi.Scripts.UI.Shell
             SetStep(true);
             bool busy = Flow.NicknameBusy;
             _nickname.interactable = !busy;
-            _confirm.interactable = !busy;
-            _message.text = busy ? LoginMessages.NicknameSaving : LoginMessages.ForNickname(Flow.NicknameFailure, Flow.NicknameFailureMessage);
+            CommonPopup.SetButtonEnabled(_confirm, !busy);
+            _message.text = LoginMessages.Prompt;
+            _nicknameMessage.text = busy ? LoginMessages.NicknameSaving
+                : LoginMessages.ForNickname(Flow.NicknameFailure, Flow.NicknameFailureMessage);
         }
 
         private void SetStep(bool nickname)
         {
             if (_google) _google.gameObject.SetActive(!nickname);
             if (_kakao) _kakao.gameObject.SetActive(!nickname);
-            if (_nickname) _nickname.gameObject.SetActive(nickname);
-            if (_confirm) _confirm.gameObject.SetActive(nickname);
+            if (_nicknamePopup != null) _nicknamePopup.Root.gameObject.SetActive(nickname);
             // 다시 로그인하게 되면(닉네임을 정하는 사이 로그인이 풀림) 다음 계정의 이름으로 다시 채운다.
             if (!nickname) _nicknameFilled = false;
         }
@@ -287,49 +312,81 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!FindFirstObjectByType<EventSystem>())
                 new GameObject("Login EventSystem", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform, false);
 
-            _message = LoadingBackdrop.Label("Message", root, _font, LoginMessages.Prompt, 40, new Vector2(0.5f, 0.42f), new Vector2(940, 160));
-            _message.lineSpacing = 1.2f;
+            _message = AddMessage(root);
             _google = AddButton("Google", root, LoginMessages.Google, GoogleBack, GoogleText, new Vector2(0.5f, 0.21f), PressGoogle,
                 _googleLogo);
             StackAbove(_google);
             _kakao = _kakaoButton
                 ? AddImageButton("Kakao", root, _kakaoButton, new Vector2(0.5f, 0.21f), PressKakao)
                 : AddButton("Kakao", root, LoginMessages.Kakao, KakaoBack, KakaoText, new Vector2(0.5f, 0.21f), PressKakao);
-            _nickname = AddInput("Nickname", root, new Vector2(0.5f, 0.21f));
-            StackAbove(_nickname);
-            _confirm = AddButton("Confirm Nickname", root, LoginMessages.NicknameConfirm, ConfirmBack, ConfirmText, new Vector2(0.5f, 0.21f),
-                PressConfirmNickname);
+            BuildNicknamePopup((RectTransform)root);
             Show(LoginMessages.Prompt, false);
         }
 
-        private InputField AddInput(string name, Transform parent, Vector2 anchor)
+        /// <summary>안내 글. 셸 프로필 바의 닉네임과 같은 양식(세종학당체 Bold 42 흰 글자, #303030 테두리)으로 버튼 위 가운데에 쓴다.</summary>
+        private TMP_Text AddMessage(Transform root)
         {
-            Image image = LoadingBackdrop.Box(name, parent, InputBack, anchor, new Vector2(ButtonWidth, ButtonHeight));
-            Round(image, ButtonRadius);
-            image.raycastTarget = true;
-            var input = image.gameObject.AddComponent<InputField>();
-            input.targetGraphic = image;
-            input.textComponent = InputLabel("Text", image.transform, "", InputText);
-            input.placeholder = InputLabel("Placeholder", image.transform, LoginMessages.NicknamePlaceholder, InputHint);
-            input.lineType = InputField.LineType.SingleLine;
-            // 이모지는 UTF-16 두 칸이라 넉넉히 받고, 실제 길이는 NicknameRule이 코드포인트로 센다.
-            input.characterLimit = NicknameRule.MaxLength * 2;
-            return input;
-        }
-
-        private Text InputLabel(string name, Transform parent, string text, Color color)
-        {
-            Text label = LoadingBackdrop.Label(name, parent, _font, text, 40, new Vector2(0.5f, 0.5f), new Vector2(660, 100));
-            label.color = color;
-            // 입력한 글의 꺾쇠가 서식으로 읽히지 않게 한다.
-            label.supportRichText = false;
-            Destroy(label.GetComponent<Shadow>());
+            var label = new GameObject("Message", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            label.transform.SetParent(root, false);
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.42f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(940, 160);
+            if (_messageFont) label.font = _messageFont;
+            label.text = LoginMessages.Prompt;
+            label.fontSize = MessageSize;
+            label.color = Color.white;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.lineSpacing = 10;
+            if (_messageFont && _messageOutline) label.fontSharedMaterial = _messageOutline;
+            // 서버가 적은 사유의 꺾쇠가 서식으로 읽히지 않게 한다.
+            label.richText = false;
+            label.raycastTarget = false;
             return label;
         }
 
+        /// <summary>
+        /// 이름 정하기 팝업을 감춘 채로 짓는다. 안내 글, 계정 창과 같은 입력칸, 가운데 '시작하기' 버튼이다.
+        /// 정하지 않고 넘어가는 길은 없으므로 X를 감추고 바깥을 눌러도 닫지 않는다.
+        /// </summary>
+        private void BuildNicknamePopup(RectTransform root)
+        {
+            _nicknamePopup = CommonPopup.Open(root, _popupArt, "Nickname Popup", LoginMessages.NicknameTitle, NicknamePopupHeight,
+                () => { }, closeOnDim: false);
+            _nicknamePopup.CloseButton.gameObject.SetActive(false);
+            RectTransform panel = _nicknamePopup.Panel;
+            TMP_FontAsset body = _popupArt ? _popupArt.BodyFont : null;
+
+            RectTransform message = DesignUI.Rect("Message", panel, NicknameInset, NicknameMessageTop, CommonPopup.Width - NicknameInset * 2,
+                NicknameMessageHeight);
+            var label = message.gameObject.AddComponent<TextMeshProUGUI>();
+            if (body) label.font = body;
+            label.fontSize = 38;
+            label.fontWeight = FontWeight.SemiBold;
+            label.color = CommonPopup.HintInk;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.lineSpacing = 10;
+            // 문단 사이(\n)만 NicknameParagraphGap만큼 더 띄운다. TMP 문단 간격은 글자 크기의 1/100 단위다.
+            label.paragraphSpacing = NicknameParagraphGap / (label.fontSize * .01f);
+            label.richText = false;
+            label.raycastTarget = false;
+            _nicknameMessage = label;
+
+            _nickname = NicknameInput.Add(panel, _popupArt, NicknameInputTop);
+            // 키보드의 완료 키로도 시작한다.
+            _nickname.onSubmit.AddListener(_ => PressConfirmNickname());
+            _confirm = CommonPopup.AddButton(panel, _popupArt, "Confirm Nickname", LoginMessages.NicknameConfirm, CommonPopup.ConfirmInk,
+                CommonPopup.ButtonRowLeft(1), NicknamePopupHeight - NicknameButtonFromBottom, PressConfirmNickname);
+            // 이름을 적는 동안 키보드가 팝업을 가리면 팝업을 키보드 위로 올린다.
+            KeyboardAvoider.Attach(panel);
+            _nicknamePopup.Root.gameObject.SetActive(false);
+        }
+
         // 버튼 크기는 카카오 표준 버튼(kakao_login_kr_large, 336×46)의 비율과 모서리(반지름 8/46)를 따른다.
-        // 다른 버튼도 같은 크기·모서리로 맞춰 어느 한쪽이 더 두드러지지 않게 한다.
-        private const float ButtonWidth = 760;
+        // 다른 버튼도 같은 크기·모서리로 맞춰 어느 한쪽이 더 두드러지지 않게 한다. 너비는 시안(1080)의 양옆에 90씩 남긴다.
+        private const float ButtonWidth = 900;
         private const float ButtonHeight = ButtonWidth * 46 / 336;
         private const float ButtonRadius = ButtonHeight * 8 / 46;
         private const float ButtonStroke = 2;
@@ -360,6 +417,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             var button = outer.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
             button.onClick.AddListener(clicked);
+            UseOpaqueDisabledTint(button);
 
             var label = new GameObject("Caption", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             label.transform.SetParent(fill.transform, false);
@@ -370,6 +428,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             label.alignment = TextAlignmentOptions.Center;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
+            // 눌림·비활성 색이 바탕에만 입혀지지 않게 글자도 바탕 색을 따라가게 한다.
+            GraphicTintFollower.Attach(label, fill);
             float textWidth = label.GetPreferredValues(caption).x;
             label.rectTransform.sizeDelta = new Vector2(textWidth, ButtonHeight);
 
@@ -379,6 +439,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 float group = LogoSize + LogoGap + textWidth;
                 Image mark = LoadingBackdrop.Box("Logo", fill.transform, Color.white, new Vector2(0.5f, 0.5f), Vector2.one * LogoSize);
                 mark.sprite = logo;
+                GraphicTintFollower.Attach(mark, fill);
                 mark.preserveAspect = true;
                 mark.rectTransform.anchoredPosition = new Vector2(-group / 2 + LogoSize / 2, 0);
                 label.rectTransform.anchoredPosition = new Vector2(group / 2 - textWidth / 2, 0);
@@ -397,10 +458,26 @@ namespace Jamkkaebi.Scripts.UI.Shell
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(clicked);
+            UseOpaqueDisabledTint(button);
             return button;
         }
 
-        /// <summary>위 버튼(구글·이름 칸)을 아래 버튼(카카오·시작하기) 바로 위에 간격만 두고 올린다.</summary>
+        /// <summary>누르지 못할 때 버튼에 입히는 색. 반투명이 아니라 불투명한 회색이다.</summary>
+        private static readonly Color DisabledTint = new Color(.78f, .78f, .78f, 1);
+
+        /// <summary>
+        /// 누르지 못할 때 버튼을 반투명 대신 불투명한 회색으로 어둡게 한다.
+        /// 구글 G 로고 그림은 흰 네모 바탕이 있어, 버튼이 반투명해지면 로고 네모만 진하게 남아 보인다(2026-12-07 실기기).
+        /// 로고·글자는 <see cref="GraphicTintFollower"/>로 바탕과 같은 색을 입는다.
+        /// </summary>
+        private static void UseOpaqueDisabledTint(Button button)
+        {
+            ColorBlock colors = button.colors;
+            colors.disabledColor = DisabledTint;
+            button.colors = colors;
+        }
+
+        /// <summary>위 버튼(구글)을 아래 버튼(카카오) 바로 위에 간격만 두고 올린다.</summary>
         private const float ButtonGap = 24;
 
         private static void StackAbove(Component upper) =>

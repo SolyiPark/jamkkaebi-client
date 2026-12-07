@@ -6,7 +6,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 {
     /// <summary>
     /// 로그인 화면의 바탕: 오버레이 캔버스, 홈 배경 그림, 로고. 어둡게 덮는 층 없이 그 위에 버튼을 올린다.
-    /// 물음 창·버튼처럼 그림이 아직 없는 임시 모양을 짓는 도우미(<see cref="Fill"/>, <see cref="Box"/>, <see cref="Label"/>)는 타이틀 화면도 쓴다.
+    /// 물음 창·버튼처럼 그림이 아직 없는 임시 모양을 짓는 도우미(<see cref="Fill"/>, <see cref="Box"/>)는 타이틀 화면도 쓴다.
     /// </summary>
     /// <remarks>
     /// 캔버스 배율은 셸과 같다(<see cref="DesignUI.FitDesign"/>). 로고는 타이틀 시안의 자리에 노치를 뺀 안전 영역 기준으로 둔다.
@@ -103,28 +103,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
             image.color = color;
             image.raycastTarget = false;
             return image;
-        }
-
-        /// <summary>가운데 맞춘 흰 글. 밝은 배경 위에서도 읽히게 옅은 그림자를 둔다.</summary>
-        public static Text Label(string name, Transform parent, Font font, string text, int size, Vector2 anchor, Vector2 box)
-        {
-            var label = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            label.transform.SetParent(parent, false);
-            var rect = label.rectTransform;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = box;
-            label.font = font;
-            label.text = text;
-            label.fontSize = size;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = Color.white;
-            label.raycastTarget = false;
-            var shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
-            shadow.effectDistance = new Vector2(2f, -2f);
-            return label;
         }
     }
 }
