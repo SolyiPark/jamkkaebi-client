@@ -302,7 +302,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (_google) _google.gameObject.SetActive(!nickname);
             if (_kakao) _kakao.gameObject.SetActive(!nickname);
-            if (_nicknamePopup != null) _nicknamePopup.Root.gameObject.SetActive(nickname);
+            if (_nicknamePopup != null)
+            {
+                // 감춰져 있다가 보일 때만 팝업 소리를 낸다(같은 단계를 다시 맞출 때는 내지 않는다).
+                if (nickname && !_nicknamePopup.Root.gameObject.activeSelf) SoundManager.Play(SoundEffect.PopupOpen);
+                _nicknamePopup.Root.gameObject.SetActive(nickname);
+            }
             // 다시 로그인하게 되면(닉네임을 정하는 사이 로그인이 풀림) 다음 계정의 이름으로 다시 채운다.
             if (!nickname) _nicknameFilled = false;
         }
@@ -355,8 +360,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private void BuildNicknamePopup(RectTransform root)
         {
+            // 감춘 채로 지으므로 지을 때는 소리를 내지 않는다. 여는 소리는 보일 때(SetStep) 낸다.
             _nicknamePopup = CommonPopup.Open(root, _popupArt, "Nickname Popup", LoginMessages.NicknameTitle, NicknamePopupHeight,
-                () => { }, closeOnDim: false);
+                () => { }, closeOnDim: false, openSound: false);
             _nicknamePopup.CloseButton.gameObject.SetActive(false);
             RectTransform panel = _nicknamePopup.Panel;
             TMP_FontAsset body = _popupArt ? _popupArt.BodyFont : null;
