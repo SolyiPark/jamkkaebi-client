@@ -10,8 +10,8 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// <list type="bullet">
     /// <item>먼저 <see cref="TouchScreenKeyboard.area"/>를 본다. Android에서는 0을 돌려주는 경우가 있어(Unity 6 문서),
     /// 그때는 Android 창이 알려 주는 키보드 높이를 읽는다.</item>
-    /// <item>Android 11(API 30) 이상은 창의 키보드 여백(<c>WindowInsets.Type.ime()</c>)을, 그 아래는 보이는 영역
-    /// (<c>getWindowVisibleDisplayFrame</c>)의 아래 끝을 쓴다. 앱이 전체 화면이라 키보드가 떠도 창 크기는 바뀌지 않는다.</item>
+    /// <item>Android 11(API 30) 이상은 창의 키보드 여백(<c>WindowInsets.Type.ime()</c>)을 먼저 보고, 그 아래이거나 여백이 0이면
+    /// 보이는 영역(<c>getWindowVisibleDisplayFrame</c>)의 아래 끝을 쓴다. 앱이 전체 화면이라 키보드가 떠도 창 크기는 바뀌지 않는다.</item>
     /// <item>에디터와 데스크톱에는 소프트 키보드가 없어 늘 0이다. 그래서 그곳의 화면은 움직이지 않는다.</item>
     /// <item>입력 칸에 초점이 있을 때만 부른다(<see cref="KeyboardAvoider"/>). Android 호출은 매번 Java 객체를 만들고 바로 놓는다.</item>
     /// </list>
@@ -57,13 +57,14 @@ namespace Jamkkaebi.Scripts.UI.Common
                 int windowHeight = decor.Call<int>("getHeight");
                 if (windowHeight <= 0) return 0;
 
-                float native;
+                float native = 0;
                 using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
                 {
-                    native = version.GetStatic<int>("SDK_INT") >= 30
-                        ? ImeInset(decor)
-                        : VisibleFrameHeight(decor, windowHeight);
+                    if (version.GetStatic<int>("SDK_INT") >= 30) native = ImeInset(decor);
                 }
+                // Android 10 이하이거나, 11 이상이라도 키보드 여백을 아직 받지 못한 프레임(키보드가 올라오는 중 등)에는
+                // 보이는 영역으로 어림한다.
+                if (native <= 0) native = VisibleFrameHeight(decor, windowHeight);
                 return KeyboardInset.ToScreen(native, windowHeight, Screen.height);
             }
             catch (Exception e)
@@ -85,7 +86,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             return ime.Get<int>("bottom");
         }
 
-        // Android 10 이하: 보이는 영역의 아래 끝으로 어림한다.
+        // 보이는 영역의 아래 끝으로 어림한다(Android 10 이하, 또는 키보드 여백을 받지 못했을 때).
         private static float VisibleFrameHeight(AndroidJavaObject decor, int windowHeight)
         {
             using var rect = new AndroidJavaObject("android.graphics.Rect");
