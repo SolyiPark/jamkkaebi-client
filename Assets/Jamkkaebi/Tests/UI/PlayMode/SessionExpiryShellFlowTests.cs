@@ -307,6 +307,24 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_exceptions, Is.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator ReportCutOffByARejectedToken_CanBeDiscarded_AndThenANewPlayStarts()
+        {
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+
+            workbench.Home.DiscardButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.Home.ResendButton == null && workbench.Home.Scroll != null, "안내가 사라진 홈");
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.That(workbench.Home.ResendButton == null, Is.True);
+            Assert.That(UnsentReports.Find(Account), Is.Null);
+            Assert.That(_reports, Has.Count.EqualTo(1), "버릴 때는 보내지 않는다");
+
+            // 버린 뒤에는 새 판을 시작할 수 있다.
+            yield return StartPurification(Object.FindFirstObjectByType<TabHost>());
+            Assert.That(_exceptions, Is.Empty);
+        }
+
         /// <summary>정화를 시작해 포기하고, 그 결과를 보내는 요청에서 로그인이 풀린 뒤 다시 로그인해 작업대 홈의 안내가 뜰 때까지 간다.</summary>
         private IEnumerator CutOffTheReportAndLogInAgain(Action<WorkbenchScreenController> ready)
         {

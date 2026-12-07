@@ -288,6 +288,22 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PlayerWhoAcceptedBeforeIsNotAskedAgainAndNeverAskStaysQuiet()
+        {
+            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Accepted);
+            transport.Hold = true;
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+            yield return null;
+
+            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Resume));
+            Assert.That(screen.Asking, Is.False, "받기로 한 플레이어에게는 다시 묻지 않는다");
+            Assert.That(ModelDownloader.Current, Is.Not.Null, "묻지 않고 이어 받는다");
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+        }
+
+        [UnityTest]
         public IEnumerator AcceptingAfterSwitchingToMobileDataWaitsForWifi()
         {
             FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided);
