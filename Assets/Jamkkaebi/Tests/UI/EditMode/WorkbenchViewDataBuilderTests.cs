@@ -279,6 +279,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { false, true, true }, data.Difficulties.Select(d => d.Enabled));
             Assert.AreEqual("복구 중에는 쉬움을 고를 수 없어요", data.Difficulties[0].DisabledReason);
             Assert.IsNull(data.Difficulties[1].DisabledReason);
+            CollectionAssert.AreEqual(new int?[] { 2, 5, 8 }, data.Difficulties.Select(d => d.Jeongseong),
+                "고를 수 없는 난이도도 받는 정성을 가진다");
         }
 
         /// <summary>

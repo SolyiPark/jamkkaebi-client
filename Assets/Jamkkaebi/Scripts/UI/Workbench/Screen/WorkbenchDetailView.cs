@@ -254,20 +254,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static readonly Color RenameSaveInk = new Color32(43, 128, 110, 255);        // #2b806e(결과 팝업 '다음 단계')
         private const float CardWidth = 272;
         private const float CardHeight = 452;
-        // 카드 안: 난이도 이름(윗부분 무늬 위), 흰 판 위의 효과·나눔선·선명도 변화. 기준선은 카드 위에서 잰다.
+        // 카드 안: 난이도 이름(윗부분 무늬 위), 흰 판(y 155~423) 위의 효과·나눔선·선명도 변화·받는 정성. 기준선은 카드 위에서 잰다.
+        // 받는 정성은 건물 강화 줄의 비용 칸(133×52)을 그대로 쓰고, 흰 판 위아래 여백이 같도록 위의 글을 함께 올렸다.
         private const float CardNameBaseline = 100;
         private const float CardNameSize = 54;
-        private const float CardEffectBaseline = 262;
+        private const float CardEffectBaseline = 218;
         private const float CardEffectSize = 36;
-        private const float CardDividerTop = 296;
+        private const float CardDividerTop = 252;
         private const float CardDividerWidth = 180;
-        private const float CardResultBaseline = 352;
+        private const float CardResultBaseline = 308;
         private const float CardResultSize = 30;
-        private const float CardLockedBaseline = 290;
+        private const float CardLockedBaseline = 234; // 두 줄. 받는 정성 칸 위 빈자리의 가운데
         private const float CardLockedSize = 28;
+        private const float CardRewardTop = 334;      // 고를 수 없는 카드도 같은 높이에 두어 세 카드를 나란히 견준다
         // 고를 수 없는 카드는 흑백 재질에 어둡게 칠하고 이름도 회색으로 둔다.
         private static readonly Color CardDisabledTint = new Color(.62f, .62f, .62f, 1);
         private static readonly Color CardDisabledName = new Color(.8f, .8f, .8f, 1);
+        // 받는 정성 숫자. 강화 비용(쓰는 정성)과 달리 얻는 정성이라 초록(친구 화면·결과 팝업과 같은 #2b806e)으로 쓴다.
+        private static readonly Color CardRewardInk = new Color32(43, 128, 110, 255);
+        private static readonly Color CardRewardDisabledInk = new Color32(110, 110, 110, 255); // #6e6e6e
         private static readonly Color DisabledFallback = new Color32(170, 170, 170, 255);
         // 요청 결과 알약: 돌아가기 버튼 아래(2064)와 하단 바(위 끝 2136) 사이에 낮게 둔다.
         private const float SpiritStatusTop = 2064;
@@ -953,7 +958,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>
         /// 정령 상세 위에 난이도 선택 팝업을 띄운다. 제목 띠 아래에 선명도 매듭(지금 단계를 보고 난이도를 고르도록),
-        /// 그 아래에 난이도 카드 셋이 있다. 카드에는 난이도 이름, 효과, 정화에 성공하면 바뀌는 선명도("흐릿 → 반짝")를 쓴다.
+        /// 그 아래에 난이도 카드 셋이 있다. 카드에는 난이도 이름, 효과, 정화에 성공하면 바뀌는 선명도("흐릿 → 반짝"),
+        /// 성공하면 받는 정성(하트 알약)을 쓴다.
         /// </summary>
         /// <remarks>
         /// 고를 수 있는 카드를 누르면 <see cref="DifficultySelected"/>를 알린다(받는 쪽이 바로 정화를 시작한다).
@@ -1007,6 +1013,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             TMP_Text name = DesignText("Name", rect, _art ? _art.titleFont : null, option.Name, CardNameSize, Color.white, center,
                 CardNameBaseline, CardWidth - 32);
+            if (option.Jeongseong is int reward) BuildCardReward(rect, reward, option.Enabled);
 
             if (!option.Enabled)
             {
@@ -1038,6 +1045,22 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             MinigameDifficulty difficulty = option.Difficulty;
             WorkbenchHomeView.Press(card, () => DifficultySelected?.Invoke(difficulty));
             Register("DifficultyCard_" + option.Difficulty, card.GetComponent<Button>());
+        }
+
+        /// <summary>
+        /// 카드 아래쪽 가운데의 받는 정성 칸. 건물 강화 줄의 비용 칸(하트 알약)과 같은 그림·숫자 자리에 쓰되,
+        /// 쓰는 정성(비용)과 헷갈리지 않게 숫자 앞에 "+"를 붙이고 초록으로 쓴다(성공 화면의 "+N"과 같은 표기).
+        /// 고를 수 없는 카드에서는 카드처럼 흑백으로 어둡게 하고 숫자도 회색이다.
+        /// </summary>
+        private void BuildCardReward(RectTransform card, int reward, bool enabled)
+        {
+            Image pill = Fill("Reward", card, _art ? _art.levelUpCostPill : null, BuildingCostFallback,
+                CardWidth / 2 - BuildingCostWidth / 2, CardRewardTop, BuildingCostWidth, BuildingCostHeight);
+            pill.raycastTarget = false;
+            CostAmount(pill.rectTransform, "+" + reward.ToString("N0"), enabled ? CardRewardInk : CardRewardDisabledInk);
+            if (enabled) return;
+            if (_art && _art.grayscale && pill.sprite) pill.material = _art.grayscale;
+            pill.color *= CardDisabledTint;
         }
 
         /// <summary>

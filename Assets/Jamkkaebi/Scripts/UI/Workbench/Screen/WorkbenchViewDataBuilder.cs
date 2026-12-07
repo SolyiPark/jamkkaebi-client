@@ -280,9 +280,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Clarity clarity = detail.Clarity.Value;
 
             // 난이도 버튼은 늘 셋 다 보이고, 계획이 허용하지 않는 것은 회색으로 둔다. 효과를 모르는 난이도는 뺀다.
+            // 받는 정성은 서버가 미리 알려 주지 않아 기획값 표로 보여 준다.
             List<DifficultyOption> difficulties = AllDifficulties
                 .Where(d => _restore.TryGetEffect(d, out _))
-                .Select(d => new DifficultyOption(d, _restore.EffectOf(d), plan.Allows(d)))
+                .Select(d => new DifficultyOption(d, _restore.EffectOf(d), plan.Allows(d), DifficultyClearRewards.JeongseongOf(d)))
                 .ToList();
 
             return new SpiritDetailData(detail.RelicId, detail.SpiritName, info?.RealName ?? WorkbenchText.UnknownRelic,

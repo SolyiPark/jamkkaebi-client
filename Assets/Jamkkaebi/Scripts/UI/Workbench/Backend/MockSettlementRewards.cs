@@ -17,14 +17,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
     {
         public const int BonusTileJeongseong = 1;
 
-        /// <summary>난이도별 클리어 정성(배율이 아닌 값): 쉬움 2, 보통 5, 어려움 8.</summary>
-        public static int ClearJeongseongOf(MinigameDifficulty difficulty) => difficulty switch
-        {
-            MinigameDifficulty.Easy => 2,
-            MinigameDifficulty.Normal => 5,
-            MinigameDifficulty.Hard => 8,
-            _ => throw new ArgumentOutOfRangeException(nameof(difficulty), difficulty, "존재하지 않는 난이도입니다.")
-        };
+        /// <summary>난이도별 클리어 정성(배율이 아닌 값). 난이도 선택 카드와 같은 표(<see cref="DifficultyClearRewards"/>)를 쓴다.</summary>
+        /// <exception cref="ArgumentOutOfRangeException">표에 없는 난이도인 경우.</exception>
+        public static int ClearJeongseongOf(MinigameDifficulty difficulty) =>
+            DifficultyClearRewards.JeongseongOf(difficulty)
+            ?? throw new ArgumentOutOfRangeException(nameof(difficulty), difficulty, "존재하지 않는 난이도입니다.");
 
         /// <summary>이번 판으로 얻는 정성. 실패면 0이다.</summary>
         /// <exception cref="ArgumentNullException">report가 null인 경우.</exception>
