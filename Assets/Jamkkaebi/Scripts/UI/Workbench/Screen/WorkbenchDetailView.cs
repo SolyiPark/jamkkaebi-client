@@ -260,8 +260,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float CardNameBaseline = 100;
         private const float CardNameSize = 54;
         private const float CardEffectBaseline = 218;
-        private const float CardEffectSize = 41;
-        private const float CardEffectMinSize = 32;
+        private const float CardEffectSize = 36;
         private const float CardDividerTop = 252;
         private const float CardDividerWidth = 180;
         private const float CardResultBaseline = 308;
@@ -1033,12 +1032,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
 
             if (_art && _art.DifficultyOutlineOf(option.Difficulty)) name.fontSharedMaterial = _art.DifficultyOutlineOf(option.Difficulty);
-            TMP_Text effect = DesignText("Effect", rect, _art ? _art.titleFont : null, WorkbenchText.CardEffectText(option.Effect),
-                CardEffectSize, TextInk, center, CardEffectBaseline, CardWidth - 36);
-            // 41pt로 키워 카드 폭이 빠듯하다. 넘치면 카드 안에 들어가게 줄인다(기준선 정렬이라 줄어도 기준선은 그대로다).
-            effect.fontSizeMax = CardEffectSize;
-            effect.fontSizeMin = CardEffectMinSize;
-            effect.enableAutoSizing = true;
+            DesignText("Effect", rect, _art ? _art.titleFont : null, WorkbenchText.CardEffectText(option.Effect), CardEffectSize,
+                TextInk, center, CardEffectBaseline, CardWidth - 36);
             Image divider = Fill("Divider", rect, null, LineLocked, center - CardDividerWidth / 2, CardDividerTop,
                 CardDividerWidth, 3);
             divider.raycastTarget = false;

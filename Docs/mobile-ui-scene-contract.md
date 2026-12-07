@@ -166,7 +166,7 @@
   - 그림(2026-12-06부터 `Art/Common/Popup/PopupFrame`·`PopupHeader`·`PopupClose`): `WorkbenchPopupFrame`(220×220, 흰 테 7 + #706969 테 8 + #f4f3f3, 9-slice 72), `WorkbenchPopupHeader`(220×150, 틀의 어두운 테와 이어지게 안쪽 11부터 반지름 41, 9-slice 좌우·위 72), `WorkbenchPopupClose`. 테두리 값은 `UiArtTextureImporter`가 넣는다.
 - **난이도 선택 팝업(틀 높이 960):** 제목 「난이도 선택」. 띠 아래에 정령 상세와 같은 선명도 매듭 줄(가운데 y 260)이 있어 지금 단계를 보고 고를 수 있다. 남은 단계 안내 문장은 쓰지 않는다.
   - 카드 셋(272×452, 위 430, 왼쪽 60부터 24 간격). 카드 윗부분은 난이도 색에 전통문양(「기타(6963).ai」의 안쪽 무늬)을 반복해 아래로 갈수록 옅게 깔고, 아래는 흰 판이다(`WorkbenchDifficultyCardEasy/Normal/Hard`).
-  - 이름: 세종학당체 Bold 54pt 흰색, 기준선 100, 기존 난이도 외곽선. 효과: 세종학당체 41pt #383838(카드 폭을 넘으면 32까지 줄임), 기준선 262(쉬움은 짧게 「시간 초기화」, `WorkbenchText.CardEffectText`). 나눔선(180×3 #d3d1d1, y 296) 아래에 바뀔 선명도 「흐릿 → **반짝**」(Pretendard 30pt, 바뀐 쪽 #a16060 Bold, 기준선 352, `WorkbenchViewDataBuilder.ClarityAfter`).
+  - 이름: 세종학당체 Bold 54pt 흰색, 기준선 100, 기존 난이도 외곽선. 효과: 세종학당체 36pt #383838(1차 빌드 뒤 다른 작은 글자는 41로 키웠지만 이 글은 36 그대로), 기준선 262(쉬움은 짧게 「시간 초기화」, `WorkbenchText.CardEffectText`). 나눔선(180×3 #d3d1d1, y 296) 아래에 바뀔 선명도 「흐릿 → **반짝**」(Pretendard 30pt, 바뀐 쪽 #a16060 Bold, 기준선 352, `WorkbenchViewDataBuilder.ClarityAfter`).
   - 고를 수 없는 카드는 흑백 재질에 0.62배로 어둡게, 이름은 회색 외곽선이고, 흰 판에 「복구 중에는 / 고를 수 없어요」(`WorkbenchText.CardLocked`)를 쓴다. 버튼이 아니라 눌러도 아무 일이 없다.
 - `WorkbenchHomeArt.difficultyButtons` 그림(예전 157×82 버튼)은 더 쓰지 않지만 자산 필드와 그림은 남겨 두었다.
 
