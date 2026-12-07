@@ -11,7 +11,7 @@
 
 ## 실행과 구조
 
-- Unity **6000.3.23f1**을 사용합니다. `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json`과 lock 파일이 기준입니다. 작업과 무관한 Unity·패키지·URP·Both 입력 설정 변경을 피합니다.
+- Unity **6000.3.23f1**을 사용합니다. `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json`과 lock 파일이 기준입니다. 작업과 무관한 Unity·패키지·URP·입력 설정(Input Manager (Old)) 변경을 피합니다.
 - 시작 씬은 `Assets/Jamkkaebi/Scenes/UIPrototype.unity`입니다. 홈·작업대·도감·친구 순서와 정책은 `Assets/Jamkkaebi/Configuration/MainTabs.asset`에서 설정합니다.
 - 모든 자산은 `Assets/Jamkkaebi/` 아래에 있습니다(2026-10-29 `Assets/MobileUI` 병합). `Scripts/Gameplay/`는 발굴 Core·Data·Presentation, 도감 진행 모델, NPC 규약을, `Scripts/UI/`는 Shell·Common·Workshop·Collection·Exhibition·Friends·Dev 폴더로 셸·입력·화면·서버 연동을 담당합니다.
 - 의존 방향은 `Jamkkaebi.UI` → `Jamkkaebi.Gameplay`입니다. 게임 모델에 UI 표시 타입을 참조시키지 않습니다.

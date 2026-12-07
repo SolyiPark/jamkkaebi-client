@@ -1,6 +1,6 @@
 # 통합 씬 연결 규격
 
-프로젝트 루트는 이 저장소입니다. Unity 6000.3.23f1, URP, uGUI, Both 입력 설정을 기준으로 합니다.
+프로젝트 루트는 이 저장소입니다. Unity 6000.3.23f1, URP, uGUI, Input Manager (Old) 입력 설정을 기준으로 합니다. EventSystem에는 `StandaloneInputModule`을 붙입니다.
 
 - 시작 씬: `Assets/Jamkkaebi/Scenes/UIPrototype.unity`. (2026-12-01부터 **빌드의 첫 씬은 `Loading.unity`**이고, 로딩 화면이 셸인 `UIPrototype.unity`를 읽어 넘어간다. 에디터에서 Play할 때와 테스트는 지금처럼 셸 씬을 직접 연다. 아래 "2026-12-01 로딩 씬" 단락. 2026-12-06부터 로딩 화면은 셸을 더해 읽어 그 위를 덮는 타이틀 화면이다. 아래 "2026-12-06 타이틀 화면" 단락.)
 - 탭 설정: `Assets/Jamkkaebi/Configuration/MainTabs.asset`.

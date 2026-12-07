@@ -63,7 +63,7 @@
 - `Jamkkaebi.Npc`(대사 생성·검증 런타임)는 `Assets/`에 없습니다. `Packages/manifest.json`이 서버 저장소의 `tools/unity-npc-generator`를 태그로 참조하는 읽기 전용 패키지 `com.jamkkaebi.npc`입니다. 고칠 것은 서버 저장소에 넣고 태그를 올린 뒤 manifest의 태그를 바꿉니다.
 - 서버 통신 코드(`JamkkaebiApiClient`, `ServerSession`, `ServerConnection`)는 `Scripts/UI/Common/`에 있습니다. API 클라이언트는 씬보다 오래 사는 정적 `ServerSession`이 하나만 들고 모든 탭이 함께 씁니다.
 - `Art/`, `Configuration/`, `Fonts/`, `Materials/`, `Prefabs/`, `Scenes/`, `ScriptableObjects/`: 자산 폴더.
-- `Packages/`, `ProjectSettings/`: 프로젝트 전체에서 한 벌만 사용합니다. 기존 URP 및 Both 입력 설정을 유지합니다.
+- `Packages/`, `ProjectSettings/`: 프로젝트 전체에서 한 벌만 사용합니다. 기존 URP 설정을 유지합니다. 입력 설정(Active Input Handling)은 Input Manager (Old)입니다. Android 빌드가 Both를 지원하지 않아 2026-12-07에 바꿨고, 씬의 EventSystem은 `StandaloneInputModule`을 씁니다.
 
 ### 코드 폴더와 어셈블리 규칙
 

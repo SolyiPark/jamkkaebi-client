@@ -5,7 +5,7 @@
 - 기존 GitHub main: `33a93715934ac9c00abf3febc6a2e83dde8ec659`.
 - UI 원본: 별도 로컬 `Mobile2DUIPrototype`의 Assets. 원본 프로젝트는 수정하지 않았습니다.
 - 통합 브랜치: `feat/integrated-mobile-ui`. 로컬 검증용이며 자동 업로드하지 않습니다.
-- Unity 6000.3.23f1, 기존 URP 17.3.0, uGUI 2.0.0, Both 입력 설정을 사용합니다.
+- Unity 6000.3.23f1, 기존 URP 17.3.0, uGUI 2.0.0을 사용합니다. 통합 당시 입력 설정은 Both였고, Android 빌드가 Both를 지원하지 않아 2026-12-07부터 Input Manager (Old)를 씁니다.
 
 ## 통합 변경
 
