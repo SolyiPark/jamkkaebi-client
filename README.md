@@ -82,5 +82,4 @@
 - 규칙과 화면 데이터는 EditMode 테스트로, 씬·입력·생명주기는 PlayMode 테스트와 에디터 Play로 확인합니다.
 - 화면 없이 돌릴 때는 `Unity -batchmode -projectPath <루트> -runTests -testPlatform EditMode -testResults <결과.xml> -logFile <로그>`를 씁니다(`PlayMode`도 같은 방식). 종료 코드와 함께 결과 XML의 통과·실패·생략 수를 봅니다.
 - 실제 서버 HTTP 검증은 작업대뿐입니다. `Tools/serve-workbench-contract.sh <서버 체크아웃>`(macOS·Linux)이 로컬 서버를 띄우고 세션 파일을 만듭니다. 세션 파일이 없으면 `WorkbenchServerContractTests` 3개는 생략됩니다. 일반 테스트 통과를 실제 서버 검증으로 읽지 않습니다.
-- NPC 공통 규약은 `Tools/VerifyNpcInteractionContracts.ps1`(PowerShell 7)로 Unity 없이 검사합니다.
 - Android 빌드는 프로젝트 경로에 한글이 있으면 실패합니다. 영문 경로의 사본에서 빌드합니다.
