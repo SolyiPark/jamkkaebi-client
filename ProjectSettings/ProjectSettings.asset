@@ -172,6 +172,7 @@ PlayerSettings:
   applicationIdentifier:
     Android: io.github.solyipark.jamkkaebi
     Standalone: com.DefaultCompany.2D-URP
+    iPhone: io.github.solyipark.jamkkaebi
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -238,7 +239,8 @@ PlayerSettings:
   iOSLaunchScreenCustomStoryboardPath: 
   iOSLaunchScreeniPadCustomStoryboardPath: 
   iOSDeviceRequirements: []
-  iOSURLSchemes: []
+  iOSURLSchemes:
+  - jamkkaebi
   macOSURLSchemes: []
   iOSBackgroundModes: 0
   iOSMetalForceHardShadows: 0
