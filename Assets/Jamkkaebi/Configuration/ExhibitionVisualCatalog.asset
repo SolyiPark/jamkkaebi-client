@@ -146,3 +146,4 @@ MonoBehaviour:
       y: -0.3527663
       width: 1.2
       height: 1.0523535
+  _pedestalArt: {fileID: 11400000, guid: 4d28a6c69a55d442182060e5e3b9628c, type: 2}

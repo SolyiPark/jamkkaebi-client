@@ -873,3 +873,16 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - **도깨비 스텐실 슬롯:** 흐린 도깨비의 스텐실 값을 배치 ID의 나머지로 정하던 것을, 지금 서 있는 도깨비마다 겹치지 않는 슬롯(0~14)을 나눠 주는 방식으로 바꿨다(`ExhibitionHousing.StencilSlotOf`, `DokkaebiClarityLook.FreeSlot`). 배치 ID는 다시 쓰지 않아 걷고 놓기를 되풀이하면 두 도깨비가 같은 값을 받아 겹친 부분이 빠져 보였다. 걷힌 도깨비의 슬롯은 다음에 나눌 때 거둔다. 15마리를 넘으면 가장 적게 쓰인 슬롯을 함께 쓴다.
 - **갤러리 저장 제한 시간:** NativeGallery는 권한 콜백 안에서 임시 파일을 쓰며 쓰기 실패를 알리지 않아, 저장 공간이 모자라면 「저장하는 중…」에 머물 수 있었다. `ScreenshotGallery`는 바로 던지는 예외를 실패로 알리고 결과를 한 번만 알린다. `ScreenshotMode`는 30초(`SaveTimeoutSeconds`) 안에 결과가 없으면 실패로 보고 다시 누를 수 있게 하며, 그 뒤 늦게 온 결과는 그리지 않는다.
 - 검증: 컴파일 오류 없음. `ArrangeModeTests`·`ScreenshotModeTests`·`ExhibitionServerSyncTests`·`HousingBuildingTests`·`DokkaebiPlacementTests`·`HomeHudTests`를 필터로 돌려 통과(새 검사 포함). 실기기의 저장 공간 부족 상황은 확인하지 않았다.
+
+## 받침대 유물의 서버 저장 (2026-12-07)
+
+서버가 받침대 유물(`RELIC`)을 배치 종류로 받게 되어(서버 수정 요청 3차) 홈이 받침대를 서버와 맞춘다. 위 "건물·유물 배치 모드"의 "유물(클라이언트 전용)" 가운데 "**서버로 보내지 않는다.** … 놓은 자리는 Play 세션 동안만 남고 다시 켜면 사라진다"는, 서버가 받침대를 아는 경우에는 더 이상 유효하지 않다. 씬·프리팹은 바꾸지 않았다.
+
+- 서버 응답: 내 전시관 GET에 `relics[]`(relicId, era, realName, displayed, position(놓였을 때만), flipped)가 더해졌다. 친구 전시 응답에도 `relics[]`(relicId, era, realName, position, flipped)가 있다. 받침대는 1×1이고 좌우 방향을 가진다. 같은 relicId의 도깨비와 따로 놓인다.
+- **배포 순서와 무관하게:** 응답에 `relics`가 없으면(옛 서버) 지금처럼 받침대를 보내지도, 서버 자리로 세우지도, 요약(서명)에 넣지도 않는다. 그래서 옛 서버에 새 클라이언트가 붙어도 보내기 전 거부(`LAYOUT_REJECTED`)나 되풀이 송신이 생기지 않는다.
+- 관리 대상: 서버 `relics`에 있는 유물만 받침대로 보내고, 그중 놓여 있지 않은 것은 회수로 보낸다. 아직 서버 목록에 없는 유물(복원 직후 응답을 다시 받기 전 등)의 받침대는 기기에만 두고 요약에서도 뺀다. 놓인 받침대가 있는 칸은 건물·도깨비와 같이 겹침 검사를 받는다.
+- 불러오기: 건물 → 받침대 → 도깨비 순서로 세운다(`ExhibitionHousing.TryRestoreRelic`). 받침대 칸에 먼저 선 도깨비는 가까운 빈칸으로 비킨다. 세우지 못한 받침대는 다음 송신에서 회수로 나간다.
+- 남긴 배치 파일(`ExhibitionPendingLayout`)에 `relics`(relicId, x, y, flipped)를 더했다. 버전은 1 그대로이며, `relics`가 없는 옛 파일은 서버의 받침대 자리를 쓴다. 서버가 받침대를 모르면 파일에 적지 않고 적힌 것도 쓰지 않는다.
+- 친구 방문: 받침대를 내 홈과 같은 그림(`ExhibitionRelicVisual`, 홈의 `CreateRelicObject`와 공용)으로 그리고 걷지 않는다. 도깨비는 받침대 칸을 피해 걷는다. 그림 묶음은 `ExhibitionVisualCatalog._pedestalArt`(`ArrangeModeArt.asset`)에서 읽는다. Friends 씬에는 `HomeHudArt`가 없어 공용 카탈로그에 넣었고, 메뉴 `Jamkkaebi/Home/Apply Home Design`(`ArrangeModeArtSetup.LinkVisitCatalog`)이 다시 잇는다. 비어 있으면 임시 전시대로 그린다. 받침대는 카탈로그 등록과 무관하게 "모르는 객체" 경고를 내지 않는다.
+- 건물 효과(`effects`)는 이번에 읽지 않는다. 클라이언트 상수를 그대로 쓴다.
+- 검증(2026-12-07, 이 PC, Unity 6000.3.23f1 batch, 열린 에디터와 별도인 프로젝트 복제본에 main+이 변경): 컴파일 오류 없음. 관련 EditMode 20개 클래스(`ArrangeModeTests`·`ExhibitionLayoutTransmissionTests`·`ExhibitionPendingLayoutTests`·`ExhibitionServerSyncTests`·`ExhibitionVisitTests`·`ServerContractTests`·`ServerWorkbenchBackendTests`·`HousingBuildingTests`·`DokkaebiPlacementTests` 등) 408개 중 405 통과·3 생략(`WorkbenchServerContractTests`). PlayMode는 돌리지 않았다. **확인하지 않은 것:** 에디터에서 눈으로 보는 홈·방문 화면의 받침대, 실제 서버(PR #57 배포 뒤)와의 왕복, 기기 화면.

@@ -9,11 +9,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     {
         /// <summary>전체 교체 PUT를 위해 관리하지 않는 서버 배치를 보존한다.</summary>
         /// <param name="draft">All managed objects, including unplaced objects to remove from the server layout.</param>
-        /// <param name="serverExhibition">Current grid and owned spirit/building lists, including displayed positions to preserve for unmanaged objects.</param>
+        /// <param name="serverExhibition">
+        /// Current grid and owned spirit/building lists, including displayed positions to preserve for unmanaged objects.
+        /// 받침대 목록(<c>relics</c>)은 받침대를 아는 서버만 준다. 없으면 받침대(RELIC)는 보유 목록에 없는 것으로 보고 거부한다.
+        /// </param>
         /// <returns>An items payload for full replacement, with only placed managed objects and displayed unmanaged objects.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="draft"/> is null.</exception>
         /// <exception cref="FormatException">Required grid, ownership, or position fields are missing or invalid, or server IDs repeat.</exception>
-        /// <exception cref="InvalidOperationException">Grids differ or are nonpositive; managed identities are invalid, unsupported, duplicated, or unowned; placed objects are rotated, a spirit is flipped, or objects are not the server's size (spirit 1×1, building 2×2); or final cells overlap or lie outside the grid.</exception>
+        /// <exception cref="InvalidOperationException">Grids differ or are nonpositive; managed identities are invalid, unsupported, duplicated, or unowned; placed objects are rotated, a spirit is flipped, or objects are not the server's size (spirit 1×1, building 2×2, pedestal 1×1); or final cells overlap or lie outside the grid.</exception>
         /// <remarks>JSON access and conversion errors propagate, including overflow when integers exceed Int32 range.</remarks>
         public static JObject Build(ExhibitionLayoutDraft draft, JToken serverExhibition)
         {
@@ -28,21 +31,27 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var preserved = new Dictionary<string, JObject>();
             ReadOwned(serverExhibition["spirits"], "SPIRIT", "relicId", owned, preserved);
             ReadOwned(serverExhibition["buildings"], "BUILDING", "buildingId", owned, preserved);
+            // 받침대는 뒤에 더해진 목록이다. 없는 응답(옛 서버)이면 받침대를 하나도 보유하지 않은 것으로 읽는다.
+            var pedestals = serverExhibition["relics"];
+            if (pedestals != null && pedestals.Type != JTokenType.Null)
+                ReadOwned(pedestals, ExhibitionPlaceable.RelicType, "relicId", owned, preserved);
             var managed = new HashSet<string>();
             var items = new JArray();
             foreach (var obj in draft.Objects)
             {
                 if (obj == null || obj.ServerId <= 0) throw new InvalidOperationException("서버 ID가 없는 더미 객체는 저장할 수 없습니다.");
-                if (obj.Type != "SPIRIT" && obj.Type != "BUILDING") throw new InvalidOperationException("지원하지 않는 객체 종류입니다.");
+                if (obj.Type != ExhibitionPlaceable.SpiritType && obj.Type != ExhibitionPlaceable.BuildingType
+                    && obj.Type != ExhibitionPlaceable.RelicType)
+                    throw new InvalidOperationException("지원하지 않는 객체 종류입니다.");
                 if (!managed.Add(obj.Key)) throw new InvalidOperationException("동일 서버 객체를 중복 배치할 수 없습니다: " + obj.Key);
                 if (!owned.Contains(obj.Key)) throw new InvalidOperationException("보유 목록에 없는 객체입니다: " + obj.Key);
                 preserved.Remove(obj.Key);
                 if (!obj.Placed) continue;
                 if (obj.Footprint != FootprintOf(obj.Type) || obj.QuarterTurns != 0)
-                    throw new InvalidOperationException("현재 서버는 도깨비 1×1, 건물 2×2, 회전 0의 배치만 보존할 수 있습니다.");
-                // 서버는 건물의 좌우 방향만 가진다. 도깨비의 방향은 저장하지 않는다.
-                if (obj.Flipped && obj.Type != ExhibitionPlaceable.BuildingType)
-                    throw new InvalidOperationException("좌우 방향은 건물에만 저장할 수 있습니다.");
+                    throw new InvalidOperationException("현재 서버는 도깨비 1×1, 건물 2×2, 받침대 1×1, 회전 0의 배치만 보존할 수 있습니다.");
+                // 서버는 건물과 받침대의 좌우 방향만 가진다. 도깨비의 방향은 저장하지 않는다.
+                if (obj.Flipped && !HasFacing(obj.Type))
+                    throw new InvalidOperationException("좌우 방향은 건물과 받침대에만 저장할 수 있습니다.");
                 items.Add(Item(obj.Type, obj.ServerId, obj.Cell, obj.Flipped));
             }
             foreach (var row in preserved.Values) items.Add(row);
@@ -63,17 +72,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return new JObject { ["items"] = items };
         }
 
-        /// <summary>서버가 종류마다 정한 칸 수. 도깨비 1×1, 건물 2×2.</summary>
+        /// <summary>서버가 좌우 방향을 저장하는 종류인지. 건물과 받침대.</summary>
+        private static bool HasFacing(string type) =>
+            type == ExhibitionPlaceable.BuildingType || type == ExhibitionPlaceable.RelicType;
+
+        /// <summary>서버가 종류마다 정한 칸 수. 도깨비·받침대 1×1, 건물 2×2.</summary>
         private static Vector2Int FootprintOf(string type) => type == ExhibitionPlaceable.BuildingType
             ? new Vector2Int(ExhibitionPlaceable.BuildingSize, ExhibitionPlaceable.BuildingSize) : Vector2Int.one;
 
         /// <summary>
-        /// 서버 배치 PUT에 허용된 필드만 포함한 항목을 만듭니다. 도깨비는 type·id·x·y, 건물은 여기에 좌우 방향(flipped)을 더합니다.
+        /// 서버 배치 PUT에 허용된 필드만 포함한 항목을 만듭니다. 도깨비는 type·id·x·y, 건물과 받침대는 여기에 좌우 방향(flipped)을 더합니다.
         /// </summary>
         private static JObject Item(string type, int id, Vector2Int cell, bool flipped)
         {
             var item = new JObject { ["type"] = type, ["id"] = id, ["x"] = cell.x, ["y"] = cell.y };
-            if (type == ExhibitionPlaceable.BuildingType) item["flipped"] = flipped;
+            if (HasFacing(type)) item["flipped"] = flipped;
             return item;
         }
 
@@ -92,7 +105,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 var pos = row["position"];
                 if (pos?["x"]?.Type != JTokenType.Integer || pos["y"]?.Type != JTokenType.Integer)
                     throw new FormatException("서버 배치 좌표가 없습니다.");
-                // 홈이 다루지 않는 건물도 서버가 가진 방향 그대로 다시 보낸다. 방향이 없는 응답(옛 서버)은 기본 방향이다.
+                // 홈이 다루지 않는 건물·받침대도 서버가 가진 방향 그대로 다시 보낸다. 방향이 없는 응답(옛 서버)은 기본 방향이다.
                 bool flipped = row["flipped"]?.Type == JTokenType.Boolean && (bool)row["flipped"];
                 preserved.Add(key, Item(type, id, new Vector2Int((int)pos["x"], (int)pos["y"]), flipped));
             }

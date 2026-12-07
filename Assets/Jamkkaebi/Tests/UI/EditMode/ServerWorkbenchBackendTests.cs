@@ -200,7 +200,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Run<SettlementResult>((done, fail) => backend.ReportPurification(session.SessionToken, Success, done, fail));
                 Assert.That(stale, Is.EqualTo(2));
 
-                RespondError("BD002", "정성이 부족합니다.", 409);
+                RespondError("B003", "정성이 부족합니다.", 409);
                 Run<BuildingLevelUpResult>((done, fail) => backend.LevelUpBuilding(1, 2, done, fail));
                 Assert.That(stale, Is.EqualTo(2), "실패한 강화는 정성을 바꾸지 않는다");
 

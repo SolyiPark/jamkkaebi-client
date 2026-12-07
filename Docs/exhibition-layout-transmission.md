@@ -3,12 +3,15 @@
 작성일: 2026-10-11. 서버 기준: SolyiPark/jamkkaebi-server 커밋 `9006089109169b59842b3c4dd807554e53166254`.
 
 > 2026-12-04 후속: 건물은 이제 홈이 직접 놓고 서버와 맞춘다. 아래의 "1×1이 아닌 배치는 거부"는 "도깨비 1×1·건물 2×2가 아닌 배치는 거부"로, "ItemId 단위 건물 바인딩"의 ItemId는 `BUILDING:{buildingId}`로 읽는다. 겹침 검사도 기준 칸이 아니라 차지하는 칸 전부로 한다. 상세는 [exhibition-design.md](exhibition-design.md)의 "건물 객체와 건물 배치 (2026-12-04)"를 따른다.
+
+> 2026-12-07 후속: 받침대 유물(`RELIC`)도 보낸다. 서버의 내 전시관 응답에 `relics`가 있을 때만 그 목록의 유물을 관리 대상으로 삼고, 없으면(옛 서버) 받침대를 하나도 보내지 않는다. 상세는 아래 "받침대 유물"과 [exhibition-design.md](exhibition-design.md)의 "받침대 유물의 서버 저장 (2026-12-07)"을 따른다.
 ## 구현된 객체 계약
 
 | 객체 | 현재 프로젝트에서 읽는 값 | 서버 식별자 | 저장 대상 |
 | --- | --- | --- | --- |
 | `ExhibitionNpcData` | 홈 도깨비의 고정 `PlacementCell` | 보유한 완성 유물의 `relicId` | `SPIRIT`, ID, 배치 여부, 논리 좌표 |
 | `ExhibitionBuildingData` | `HousingPlacement`의 ItemId·로컬 배치 번호·Cell·BaseSize·QuarterTurns | 보유 건물의 `buildingId` | `BUILDING`, ID, 배치 여부, 논리 좌표 |
+| `ExhibitionPedestalData` (2026-12-07) | 홈 받침대(`ExhibitionRelic`)의 Cell·좌우 방향 | 서버 `relics`에 있는 유물의 `relicId` | `RELIC`, ID, 배치 여부, 논리 좌표, `flipped` |
 
 공통 `ExhibitionObjectData`는 불변 데이터이다. `LocalId`는 클라이언트의 디버깅·식별용이며 송신 JSON에는 들어가지 않는다. 서버 ID는 로컬 배치 번호나 이름으로 추정하지 않는다. 실제 보유 목록과 로컬 정의 사이의 명시적인 바인딩이 필요하다. NPC 이름·각성·선명도, 건물 이름·레벨은 서버 소유 상태로, 배치 요청에서 변경하지 않는다.
 
@@ -33,6 +36,12 @@ NPC의 `PlacementCell`은 `Configure` 때 지정한 기준점이다. `CurrentCel
 서버 ID 누락·미보유 ID·중복 ID·격자 불일치·범위 초과·객체 간 위치 충돌은 PUT 전에 거부한다. 서버가 회전과 footprint 필드를 제공하지 않으므로 배치된 객체가 1×1이 아니거나 회전 값이 0이 아닌 경우도 거부한다. 잘못된 GET 응답을 빈 목록으로 해석하지 않는다.
 
 2026-12-04 후속 변경: 건물은 2×2로 보내고(같은 날 앞선 변경), 건물 항목에는 좌우 뒤집힘 `flipped`(참·거짓)를 항상 싣는다. 도깨비 항목에는 싣지 않으며 도깨비가 뒤집혀 있으면 보내기 전에 거부한다. 90도 단위 회전 값은 여전히 0만 받는다. 자세한 규칙은 `Docs/exhibition-design.md`의 "건물 상세 화면과 좌우 뒤집기"에 있다.
+
+### 받침대 유물 (2026-12-07)
+
+- 항목은 `{"type":"RELIC","id":relicId,"x":..,"y":..,"flipped":..}`이다. 1×1이고 `flipped`를 건물처럼 항상 싣는다. 같은 `relicId`의 도깨비(`SPIRIT`)와는 따로 놓인다.
+- 보유 목록은 GET 응답의 `relics`(relicId, era, realName, displayed, position, flipped)이다. `ExhibitionLayoutPackage`는 `relics`가 있을 때만 그것을 보유 목록으로 읽어, 홈이 다루지 않는 받침대는 서버 자리와 방향 그대로 다시 보낸다. `relics`가 없거나 null이면 받침대를 하나도 보유하지 않은 것으로 읽으므로 `RELIC` 항목은 보내기 전에 거부된다.
+- `ExhibitionLayoutCapture.Capture`의 네 번째 인자 `managedPedestalIds`가 관리 대상이다. 여기 있는 유물만 담고, 그중 놓여 있지 않은 것은 `Placed=false`(회수)로 담는다. 서버 `relics`에 아직 없는 유물의 받침대는 담지 않고 기기에만 둔다. 인자가 null이면(옛 서버) 받침대를 하나도 담지 않는다.
 
 ## 호출 방법
 
@@ -60,7 +69,7 @@ yield return wrapper.Save(draft, result => HandleSaveResult(result));
 
 | 기능 | 파일 |
 | --- | --- |
-| 공통·NPC·건물 데이터 | `Assets/Jamkkaebi/Scripts/UI/Exhibition/ExhibitionObjectData.cs`, `ExhibitionNpcData.cs`, `ExhibitionBuildingData.cs` |
+| 공통·NPC·건물·받침대 데이터 | `Assets/Jamkkaebi/Scripts/UI/Exhibition/ExhibitionObjectData.cs`, `ExhibitionNpcData.cs`, `ExhibitionBuildingData.cs`, `ExhibitionPedestalData.cs` |
 | 홈 데이터 캡처·불변 draft | `Assets/Jamkkaebi/Scripts/UI/Exhibition/ExhibitionLayoutCapture.cs`, `ExhibitionLayoutDraft.cs` |
 | 서버 보유 목록 검증·전체 교체 패키지 | `Assets/Jamkkaebi/Scripts/UI/Exhibition/ExhibitionLayoutPackage.cs` |
 | 배치 통합 송신 | `Assets/Jamkkaebi/Scripts/UI/Exhibition/ExhibitionLayoutWrapper.cs` |

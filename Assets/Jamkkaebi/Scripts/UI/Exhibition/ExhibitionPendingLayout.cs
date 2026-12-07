@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 서버에 보내지 못한 채 남긴 홈의 배치. 남긴 때와 격자 크기, 도깨비와 건물마다의 기준 칸, 건물의 좌우 방향을 담는다.
+    /// 서버에 보내지 못한 채 남긴 홈의 배치. 남긴 때와 격자 크기, 도깨비·건물·받침대마다의 기준 칸, 건물과 받침대의 좌우 방향을 담는다.
     /// </summary>
     /// <remarks>
     /// 서버의 전시관 응답·요청에는 변경 시각이 없어 서버 배치와 어느 쪽이 새것인지 비교하지 못한다.
@@ -51,20 +51,38 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>이 건물을 좌우로 뒤집어 놓았는지.</summary>
         public bool IsBuildingFlipped(int buildingId) => _flipped.Contains(buildingId);
 
+        /// <summary>
+        /// 놓여 있던 받침대의 자리(relicId → 칸). 받침대를 적지 않은 파일(받침대를 서버와 맞추기 전에 남긴 것)이면 null이고,
+        /// 그때는 서버의 받침대 배치를 그대로 쓴다. 빈 목록은 받침대를 모두 회수한 배치다.
+        /// </summary>
+        public IReadOnlyDictionary<int, Vector2Int> RelicCells { get; }
+
+        private readonly HashSet<int> _flippedRelics = new HashSet<int>();
+
+        /// <summary>이 유물의 받침대를 좌우로 뒤집어 놓았는지.</summary>
+        public bool IsRelicFlipped(int relicId) => _flippedRelics.Contains(relicId);
+
         /// <param name="buildingCells">건물의 기준 칸. 모르면 null.</param>
         /// <param name="flippedBuildings">좌우로 뒤집어 놓은 건물. buildingCells에 없는 것은 버린다.</param>
+        /// <param name="relicCells">받침대의 자리. 모르면 null.</param>
+        /// <param name="flippedRelics">좌우로 뒤집어 놓은 받침대. relicCells에 없는 것은 버린다.</param>
         /// <exception cref="ArgumentNullException">cells가 null인 경우.</exception>
         public ExhibitionPendingLayout(DateTime savedAt, Vector2Int gridSize, IReadOnlyDictionary<int, Vector2Int> cells,
-            IReadOnlyDictionary<int, Vector2Int> buildingCells = null, IEnumerable<int> flippedBuildings = null)
+            IReadOnlyDictionary<int, Vector2Int> buildingCells = null, IEnumerable<int> flippedBuildings = null,
+            IReadOnlyDictionary<int, Vector2Int> relicCells = null, IEnumerable<int> flippedRelics = null)
         {
             if (buildingCells != null && flippedBuildings != null)
                 foreach (int id in flippedBuildings)
                     if (buildingCells.ContainsKey(id)) _flipped.Add(id);
+            if (relicCells != null && flippedRelics != null)
+                foreach (int id in flippedRelics)
+                    if (relicCells.ContainsKey(id)) _flippedRelics.Add(id);
             if (cells == null) throw new ArgumentNullException(nameof(cells));
             SavedAt = savedAt;
             GridSize = gridSize;
             Cells = Copy(cells);
             BuildingCells = buildingCells == null ? null : Copy(buildingCells);
+            RelicCells = relicCells == null ? null : Copy(relicCells);
         }
 
         private static Dictionary<int, Vector2Int> Copy(IReadOnlyDictionary<int, Vector2Int> cells)
@@ -74,11 +92,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return copy;
         }
 
-        /// <summary>지금 홈에 놓인 도깨비와 건물의 배치를 담는다.</summary>
+        /// <summary>지금 홈에 놓인 도깨비·건물·받침대의 배치를 담는다.</summary>
         /// <param name="buildings">놓인 건물. null이면 건물 자리를 모르는 것으로 남긴다.</param>
+        /// <param name="relics">놓인 받침대. null이면 받침대 자리를 모르는 것으로 남긴다(받침대를 모르는 옛 서버).</param>
         /// <exception cref="ArgumentNullException">wanderers가 null인 경우.</exception>
         public static ExhibitionPendingLayout Capture(DateTime savedAt, Vector2Int gridSize, IEnumerable<DokkaebiWanderer> wanderers,
-            IEnumerable<ExhibitionBuilding> buildings = null)
+            IEnumerable<ExhibitionBuilding> buildings = null, IEnumerable<ExhibitionRelic> relics = null)
         {
             if (wanderers == null) throw new ArgumentNullException(nameof(wanderers));
             var cells = new Dictionary<int, Vector2Int>();
@@ -96,7 +115,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     if (building.Flipped) flipped.Add(building.BuildingId);
                 }
             }
-            return new ExhibitionPendingLayout(savedAt, gridSize, cells, buildingCells, flipped);
+            Dictionary<int, Vector2Int> relicCells = null;
+            var flippedRelics = new List<int>();
+            if (relics != null)
+            {
+                relicCells = new Dictionary<int, Vector2Int>();
+                foreach (var relic in relics)
+                {
+                    if (!relic) continue;
+                    relicCells[relic.RelicId] = relic.Cell;
+                    if (relic.Flipped) flippedRelics.Add(relic.RelicId);
+                }
+            }
+            return new ExhibitionPendingLayout(savedAt, gridSize, cells, buildingCells, flipped, relicCells, flippedRelics);
         }
 
         /// <summary>
@@ -135,11 +166,25 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 }
                 root["buildings"] = buildings;
             }
+            // 받침대도 뒤에 더한 항목이다. 판을 올리지 않고, 받침대를 모를 때는 적지 않는다.
+            if (RelicCells != null)
+            {
+                var relics = new JArray();
+                var relicIds = new List<int>(RelicCells.Keys);
+                relicIds.Sort();
+                foreach (int id in relicIds)
+                {
+                    var row = new JObject { ["relicId"] = id, ["x"] = RelicCells[id].x, ["y"] = RelicCells[id].y };
+                    if (_flippedRelics.Contains(id)) row["flipped"] = true;
+                    relics.Add(row);
+                }
+                root["relics"] = relics;
+            }
             return root.ToString(Formatting.None);
         }
 
         /// <summary>파일의 글을 읽는다.</summary>
-        /// <exception cref="FormatException">글이 깨졌거나 판이 다르거나, 칸이 격자 밖이거나 같은 도깨비·건물이 두 번 적힌 경우.</exception>
+        /// <exception cref="FormatException">글이 깨졌거나 판이 다르거나, 칸이 격자 밖이거나 같은 도깨비·건물·받침대가 두 번 적힌 경우.</exception>
         public static ExhibitionPendingLayout Parse(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) throw new FormatException("남긴 배치가 비어 있습니다.");
@@ -197,7 +242,28 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     if ((bool)flip) flipped.Add(id);
                 }
             }
-            return new ExhibitionPendingLayout(savedAt, size, cells, buildingCells, flipped);
+            Dictionary<int, Vector2Int> relicCells = null;
+            var flippedRelics = new List<int>();
+            JToken relicRows = root["relics"];
+            if (relicRows != null)
+            {
+                if (!(relicRows is JArray relics)) throw new FormatException("받침대 목록이 올바르지 않습니다.");
+                relicCells = new Dictionary<int, Vector2Int>();
+                foreach (JToken relic in relics)
+                {
+                    if (!(relic is JObject row)) throw new FormatException("받침대 항목이 올바르지 않습니다.");
+                    int id = Int(row["relicId"], "relicId");
+                    var cell = new Vector2Int(Int(row["x"], "x"), Int(row["y"], "y"));
+                    if (cell.x < 0 || cell.y < 0 || cell.x >= size.x || cell.y >= size.y) throw new FormatException("격자 밖의 받침대 칸이 적혀 있습니다.");
+                    if (relicCells.ContainsKey(id)) throw new FormatException("같은 받침대가 두 번 적혀 있습니다.");
+                    relicCells[id] = cell;
+                    JToken flip = row["flipped"];
+                    if (flip == null) continue;
+                    if (flip.Type != JTokenType.Boolean) throw new FormatException("받침대의 방향 값이 올바르지 않습니다.");
+                    if ((bool)flip) flippedRelics.Add(id);
+                }
+            }
+            return new ExhibitionPendingLayout(savedAt, size, cells, buildingCells, flipped, relicCells, flippedRelics);
         }
 
         private static int Int(JToken token, string name)

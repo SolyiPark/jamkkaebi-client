@@ -71,6 +71,46 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ExhibitionServerSnapshot.Parse(response, Grid).IsBuildingFlipped(1), Is.False, "참·거짓이 아니면 기본 방향으로 읽는다");
         }
 
+        /// <summary>받침대 목록(relics)을 주는 서버의 응답. 2번 받침대는 (0,6)에 뒤집혀 놓여 있고 9번은 놓이지 않았다.</summary>
+        private static JObject WithPedestals()
+        {
+            var response = Response();
+            response["relics"] = JArray.Parse(@"[
+                {'relicId':2,'era':'삼국','realName':'금동대향로','displayed':true,'position':{'x':0,'y':6},'flipped':true},
+                {'relicId':9,'era':'조선','realName':'묘작도','displayed':false}]");
+            return response;
+        }
+
+        [Test]
+        public void SnapshotReadsPedestalsOnlyWhenTheServerSendsThem()
+        {
+            var old = ExhibitionServerSnapshot.Parse(Response(), Grid);
+            Assert.That(old.Relics, Is.Null, "받침대를 모르는 옛 서버");
+            Assert.That(old.RelicCells, Is.Empty);
+
+            var snapshot = ExhibitionServerSnapshot.Parse(WithPedestals(), Grid);
+            Assert.That(snapshot.Relics, Has.Count.EqualTo(2), "놓지 않은 받침대도 보유 목록에 있다");
+            Assert.That(snapshot.Relics[0].Key, Is.EqualTo("RELIC:2"), "같은 relicId의 도깨비(SPIRIT:2)와 따로 센다");
+            Assert.That(snapshot.RelicCells, Has.Count.EqualTo(1));
+            Assert.That(snapshot.RelicCells[2], Is.EqualTo(new Vector2Int(0, 6)));
+            Assert.That(snapshot.IsRelicFlipped(2), Is.True);
+            Assert.That(snapshot.IsRelicFlipped(9), Is.False);
+            Assert.That(ExhibitionServerSync.SignatureOf(snapshot), Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;|R:2@0,6f;"));
+        }
+
+        [TestCase("3")]
+        [TestCase("[{'relicId':2}]")]
+        [TestCase("[{'relicId':0,'displayed':false}]")]
+        [TestCase("[{'relicId':2,'displayed':false},{'relicId':2,'displayed':false}]")]
+        [TestCase("[{'relicId':2,'displayed':true}]")]
+        [TestCase("[{'relicId':2,'displayed':true,'position':{'x':7,'y':0}}]")]
+        public void SnapshotRejectsMalformedPedestals(string relics)
+        {
+            var response = Response();
+            response["relics"] = JToken.Parse(relics);
+            Assert.Throws<FormatException>(() => ExhibitionServerSnapshot.Parse(response, Grid));
+        }
+
         [Test]
         public void SnapshotRejectsAnotherGridInsteadOfShrinkingIt()
         {
@@ -622,6 +662,71 @@ namespace Jamkkaebi.Tests.UI.EditMode
             foreach (JObject item in (JArray)_sent[2].body["items"]) if ((string)item["type"] == "BUILDING") building = item;
             Assert.That((bool)building["flipped"], Is.False, "홈의 방향을 보낸다");
             Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;"));
+            Assert.That(sync.HasUnsentChanges, Is.False);
+        }
+
+        [Test]
+        public void LoadStandsServerPedestalsAndMovingOneIsSent()
+        {
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(WithPedestals()));
+
+            Drain(sync.Load());
+
+            var relic = _housing.FindRelic(2);
+            Assert.That(relic, Is.Not.Null, "서버에 놓여 있던 받침대를 홈에 세운다");
+            Assert.That(relic.Cell, Is.EqualTo(new Vector2Int(0, 6)));
+            Assert.That(relic.Flipped, Is.True, "서버에 저장된 방향으로 세운다");
+            Assert.That(_housing.FindRelic(9), Is.Null, "놓이지 않은 받침대는 세우지 않는다");
+            Assert.That(sync.SyncedSignature, Is.EqualTo("2@1,1;8@4,4;|B:1@5,0;|R:2@0,6f;"));
+            Assert.That(sync.HasUnsentChanges, Is.False);
+
+            Assert.That(_housing.ArrangeMove(relic.PlacementId, new Vector2Int(6, 6), false), Is.True);
+            Assert.That(sync.HasUnsentChanges, Is.True);
+            _responses.Enqueue(Ok(WithPedestals()));
+            _responses.Enqueue(Ok(null));
+
+            Drain(sync.Send());
+
+            Assert.That(_sent[2].method, Is.EqualTo("PUT"));
+            Assert.That(Items(_sent[2].body), Is.EquivalentTo(new[] { "SPIRIT:2@1,1", "SPIRIT:8@4,4", "BUILDING:1@5,0", "RELIC:2@6,6" }),
+                "놓지 않은 9번 받침대는 회수로 빠진다");
+            JObject sent = null;
+            foreach (JObject item in (JArray)_sent[2].body["items"]) if ((string)item["type"] == "RELIC") sent = item;
+            Assert.That((bool)sent["flipped"], Is.False, "홈의 방향을 보낸다");
+            Assert.That(sync.HasUnsentChanges, Is.False);
+        }
+
+        [Test]
+        public void PedestalsStayOnTheDeviceWhenTheServerDoesNotKnowThem()
+        {
+            // 받침대를 모르는 옛 서버(relics 없음)
+            var sync = BuildLoadedSync();
+            Assert.That(_housing.ArrangePlace(ExhibitionInventory.RelicOf(5, null), new Vector2Int(0, 6), false), Is.True);
+            Assert.That(sync.HasUnsentChanges, Is.False, "보낼 수 없는 받침대 때문에 저장을 되풀이하지 않는다");
+
+            Assert.That(_housing.TryAddSpirit(Spirit(9), new Vector2Int(6, 6)), Is.True);
+            _responses.Enqueue(Ok(Response()));
+            _responses.Enqueue(Ok(null));
+
+            Drain(sync.Send());
+
+            Assert.That(Items(_sent[2].body), Is.EquivalentTo(new[] { "SPIRIT:2@1,1", "SPIRIT:8@4,4", "SPIRIT:9@6,6", "BUILDING:1@5,0" }),
+                "받침대는 싣지 않는다");
+            Assert.That(sync.HasUnsentChanges, Is.False);
+            Assert.That(_housing.FindRelic(5), Is.Not.Null, "기기에는 그대로 둔다");
+        }
+
+        [Test]
+        public void PedestalOfARelicTheServerDoesNotOwnYetIsNotSent()
+        {
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(WithPedestals()));
+            Drain(sync.Load());
+
+            // 5번은 서버 받침대 목록에 없다. 보내면 보내기 전 검증에 걸려 배치 전체가 막힌다.
+            Assert.That(_housing.ArrangePlace(ExhibitionInventory.RelicOf(5, null), new Vector2Int(6, 6), false), Is.True);
+
             Assert.That(sync.HasUnsentChanges, Is.False);
         }
 

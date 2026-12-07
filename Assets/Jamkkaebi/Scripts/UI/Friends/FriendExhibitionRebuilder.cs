@@ -25,6 +25,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private readonly Dictionary<VisitObject, GameObject> _views = new Dictionary<VisitObject, GameObject>();
         private readonly Dictionary<VisitObject, Vector3> _starts = new Dictionary<VisitObject, Vector3>();
         private readonly Dictionary<VisitObject, DokkaebiVisualView> _rigs = new Dictionary<VisitObject, DokkaebiVisualView>();
+        // 받침대의 터치 영역. 그린 그림의 크기로 정해지므로 그릴 때 적어 둔다.
+        private readonly Dictionary<VisitObject, Rect> _relicTouchRects = new Dictionary<VisitObject, Rect>();
         private Coroutine _request;
         private ExhibitionDummyVisuals _dummy;
         private bool _visiting;
@@ -107,6 +109,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 view.AddComponent<ExhibitionDepth>().Configure(_surface, view.transform);
                 var visual = new GameObject("Visual"); visual.transform.SetParent(view.transform, false);
                 if (obj.Placement.IsBuilding) BuildBuilding(obj.Placement, visual.transform);
+                else if (obj.Placement.IsRelic) _relicTouchRects.Add(obj, BuildRelic(obj.Placement, visual.transform));
                 else if (_catalog.TryGet(false, obj.Placement.Id, out var definition) && definition.Prefab)
                 {
                     // 홈과 같은 표현을 쓴다. 앞·뒤 그림을 함께 만들고 걷는 방향에 따라 바꾼다.
@@ -138,7 +141,23 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (placement.Flipped) visual.localScale = new Vector3(-1, 1, 1);
         }
 
-        /// <summary>방문 객체가 서는 자리. 건물은 차지하는 칸의 한가운데, 도깨비는 지금 선 칸의 가운데다.</summary>
+        /// <summary>
+        /// 받침대를 내 홈과 같은 그림(<see cref="ExhibitionRelicVisual"/>)으로 세운다. 카탈로그에 그림 묶음이 없으면 임시 전시대로 그린다.
+        /// 뒤집어 놓은 받침대는 그림 뿌리를 좌우로 뒤집는다.
+        /// </summary>
+        /// <returns>터치 영역(원점 기준). 뒤집었으면 좌우를 뒤집은 영역이다.</returns>
+        private Rect BuildRelic(SnapshotPlacement placement, Transform visual)
+        {
+            var drawn = ExhibitionRelicVisual.Build(visual, _catalog ? _catalog.PedestalArt : null, placement.Id,
+                ExhibitionRelicVisual.CellWidth(_surface, _content), _material);
+            if (!drawn.HasValue) _dummy.ExhibitionStand(visual);
+            var rect = drawn ?? ExhibitionRelicVisual.StandTouchRect;
+            if (!placement.Flipped) return rect;
+            visual.localScale = new Vector3(-1, 1, 1);
+            return new Rect(-rect.xMax, rect.y, rect.width, rect.height);
+        }
+
+        /// <summary>방문 객체가 서는 자리. 건물은 차지하는 칸의 한가운데, 도깨비와 받침대는 지금 선 칸의 가운데다.</summary>
         private Vector3 WorldPosition(VisitObject obj) => obj.Placement.IsBuilding
             ? _surface.FootprintWorldPosition(obj.Cell, obj.Placement.Size)
             : _surface.CellWorldPosition(obj.Cell);
@@ -216,7 +235,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             VisitObject selected = null; int best = int.MinValue;
             foreach (var pair in _views)
             {
-                var rect = TouchRect(pair.Key.Placement, _catalog);
+                var rect = _relicTouchRects.TryGetValue(pair.Key, out var relicRect) ? relicRect : TouchRect(pair.Key.Placement, _catalog);
                 if (!rect.Contains((Vector2)(point - pair.Value.transform.localPosition))) continue;
                 int order = ExhibitionDepth.OrderFor(pair.Value.transform.localPosition.y);
                 if (order >= best) { best = order; selected = pair.Key; }
@@ -254,7 +273,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             if (_selectionController) _selectionController.Clear();
             foreach (var view in _views.Values) if (view) { view.SetActive(false); Destroy(view); }
-            _views.Clear(); _starts.Clear(); _rigs.Clear(); _moving = false;
+            _views.Clear(); _starts.Clear(); _rigs.Clear(); _relicTouchRects.Clear(); _moving = false;
             if (_stage) _stage.SetActive(false);
         }
 

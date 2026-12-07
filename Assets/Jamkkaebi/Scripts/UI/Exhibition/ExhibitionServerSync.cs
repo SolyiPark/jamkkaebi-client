@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
-    /// 홈의 도깨비와 건물 배치를 서버와 맞춘다. 홈을 열 때 서버 배치를 불러오고, 그 뒤로는 3분에 한 번
+    /// 홈의 도깨비·건물·유물 받침대 배치를 서버와 맞춘다. 홈을 열 때 서버 배치를 불러오고, 그 뒤로는 3분에 한 번
     /// 인터넷 연결이 확인되고 배치가 달라졌을 때 전체 배치를 보낸다. 앱이 뒤로 내려갈 때는 차례를 기다리지 않고
     /// 달라진 배치를 바로 보낸다. 서버 주소가 있을 때만 하우징이 붙인다.
     /// </summary>
@@ -20,6 +20,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>서버 배치를 불러오기 전에는 보내지 않는다.</item>
     /// <item>건물도 도깨비처럼 홈이 다룬다. 불러올 때 서버의 자리에 세우고, 보낼 때는 홈의 자리를 보낸다.
     /// 보유했지만 홈에 놓여 있지 않은 건물은 회수로 나간다. 건물의 좌우 방향도 자리와 함께 불러오고 보낸다.</item>
+    /// <item>유물 받침대도 건물처럼 다룬다(1×1, 좌우 방향). 서버 응답에 받침대 목록(<c>relics</c>)이 있을 때만 불러오고 보낸다.
+    /// 목록을 주지 않는 옛 서버면 받침대는 기기에만 두고 배치 요약에서도 뺀다. 그래서 클라이언트와 서버의 배포 순서와 무관하게 저장이 막히지 않는다.</item>
     /// <item>꺼졌다 켜지면 앞선 요청의 늦은 응답을 버린다.</item>
     /// <item>뒤로 내려갈 때의 송신은 이 컴포넌트가 직접 한다. 홈 탭은 다른 탭을 보는 동안에도 계속 도는 설정
     /// (<c>ContinueRunning</c>)이라 그때도 켜져 있다. 홈이 꺼져 있으면(설정을 바꾼 경우) 보내지 않는다.</item>
@@ -47,6 +49,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly HashSet<int> _ownedRelicIds = new HashSet<int>();
         // 서버가 아는 보유 건물. 키는 홈 배치의 종류 ID(ExhibitionPlaceable.Key), 값은 buildingId다. 송신 때 그대로 바인딩으로 쓴다.
         private readonly Dictionary<string, int> _ownedBuildings = new Dictionary<string, int>();
+        // 서버가 아는 받침대 유물의 relicId. 서버가 받침대 목록을 주지 않으면(옛 서버) _pedestalsKnown이 false다.
+        private readonly HashSet<int> _ownedPedestals = new HashSet<int>();
+        private bool _pedestalsKnown;
         private int _generation;
         private bool _busy;
         // 시계가 묵은 응답으로 보고 받지 않았다. 다음 Update에서 시각을 새로 묻는다.
@@ -122,16 +127,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 홈에 놓인 도깨비와 건물의 요약. 건물이 하나도 없으면 도깨비만의 요약과 같은 글이다.
+        /// 홈에 놓인 도깨비·건물·받침대의 요약. 건물과 받침대가 하나도 없으면 도깨비만의 요약과 같은 글이다.
         /// </summary>
+        /// <param name="pedestalIds">서버와 맞추는 받침대의 relicId. 여기 있는 유물의 받침대만 요약에 넣는다. null이면 받침대를 넣지 않는다(옛 서버).</param>
         /// <exception cref="ArgumentNullException">housing이 null인 경우.</exception>
-        public static string SignatureOf(ExhibitionHousing housing)
+        public static string SignatureOf(ExhibitionHousing housing, ICollection<int> pedestalIds = null)
         {
             if (!housing) throw new ArgumentNullException(nameof(housing));
             var buildings = new List<(int id, Vector2Int cell, bool flipped)>();
             foreach (var building in housing.Buildings)
                 if (building) buildings.Add((building.BuildingId, building.Cell, building.Flipped));
-            return SignatureOf(housing.Wanderers) + BuildingSignature(buildings);
+            var relics = new List<(int id, Vector2Int cell, bool flipped)>();
+            if (pedestalIds != null)
+                foreach (var relic in housing.Relics)
+                    if (relic && pedestalIds.Contains(relic.RelicId)) relics.Add((relic.RelicId, relic.Cell, relic.Flipped));
+            return SignatureOf(housing.Wanderers) + FacingSignature("|B:", buildings) + FacingSignature("|R:", relics);
         }
 
         /// <summary>
@@ -143,7 +153,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             var buildings = new List<(int id, Vector2Int cell, bool flipped)>();
             foreach (var pair in snapshot.BuildingAnchors) buildings.Add((pair.Key, pair.Value, snapshot.IsBuildingFlipped(pair.Key)));
-            return SignatureOf(snapshot.SpiritCells) + BuildingSignature(buildings);
+            var relics = new List<(int id, Vector2Int cell, bool flipped)>();
+            foreach (var pair in snapshot.RelicCells) relics.Add((pair.Key, pair.Value, snapshot.IsRelicFlipped(pair.Key)));
+            return SignatureOf(snapshot.SpiritCells) + FacingSignature("|B:", buildings) + FacingSignature("|R:", relics);
         }
 
         private static string Signature(List<(int relicId, Vector2Int cell)> rows)
@@ -155,14 +167,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         }
 
         /// <summary>
-        /// 건물 자리와 좌우 방향의 요약. 도깨비 요약 뒤에 붙인다. 건물이 없으면 빈 글이다.
-        /// 뒤집은 건물에만 표시(f)를 붙여, 뒤집은 건물이 없으면 방향이 생기기 전의 요약과 같은 글이다.
+        /// 건물(|B:)이나 받침대(|R:)의 자리와 좌우 방향의 요약. 도깨비 요약 뒤에 붙인다. 하나도 없으면 빈 글이다.
+        /// 뒤집은 것에만 표시(f)를 붙여, 뒤집은 것이 없으면 방향이 생기기 전의 요약과 같은 글이다.
         /// </summary>
-        private static string BuildingSignature(List<(int id, Vector2Int cell, bool flipped)> rows)
+        private static string FacingSignature(string prefix, List<(int id, Vector2Int cell, bool flipped)> rows)
         {
             if (rows.Count == 0) return "";
             rows.Sort((a, b) => a.id.CompareTo(b.id));
-            var text = new StringBuilder("|B:");
+            var text = new StringBuilder(prefix);
             foreach (var row in rows)
                 text.Append(row.id).Append('@').Append(row.cell.x).Append(',').Append(row.cell.y).Append(row.flipped ? "f" : "").Append(';');
             return text.ToString();
@@ -179,7 +191,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             // 차례가 아닐 때는 배치 요약을 만들지 않는다(매 프레임 불린다).
             if (!_schedule.IsDue(Time.unscaledTime)) return;
-            switch (_schedule.Tick(Time.unscaledTime, _reachable(), SignatureOf(_housing)))
+            switch (_schedule.Tick(Time.unscaledTime, _reachable(), HomeSignature()))
             {
                 case ExhibitionSyncSchedule.Step.Load: StartCoroutine(Load()); break;
                 case ExhibitionSyncSchedule.Step.Send: StartCoroutine(Send()); break;
@@ -192,7 +204,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         internal bool HasUnsentChanges =>
             _schedule != null && !_busy && _housing && _housing.Layout != null && _schedule.Loaded && _reachable()
-            && SignatureOf(_housing) != _schedule.SyncedSignature;
+            && HomeSignature() != _schedule.SyncedSignature;
+
+        /// <summary>서버와 견줄 홈의 배치 요약. 받침대는 서버가 아는 유물의 것만 넣고, 받침대를 모르는 서버면 넣지 않는다.</summary>
+        private string HomeSignature() => SignatureOf(_housing, _pedestalsKnown ? _ownedPedestals : null);
 
         /// <summary>
         /// 달라진 배치가 있으면 3분 차례를 기다리지 않고 지금 보낸다. 앱이 뒤로 내려갈 때 부른다.
@@ -228,12 +243,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         internal void KeepPending()
         {
             if (_pending == null || _schedule == null || !_schedule.Loaded || !_housing || _housing.Layout == null) return;
-            if (!_sending && SignatureOf(_housing) == _schedule.SyncedSignature) { _pending.Delete(); return; }
+            if (!_sending && HomeSignature() == _schedule.SyncedSignature) { _pending.Delete(); return; }
             if (WritePending()) _keptDuringSend = _sending;
         }
 
+        // 받침대는 서버가 받침대를 알 때만 적는다. 옛 서버에서 남긴 파일에는 받침대가 없어, 다음 실행은 서버의 받침대 배치를 쓴다.
         private bool WritePending() =>
-            _pending.Write(ExhibitionPendingLayout.Capture(GameNow(), _housing.Surface.Grid.Size, _housing.Wanderers, _housing.Buildings));
+            _pending.Write(ExhibitionPendingLayout.Capture(GameNow(), _housing.Surface.Grid.Size, _housing.Wanderers, _housing.Buildings,
+                _pedestalsKnown ? _housing.Relics : null));
 
         private DateTime GameNow() => _clock != null ? _clock.Now : GameClock.ToKorea(DateTime.UtcNow);
 
@@ -266,8 +283,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             _busy = false;
 
-            bool restored = TakePending(snapshot, out var spiritCells, out var buildingCells, out var isFlipped);
-            Place(snapshot, spiritCells, buildingCells, isFlipped);
+            bool restored = TakePending(snapshot, out var seats);
+            Place(snapshot, seats);
             LastError = null;
             // 기준은 서버의 좌표다. 홈에 세우며 보정한 자리는 서버와 다르므로 다음 차례에 보내진다.
             _schedule.MarkLoaded(SignatureOf(snapshot));
@@ -275,43 +292,74 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             StateChanged?.Invoke();
             if (!restored) yield break;
             // 남긴 배치가 서버와 같으면(앞 실행의 저장은 닿았고 응답만 못 받음) 보낼 것이 없다.
-            if (SignatureOf(_housing) == _schedule.SyncedSignature) { _pending.Delete(); yield break; }
+            if (HomeSignature() == _schedule.SyncedSignature) { _pending.Delete(); yield break; }
             // 남긴 배치는 차례를 기다리지 않고 바로 보낸다. 실패하면 파일을 둔 채 다음 차례나 다음 실행이 다시 보낸다.
             if (_reachable()) yield return Send();
         }
 
         /// <summary>
-        /// 홈에 세울 자리를 정한다. 앞 실행이 남긴 배치가 있으면 그 가운데 지금 서버가 아는 도깨비와 건물의 자리를,
+        /// 홈에 세울 자리를 정한다. 앞 실행이 남긴 배치가 있으면 그 가운데 지금 서버가 아는 도깨비·건물·받침대의 자리를,
         /// 없으면 서버가 알려 준 자리를 돌려준다. 남긴 지 하루가 넘었거나 격자가 다르면 버린다.
-        /// 건물을 적지 않은 옛 파일이면 건물은 서버의 자리와 방향을 쓴다. 건물의 방향은 자리와 같은 쪽의 것을 쓴다.
+        /// 건물이나 받침대를 적지 않은 옛 파일이면 그것은 서버의 자리와 방향을 쓴다. 방향은 자리와 같은 쪽의 것을 쓴다.
         /// </summary>
         /// <remarks>
         /// 하루는 이 응답에 적힌 서버 시각으로 잰다. 시계가 이 응답을 받지 않은 경우(기다리는 사이 앱이 뒤에 있었다)에는
         /// 불러오기가 여기까지 오지 않고 한 번 더 묻는다. 응답에 시각이 없을 때만 게임 시계를 쓴다.
         /// </remarks>
         /// <returns>남긴 배치를 썼으면 true.</returns>
-        private bool TakePending(ExhibitionServerSnapshot snapshot, out IReadOnlyDictionary<int, Vector2Int> spiritCells,
-            out IReadOnlyDictionary<int, Vector2Int> buildingCells, out Func<int, bool> isFlipped)
+        private bool TakePending(ExhibitionServerSnapshot snapshot, out Seats seats)
         {
-            spiritCells = snapshot.SpiritCells; buildingCells = snapshot.BuildingAnchors;
-            isFlipped = snapshot.IsBuildingFlipped;
+            seats = new Seats(snapshot.SpiritCells, snapshot.BuildingAnchors, snapshot.IsBuildingFlipped,
+                snapshot.RelicCells, snapshot.IsRelicFlipped);
             if (_pending == null || !_pending.TryRead(out var layout)) return false;
             if (layout.GridSize != _housing.Surface.Grid.Size || !layout.IsFresh(snapshot.Now ?? GameNow()))
             {
                 _pending.Delete();
                 return false;
             }
-            var cells = new Dictionary<int, Vector2Int>();
-            foreach (var spirit in snapshot.Spirits)
-                if (layout.Cells.TryGetValue(spirit.ServerId, out var cell)) cells[spirit.ServerId] = cell;
-            spiritCells = cells;
-            if (layout.BuildingCells == null) return true;
-            var anchors = new Dictionary<int, Vector2Int>();
-            foreach (var building in snapshot.Buildings)
-                if (layout.BuildingCells.TryGetValue(building.ServerId, out var cell)) anchors[building.ServerId] = cell;
-            buildingCells = anchors;
-            isFlipped = layout.IsBuildingFlipped;
+            var spiritCells = KnownCells(snapshot.Spirits, layout.Cells);
+            var buildingCells = snapshot.BuildingAnchors;
+            Func<int, bool> isBuildingFlipped = snapshot.IsBuildingFlipped;
+            if (layout.BuildingCells != null)
+            {
+                buildingCells = KnownCells(snapshot.Buildings, layout.BuildingCells);
+                isBuildingFlipped = layout.IsBuildingFlipped;
+            }
+            var relicCells = snapshot.RelicCells;
+            Func<int, bool> isRelicFlipped = snapshot.IsRelicFlipped;
+            if (layout.RelicCells != null && snapshot.Relics != null)
+            {
+                relicCells = KnownCells(snapshot.Relics, layout.RelicCells);
+                isRelicFlipped = layout.IsRelicFlipped;
+            }
+            seats = new Seats(spiritCells, buildingCells, isBuildingFlipped, relicCells, isRelicFlipped);
             return true;
+        }
+
+        /// <summary>남긴 자리 가운데 지금 서버가 아는 것(owned)의 자리만 고른다.</summary>
+        private static Dictionary<int, Vector2Int> KnownCells(IEnumerable<ExhibitionPlaceable> owned, IReadOnlyDictionary<int, Vector2Int> kept)
+        {
+            var cells = new Dictionary<int, Vector2Int>();
+            foreach (var item in owned)
+                if (kept.TryGetValue(item.ServerId, out var cell)) cells[item.ServerId] = cell;
+            return cells;
+        }
+
+        /// <summary>홈에 세울 자리 묶음. 서버가 알려 준 자리이거나 앞 실행이 남긴 배치다.</summary>
+        private sealed class Seats
+        {
+            public IReadOnlyDictionary<int, Vector2Int> Spirits { get; }
+            public IReadOnlyDictionary<int, Vector2Int> Buildings { get; }
+            public Func<int, bool> IsBuildingFlipped { get; }
+            public IReadOnlyDictionary<int, Vector2Int> Relics { get; }
+            public Func<int, bool> IsRelicFlipped { get; }
+
+            public Seats(IReadOnlyDictionary<int, Vector2Int> spirits, IReadOnlyDictionary<int, Vector2Int> buildings,
+                Func<int, bool> isBuildingFlipped, IReadOnlyDictionary<int, Vector2Int> relics, Func<int, bool> isRelicFlipped)
+            {
+                Spirits = spirits; Buildings = buildings; IsBuildingFlipped = isBuildingFlipped;
+                Relics = relics; IsRelicFlipped = isRelicFlipped;
+            }
         }
 
         /// <summary>지금 배치를 서버에 저장한다. Update가 차례에 맞춰 돌린다(테스트는 직접 돌린다).</summary>
@@ -329,7 +377,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 // 저장용 조회가 알려 준 최신 보유 목록을 먼저 읽는다. 그 사이 받은 건물이나 도깨비가 있으면 관리 대상에 들어간다.
                 // 자리는 홈의 것을 보낸다. 다른 기기에서 옮긴 건물이나 도깨비의 자리는 이 저장이 덮어쓴다.
                 Remember(ExhibitionServerSnapshot.Parse(exhibition, _housing.Surface.Grid.Size), _wrapper.LastQuery?.Sent);
-                signature = SignatureOf(_housing);
+                signature = HomeSignature();
                 // 저장용 조회를 기다리는 사이에 남긴 파일은 지금 보내는 배치보다 오래됐을 수 있다. 보내는 배치로 다시 남겨,
                 // 그 뒤에 남긴 파일만 "보낸 것보다 새것"으로 보호받게 한다.
                 if (_keptDuringSend && _pending != null)
@@ -337,8 +385,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     WritePending();
                     _keptDuringSend = false;
                 }
-                // 서버가 아는 정령과 건물 가운데 놓여 있지 않은 것은 회수한 것으로 보낸다.
-                return ExhibitionLayoutCapture.Capture(_housing, _ownedBuildings, _ownedRelicIds);
+                // 서버가 아는 정령·건물·받침대 가운데 놓여 있지 않은 것은 회수한 것으로 보낸다. 받침대를 모르는 서버면 받침대는 보내지 않는다.
+                return ExhibitionLayoutCapture.Capture(_housing, _ownedBuildings, _ownedRelicIds,
+                    _pedestalsKnown ? _ownedPedestals : null);
             }, value => result = value);
             if (generation != _generation) yield break;
             _busy = false;
@@ -359,7 +408,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             LastError = null;
             // 보낸 것이 닿았으니 남긴 것은 필요 없다. 다만 이 저장이 나가 있는 사이에 새로 남겼고 배치가 그 뒤로도
             // 보낸 것과 다르면, 파일의 배치가 더 새것이라 둔다.
-            if (_pending != null && !(_keptDuringSend && SignatureOf(_housing) != signature)) _pending.Delete();
+            if (_pending != null && !(_keptDuringSend && HomeSignature() != signature)) _pending.Delete();
             // 저장 응답은 저장 뒤의 전시관이다. 읽히면 서버가 실제로 가진 자리를 기준으로 삼고, 읽지 못하면 보낸 배치를 기준으로 둔다.
             // 보유 목록도 새로 읽는다. 홈에 놓인 도깨비와 건물의 자리는 건드리지 않는다.
             if (TryParse(result, out var snapshot, report: false))
@@ -398,6 +447,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             foreach (var spirit in snapshot.Spirits) _ownedRelicIds.Add(spirit.ServerId);
             _ownedBuildings.Clear();
             foreach (var building in snapshot.Buildings) _ownedBuildings[building.Key] = building.ServerId;
+            _pedestalsKnown = snapshot.Relics != null;
+            _ownedPedestals.Clear();
+            if (_pedestalsKnown)
+                foreach (var relic in snapshot.Relics) _ownedPedestals.Add(relic.ServerId);
             // 고르는 목록의 건물은 이 응답의 보유 건물이다. 도깨비는 작업대 조회가 채운다.
             if (_housing.Inventory) _housing.Inventory.SetBuildings(snapshot.Buildings);
         }
@@ -471,24 +524,32 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (TryParse(result, out var snapshot, report: false)) Remember(snapshot, result.Sent);
         }
 
-        /// <param name="cells">도깨비를 세울 자리. 서버가 알려 준 자리이거나, 앞 실행이 남긴 배치다. 여기 없는 도깨비는 세우지 않는다.</param>
-        /// <param name="buildingCells">건물을 세울 기준 칸. 여기 없는 건물은 세우지 않는다.</param>
-        /// <param name="isFlipped">그 건물을 좌우로 뒤집어 세울지. 기준 칸과 같은 쪽(서버 또는 남긴 배치)의 값이다.</param>
-        private void Place(ExhibitionServerSnapshot snapshot, IReadOnlyDictionary<int, Vector2Int> cells,
-            IReadOnlyDictionary<int, Vector2Int> buildingCells, Func<int, bool> isFlipped)
+        /// <param name="seats">
+        /// 세울 자리. 서버가 알려 준 자리이거나, 앞 실행이 남긴 배치다. 여기 없는 도깨비·건물·받침대는 세우지 않는다.
+        /// 좌우 방향은 자리와 같은 쪽(서버 또는 남긴 배치)의 값이다.
+        /// </param>
+        private void Place(ExhibitionServerSnapshot snapshot, Seats seats)
         {
-            // 건물을 먼저 세운다. 여러 칸을 차지해 자리를 옮겨 줄 수 없으므로, 도깨비가 건물을 피해 서게 한다.
+            // 건물과 받침대를 먼저 세운다. 자리를 옮겨 줄 수 없으므로, 도깨비가 그것을 피해 서게 한다.
             foreach (var building in snapshot.Buildings)
             {
-                if (!buildingCells.TryGetValue(building.ServerId, out var anchor) || _housing.IsBuildingPlaced(building.ServerId)) continue;
+                if (!seats.Buildings.TryGetValue(building.ServerId, out var anchor) || _housing.IsBuildingPlaced(building.ServerId)) continue;
                 // 플레이어는 불러오기가 끝나야 건물을 놓을 수 있어 보통은 자리가 비어 있다. 그래도 다른 배치물과 겹쳐
                 // 세우지 못하면(남긴 파일의 자리가 서로 겹치는 경우 등) 다음 송신에서 회수로 나간다.
-                if (!_housing.TryRestoreBuilding(building, anchor, isFlipped(building.ServerId)))
+                if (!_housing.TryRestoreBuilding(building, anchor, seats.IsBuildingFlipped(building.ServerId)))
                     Debug.LogWarning($"건물 {building.ServerId}을(를) 저장된 자리에 세우지 못했습니다.", this);
             }
+            if (snapshot.Relics != null)
+                foreach (var relic in snapshot.Relics)
+                {
+                    if (!seats.Relics.TryGetValue(relic.ServerId, out var cell) || _housing.IsRelicPlaced(relic.ServerId)) continue;
+                    // 세우지 못한 받침대는 건물과 같이 다음 송신에서 회수로 나간다.
+                    if (!_housing.TryRestoreRelic(relic, cell, seats.IsRelicFlipped(relic.ServerId)))
+                        Debug.LogWarning($"유물 {relic.ServerId}의 받침대를 저장된 자리에 세우지 못했습니다.", this);
+                }
             foreach (var spirit in snapshot.Spirits)
             {
-                if (!cells.TryGetValue(spirit.ServerId, out var cell) || _housing.IsSpiritPlaced(spirit.ServerId)) continue;
+                if (!seats.Spirits.TryGetValue(spirit.ServerId, out var cell) || _housing.IsSpiritPlaced(spirit.ServerId)) continue;
                 // 그 칸을 쓸 수 없으면(이미 놓은 도깨비, 막힌 칸) 가까운 칸에 세운다. 세우지 못하면 다음 송신에서 회수로 나간다.
                 if (!_housing.TryAddSpiritNear(spirit, cell))
                     Debug.LogWarning($"도깨비 {spirit.ServerId}을(를) 세울 빈칸이 없습니다.", this);

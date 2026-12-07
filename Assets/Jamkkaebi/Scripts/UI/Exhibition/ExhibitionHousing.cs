@@ -265,8 +265,33 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public bool TryRestoreBuilding(ExhibitionPlaceable building, Vector2Int cell, bool flipped = false)
         {
             RequireBuilding(building);
-            var size = building.Footprint;
-            if (IsBuildingPlaced(building.ServerId) || !_surface.Grid.ContainsFootprint(cell, size)) return false;
+            if (IsBuildingPlaced(building.ServerId) || !MoveSpiritsAside(cell, building.Footprint)) return false;
+            return AddBuilding(building, cell, flipped);
+        }
+
+        /// <summary>
+        /// 저장된 자리에 유물 받침대를 되살린다. 건물처럼 그 칸에 서 있는 도깨비를 가장 가까운 빈칸으로 비켜 세우고, 편집이 잠겨 있어도 세운다.
+        /// 되살리지 못한 받침대는 홈에 없는 것으로 남아 다음 송신에서 회수로 나간다.
+        /// </summary>
+        /// <param name="flipped">저장된 좌우 방향.</param>
+        /// <returns>이미 놓였거나, 자리가 격자 밖이거나, 다른 배치물과 겹치거나, 도깨비를 비켜 세울 빈칸이 없으면 false.</returns>
+        /// <exception cref="ArgumentNullException">relic이 null인 경우.</exception>
+        /// <exception cref="ArgumentException">relic이 유물이 아닌 경우.</exception>
+        public bool TryRestoreRelic(ExhibitionPlaceable relic, Vector2Int cell, bool flipped = false)
+        {
+            if (relic == null) throw new ArgumentNullException(nameof(relic));
+            if (!relic.IsRelic) throw new ArgumentException("유물만 받침대에 올릴 수 있습니다: " + relic.Key, nameof(relic));
+            if (IsRelicPlaced(relic.ServerId) || !MoveSpiritsAside(cell, relic.Footprint)) return false;
+            return AddRelic(relic, cell, flipped);
+        }
+
+        /// <summary>
+        /// 되살릴 배치물이 차지할 칸이 모두 격자 안이고 다른 배치물이 없으면, 그 칸에 서 있는 도깨비를 가장 가까운 빈칸으로 옮긴다.
+        /// </summary>
+        /// <returns>칸이 격자 밖이거나 다른 배치물이 있으면 false. 도깨비는 옮기지 않는다.</returns>
+        private bool MoveSpiritsAside(Vector2Int cell, Vector2Int size)
+        {
+            if (!_surface.Grid.ContainsFootprint(cell, size)) return false;
             var cells = new List<Vector2Int>();
             for (int x = 0; x < size.x; x++)
                 for (int y = 0; y < size.y; y++)
@@ -275,11 +300,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                     if (Layout.At(target) != null) return false;
                     cells.Add(target);
                 }
-            // 건물이 설 칸을 잠시 막아 그 위의 도깨비를 밖으로 옮긴 뒤 건물을 놓는다. 막힌 칸은 이때만 쓴다.
+            // 설 칸을 잠시 막아 그 위의 도깨비를 밖으로 옮긴다. 막힌 칸은 이때만 쓴다.
             Layout.SetBlockedCells(cells);
             MoveSpiritsOffBlockedCells();
             Layout.SetBlockedCells(Array.Empty<Vector2Int>());
-            return AddBuilding(building, cell, flipped);
+            return true;
         }
 
         private static void RequireBuilding(ExhibitionPlaceable building)
@@ -338,17 +363,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return null;
         }
 
-        /// <summary>격자 배치의 항목 ID(<see cref="ExhibitionPlaceable.Key"/>)가 유물인지. 서버로 보낼 배치에서 뺄 때 쓴다.</summary>
+        /// <summary>격자 배치의 항목 ID(<see cref="ExhibitionPlaceable.Key"/>)가 유물(받침대)인지. 서버로 보낼 배치에서 받침대를 따로 담을 때 쓴다.</summary>
         public static bool IsRelicItem(string itemId) =>
             itemId != null && itemId.StartsWith(ExhibitionPlaceable.RelicType + ":", StringComparison.Ordinal);
-
-        // 유물 그림 크기(한 칸 마름모 너비에 대한 비). 시안 HomeArrange.psd: 칸 185px에 받침대 너비 131px, 매병 71×121px.
-        private const float PedestalWidth = .71f;
-        private const float RelicMaxWidth = .6f;
-        private const float RelicMaxHeight = .66f;
-        // 칸 가운데에서 유물 밑단까지(칸 너비 비, 위로 +). 받침대 그림의 윗면 가운데가 그림 한가운데와 거의 같다.
-        // 사용자가 준 배치 화면 시안(2026-12-06)에서 유물 밑단은 칸 가운데보다 칸 너비의 약 0.05 앞(화면 아래)에 놓인다.
-        private const float RelicLift = -.05f;
 
         /// <summary>편집 가능 여부를 보지 않고 유물을 받침대에 올려 놓는다.</summary>
         private bool AddRelic(ExhibitionPlaceable relic, Vector2Int cell, bool flipped)
@@ -374,68 +391,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             var obj = ContentObject(prefix + "Relic " + relic.ServerId);
             visual = new GameObject("Visual").transform;
             visual.SetParent(obj.transform, false);
+            // 친구 방문 화면도 같은 그림을 쓴다(ExhibitionRelicVisual).
             var art = _hudArt ? _hudArt.Arrange : null;
-            Sprite pedestal = art ? art.Pedestal : null;
-            Sprite picture = art ? art.Relic(relic.ServerId) : null;
+            var drawn = ExhibitionRelicVisual.Build(visual, art, relic.ServerId,
+                ExhibitionRelicVisual.CellWidth(_surface, _content ? _content : transform), _material);
             Rect touch;
-            if (pedestal || picture)
-            {
-                float cell = CellLocalWidth();
-                float half = cell * RelicMaxWidth / 2, bottom = 0, top = cell * RelicLift;
-                if (pedestal)
-                {
-                    var size = AddSprite(visual, "Pedestal", pedestal, new Vector2(cell * PedestalWidth, cell * 4), 0, Vector2.zero);
-                    half = Mathf.Max(half, size.x / 2); bottom = -size.y / 2;
-                }
-                if (picture)
-                {
-                    // 그림마다 상자를 채우는 정도가 달라 유물별 배율을 곱한다(ArrangeModeArt.RelicScale).
-                    var box = new Vector2(cell * RelicMaxWidth, cell * RelicMaxHeight) * art.RelicScale(relic.ServerId);
-                    var size = AddSprite(visual, "Relic", picture, box, 1, Vector2.zero);
-                    visual.Find("Relic").localPosition = new Vector3(0, cell * RelicLift + size.y / 2, 0);
-                    top = cell * RelicLift + size.y;
-                }
-                touch = new Rect(-half, bottom, half * 2, top - bottom);
-            }
+            if (drawn.HasValue) touch = drawn.Value;
             else
             {
                 _visuals.ExhibitionStand(visual);
-                touch = new Rect(-.18f, 0, .36f, .42f);
+                touch = ExhibitionRelicVisual.StandTouchRect;
             }
             var hitArea = obj.AddComponent<BoxCollider2D>();
             hitArea.size = touch.size; hitArea.offset = touch.center;
             MirrorSceneRoot.SetLayer(obj.transform, _root.RenderLayer);
             return obj;
-        }
-
-        /// <summary>그림을 상자(maxSize) 안에 비율을 지켜 넣는다. 가운데가 position에 온다.</summary>
-        /// <returns>그린 크기.</returns>
-        private Vector2 AddSprite(Transform parent, string name, Sprite sprite, Vector2 maxSize, int order, Vector2 position)
-        {
-            var part = new GameObject(name, typeof(SpriteRenderer));
-            part.transform.SetParent(parent, false);
-            var renderer = part.GetComponent<SpriteRenderer>();
-            renderer.sprite = sprite; renderer.sortingOrder = order;
-            if (_material) renderer.sharedMaterial = _material;
-            Vector2 native = sprite.bounds.size;
-            float scale = Mathf.Min(maxSize.x / Mathf.Max(.0001f, native.x), maxSize.y / Mathf.Max(.0001f, native.y));
-            part.transform.localScale = new Vector3(scale, scale, 1);
-            part.transform.localPosition = (Vector3)(position - (Vector2)sprite.bounds.center * scale);
-            return native * scale;
-        }
-
-        /// <summary>격자 한 칸 마름모의 가로 너비. 배치물 그림의 좌표(내용 묶음의 로컬)로 잰다.</summary>
-        private float CellLocalWidth()
-        {
-            var grid = _surface.Grid;
-            Transform space = _content ? _content : transform;
-            float min = float.MaxValue, max = float.MinValue;
-            foreach (var corner in new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one })
-            {
-                float x = space.InverseTransformPoint(_surface.transform.TransformPoint(grid.ToLocal(corner))).x;
-                min = Mathf.Min(min, x); max = Mathf.Max(max, x);
-            }
-            return Mathf.Max(.01f, max - min);
         }
 
         /// <summary>
@@ -1063,7 +1033,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!Inventory) return null;
             if (BuildingsWaitForServer)
             {
-                // 유물은 기기에만 있지만, 놓을 자리를 서버의 건물 배치를 받은 뒤에야 알 수 있다.
+                // 받침대도 서버에 저장된 자리가 있고, 빈자리는 서버의 건물·받침대 배치를 받은 뒤에야 알 수 있다.
                 string list = buildings ? "건물 목록을" : "홈 배치를";
                 if (!ServerSync.Reachable) return $"인터넷에 연결되면 {list} 불러옵니다.";
                 return ServerSync.LastError != null ? $"{list} 불러오지 못했습니다." : $"{list} 불러오는 중입니다.";
