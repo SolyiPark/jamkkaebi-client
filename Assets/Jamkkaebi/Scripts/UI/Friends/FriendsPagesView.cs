@@ -92,9 +92,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             pill.raycastTarget = false;
             RectTransform row = pill.rectTransform;
             FriendsListView.Avatar(row, art, looks, profile.SpiritId, 14, 14);
-            TMP_Text name = FriendsListView.Label("Name", row, art && art.Popup ? art.Popup.NameFont : null, profile.Name, 44, Text,
-                164, 58, 400, TextAlignmentOptions.Left);
-            name.overflowMode = TextOverflowModes.Ellipsis;
+            FriendsListView.NameLabel(row, art, profile.Name);
             if (subtitle == null) FriendsListView.Stats(row, art, profile);
             else FriendsListView.Label("Subtitle", row, BodyFont(art), subtitle, 30, Hint, 164, 104, 400, TextAlignmentOptions.Left);
             return row;
