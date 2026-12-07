@@ -47,10 +47,29 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Button quit = Find("Quit").GetComponent<Button>();
             Assert.That(cancel.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(QuitPrompt.CancelCaption));
             Assert.That(quit.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(QuitPrompt.QuitCaption));
+            TMP_Text message = Find("Message").GetComponent<TMP_Text>();
+            Assert.That(message.fontSize, Is.EqualTo(cancel.GetComponentInChildren<TMP_Text>().fontSize), "본문은 버튼 글자와 같은 크기");
+            Assert.That(message.fontSize, Is.EqualTo(CommonPopup.ButtonTextSize));
             Assert.That(((RectTransform)cancel.transform).anchoredPosition.x,
                 Is.LessThan(((RectTransform)quit.transform).anchoredPosition.x), "그만두는 버튼이 왼쪽");
             Button close = popup.GetComponentsInChildren<Button>(true).First(button => button.name == "Close");
             Assert.That(close.gameObject.activeSelf, Is.False, "'취소'가 X와 같아 X는 두지 않는다");
+        }
+
+        [Test]
+        public void Open_PutsTheMessageBelowTheSharedSpotButKeepsTheButtons()
+        {
+            _prompt.Open();
+
+            var message = (RectTransform)Find("Message");
+            var cancel = (RectTransform)Find("Cancel");
+            Assert.That(message.anchoredPosition.y, Is.EqualTo(-(CommonPopup.MessageTop + QuitPrompt.MessageDrop)).Within(.01f),
+                "본문은 공용 자리보다 20 아래");
+            // 버튼 자리는 본문 길이로만 정해진다(내린 거리와 무관). 한 줄이라 공용 문장형 팝업의 자리와 같다.
+            Assert.That(-cancel.anchoredPosition.y, Is.EqualTo(CommonPopup.ButtonTopBelow(message.GetComponent<TMP_Text>())).Within(.01f),
+                "버튼 자리는 그대로");
+            Assert.That(-message.anchoredPosition.y + message.sizeDelta.y, Is.LessThanOrEqualTo(-cancel.anchoredPosition.y + .01f),
+                "글 상자가 버튼 위 끝을 넘지 않는다");
         }
 
         [Test]

@@ -25,6 +25,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         public const string CancelCaption = "취소";
         public const string QuitCaption = "종료";
         public const string PopupName = "Quit Popup";
+        /// <summary>
+        /// 본문을 공용 문장형 자리(<see cref="CommonPopup.MessageTop"/>)보다 내리는 거리. 한 줄 본문이 제목 띠 쪽에 붙어 보여
+        /// 버튼과의 사이 가운데 쪽으로 옮긴다. 버튼 자리와 창 높이는 그대로다.
+        /// </summary>
+        public const float MessageDrop = 20;
 
         /// <summary>앱의 종료 묻기 창. Play 중 <see cref="Ensure"/>가 만든 것이다.</summary>
         public static QuitPrompt Current { get; private set; }
@@ -94,8 +99,14 @@ namespace Jamkkaebi.Scripts.UI.Common
             _popup.CloseButton.gameObject.SetActive(false);
             RectTransform panel = _popup.Panel;
             TMP_Text body = CommonPopup.AddMessage(panel, _art, Message);
+            // 한 줄 질문이라 공용 본문(40)보다 키워 '취소'·'종료'와 같은 크기로 쓴다. 버튼 자리는 키운 글로 잰다.
+            body.fontSize = CommonPopup.ButtonTextSize;
             float top = CommonPopup.ButtonTopBelow(body);
             _popup.SetHeight(CommonPopup.HeightForButtonTop(top));
+            // 버튼 자리를 구한 뒤에 본문만 내린다. 글 상자는 같은 만큼 줄여 버튼 위 끝을 넘지 않게 한다.
+            RectTransform message = body.rectTransform;
+            message.anchoredPosition += new Vector2(0, -MessageDrop);
+            message.sizeDelta -= new Vector2(0, MessageDrop);
             // 그만두는 버튼이 왼쪽, 하겠다는 버튼이 오른쪽이다(공용 팝업의 다른 확인 창과 같은 순서).
             float left = CommonPopup.ButtonRowLeft(2);
             CommonPopup.AddButton(panel, _art, "Cancel", CancelCaption, CommonPopup.HintInk, left, top, Close);
