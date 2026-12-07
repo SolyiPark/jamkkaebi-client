@@ -43,6 +43,25 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void DimCoversTheWholeScreenAndCatchesTouches()
+        {
+            Image dim = _prefab.transform.Find("Dim").GetComponent<Image>();
+            Assert.That(dim.rectTransform.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(dim.rectTransform.anchorMax, Is.EqualTo(Vector2.one));
+            Assert.That(dim.raycastTarget, Is.True, "뒤 화면으로 입력이 새지 않는다");
+        }
+
+        [Test]
+        public void DokkaebiUsesTheWaveShader()
+        {
+            var dokkaebi = Field<Image>("_dokkaebi");
+            Assert.That(dokkaebi.sprite, Is.Not.Null);
+            Assert.That(dokkaebi.material, Is.Not.Null);
+            Assert.That(dokkaebi.material.shader.name, Is.EqualTo("Jamkkaebi/UI/WaveFill"));
+            Assert.That(dokkaebi.raycastTarget, Is.False);
+        }
+
+        [Test]
         public void MessageFontHasTheDefaultText()
         {
             var message = Field<TMP_Text>("_message");
