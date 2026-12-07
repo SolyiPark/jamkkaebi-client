@@ -14,7 +14,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 {
     /// <summary>
     /// 홈의 건물·유물 배치 모드: 켜고 끄기, 서랍의 탭과 카드, 새 물건 놓기, 놓인 물건 옮기기·뒤집기·회수, 확정 전 미리 보기와
-    /// 놓을 수 없는 자리, 유물(클라이언트 전용)을 서버로 보내지 않는 것을 확인한다.
+    /// 놓을 수 없는 자리, 서버가 아는 유물만 받침대로 보내는 것, 서버 배치의 받침대 복원을 확인한다.
     /// </summary>
     public sealed class ArrangeModeTests
     {
@@ -534,8 +534,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
         // ---------- 서버 ----------
 
         [Test]
-        public void RelicsAreNotSentToTheServer()
+        public void PedestalsAreNotSentWhenTheServerDoesNotKnowThem()
         {
+            // 받침대를 모르는 옛 서버(내 전시관 응답에 relics가 없음)에는 받침대 목록을 넘기지 않는다.
             PlaceBuilding(1, Vector2Int.zero);
             Assert.That(_housing.ArrangePlace(Relic(5), new Vector2Int(4, 4), false), Is.True);
 
@@ -543,6 +544,43 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(draft.Objects.Count, Is.EqualTo(1));
             Assert.That(draft.Objects[0].Key, Does.StartWith("BUILDING:1"));
+        }
+
+        [Test]
+        public void PedestalsTheServerKnowsAreSentWithCellAndFacing()
+        {
+            _housing.Inventory.Set(new[] { Relic(2), Relic(5), Relic(9), Building(1) });
+            PlaceBuilding(1, Vector2Int.zero);
+            Assert.That(_housing.ArrangePlace(Relic(5), new Vector2Int(4, 4), true), Is.True);
+            Assert.That(_housing.ArrangePlace(Relic(2), new Vector2Int(5, 5), false), Is.True);
+
+            // 2번은 서버 보유 목록에 아직 없어 기기에만 둔다. 9번은 서버가 알지만 놓지 않았으니 회수로 보낸다.
+            var draft = ExhibitionLayoutCapture.Capture(_housing, new Dictionary<string, int> { ["BUILDING:1"] = 1 },
+                new int[0], new[] { 5, 9 });
+
+            var pedestals = draft.Objects.Where(o => o.Type == ExhibitionPlaceable.RelicType).ToDictionary(o => o.ServerId);
+            Assert.That(pedestals.Keys, Is.EquivalentTo(new[] { 5, 9 }));
+            Assert.That(pedestals[5].Placed, Is.True);
+            Assert.That(pedestals[5].Cell, Is.EqualTo(new Vector2Int(4, 4)));
+            Assert.That(pedestals[5].Footprint, Is.EqualTo(Vector2Int.one));
+            Assert.That(pedestals[5].Flipped, Is.True);
+            Assert.That(pedestals[9].Placed, Is.False);
+            Assert.That(draft.Objects.Count(o => o.Type == ExhibitionPlaceable.BuildingType), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ServerPedestalIsRestoredOnceWithItsFacing()
+        {
+            Assert.That(_housing.TryRestoreRelic(Relic(5), new Vector2Int(2, 3), true), Is.True);
+
+            var relic = _housing.FindRelic(5);
+            Assert.That(relic.Cell, Is.EqualTo(new Vector2Int(2, 3)));
+            Assert.That(relic.Flipped, Is.True);
+            Assert.That(_housing.Layout.At(new Vector2Int(2, 3)).ItemId, Is.EqualTo("RELIC:5"));
+            Assert.That(_housing.TryRestoreRelic(Relic(5), new Vector2Int(6, 6)), Is.False, "이미 놓인 유물");
+            Assert.That(_housing.TryRestoreRelic(Relic(9), new Vector2Int(2, 3)), Is.False, "차지된 칸");
+            Assert.That(() => _housing.TryRestoreRelic(Building(1), Vector2Int.zero), Throws.ArgumentException);
+            Assert.That(() => _housing.TryRestoreRelic(null, Vector2Int.zero), Throws.ArgumentNullException);
         }
 
         // ---------- 도깨비 ----------

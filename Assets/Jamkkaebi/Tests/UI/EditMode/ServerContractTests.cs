@@ -149,6 +149,38 @@ namespace Jamkkaebi.Tests.UI
             Assert.AreEqual("석굴암", snapshot.Placements.Single(row => row.IsBuilding).Name);
         }
 
+        /// <summary>
+        /// 받침대(relics)는 같은 relicId의 도깨비와 따로 1×1 RELIC 배치로 읽고, 손상된 행만 경고와 함께 뺍니다.
+        /// relics가 없는 옛 응답에는 받침대가 없고, 목록이 배열이 아니면 응답 전체를 거부합니다.
+        /// </summary>
+        [Test]
+        public void SnapshotReadsPedestalsAndSkipsMalformedRows()
+        {
+            Assert.IsFalse(ServerExhibitionBackend.ParseSnapshot(SnapshotPayload()).Placements.Any(row => row.IsRelic));
+
+            var payload = SnapshotPayload();
+            payload["relics"] = JArray.Parse(@"[
+                {'relicId': 5, 'era': '고려', 'realName': '상감 청자 매병', 'position': {'x': 6, 'y': 6}, 'flipped': true},
+                {'relicId': 8, 'position': {'x': 0, 'y': 6}, 'flipped': 'yes'},
+                {'relicId': 9},
+                null]");
+            var snapshot = ServerExhibitionBackend.ParseSnapshot(payload);
+            var relics = snapshot.Placements.Where(row => row.IsRelic).ToList();
+            Assert.AreEqual(2, relics.Count);
+            Assert.AreEqual("RELIC:5", relics[0].Key);
+            Assert.AreEqual("상감 청자 매병", relics[0].Name);
+            Assert.AreEqual(new UnityEngine.Vector2Int(6, 6), relics[0].Anchor);
+            Assert.AreEqual(UnityEngine.Vector2Int.one, relics[0].Size);
+            Assert.IsTrue(relics[0].Flipped);
+            Assert.IsFalse(relics[1].Flipped, "참·거짓이 아니면 기본 방향");
+            Assert.IsFalse(string.IsNullOrEmpty(relics[1].Name), "이름이 없으면 홈의 유물 이름을 쓴다");
+            Assert.IsTrue(snapshot.Placements.Any(row => row.IsSpirit && row.Id == 8), "같은 relicId의 도깨비와 따로 읽는다");
+            Assert.AreEqual(2, snapshot.ParseWarnings.Count);
+
+            payload["relics"] = 3;
+            Assert.Throws<FormatException>(() => ServerExhibitionBackend.ParseSnapshot(payload));
+        }
+
         /// <summary>서버의 최소 정상 전시 응답을 검사마다 독립적으로 만듭니다.</summary>
         private static JObject SnapshotPayload() => JObject.Parse(@"{
             'owner': {'friendCode': 'H2RX9KTA'},

@@ -5,17 +5,17 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 {
     /// <summary>
     /// 전시관에 놓을 수 있는 보유 객체 하나. 도깨비·건물·유물이 같은 모양을 쓴다.
-    /// 도깨비와 건물의 Type과 ServerId는 서버 배치 항목의 type·id와 같다.
+    /// Type과 ServerId는 서버 배치 항목의 type·id와 같다.
     /// </summary>
     /// <remarks>
-    /// 유물(<see cref="RelicType"/>)은 클라이언트에만 있는 종류다. 서버 배치가 SPIRIT·BUILDING만 받아 보내지 않으며(<see cref="ExhibitionLayoutCapture"/>),
-    /// 놓은 자리는 Play 세션 동안만 남는다. ServerId는 복원한 유물의 relicId다.
+    /// 유물(<see cref="RelicType"/>)은 받침대에 올린 유물이고 ServerId는 복원한 유물의 relicId다. 같은 relicId의 도깨비(SPIRIT)와 따로 놓인다.
+    /// 받침대 목록을 주는 서버에만 보낸다(<see cref="ExhibitionLayoutCapture"/>). 옛 서버와 모의 모드에서는 놓은 자리가 Play 세션 동안만 남는다.
     /// </remarks>
     public sealed class ExhibitionPlaceable
     {
         public const string SpiritType = "SPIRIT";
         public const string BuildingType = "BUILDING";
-        /// <summary>받침대에 올린 유물. 서버에 없는 클라이언트 전용 종류다.</summary>
+        /// <summary>받침대에 올린 유물. 서버 배치의 RELIC(1×1, 좌우 방향 있음)이다.</summary>
         public const string RelicType = "RELIC";
 
         /// <summary>서버가 정한 건물 한 변의 칸 수(2×2).</summary>

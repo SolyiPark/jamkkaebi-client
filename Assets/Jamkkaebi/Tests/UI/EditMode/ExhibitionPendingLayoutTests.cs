@@ -207,6 +207,29 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(broken));
         }
 
+        [Test]
+        public void PedestalCellsSurviveTheRoundTripAndOldFilesDoNotKnowThem()
+        {
+            var spirits = new Dictionary<int, Vector2Int>();
+            var relics = new Dictionary<int, Vector2Int> { [5] = new Vector2Int(6, 6), [2] = new Vector2Int(0, 0) };
+            var layout = new ExhibitionPendingLayout(ServerNow, Grid, spirits, relicCells: relics, flippedRelics: new[] { 5, 9 });
+
+            var read = ExhibitionPendingLayout.Parse(layout.ToJson());
+
+            Assert.That(read.RelicCells, Has.Count.EqualTo(2));
+            Assert.That(read.RelicCells[5], Is.EqualTo(new Vector2Int(6, 6)), "1×1이라 격자 끝 칸까지 받는다");
+            Assert.That(read.IsRelicFlipped(5), Is.True);
+            Assert.That(read.IsRelicFlipped(2), Is.False);
+            Assert.That(read.IsRelicFlipped(9), Is.False, "놓이지 않은 받침대의 방향은 담지 않는다");
+            Assert.That(read.BuildingCells, Is.Null);
+
+            Assert.That(Layout(ServerNow).ToJson(), Does.Not.Contain("relics"), "받침대를 모르면 적지 않는다");
+            Assert.That(ExhibitionPendingLayout.Parse(Layout(ServerNow).ToJson()).RelicCells, Is.Null, "받침대가 생기기 전에 남긴 파일");
+            var none = ExhibitionPendingLayout.Parse(
+                new ExhibitionPendingLayout(ServerNow, Grid, spirits, relicCells: new Dictionary<int, Vector2Int>()).ToJson());
+            Assert.That(none.RelicCells, Is.Not.Null.And.Empty, "빈 목록은 모두 회수한 것이다");
+        }
+
         [TestCase("")]
         [TestCase("{")]
         [TestCase("{'version':2,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[]}")]
@@ -223,6 +246,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'x':6,'y':0}]}")]
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'x':0,'y':-1}]}")]
         [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'buildings':[{'buildingId':1,'x':0,'y':0},{'buildingId':1,'x':3,'y':3}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'relics':{}}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'relics':[5]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'relics':[{'relicId':5,'x':7,'y':0}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'relics':[{'relicId':5,'x':0,'y':0},{'relicId':5,'x':1,'y':1}]}")]
+        [TestCase("{'version':1,'savedAt':'2026-11-28T20:00:00','grid':{'width':7,'height':7},'spirits':[],'relics':[{'relicId':5,'x':0,'y':0,'flipped':'yes'}]}")]
         public void BrokenTextIsRejected(string text)
         {
             Assert.Throws<FormatException>(() => ExhibitionPendingLayout.Parse(text));
@@ -607,6 +635,61 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.FindBuilding(7), Is.Null, "서버의 보유 목록에 없는 건물은 세우지 않는다");
             Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
             Assert.That(Items(_sent[_sent.Count - 1].body), Has.None.StartsWith("BUILDING:7"));
+        }
+
+        /// <summary>받침대 목록(relics)을 주는 서버의 응답. 5번 받침대가 (0,6)에 놓여 있다.</summary>
+        private static JObject WithPedestals()
+        {
+            var response = Response();
+            response["relics"] = JArray.Parse(@"[{'relicId':5,'realName':'상감 청자 매병','displayed':true,'position':{'x':0,'y':6}}]");
+            return response;
+        }
+
+        [Test]
+        public void KeepingAPedestalMoveWritesItAndTheNextRunRestoresAndSendsIt()
+        {
+            var sync = BuildSync();
+            _responses.Enqueue(Ok(WithPedestals()));
+            Drain(sync.Load());
+            var relic = _housing.FindRelic(5);
+            Assert.That(_housing.ArrangeMove(relic.PlacementId, new Vector2Int(6, 6), true), Is.True);
+
+            sync.KeepPending();
+
+            Assert.That(_file.TryRead(out var kept), Is.True);
+            Assert.That(kept.RelicCells[5], Is.EqualTo(new Vector2Int(6, 6)));
+            Assert.That(kept.IsRelicFlipped(5), Is.True);
+
+            // 다음 실행. 서버에는 아직 앞 자리가 있다.
+            UnityEngine.Object.DestroyImmediate(_root);
+            sync = BuildSync();
+            _responses.Enqueue(Ok(WithPedestals()));
+            _responses.Enqueue(Ok(WithPedestals()));
+            _responses.Enqueue(Ok(null));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindRelic(5).Cell, Is.EqualTo(new Vector2Int(6, 6)), "남긴 자리에 세운다");
+            Assert.That(_housing.FindRelic(5).Flipped, Is.True);
+            Assert.That(_sent[_sent.Count - 1].method, Is.EqualTo("PUT"));
+            Assert.That(Items(_sent[_sent.Count - 1].body), Does.Contain("RELIC:5@6,6"));
+            Assert.That(_file.Exists, Is.False, "보낸 뒤에 지운다");
+        }
+
+        [Test]
+        public void KeptPedestalIsNotRestoredForAServerThatDoesNotKnowPedestals()
+        {
+            var spirits = new Dictionary<int, Vector2Int> { [2] = new Vector2Int(1, 1), [8] = new Vector2Int(4, 4) };
+            var relics = new Dictionary<int, Vector2Int> { [5] = new Vector2Int(6, 6) };
+            _file.Write(new ExhibitionPendingLayout(ServerNow.AddHours(-1), Grid, spirits, relicCells: relics));
+            var sync = BuildSync();
+            // 옛 서버(relics 없음). 남긴 도깨비 자리가 서버와 같아 보낼 것이 없다.
+            _responses.Enqueue(Ok(Response()));
+
+            Drain(sync.Load());
+
+            Assert.That(_housing.FindRelic(5), Is.Null, "서버가 받침대를 모르면 남긴 받침대를 세우지 않는다");
+            Assert.That(Puts, Is.EqualTo(0));
         }
 
         [Test]

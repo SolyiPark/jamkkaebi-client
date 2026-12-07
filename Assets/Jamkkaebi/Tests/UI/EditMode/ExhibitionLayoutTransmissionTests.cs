@@ -123,6 +123,75 @@ namespace Jamkkaebi.Tests.UI
                 new ExhibitionLayoutDraft(new Vector2Int(20,20), new[] { item }), Baseline()));
         }
 
+        /// <summary>받침대 목록(relics)을 주는 서버 응답. 5번 받침대는 홈이 다루지 않으면 서버 자리·방향대로 보존된다.</summary>
+        private static JObject WithPedestals()
+        {
+            var server = Baseline();
+            server["relics"] = JArray.Parse(@"[{'relicId':2,'displayed':false},
+                {'relicId':5,'displayed':true,'position':{'x':0,'y':0},'flipped':true}]");
+            return server;
+        }
+
+        private static JObject Find(JObject package, string type, int id)
+        {
+            foreach (JObject item in package["items"])
+                if ((string)item["type"] == type && (int)item["id"] == id) return item;
+            return null;
+        }
+
+        /// <summary>받침대는 1×1 RELIC 항목으로 좌우 방향과 함께 나가고, 홈이 다루지 않는 받침대는 서버 방향 그대로 남는지 검증합니다.</summary>
+        [Test]
+        public void PedestalIsSentAsOneCellRelicWithFacing()
+        {
+            var package = ExhibitionLayoutPackage.Build(new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionPedestalData("pedestal",2,true,new Vector2Int(6,6),0,true) }),
+                WithPedestals());
+            var sent = Find(package, "RELIC", 2);
+            Assert.IsNotNull(sent);
+            Assert.AreEqual(5, sent.Count);
+            Assert.AreEqual(6, (int)sent["x"]); Assert.AreEqual(6, (int)sent["y"]);
+            Assert.IsTrue((bool)sent["flipped"]);
+            var kept = Find(package, "RELIC", 5);
+            Assert.IsNotNull(kept, "홈이 다루지 않는 받침대는 보존한다");
+            Assert.IsTrue((bool)kept["flipped"]);
+            Assert.AreEqual(4, ((JArray)package["items"]).Count, "도깨비 8, 건물 1, 받침대 2·5");
+        }
+
+        /// <summary>회수한 받침대는 빠지고, 같은 relicId의 도깨비 배치에는 영향이 없는지 검증합니다.</summary>
+        [Test]
+        public void RecalledPedestalIsOmittedWithoutTouchingTheSpirit()
+        {
+            var package = ExhibitionLayoutPackage.Build(new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionPedestalData("pedestal",5,false,Vector2Int.zero),
+                    new ExhibitionNpcData("npc",2,true,new Vector2Int(0,0)) }), WithPedestals());
+            Assert.IsNull(Find(package, "RELIC", 5));
+            Assert.IsNotNull(Find(package, "SPIRIT", 2));
+        }
+
+        /// <summary>받침대를 모르는 옛 서버(relics 없음)와 받침대 자리 충돌, 잘못된 relics 응답을 송신 전에 거부하는지 검증합니다.</summary>
+        [Test]
+        public void PedestalUnknownToTheServerOrOverlappingIsRejected()
+        {
+            var pedestal = new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionPedestalData("pedestal",2,true,new Vector2Int(6,6)) });
+            Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(pedestal, Baseline()));
+            var nullRelics = Baseline(); nullRelics["relics"] = JValue.CreateNull();
+            Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(pedestal, nullRelics));
+
+            // 보존할 건물 1(2,2)의 2×2 안
+            var onBuilding = new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionPedestalData("pedestal",2,true,new Vector2Int(3,3)) });
+            Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(onBuilding, WithPedestals()));
+            // 보존할 받침대 5(0,0)와 같은 칸에 선 도깨비
+            var onPedestal = new ExhibitionLayoutDraft(new Vector2Int(7,7),
+                new ExhibitionObjectData[] { new ExhibitionNpcData("npc",2,true,Vector2Int.zero) });
+            Assert.Throws<InvalidOperationException>(() => ExhibitionLayoutPackage.Build(onPedestal, WithPedestals()));
+
+            var malformed = Baseline(); malformed["relics"] = 3;
+            Assert.Throws<FormatException>(() => ExhibitionLayoutPackage.Build(
+                new ExhibitionLayoutDraft(new Vector2Int(7,7), Array.Empty<ExhibitionObjectData>()), malformed));
+        }
+
         /// <summary>잘못된 보유 목록이 전체 배치를 지우는 빈 요청으로 변환되지 않는지 검증합니다.</summary>
         [Test]
         public void MalformedBaselineCannotBecomeEmptyFullReplacement()

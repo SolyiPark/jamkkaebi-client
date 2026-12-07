@@ -11,7 +11,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <list type="bullet">
     /// <item>방향은 건물처럼 좌우 두 가지다(<see cref="Flipped"/>). 뒤집어도 차지하는 칸은 같다.</item>
     /// <item>같은 유물은 하나만 놓는다(relicId마다 하나).</item>
-    /// <item>서버 배치에 없는 클라이언트 전용 종류라 서버로 보내지 않는다. 놓은 자리는 Play 세션 동안만 남는다.</item>
+    /// <item>서버 배치의 RELIC(받침대)이다. 같은 유물의 도깨비와 따로 놓이며, 받침대를 아는 서버면 도깨비·건물과 함께 불러오고 보낸다
+    /// (<see cref="ExhibitionServerSync"/>). 받침대 목록을 주지 않는 옛 서버와 모의 모드에서는 놓은 자리가 Play 세션 동안만 남는다.</item>
     /// <item>자리와 점유는 하우징의 격자 모델이 정한다. 이 컴포넌트는 그 값을 읽기만 한다.</item>
     /// </list>
     /// </remarks>

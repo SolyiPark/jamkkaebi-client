@@ -1,4 +1,5 @@
 using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Friends;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEditor;
@@ -14,12 +15,14 @@ using UnityEngine;
 /// <item>동그란 메뉴의 고리·버튼·아이콘은 작업대에 같은 그림이 없어 시안 HomeArrange.psd의 벡터 도형을 같은 크기로 다시 그린 그림이다.</item>
 /// <item>뒤로 가기 화살표(PlacementBack)는 사용자가 준 블록 화살표 모양으로 그린 그림이다(흰 면, #303030 외곽선).</item>
 /// <item>유물 그림은 받은 원본을 투명 여백을 잘라 긴 변 512로 줄인 것이다. 파일 이름의 번호가 relicId(서버 시드 순서)다.</item>
+/// <item>친구 방문 화면도 받침대를 같은 그림으로 그리도록 전시 표현 카탈로그(ExhibitionVisualCatalog)에 이 묶음을 넣는다.</item>
 /// <item>여러 번 실행해도 결과가 같다.</item>
 /// </list>
 /// </remarks>
 public static class ArrangeModeArtSetup
 {
     public const string AssetPath = "Assets/Jamkkaebi/Configuration/ArrangeModeArt.asset";
+    private const string VisualCatalogPath = "Assets/Jamkkaebi/Configuration/ExhibitionVisualCatalog.asset";
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Home/Placement";
     private const string RelicFolder = ArtFolder + "/Relics";
     // 시안의 글자(제목·탭·이름)는 모두 세종학당체 Bold다.
@@ -71,7 +74,24 @@ public static class ArrangeModeArtSetup
         art.ConfigureWorkbench(workbench);
         EditorUtility.SetDirty(art);
         AssetDatabase.SaveAssetIfDirty(art);
+        LinkVisitCatalog(art);
         return art;
+    }
+
+    /// <summary>친구 방문 화면이 받침대를 그릴 수 있게 전시 표현 카탈로그에 그림 묶음을 넣는다. 이미 같으면 저장하지 않는다.</summary>
+    private static void LinkVisitCatalog(ArrangeModeArt art)
+    {
+        var catalog = AssetDatabase.LoadAssetAtPath<ExhibitionVisualCatalog>(VisualCatalogPath);
+        if (!catalog)
+        {
+            Debug.LogWarning($"[ArrangeModeArtSetup] 전시 표현 카탈로그를 찾지 못했습니다: {VisualCatalogPath}");
+            return;
+        }
+        if (catalog.PedestalArt == art) return;
+        Undo.RecordObject(catalog, "Link Pedestal Art");
+        catalog.SetPedestalArt(art);
+        EditorUtility.SetDirty(catalog);
+        AssetDatabase.SaveAssetIfDirty(catalog);
     }
 
     private static Sprite Load(string folder, string name)

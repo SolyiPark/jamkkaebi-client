@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Exhibition;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -51,8 +52,17 @@ namespace Jamkkaebi.Scripts.UI.Friends
             var warnings = new List<string>();
             ReadRows(spirits, false, rows, warnings);
             ReadRows(buildings, true, rows, warnings);
+            // 받침대 목록은 뒤에 더해졌다. 없으면(옛 서버·옛 스냅샷) 받침대가 없는 전시로 읽는다.
+            int relicCount = 0;
+            JToken relicRows = payload["relics"];
+            if (relicRows != null && relicRows.Type != JTokenType.Null)
+            {
+                if (relicRows is not JArray relics) throw new FormatException("잘못된 스냅샷입니다.");
+                ReadRelics(relics, rows, warnings);
+                relicCount = relics.Count;
+            }
             bool hasGrid = payload["grid"] is JObject;
-            if (!hasGrid && (spirits.Count != 0 || buildings.Count != 0))
+            if (!hasGrid && (spirits.Count != 0 || buildings.Count != 0 || relicCount != 0))
                 throw new FormatException("배치가 있는 전시에는 격자 정보가 필요합니다.");
             if (payload["grid"] != null && payload["grid"].Type != JTokenType.Null && !hasGrid)
                 throw new FormatException("잘못된 전시 격자입니다.");
@@ -91,6 +101,33 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 catch (OverflowException) { warnings.Add("값의 범위를 벗어난 배치는 표시하지 않았어요."); }
             }
         }
+        /// <summary>받침대 행을 읽는다. 도깨비·건물과 같이 손상된 행은 경고와 함께 빼고 나머지는 그린다.</summary>
+        private static void ReadRelics(JArray source, List<SnapshotPlacement> rows, List<string> warnings)
+        {
+            foreach (var token in source)
+            {
+                if (token is not JObject row || row["position"] is not JObject position ||
+                    row["relicId"]?.Type != JTokenType.Integer ||
+                    position["x"]?.Type != JTokenType.Integer || position["y"]?.Type != JTokenType.Integer)
+                {
+                    warnings.Add("필수 정보가 없는 배치는 표시하지 않았어요.");
+                    continue;
+                }
+                try
+                {
+                    int relicId = (int)row["relicId"];
+                    // 이름은 응답의 실제 유물 이름이다. 없으면 홈의 유물 이름을 쓴다. 잘못된 ID는 방문 화면이 경고와 함께 뺀다.
+                    string name = row["realName"]?.Type == JTokenType.String ? (string)row["realName"]
+                        : relicId > 0 ? ExhibitionInventory.RelicOf(relicId, null).DisplayName : null;
+                    rows.Add(SnapshotPlacement.Relic(relicId, DisplayName.Clean(name),
+                        new Vector2Int((int)position["x"], (int)position["y"]),
+                        // 방향이 없거나 참·거짓이 아니면 기본 방향이다(건물과 같다).
+                        row["flipped"]?.Type == JTokenType.Boolean && (bool)row["flipped"]));
+                }
+                catch (OverflowException) { warnings.Add("값의 범위를 벗어난 배치는 표시하지 않았어요."); }
+            }
+        }
+
         /// <summary>문자열과 JSON 날짜 토큰을 한국 시간의 일관된 표시 형식으로 바꾸고 잘못된 값은 생략합니다.</summary>
         private static string FormatCapturedAt(JToken token)
         {

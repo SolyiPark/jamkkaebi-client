@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Exhibition;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Friends
@@ -10,8 +11,16 @@ namespace Jamkkaebi.Scripts.UI.Friends
     {
         [SerializeField] private ExhibitionVisualDefinition[] _relics = Array.Empty<ExhibitionVisualDefinition>();
         [SerializeField] private ExhibitionVisualDefinition[] _buildings = Array.Empty<ExhibitionVisualDefinition>();
+        [Tooltip("유물 받침대 그림 묶음. 친구 방문 화면이 받침대를 내 홈의 배치 모드와 같은 그림으로 그린다. 비었으면 임시 전시대로 그린다.")]
+        [SerializeField] private ArrangeModeArt _pedestalArt;
         public IReadOnlyList<ExhibitionVisualDefinition> Relics => Array.AsReadOnly(_relics);
         public IReadOnlyList<ExhibitionVisualDefinition> Buildings => Array.AsReadOnly(_buildings);
+
+        /// <summary>유물 받침대 그림 묶음(내 홈의 배치 모드와 같은 자산). 없으면 null.</summary>
+        public ArrangeModeArt PedestalArt => _pedestalArt;
+
+        /// <summary>받침대 그림 묶음을 바꾼다. 테스트와 에디터 설정이 쓴다.</summary>
+        public void SetPedestalArt(ArrangeModeArt art) => _pedestalArt = art;
 
         /// <summary>표현용 프리팹 유무와 무관하게 해당 종류 ID의 등록 여부를 반환합니다.</summary>
         public bool IsKnown(bool isBuilding, int id) => TryGet(isBuilding, id, out _);

@@ -174,6 +174,39 @@ namespace Jamkkaebi.Tests.UI
             Assert.IsTrue(diverged);
         }
 
+        /// <summary>
+        /// 받침대는 카탈로그에 없어도 그리고(모르는 객체 경고 없음), 같은 relicId의 도깨비와 따로 놓이며, 걷지 않습니다.
+        /// 도깨비는 받침대 칸에 들어가지 않습니다.
+        /// </summary>
+        [Test]
+        public void PedestalsStayPutAndSpiritsWalkAroundThem()
+        {
+            var pedestal = SnapshotPlacement.Relic(8, "받침대", new Vector2Int(3, 3), flipped: true);
+            var snapshot = new ExhibitionSnapshot("A", new[]
+            {
+                pedestal,
+                new SnapshotPlacement(false, 8, "도깨비", new Vector2Int(3, 2))
+            });
+            var scene = new ExhibitionVisitScene(snapshot, (building, id) => !building && id == 8, seed: 3);
+            Assert.AreEqual(2, scene.Objects.Count);
+            Assert.AreEqual(0, scene.Warnings.Count);
+            Assert.IsTrue(pedestal.IsRelic);
+            Assert.IsFalse(pedestal.IsSpirit);
+            Assert.IsTrue(pedestal.Flipped);
+            Assert.AreEqual(Vector2Int.one, pedestal.Size);
+            Assert.IsFalse(new ExhibitionVisitScene(new ExhibitionSnapshot("A", new[] { pedestal }), (building, id) => false).Objects[0].Unknown,
+                "받침대는 그림 묶음이 없으면 임시 전시대로 그리므로 모르는 객체가 아니다");
+            bool moved = false;
+            for (int step = 0; step < 50; step++)
+            {
+                scene.Walk(step);
+                Assert.AreEqual(new Vector2Int(3, 3), scene.Objects[0].Cell, "받침대는 걷지 않는다");
+                Assert.AreNotEqual(new Vector2Int(3, 3), scene.Objects[1].Cell);
+                moved |= scene.Objects[1].Cell != new Vector2Int(3, 2);
+            }
+            Assert.IsTrue(moved, "도깨비는 걷는다");
+        }
+
         /// <summary>건물은 기준 칸부터 2×2를 차지하고 도깨비는 한 칸을 차지합니다. 좌우 방향은 건물만 가집니다.</summary>
         [Test]
         public void BuildingsCoverTwoByTwoAndOnlyBuildingsKeepFlip()
