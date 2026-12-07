@@ -2,14 +2,18 @@ using System.Collections.Generic;
 using System.Reflection;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Jamkkaebi.Tests.EditMode
 {
     public class StandaloneEventSystemTests
     {
+        private const string MinigameScenePath = "Assets/Jamkkaebi/Scenes/Minigame.unity";
+
         private readonly List<Object> _createdObjects = new List<Object>();
         private readonly List<EventSystem> _suspendedEventSystems = new List<EventSystem>();
 
@@ -67,6 +71,13 @@ namespace Jamkkaebi.Tests.EditMode
             FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
             Assert.NotNull(field, $"{target.GetType().Name}에 '{fieldName}' 필드가 없습니다.");
             field.SetValue(target, value);
+        }
+
+        private static object GetPrivateField(object target, string fieldName)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.NotNull(field, $"{target.GetType().Name}에 '{fieldName}' 필드가 없습니다.");
+            return field.GetValue(target);
         }
 
         // EditMode에서는 Awake가 자동으로 불리지 않으므로 직접 부른다.
@@ -135,6 +146,41 @@ namespace Jamkkaebi.Tests.EditMode
 
             // Assert
             Assert.IsTrue(sceneEvents.activeSelf);
+        }
+
+        [Test]
+        public void MinigameScene_StandaloneEventSystem_UsesInputManagerModule()
+        {
+            // Arrange: 입력 처리가 Input Manager (Old)라 새 Input System용 모듈은 단독 Play에서 입력을 받지 못한다
+            Scene scene = SceneManager.GetSceneByPath(MinigameScenePath);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere) scene = EditorSceneManager.OpenScene(MinigameScenePath, OpenSceneMode.Additive);
+
+            try
+            {
+                // Act
+                StandaloneEventSystem bootstrap = null;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    bootstrap = root.GetComponentInChildren<StandaloneEventSystem>(true);
+                    if (bootstrap != null) break;
+                }
+
+                Assert.NotNull(bootstrap, "Minigame 씬에 StandaloneEventSystem이 없습니다.");
+                GameObject eventSystem = GetPrivateField(bootstrap, "_eventSystem") as GameObject;
+
+                // Assert: 셸 위에 추가 로드될 때 겹치지 않도록 꺼진 채 저장되고, 모듈은 StandaloneInputModule 하나뿐이다
+                Assert.NotNull(eventSystem, "StandaloneEventSystem의 _eventSystem이 비어 있습니다.");
+                Assert.IsFalse(eventSystem.activeSelf);
+                Assert.NotNull(eventSystem.GetComponent<EventSystem>());
+                BaseInputModule[] modules = eventSystem.GetComponents<BaseInputModule>();
+                Assert.That(modules, Has.Length.EqualTo(1));
+                Assert.IsInstanceOf<StandaloneInputModule>(modules[0]);
+            }
+            finally
+            {
+                if (openedHere && scene.IsValid()) EditorSceneManager.CloseScene(scene, true);
+            }
         }
     }
 }
