@@ -184,21 +184,17 @@ MonoBehaviour:
   _music:
   - _name: MainTheme
     _id: 2
-    _clip: {fileID: 0}
+    _clip: {fileID: 8300000, guid: 906af143ab59a4c53b26b8806c9c461c, type: 3}
     _volume: 1
   - _name: Workbench
     _id: 3
-    _clip: {fileID: 0}
+    _clip: {fileID: 8300000, guid: 8f1bf98d9f6a64bc98f89d00ca599047, type: 3}
     _volume: 1
   - _name: Collection
     _id: 4
-    _clip: {fileID: 0}
-    _volume: 1
-  - _name: Friends
-    _id: 5
-    _clip: {fileID: 0}
+    _clip: {fileID: 8300000, guid: 2eb7a374d3714441780185c0e3c0b92a, type: 3}
     _volume: 1
   - _name: Minigame
     _id: 6
-    _clip: {fileID: 0}
+    _clip: {fileID: 8300000, guid: 0bc6c6c11fbc84e87a45fa8da5abd675, type: 3}
     _volume: 1

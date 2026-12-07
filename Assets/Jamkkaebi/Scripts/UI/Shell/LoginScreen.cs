@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEngine;
@@ -154,6 +155,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private void Start()
         {
+            // 타이틀에서 틀어 둔 대표곡을 잇는다(같은 곡이면 그대로 흐른다). 이 씬만 따로 열었을 때도 같은 곡이 흐른다.
+            SoundManager.PlayMusic(MusicTrack.MainTheme);
             _notice = EntryNotice;
             EntryNotice = null;
             JamkkaebiApiClient api = ServerSession.Api;

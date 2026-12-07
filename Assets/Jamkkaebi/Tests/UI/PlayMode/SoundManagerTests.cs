@@ -124,7 +124,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(home.clip, Is.Null, "다 잦아든 소리통은 비운다");
 
             // 파일이 없는 배경음을 부르면 흐르던 것만 잦아든다.
-            SoundManager.PlayMusic(MusicTrack.Friends, 0f);
+            SoundManager.PlayMusic(MusicTrack.Collection, 0f);
             Assert.That(SoundManager.CurrentMusic, Is.EqualTo(MusicTrack.None));
             yield return null;
             Assert.That(workbench.clip, Is.Null);

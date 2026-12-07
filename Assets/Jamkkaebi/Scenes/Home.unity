@@ -995,6 +995,7 @@ GameObject:
   - component: {fileID: 1191466252}
   - component: {fileID: 1191466253}
   - component: {fileID: 1191466254}
+  - component: {fileID: 1191466255}
   m_Layer: 8
   m_Name: Home Exhibition
   m_TagString: Untagged
@@ -1114,7 +1115,21 @@ MonoBehaviour:
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionSelectionController
   _policy: {fileID: 11400000, guid: 4eda5f9294d14fbcb765ba311e028401, type: 2}
   _cameraController: {fileID: 1191466253}
-  _selectedOpacity: 0.75
+--- !u!114 &1191466255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191466247}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e75c3cf7b277a4014bdd61180f1e2d06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Common.Audio.SceneMusic
+  _track: 2
+  _fade: 0.6
+  _stopOnDisable: 0
 --- !u!1 &1350913800
 GameObject:
   m_ObjectHideFlags: 0
