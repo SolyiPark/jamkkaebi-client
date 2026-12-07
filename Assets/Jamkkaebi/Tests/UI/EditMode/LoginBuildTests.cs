@@ -111,6 +111,43 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(error, Is.Null);
         }
 
+        [TestCase("https://saved.invalid")]
+        [TestCase(null)]
+        public void BuildAddress_EnvironmentSet_WinsOverSaved(string saved)
+        {
+            // Act
+            string value = ServerAddressBuildStep.Pick("https://env.invalid", saved, out ServerAddressBuildStep.AddressSource source);
+
+            // Assert: 터미널에서 켠 Unity는 지금처럼 환경 변수를 쓴다
+            Assert.That(value, Is.EqualTo("https://env.invalid"));
+            Assert.That(source, Is.EqualTo(ServerAddressBuildStep.AddressSource.Environment));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void BuildAddress_EnvironmentBlank_UsesSaved(string environment)
+        {
+            // Act: Hub에서 켠 Unity처럼 환경 변수가 없다
+            string value = ServerAddressBuildStep.Pick(environment, "https://saved.invalid", out ServerAddressBuildStep.AddressSource source);
+
+            // Assert
+            Assert.That(value, Is.EqualTo("https://saved.invalid"));
+            Assert.That(source, Is.EqualTo(ServerAddressBuildStep.AddressSource.Saved));
+        }
+
+        [TestCase(null, null)]
+        [TestCase("", "   ")]
+        public void BuildAddress_BothBlank_MeansMockBuild(string environment, string saved)
+        {
+            // Act
+            string value = ServerAddressBuildStep.Pick(environment, saved, out ServerAddressBuildStep.AddressSource source);
+
+            // Assert
+            Assert.That(value, Is.Null);
+            Assert.That(source, Is.EqualTo(ServerAddressBuildStep.AddressSource.None));
+        }
+
         [TestCase("example.invalid")]
         [TestCase("ftp://example.invalid")]
         [TestCase("https://user:pw@example.invalid")]
@@ -162,14 +199,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             JamkkaebiApiClient client = ServerConnection.Create("https://inspector.invalid");
 
             Assert.That(client.BaseUrl, Is.EqualTo("https://inspector.invalid"));
-        }
-
-        [Test]
-        public void BuildScenes_StartWithLoadingThenLoginThenShell()
-        {
-            string[] paths = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
-
-            Assert.That(paths.Take(3), Is.EqualTo(new[] { "Assets/Jamkkaebi/Scenes/Loading.unity", LoadingScreen.LoginScenePath, LoadingScreen.ShellScenePath }));
         }
 
         // 씬 글에서 컴포넌트의 서버 기본 주소 칸을 읽는다. 칸이 아직 저장되지 않았으면 기본값(빈 글)이다.

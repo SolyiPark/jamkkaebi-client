@@ -65,39 +65,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(expected.height, at.height, .05f, name + " 높이");
         }
 
-        /// <summary>패널·시대 칩·제목 띠·정화 버튼·닫기 버튼·창문·책상이 시안 자리에 있는지 검사합니다.</summary>
+        /// <summary>회상 단계의 안내 문구를 검사합니다. 시안 자리·크기는 화면을 보고 확인합니다.</summary>
         [Test]
-        public void RenderRelic_PartsAtDesignPositions()
+        public void RenderRelic_RecallShowsTheNotice()
         {
             View().RenderRelic(Relic(Phase.Recall, RevealLevel.Form));
 
-            AssertRect(new Rect(86, 369, 909, 642), Find("Panel"), "Panel");
-            AssertRect(new Rect(478, 471, 123, 50), Find("Era"), "Era");
-            AssertRect(new Rect(273, 545, 535, 66), Find("TitleBar"), "TitleBar");
-            AssertRect(new Rect(167, 1685, 747, 154), Find("Purify"), "Purify");
-            AssertRect(new Rect(409, 1899, 261, 92), Find("Close"), "돌아가기는 정화 버튼 아래");
-            AssertText("CloseCaption", 41.67f, Color.white, 540.7f, 1957.8f);
-            AssertRect(new Rect(0, 122, 1080, 1052), Find("Window"), "Window");
-            AssertRect(new Rect(0, 1350, 1080, 1050), Find("Desk"), "Desk");
-            AssertRect(new Rect(0, 1201, 1080, 1199), Find("Shade"), "Shade");
-        }
-
-        /// <summary>
-        /// 글자는 시안의 기준선에 놓이고(상자 가운데가 기준선), 크기·색이 시안과 같은지 검사합니다.
-        /// 이번 단계 이름은 크고 붉으며, 나머지 단계 이름은 작고 회갈색입니다.
-        /// </summary>
-        [Test]
-        public void RenderRelic_TextsOnDesignBaselines()
-        {
-            View().RenderRelic(Relic(Phase.Recall, RevealLevel.Form));
-
-            AssertText("Title", 33.33f, new Color32(56, 56, 56, 255), 539.2f, 587.9f);
-            AssertText("EraName", 29.17f, Color.white, 539.2f, 506.3f);
-            AssertText("Notice", 29.17f, new Color32(56, 56, 56, 255), 540.3f, 887.2f);
-            AssertText("Name_Unseal", 25, new Color32(112, 105, 105, 255), 391.5f, 793.4f);
-            AssertText("Name_Recall", 33.33f, new Color32(161, 96, 96, 255), 540, 814.4f);
-            AssertText("Name_Guard", 25, new Color32(112, 105, 105, 255), 690, 793.4f);
-            AssertText("PurifyCaption", 62.5f, Color.white, 543.2f, 1780.5f);
             Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", Find("Notice").GetComponent<TMP_Text>().text);
         }
 

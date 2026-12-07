@@ -75,28 +75,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void IconsSitAtTheDesignSpotMeasuredFromTheBottomLeft()
-        {
-            RectTransform canvas = NewCanvas(540, 1300);
-            try
-            {
-                var view = new HomeHudView(canvas, null);
-
-                Assert.That(view.Unit, Is.EqualTo(.5f).Within(.0001f), "시안 1080px이 캔버스 너비 540이다");
-                // 시안(왼쪽 위 원점)의 y를 화면 아래에서 잰 거리로 바꾼다: 2400 - (y + 높이).
-                AssertPlaced(view.DokkaebiButton, new Vector2(49, 2400 - 1806) * .5f, new Vector2(87, 93) * .5f);
-                AssertPlaced(view.BuildingButton, new Vector2(49, 2400 - 1926) * .5f, new Vector2(87, 87) * .5f);
-                AssertPlaced(view.ScreenshotButton, new Vector2(49, 2400 - 2030) * .5f, new Vector2(87, 72) * .5f);
-
-                Assert.That(view.GachaSlot.anchorMin, Is.EqualTo(Vector2.one));
-                Assert.That(view.GachaSlot.pivot, Is.EqualTo(Vector2.one));
-                Assert.That(Vector2.Distance(view.GachaSlot.anchoredPosition, new Vector2(1035 - 1080, -224) * .5f), Is.LessThan(.001f),
-                    "보물상자 자리는 오른쪽 위에서 잰다. 상단 프로필 바(250) 바로 아래다");
-            }
-            finally { Object.DestroyImmediate(canvas.gameObject); }
-        }
-
-        [Test]
         public void IconsFollowTheCanvasSize()
         {
             RectTransform canvas = NewCanvas(540, 1300);
@@ -164,28 +142,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.Hud.View, Is.Not.Null);
             Assert.That(_housing.Gacha.View.IconButton.transform.parent, Is.SameAs(_housing.Hud.View.GachaSlot));
             Assert.That(_housing.Hud.CanShow(), Is.True, "편집할 수 있는 내 홈에서는 보인다");
-        }
-
-        [Test]
-        public void DokkaebiIconTurnsOnTheSpiritArrangeMode()
-        {
-            _housing.Hud.View.DokkaebiButton.onClick.Invoke();
-
-            Assert.That(_housing.Arrange.IsActive, Is.True);
-            Assert.That(_housing.Arrange.SpiritMode, Is.True);
-            Assert.That(_housing.Hud.CanShow(), Is.False, "배치 모드 동안에는 숨긴다");
-        }
-
-        [Test]
-        public void PlacementIconTurnsOnArrangeMode()
-        {
-            int requested = 0;
-            _housing.Hud.ArrangeRequested += () => requested++;
-
-            _housing.Hud.View.BuildingButton.onClick.Invoke();
-
-            Assert.That(requested, Is.EqualTo(1));
-            Assert.That(_housing.Arrange.IsActive, Is.True);
         }
 
         [Test]

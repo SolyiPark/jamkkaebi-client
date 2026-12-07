@@ -181,7 +181,7 @@ buildings[] : buildingId, prefab, scale, footOffset
 - ID 중복, 음수 scale을 `Validate()`로 거부한다.
 - 등록된 ID인데 prefab이 없으면 `ExhibitionDummyVisuals`(홈과 같은 더미)를 쓴다.
 - **미등록 ID만 Unknown**이다. 더미 표현 + HUD 경고로 표시한다.
-- 프리팹 계약은 `HousingItemDefinition`과 같다: 바닥 접점이 원점인 표현용 자식, Camera·EventSystem·AudioListener 없음.
+- 프리팹 계약: 바닥 접점이 원점인 표현용 자식, Camera·EventSystem·AudioListener 없음.
 
 `ExhibitionVisitScene`은 UI 자산을 모르도록 `Func<SnapshotPlacement, bool> isKnown`을 생성자로 받는다. `SnapshotPlacement.Placeholder`와 `Id > 3` 규칙은 제거한다.
 
@@ -309,7 +309,7 @@ Unity 없이는 프리팹 생성과 화면 확인이 불가능하다. 1·2단계
 ### 5단계: 선택과 이동 보간 (P5)
 
 - `Visit Input`에 `IPointerClickHandler`를 둔다. `eventData.position`은 이미 RT 픽셀이므로 다시 변환하지 않는다. 드래그는 탭 잠금으로 무시되므로 전용 드래그 처리는 두지 않는다.
-- 선택 결과를 `ObjectSelected` 이벤트로 공개한다. NPC 상호작용이 나중에 연결될 자리이며, 상호작용 자체는 이번 범위가 아니다 (`Docs/npc-interaction-contract.md`).
+- 선택 결과를 `ObjectSelected` 이벤트로 공개한다. NPC 상호작용이 나중에 연결될 자리이며, 상호작용 자체는 이번 범위가 아니다.
 - 객체 찾기는 `ExhibitionHousing.ItemAtTexturePoint`와 같은 방식(광선 → 평면 → 로컬 사각형, 정렬 순서가 높은 쪽 우선)으로 한다. 겹친 객체에서 앞쪽이 선택되도록 객체별 Collider를 쓰지 않는다.
 - 이동은 모델 `Cell` 갱신 후 뷰가 `CellWorldPosition` 사이를 보간한다. 홈 값(칸당 .85초, 대기 .7초)을 기본으로 하고, 이동 중 `IsMoving`을 갱신한다.
 

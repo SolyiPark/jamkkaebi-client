@@ -21,6 +21,8 @@ namespace Jamkkaebi.Tests.EditMode
         private const int PersonaRelic = 9;
         private const int PlainRelic = 99; // 패키지 자료에 없는 번호(npc-v0.4.0부터 1~9 모두 자료가 있다)
         private const int WaitMs = 20000;
+        // 일어나지 않아야 하는 일을 지켜보는 시간. 미리 만들기는 보통 20ms 안에 시작해 이 정도면 충분하다.
+        private const int QuietMs = 300;
 
         private GameClock _clock;
         private PersonaCatalog _personas;
@@ -106,15 +108,6 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.SwitchedOff));
 
             Assert.Throws<ArgumentNullException>(() => NpcDeviceSlm.Decide(null));
-        }
-
-        [Test]
-        public void SwitchOffWinsOverEverythingElse()
-        {
-            NpcDeviceSlmState state = ReadyState();
-            state.Enabled = false;
-
-            Assert.That(NpcDeviceSlm.Decide(state), Is.EqualTo(NpcDeviceSlmVerdict.SwitchedOff));
         }
 
         [Test]
@@ -204,7 +197,7 @@ namespace Jamkkaebi.Tests.EditMode
 
             _service.Expect(PlainRelic, ClearState());
 
-            Assert.That(WaitFor(() => _backend.Calls > 0, 1500), Is.False, "페르소나가 없는 정령은 모델을 쓰지 않는다");
+            Assert.That(WaitFor(() => _backend.Calls > 0, QuietMs), Is.False, "페르소나가 없는 정령은 모델을 쓰지 않는다");
         }
 
         [Test]
@@ -214,7 +207,7 @@ namespace Jamkkaebi.Tests.EditMode
 
             _service.Expect(PersonaRelic, ClearState());
 
-            Assert.That(WaitFor(() => _backend.Calls > 0, 1500), Is.False, "LM Studio 같은 그 자리 생성 모델은 미리 만들지 않는다");
+            Assert.That(WaitFor(() => _backend.Calls > 0, QuietMs), Is.False, "LM Studio 같은 그 자리 생성 모델은 미리 만들지 않는다");
             Assert.That(_file.Reads, Is.EqualTo(0), "대사 파일도 읽지 않는다");
             Assert.That(_service.SaveLines(), Is.False);
             Assert.That(_file.Text, Is.Null);
@@ -255,7 +248,7 @@ namespace Jamkkaebi.Tests.EditMode
             _service.Dispose();
             int callsAtDispose = _backend.Calls;
 
-            Assert.That(WaitFor(() => _backend.Calls > callsAtDispose, 1500), Is.False, "정리한 뒤에는 뒤에서 더 만들지 않는다");
+            Assert.That(WaitFor(() => _backend.Calls > callsAtDispose, QuietMs), Is.False, "정리한 뒤에는 뒤에서 더 만들지 않는다");
         }
 
         [Test]

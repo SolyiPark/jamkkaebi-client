@@ -82,17 +82,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private static float Top(RectTransform rect) => -rect.offsetMax.y;
         private static float Bottom(RectTransform rect) => -rect.offsetMin.y;
 
-        /// <summary>짧은 본문은 기존 디자인 좌표를 그대로 쓰는지 검사합니다.</summary>
-        [Test]
-        public void ShortRelicText_KeepsDesignPositions()
-        {
-            Render(CollectionPage.Relic, "설명", "짧은 설명", "짧은 기록");
-
-            Assert.That(Bottom(Find("Description")), Is.EqualTo(1285).Within(.5f));
-            Assert.That(Top(Find("Conservation")), Is.EqualTo(1445).Within(.5f));
-            Assert.That(_view.Scroll.content.sizeDelta.y, Is.EqualTo(2020).Within(.5f));
-        }
-
         /// <summary>
         /// 숨김 상태가 실린 안내지에서만 숨기기 조작을 그리고, 그만큼 아래 안내 문구와 스크롤 높이를 밀어내는지 검사합니다.
         /// 상태에 따라 버튼의 문구와 누를 수 있는지가 달라지는지도 봅니다.

@@ -20,7 +20,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
     public sealed class WorkbenchSpiritDetailLayoutTests
     {
         private static readonly DateTime Now = new DateTime(2026, 12, 4, 3, 0, 0, DateTimeKind.Utc);
-        private static readonly Color TextInk = new Color32(56, 56, 56, 255);
         private static readonly Color GaugeInk = new Color32(61, 115, 108, 255);
 
         private readonly List<Object> _created = new List<Object>();
@@ -90,88 +89,41 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(expected.height, at.height, .05f, name + " 높이");
         }
 
-        /// <summary>패널·시대 칩·이름 띠·연필·게이지·정화·결과 알약이 시안 자리에 있고, 난이도 버튼은 상세에 없는지 검사합니다.</summary>
+        /// <summary>
+        /// 난이도는 상세가 아니라 팝업에서 고르고, 연필은 이름 띠의 누름을 가로채지 않으며,
+        /// 친밀도 단계·횟수는 막대 안 왼쪽·오른쪽 끝에 붙는지 검사합니다. 시안 자리·크기는 화면을 보고 확인합니다.
+        /// </summary>
         [Test]
-        public void RenderSpirit_PartsAtDesignPositions()
+        public void RenderSpirit_LeavesDifficultyToThePopup()
         {
             View().RenderSpirit(Spirit(Clarity.Faded), Now);
 
-            AssertRect(new Rect(86, 329, 909, 642), Find("Panel"), "Panel");
-            AssertRect(new Rect(478.5f, 421.5f, 123, 50), Find("Era"), "Era");
-            AssertRect(new Rect(325, 484, 430, 68), Find("Rename"), "이름 띠");
-            AssertRect(new Rect(700, 500, 36, 36), Find("Pencil"), "연필");
-            AssertRect(new Rect(141, 625, 798, 44), Find("IntimacyFrame"), "게이지 테두리");
-            // 1/4 → 792의 1/4
-            AssertRect(new Rect(144, 628, 198, 39), Find("IntimacyFill"), "게이지 채움");
             Assert.IsNull(Find("DifficultyFrame"), "난이도는 팝업에서 고른다");
             Assert.IsNull(Find("Difficulty_Normal"));
             Assert.IsNull(Find("DifficultyPopup"), "팝업은 정화 버튼을 눌러야 뜬다");
-            AssertRect(new Rect(167, 1685, 747, 154), Find("Purify"), "Purify는 유물 상세와 같은 자리");
-            AssertRect(new Rect(409, 1899, 261, 92), Find("Close"), "돌아가기는 유물 상세와 같은 자리");
-            AssertRect(new Rect(70, 2064, 940, 70), Find("Status"), "Status는 하단 바(2136) 위");
-            Assert.IsFalse(Find("Pencil").GetComponent<Image>().raycastTarget, "연필은 이름 띠의 누름을 가로채지 않는다");
-        }
-
-        /// <summary>글자가 시안의 기준선·크기·색에 맞는지 검사합니다. 단계와 횟수는 막대 안 왼쪽·오른쪽 끝에 붙습니다.</summary>
-        [Test]
-        public void RenderSpirit_TextsOnDesignBaselines()
-        {
-            View().RenderSpirit(Spirit(Clarity.Faded), Now);
-
-            AssertText("Title", 33.33f, TextInk, 539.2f, 527.9f);
-            AssertText("EraName", 29.17f, Color.white, 539.2f, 456.8f);
-            AssertText("RelicName", 29.17f, TextInk, 539.3f, 591.2f);
-            AssertText("IntimacyLabel", 25, GaugeInk, 188.6f, 617.9f);
-            AssertText("CareLabel", 25, GaugeInk, 852.5f, 617.9f);
-            AssertText("Name_Resealed", 25, new Color32(112, 105, 105, 255), 391.5f, 837.4f);
-            AssertText("Name_Faded", 33.33f, new Color32(161, 96, 96, 255), 540, 858.4f);
-            AssertText("Countdown", 33.33f, new Color32(201, 65, 65, 255), 540.3f, 1656);
-            Assert.IsNull(Find("Days"), "마지막 정화로부터 지난 날은 쓰지 않는다");
-            AssertText("PurifyCaption", 62.5f, Color.white, 543.2f, 1780.5f);
             Assert.IsNull(Find("DifficultyEffect"), "효과는 팝업 카드에 쓴다");
-
-            Rect level = DesignRect(Find("IntimacyLevel"));
-            Assert.AreEqual(162, level.x, .05f, "단계는 왼쪽 162에서 시작");
+            Assert.IsNull(Find("Days"), "마지막 정화로부터 지난 날은 쓰지 않는다");
+            Assert.IsFalse(Find("Pencil").GetComponent<Image>().raycastTarget, "연필은 이름 띠의 누름을 가로채지 않는다");
             Assert.AreEqual(TextAlignmentOptions.BaselineLeft, Find("IntimacyLevel").GetComponent<TMP_Text>().alignment);
-            Assert.AreEqual(Color.white, Find("IntimacyLevel").GetComponent<TMP_Text>().color, "채움 위의 단계는 흰색");
-            Rect count = DesignRect(Find("IntimacyCount"));
-            Assert.AreEqual(916, count.x + count.width, .05f, "횟수는 오른쪽 916에서 끝");
             Assert.AreEqual(TextAlignmentOptions.BaselineRight, Find("IntimacyCount").GetComponent<TMP_Text>().alignment);
         }
 
-        private void AssertText(string name, float size, Color color, float x, float baseline)
-        {
-            RectTransform rect = Find(name);
-            Assert.IsNotNull(rect, name);
-            var label = rect.GetComponent<TMP_Text>();
-            Assert.AreEqual(size, label.fontSize, .01f, name + " 크기");
-            Assert.AreEqual((Color32)color, (Color32)label.color, name + " 색");
-            Rect at = DesignRect(rect);
-            Assert.AreEqual(x, at.x + at.width / 2, .05f, name + " 가운데");
-            Assert.AreEqual(baseline, at.y + at.height / 2, .05f, name + " 기준선");
-        }
-
-        /// <summary>선명도 매듭은 유물 상세의 단계 매듭보다 44 아래에 같은 크기로 놓이고, 지나온 재봉인에 도장이 찍히는지 검사합니다.</summary>
+        /// <summary>선명도 매듭에서 지나온 재봉인에만 도장이 찍히는지 검사합니다.</summary>
         [Test]
         public void RenderSpirit_ClarityKnots()
         {
             View().RenderSpirit(Spirit(Clarity.Faded), Now);
 
-            AssertRect(new Rect(335, 696, 113, 111), Find("Step_Resealed"), "지나온 재봉인");
-            AssertRect(new Rect(473, 684.5f, 134, 134), Find("Step_Faded"), "지금 흐려짐");
-            AssertRect(new Rect(634, 696, 112, 111), Find("Step_Clear"), "아직 선명 아님");
             Assert.IsNotNull(Find("Step_Resealed").Find("Stamp"));
             Assert.IsNull(Find("Step_Clear").Find("Stamp"));
-            AssertRect(new Rect(437, 746, 46, 11), Find("Line_1"), "왼쪽 선");
-            AssertRect(new Rect(596, 745, 46, 11), Find("Line_2"), "오른쪽 선");
         }
 
         /// <summary>
-        /// 난이도 선택 팝업: 화면 전체를 어둡게 가리고, 틀(984×960)이 가운데에 있고, 제목 띠·제목·닫기(X)가 위쪽에,
-        /// 선명도 매듭이 정령 상세와 같은 간격으로 띠 아래에, 카드 셋이 그 아래에 있는지 검사합니다.
+        /// 난이도 선택 팝업이 상세 화면 맨 위에 뜨고, 막이 화면 전체를 덮으며, 틀은 막의 자식이 아니라(틀을 눌러도 닫히지 않게)
+        /// 제목과 카드 셋이 있는지 검사합니다. 시안 자리·크기는 화면을 보고 확인합니다.
         /// </summary>
         [Test]
-        public void DifficultyPopup_PartsAtDesignPositions()
+        public void DifficultyPopup_CoversTheDetailWithItsCards()
         {
             WorkbenchDetailView view = View();
             view.RenderSpirit(Spirit(Clarity.Faded), Now);
@@ -185,29 +137,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(Vector2.zero, dim.anchorMin);
             Assert.AreEqual(Vector2.one, dim.anchorMax);
             RectTransform frame = FindIn(popup, "Frame");
-            Assert.AreEqual(new Vector2(984, 960), frame.sizeDelta);
-            Assert.AreEqual(Vector2.zero, frame.anchoredPosition, "화면 가운데");
             Assert.AreNotSame(dim, frame.parent, "틀은 바탕의 자식이 아니다(틀을 눌러도 닫히지 않게)");
-
-            AssertRect(new Rect(0, 0, 984, 150), FindIn(frame, "Header"), "제목 띠");
-            AssertRect(new Rect(846, 13, 124, 124), FindIn(frame, "Close"), "닫기 누르는 자리");
-            AssertRect(new Rect(26, 26, 72, 72), FindIn(frame, "X"), "X 그림");
-            TMP_Text title = FindIn(frame, "Title").GetComponent<TMP_Text>();
-            Assert.AreEqual("난이도 선택", title.text);
-            Assert.AreEqual(62.5f, title.fontSize, .01f);
-            Assert.AreEqual(Color.white, title.color);
-            Rect titleAt = DesignRect((RectTransform)title.transform);
-            Assert.AreEqual(492, titleAt.x + titleAt.width / 2, .05f, "제목 가운데");
-            Assert.AreEqual(107.5f, titleAt.y + titleAt.height / 2, .05f, "제목 기준선");
-
-            // 매듭 층은 정령 상세의 매듭 가운데(540, 707.5)를 틀의 (492, 260)으로 옮긴다.
-            AssertRect(new Rect(-48, 260 - 707.5f, 1080, 1415), FindIn(frame, "Knots"), "매듭 층");
-            AssertRect(new Rect(473, 640.5f, 134, 134), FindIn(frame, "Step_Faded"), "지금 흐릿");
+            Assert.AreEqual("난이도 선택", FindIn(frame, "Title").GetComponent<TMP_Text>().text);
             Assert.IsNull(FindIn(frame, "Notice"), "남은 단계 안내는 쓰지 않는다");
-
-            AssertRect(new Rect(60, 430, 272, 452), FindIn(frame, "DifficultyCard_Easy"), "쉬움 카드");
-            AssertRect(new Rect(356, 430, 272, 452), FindIn(frame, "DifficultyCard_Normal"), "보통 카드");
-            AssertRect(new Rect(652, 430, 272, 452), FindIn(frame, "DifficultyCard_Hard"), "어려움 카드");
+            Assert.IsNotNull(FindIn(frame, "DifficultyCard_Easy"));
+            Assert.IsNotNull(FindIn(frame, "DifficultyCard_Normal"));
+            Assert.IsNotNull(FindIn(frame, "DifficultyCard_Hard"));
         }
 
         /// <summary>

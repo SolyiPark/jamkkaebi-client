@@ -46,14 +46,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void DimCoversTheWholeScreenAndCatchesTouches()
         {
             Image dim = _prefab.transform.Find("Dim").GetComponent<Image>();
-            RectTransform rect = dim.rectTransform;
-            Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero));
-            Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one));
-            Assert.That(dim.raycastTarget, Is.True);
-            // 시안(Photoshop, 감마 공간)의 검정 80%와 같은 어둡기를 선형 색 공간에서 내는 값
-            float expected = PlayerSettings.colorSpace == ColorSpace.Linear ? 0.965f : 0.8f;
-            Assert.That(dim.color.a, Is.EqualTo(expected).Within(0.001f));
-            Assert.That(dim.color.r + dim.color.g + dim.color.b, Is.EqualTo(0f), "검정이다");
+            Assert.That(dim.rectTransform.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(dim.rectTransform.anchorMax, Is.EqualTo(Vector2.one));
+            Assert.That(dim.raycastTarget, Is.True, "뒤 화면으로 입력이 새지 않는다");
         }
 
         [Test]

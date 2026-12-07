@@ -212,7 +212,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 
 - `Configuration/PrototypeExhibitionItem.asset`을 지웠다. 하우징의 `_defaultItem`·`_initialCell`·`_spawnInitialItem` 필드와 `DefaultItem` 속성, `Home.unity`의 해당 값도 지웠다.
 - 홈은 고정 배치물 없이 시작하고, 고르는 목록에는 아직 놓지 않은 보유 도깨비만 나온다.
-- 고정 배치물을 다루는 코드는 남겼다: `HousingItemDefinition`, `BeginPlacement(HousingItemDefinition)`, `HousingLayout`의 놓기·이동·회전·다칸 점유, 길게 누르기 메뉴의 이동·회수·회전. 게임 안에서 이 경로로 들어가는 입구는 지금 없고, `PlacementRequested`를 구독하는 연결 계층이 생기면 다시 쓴다.
+- 고정 배치물을 다루는 코드(`HousingItemDefinition`, `BeginPlacement(HousingItemDefinition)`, 전시물 회전 분기, `IHousingRotationView`)는 처음에 남겼다가 2026-12-07에 지웠다. 들어가는 입구가 없었고, 배치는 배치 메뉴에서 보유 도깨비·건물·유물로 한다. `HousingLayout`의 놓기·이동·회전·다칸 점유는 그대로 있다.
 - `ExhibitionChecks`에서 기본 전시물 검사를 뺐다. 배치 모드로 실행해 통과를 확인했다(`EXHIBITION_CHECKS_PASSED`).
 
 ## 도깨비 상세 화면 뼈대 (2026-11-29)
@@ -430,6 +430,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - **스위치가 둘이다.** 로딩 화면의 "받을지 묻기"와 셸의 "기기 안의 모델 쓰기"(`SharedRecords._deviceSlmEnabled`)가 서로 다른 씬에 있다. 한쪽만 켜면 받아 놓고 쓰지 않거나 쓰려는데 받을 길이 없다. `ModelDownloadTests`가 두 씬 파일의 값이 같은지 본다. 켤 때는 두 씬에서 함께 켠다.
 - `.gitignore`에 LLMUnity가 빌드하는 동안 만드는 `Assets/Plugins/Android/LLMUnity/`와 `Assets/StreamingAssets/LLMManager.json`을 더했다. 빌드가 중간에 실패하면 남는다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드, 스위치 꺼짐): EditMode 1124개 중 1121개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 18개 통과. 받는 길은 테스트가 정하는 대역이고 파일은 임시 폴더에 쓴다. 물음 창의 화면(`Logs/Loading/shots/loading-ask.png`)을 눈으로 확인했다. **확인하지 않은 것:** 실제 주소에서 1.5GB를 받는 것, 이어 받기와 끊김 감지의 실제 동작, 기기의 저장 공간 읽기, 받은 모델이 다음 실행에서 올라오는 것, 모바일 데이터 판정. 모두 스위치를 켠 빌드와 기기가 있어야 한다.
+- **두 스위치를 켰다(2026-12-07).** 빌드에서 AI NPC 대사를 시험하려고 로딩 씬의 `_offerModelDownload`와 셸 씬의 `_deviceSlmEnabled`를 함께 1로 바꿨다. 이 절과 "기기 안의 대사 모델 연결" 절의 "기본은 꺼짐"은 그때의 상태다. 이제 조건을 채운 Android 기기(메모리 7000MB 이상, 설정의 AI 대화 켜짐, 여유 공간 2GB 이상)는 로딩 화면에서 모델을 받을지 묻고, 받은 뒤 다음 실행부터 모델을 올린다. 다시 끌 때도 두 씬을 함께 끈다. 확인: `ModelDownloadTests` 21개 통과(두 스위치가 같은지 보는 사례 포함). 기기에서 받고 올리는 것은 아직 확인하지 않았다.
 
 ## 리깅 도깨비 연결 (2026-12-03)
 
