@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.Gameplay.Purification;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using TMPro;
 using UnityEngine;
@@ -101,9 +102,12 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
             // 결과 화면 연출이 정해지기 전까지 포기는 새 판 시작으로 처리한다
             if (_quitButton != null) _quitButton.onClick.AddListener(QuitClicked);
+            // 씬의 버튼이라 소리는 여기서 붙인다. 도구 버튼은 도구가 바뀔 때 MinigameSounds가 소리를 낸다
+            if (_quitButton != null) ButtonSound.Attach(_quitButton, SoundEffect.UiBack);
             if (_uiLoader == null) Debug.LogWarning($"{nameof(MinigameHudPresenter)}: _uiLoader가 없어 도움말·결과 창을 띄우지 않습니다.", this);
 
             if (_infoButton != null) _infoButton.onClick.AddListener(OpenInfoPanel);
+            if (_infoButton != null) ButtonSound.Attach(_infoButton);
             if (_phaseIntroPanel != null) _phaseIntroPanel.Finished += OnPhaseIntroFinished;
         }
 

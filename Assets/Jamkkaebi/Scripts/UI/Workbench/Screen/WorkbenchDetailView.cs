@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using TMPro;
 using UnityEngine;
@@ -501,6 +502,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 BackButtonWidth, BackButtonHeight);
             WorkbenchHomeView.Press(close, () => BackClicked?.Invoke());
             Register("Close", close.GetComponent<Button>());
+            ButtonSound.Attach(close.GetComponent<Button>(), SoundEffect.UiBack);
             TMP_Text caption = DesignText("CloseCaption", design, _art ? _art.titleFont : null, WorkbenchText.BackButton,
                 BackCaptionSize, Color.white, BackCaptionX, BackCaptionBaseline, BackButtonWidth - 21);
             caption.characterSpacing = BackCaptionSpacing;
@@ -757,7 +759,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_successDim)
             {
                 _successHintTime += deltaTime;
+                float before = _successElapsed;
                 SetSuccessTime(_successElapsed + deltaTime);
+                PlayStampSound(before, _successElapsed);
             }
         }
 
@@ -1599,6 +1603,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
         }
 
+        /// <summary>
+        /// 연출이 흘러 도장이 내려찍히기 시작하는 시각을 지났으면 도장 소리를 낸다. 소리의 쿵 소리가 내려찍는 시간(<see cref="StampDrop"/>) 뒤에
+        /// 가장 크므로 내려오기 시작할 때 튼다. 눌러서 끝 모습으로 건너뛸 때는 부르지 않으므로 소리가 몰려 나지 않는다.
+        /// </summary>
+        private void PlayStampSound(float from, float to)
+        {
+            foreach (KnotBeat beat in _knotBeats)
+            {
+                if (beat.Start <= from || beat.Start > to) continue;
+                SoundManager.Play(SoundEffect.PurifyStamp);
+                return;
+            }
+        }
+
         private CanvasGroup KnotRow(string name, IReadOnlyList<KnotStep> steps)
         {
             RectTransform row = WorkbenchHomeView.Rect(name, _knotRig, 0, 0, DesignWidth, DesignHeight);
@@ -1751,8 +1769,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             float height = buttonTop + BuildingButtonHeight + BuildingBottom;
             const float center = CommonPopup.Width / 2;
 
+            // 건물 카드를 누른 버튼 소리가 여는 소리다. 이 팝업은 서버 응답·강화 뒤에도 다시 그리므로 팝업 소리를 내지 않는다.
             CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, BuildingPopupName, WorkbenchText.LevelUpTitle, height,
-                () => BackClicked?.Invoke(), closeOnDim: false);
+                () => BackClicked?.Invoke(), closeOnDim: false, openSound: false);
             RectTransform panel = popup.Panel;
             Register("BuildingClose", popup.CloseButton);
 
@@ -1842,6 +1861,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (level < 1 || level > _buildingStars.Count || !_buildingStars[level - 1]) return;
             FinishLevelUp();
+            SoundManager.Play(SoundEffect.BuildingUpgrade);
             _stampStar = _buildingStars[level - 1];
             RectTransform starRect = _stampStar.rectTransform;
             // 시안 크기 기준으로 커졌다 줄도록 pivot을 가운데로 옮긴다(자리는 그대로).
@@ -1861,7 +1881,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private void AnimateLevelUp(float deltaTime)
         {
             if (!_stampStar) return;
+            float before = _levelUpElapsed;
             _levelUpElapsed += deltaTime;
+            // 별이 내려오기 시작할 때 도장 소리를 낸다. 쿵 소리가 내려찍는 시간 뒤에 가장 크므로 별이 닿는 순간과 겹친다.
+            if (before < LevelUpDelay && _levelUpElapsed >= LevelUpDelay) SoundManager.Play(SoundEffect.PurifyStamp);
             SetLevelUpTime(_levelUpElapsed);
         }
 
@@ -1970,6 +1993,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 new Vector2(.5f, .5f), Vector2.zero, new Vector2(940, 200));
             ActionButton(_root, "Retry", "다시 보내기", new Vector2(.5f, .45f), () => RetryClicked?.Invoke());
             ActionButton(_root, "Home", "홈으로", new Vector2(.5f, .37f), () => BackClicked?.Invoke());
+            ButtonSound.Attach(_buttons["Home"], SoundEffect.UiBack);
             End();
         }
 

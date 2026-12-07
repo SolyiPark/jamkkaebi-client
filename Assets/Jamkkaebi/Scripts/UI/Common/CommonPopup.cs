@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -107,9 +108,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <param name="height">틀 높이(제목 띠 포함).</param>
         /// <param name="close">X를 눌렀을 때(closeOnDim이면 바깥을 눌렀을 때도) 부를 동작.</param>
         /// <param name="closeOnDim">어두운 바깥을 눌러도 닫을지. false면 X로만 닫힌다.</param>
+        /// <param name="openSound">열릴 때 팝업 소리(<see cref="SoundEffect.PopupOpen"/>)를 낼지. false면 연 버튼의 소리만 난다.</param>
         /// <exception cref="ArgumentNullException">parent나 close가 null인 경우.</exception>
         public static CommonPopup Open(RectTransform parent, CommonPopupArt art, string name, string title, float height,
-            Action close, bool closeOnDim = true)
+            Action close, bool closeOnDim = true, bool openSound = true)
         {
             if (!parent) throw new ArgumentNullException(nameof(parent));
             if (close == null) throw new ArgumentNullException(nameof(close));
@@ -122,6 +124,8 @@ namespace Jamkkaebi.Scripts.UI.Common
             Button dimButton = DesignUI.Button(dim, closeOnDim ? close : () => { });
             dimButton.transition = Selectable.Transition.None;
             dimButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            // 바깥으로 닫히면 닫히는 소리, 닫히지 않으면 소리 없이 누르기만 막는다
+            ButtonSound.Attach(dimButton, closeOnDim ? SoundEffect.PopupClose : SoundEffect.None);
 
             // 틀: 부모 가운데. 틀 그림이 누르기를 받아 바깥 누르기로 새지 않게 한다.
             Sprite frameSprite = art ? art.Frame : null;
@@ -152,7 +156,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             Button closeButton = DesignUI.Button(hit, close);
             closeButton.targetGraphic = x;
             closeButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(closeButton, SoundEffect.PopupClose);
 
+            if (openSound) SoundManager.Play(SoundEffect.PopupOpen);
             return new CommonPopup(root, panel, label, closeButton, dimButton);
         }
 

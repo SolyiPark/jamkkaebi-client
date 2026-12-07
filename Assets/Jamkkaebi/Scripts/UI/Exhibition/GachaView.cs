@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -325,7 +326,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (footer && !footerInRow) y = secondRowTop + CommonPopup.ButtonHeight;
             _popupHeight = y + BottomMargin;
 
-            _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke());
+            // 선물상자 창은 팝업이지만 여는 소리 대신 누른 버튼의 소리만 낸다. 다시 그릴 때도 소리가 나지 않는다
+            _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke(),
+                openSound: false);
             RectTransform panel = _popup.Panel;
             const float center = CommonPopup.Width / 2;
 
@@ -387,7 +390,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             float footerTop = top + ChoicePillTop + PillHeight + ChoiceFooterGap;
             _popupHeight = ChoicesHeight + shift + (footer ? ChoiceFooterGap + CommonPopup.ButtonHeight : 0);
 
-            _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke());
+            // 선물상자 창은 팝업이지만 여는 소리 대신 누른 버튼의 소리만 낸다. 다시 그릴 때도 소리가 나지 않는다
+            _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke(),
+                openSound: false);
             RectTransform panel = _popup.Panel;
             const float center = CommonPopup.Width / 2;
 
@@ -658,9 +663,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
         }
 
-        private Button AddFooter(RectTransform panel, CommonPopupArt art, GachaData data, float left, float top) =>
-            CommonPopup.AddButton(panel, art, "Footer", data.FooterLabel, CommonPopup.HintInk, left, top,
+        private Button AddFooter(RectTransform panel, CommonPopupArt art, GachaData data, float left, float top)
+        {
+            Button button = CommonPopup.AddButton(panel, art, "Footer", data.FooterLabel, CommonPopup.HintInk, left, top,
                 () => FooterClicked?.Invoke());
+            // 그만두기(구매 확인에서 선택지로 돌아가기)는 뒤로 가기 소리다
+            if (data.Footer == GachaFooter.Back) ButtonSound.Attach(button, SoundEffect.UiBack);
+            return button;
+        }
 
         /// <summary>버튼 줄의 column번째 버튼 왼쪽. 줄 전체가 틀 가운데에 온다.</summary>
         private static float ColumnLeft(int column, int columns) =>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Common
@@ -41,6 +42,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             gameObject.SetActive(true);
             // 코루틴은 켜진 오브젝트에서만 시작할 수 있으므로 SetActive(true) 다음에 부른다
             if (_popTarget != null) _popRoutine = StartCoroutine(PlayPop());
+            SoundManager.Play(OpenSound);
             OnOpened();
             Opened?.Invoke();
         }
@@ -58,6 +60,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             OnClosed();
             Closed?.Invoke();
         }
+
+        /// <summary>창이 열릴 때 낼 소리. 기본은 <see cref="SoundEffect.PopupOpen"/>이다.</summary>
+        protected virtual SoundEffect OpenSound => SoundEffect.PopupOpen;
 
         /// <summary>창이 켜진 직후에 호출된다.</summary>
         protected virtual void OnOpened() { }

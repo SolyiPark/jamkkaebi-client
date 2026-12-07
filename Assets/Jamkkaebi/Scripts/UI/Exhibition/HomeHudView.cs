@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.UI;
@@ -115,6 +116,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             button.targetGraphic = image;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => clicked());
+            ButtonSound.Attach(button);
             return button;
         }
 

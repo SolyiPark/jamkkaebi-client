@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -179,6 +180,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             Button dimButton = DesignUI.Button(dim, close);
             dimButton.transition = Selectable.Transition.None;
             dimButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(dimButton, SoundEffect.PopupClose);
 
             RectTransform column = DesignUI.Column("Column", layer);
             sheet = Bottom("Sheet", column, PanelHeight);

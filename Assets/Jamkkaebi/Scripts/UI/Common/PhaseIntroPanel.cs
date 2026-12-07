@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -45,6 +46,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         [Tooltip("안내 글자가 한 번 흐려졌다 또렷해지는 데 걸리는 시간.")]
         [SerializeField] [Min(0.1f)] private float _hintPulsePeriod = 1.2f;
         [SerializeField] [Min(0.01f)] private float _closeDuration = 0.35f;
+        [Tooltip("족자봉이 맞닿기 이만큼 전에 말리는 소리(ScrollRollup)를 튼다. 소리 파일에서 가장 큰 곳까지의 시간에 맞춘다.")]
+        [SerializeField] [Min(0f)] private float _rollupSoundLead = 0.03f;
 
         private bool _skipRequested;
 
@@ -125,8 +128,21 @@ namespace Jamkkaebi.Scripts.UI.Common
             }
             SetHintAlpha(0f);
 
-            // 말기: 처음엔 천천히, 끝으로 갈수록 빠르게 가운데로 모인다
-            yield return Animate(_closeDuration, t => SetOpenAmount(1f - t * t * t));
+            // 말기: 처음엔 천천히, 끝으로 갈수록 빠르게 가운데로 모인다. 두 축이 맞닿는 순간에 맞춰 소리를 낸다
+            bool rolledUp = false;
+            for (float elapsed = 0f; elapsed < _closeDuration; elapsed += Time.unscaledDeltaTime)
+            {
+                float t = elapsed / _closeDuration;
+                SetOpenAmount(1f - t * t * t);
+                if (!rolledUp && _closeDuration - elapsed <= _rollupSoundLead)
+                {
+                    rolledUp = true;
+                    SoundManager.Play(SoundEffect.ScrollRollup);
+                }
+                yield return null;
+            }
+            SetOpenAmount(0f);
+            if (!rolledUp) SoundManager.Play(SoundEffect.ScrollRollup);
             yield return Animate(_fadeDuration, t => SetDim(1f - t));
 
             IsPlaying = false;

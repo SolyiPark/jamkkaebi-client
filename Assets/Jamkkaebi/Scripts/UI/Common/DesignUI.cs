@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -130,7 +131,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>꺼진 버튼의 색. 배경 그림에 곱해 흐리게 한다(<see cref="Button"/>의 꺼진 색).</summary>
         public static readonly Color DisabledTint = new Color(.85f, .85f, .85f, .6f);
 
-        /// <summary>배경 그림에 Button을 붙인다. 누르면 조금 어두워지고, 꺼지면 흐려진다. 글자는 부르는 쪽이 자식으로 넣는다.</summary>
+        /// <summary>
+        /// 배경 그림에 Button을 붙인다. 누르면 조금 어두워지고, 꺼지면 흐려진다. 글자는 부르는 쪽이 자식으로 넣는다.
+        /// 누르는 소리(<see cref="SoundEffect.UiTap"/>)도 붙인다. 다른 소리를 낼 버튼은 <see cref="ButtonSound.Attach"/>로 바꾼다.
+        /// </summary>
         public static Button Button(Image background, Action click)
         {
             if (!background) throw new ArgumentNullException(nameof(background));
@@ -143,6 +147,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             colors.pressedColor = new Color(.8f, .8f, .8f);
             colors.disabledColor = DisabledTint;
             button.colors = colors;
+            ButtonSound.Attach(button);
             return button;
         }
     }

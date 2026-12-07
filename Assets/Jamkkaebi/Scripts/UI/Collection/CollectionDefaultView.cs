@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
@@ -70,6 +71,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             BackButton = MakeButton("Back", header, "‹", 0, 35, 86, 80, Ink, Paper, 58);
             // 뒤로 갈 목적지는 Presenter가 알고 있습니다. View는 버튼을 눌렀다는 사실만 전달합니다.
             BackButton.onClick.AddListener(RequestBack);
+            ButtonSound.Attach(BackButton, SoundEffect.UiBack);
             _backLabel = BackButton.GetComponentInChildren<Text>(true);
             _backIcon = TopRect("Back Icon", BackButton.transform, 0, 0, 86, 80).gameObject.AddComponent<Image>();
             _backIcon.raycastTarget = false;
@@ -494,6 +496,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(button);
             var colors = button.colors;
             colors.highlightedColor = new Color(.96f, .96f, .94f);
             colors.pressedColor = new Color(.83f, .88f, .84f);

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using UnityEngine;
@@ -29,11 +30,15 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private const float Timeout = 15f;
 
         private string _memoryPath;
+        private SoundLibrary _silent;
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
             SharedRecords.DialogueMemoryPathOverride = null;
+            SoundManager.UseLibraryForTests(null);
+            if (_silent) Object.DestroyImmediate(_silent);
+            _silent = null;
             if (!string.IsNullOrEmpty(_memoryPath))
             {
                 File.Delete(_memoryPath);
@@ -150,6 +155,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_NPC_LMSTUDIO_MODEL")))
                 Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
+            // 소리 없는 라이브러리를 쓴다. 소리가 나는 채로 셸(AudioListener)이 내려가면 "리스너가 없다" 로그가 남아
+            // 오류 없음을 보는 검사가 실패한다. 이 테스트들은 소리를 보지 않는다(소리는 SoundManagerTests가 본다).
+            _silent = ScriptableObject.CreateInstance<SoundLibrary>();
+            SoundManager.UseLibraryForTests(_silent);
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
 
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);

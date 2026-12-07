@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -61,7 +62,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         {
             // 바의 바탕이 레이캐스트 대상이어야 바 아래 탭 화면으로 누르기가 가지 않는다. 씬에서는 꺼져 있을 수 있어 여기서 켠다.
             if (TryGetComponent(out Graphic background)) background.raycastTarget = true;
-            if (settings) settings.onClick.AddListener(Click);
+            if (settings)
+            {
+                settings.onClick.AddListener(Click);
+                ButtonSound.Attach(settings);
+            }
             ProfileButton = BuildProfileButton();
             // 닉네임 줄은 닉네임·불꽃·연속 일수를 한 줄에 잇는다. 닉네임이 길면 말줄임 대신 글자를 줄여 다 보인다.
             if (nickname)
@@ -106,6 +111,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             button.transition = Selectable.Transition.None;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(ClickProfile);
+            ButtonSound.Attach(button);
             return button;
         }
 

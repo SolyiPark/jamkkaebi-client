@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -284,6 +285,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             _root.transform.SetAsLastSibling();
             _root.SetActive(true);
+            SoundManager.Play(SoundEffect.PopupOpen);
             Notice = string.Empty;
             HideToast();
             _flow.ClearFailures();
@@ -651,7 +653,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
             TMP_FontAsset nameFont = art ? art.NameFont : null;
 
             // 공용 팝업: 어두운 바탕(누르면 닫힘), 가운데 틀, 제목 띠, X. 틀은 바탕의 형제라 틀을 누른 것이 닫기로 올라가지 않는다.
-            _popup = CommonPopup.Open((RectTransform)canvas.rootCanvas.transform, art, "Account Panel", Title, PopupHeight, Close);
+            // 미리 지어 감춰 두고 다시 쓰므로 지을 때는 소리를 내지 않는다. 여는 소리는 Open에서 낸다.
+            _popup = CommonPopup.Open((RectTransform)canvas.rootCanvas.transform, art, "Account Panel", Title, PopupHeight, Close,
+                openSound: false);
             _root = _popup.Root.gameObject;
             _root.SetActive(false);
             RectTransform panel = _popup.Panel;
@@ -716,6 +720,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             _save = CommonPopup.AddButton(panel, art, "Save Nickname", "저장", CommonPopup.ConfirmInk, 0, 0, SaveNickname);
             _back = CommonPopup.AddButton(panel, art, "Cancel Edit", "취소", CommonPopup.HintInk, 0, 0, CancelEdit);
+            ButtonSound.Attach(_back, SoundEffect.UiBack);
             BuildToast(body);
             return true;
         }

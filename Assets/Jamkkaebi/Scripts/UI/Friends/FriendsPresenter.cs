@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.UI.Collection;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -665,16 +666,16 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 FriendsPreviewState.RequestDays + "일이 지나면 사라져요", y);
             y = Rows(State.Received, y + FriendsPagesView.SectionGap, ExpiryOf, "받은 요청이 없어요.", (row, profile) =>
             {
-                FriendsPagesView.RowButton(row, _art, "Reject_" + profile.Code, "거절", FriendsPagesView.LeftButton,
-                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "reject"), Register);
+                ButtonSound.Attach(FriendsPagesView.RowButton(row, _art, "Reject_" + profile.Code, "거절", FriendsPagesView.LeftButton,
+                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "reject"), Register), SoundEffect.UiBack);
                 FriendsPagesView.RowButton(row, _art, "Accept_" + profile.Code, "수락", FriendsPagesView.RightButton,
                     FriendsPagesView.Ink.Accept, true, () => ActOnRequest(profile, "accept"), Register);
             });
             y += FriendsPagesView.SectionSpacing;
             FriendsPagesView.Section(_content, _art, "보낸 요청", State.Sent.Count, null, y);
             y = Rows(State.Sent, y + FriendsPagesView.SectionGap, ExpiryOf, "보낸 요청이 없어요.", (row, profile) =>
-                FriendsPagesView.RowButton(row, _art, "Cancel_" + profile.Code, "취소", FriendsPagesView.RightButton,
-                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "cancel"), Register));
+                ButtonSound.Attach(FriendsPagesView.RowButton(row, _art, "Cancel_" + profile.Code, "취소", FriendsPagesView.RightButton,
+                    FriendsPagesView.Ink.Quiet, true, () => ActOnRequest(profile, "cancel"), Register), SoundEffect.UiBack));
             return y + FriendsPagesView.BottomMargin;
         }
 
@@ -866,6 +867,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             popup.SetHeight(CommonPopup.HeightForButtonTop(top));
             float left = CommonPopup.ButtonRowLeft(2);
             ConfirmButton("Dismiss", popup.Panel, art, "그만두기", CommonPopup.HintInk, left, top, Close);
+            ButtonSound.Attach(_buttons["Dismiss"], SoundEffect.UiBack);
             // 확인을 누르면 창부터 닫는다. 요청이 바로 시작되지 못해도(앞 요청 처리 중) 창이 남지 않는다.
             ConfirmButton("Confirm", popup.Panel, art, confirm, CommonPopup.ConfirmInk,
                 left + CommonPopup.ButtonWidth + CommonPopup.ButtonGap, top, () => { Close(); action(); });

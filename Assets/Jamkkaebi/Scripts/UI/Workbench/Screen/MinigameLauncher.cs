@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Minigame;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
@@ -198,6 +199,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (!IsRunning || _closing) return;
             SetSceneVisible(false);
             if (_root) _root.SetCoverShell(false);
+            // 다음 화면이 보이는 지금 작업대 곡으로 돌린다. 씬이 다 내려갈 때까지 미니게임 곡이 남지 않게 한다.
+            ResumeTabMusic();
             if (isActiveAndEnabled) StartCoroutine(Close());
             else
             {
@@ -311,8 +314,21 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _scene = default;
             _visibleParts.Clear();
             if (_root) _root.SetCoverShell(false);
+            // 판을 열지 못한 경로도 씬이 켜지며 미니게임 곡으로 바뀌었을 수 있다. 이미 작업대 곡이면 그대로 둔다.
+            ResumeTabMusic();
             IsRunning = false;
             _closing = false;
+        }
+
+        /// <summary>
+        /// 미니게임 씬은 셸의 탭 밖이라 켜질 때 미니게임 곡(<see cref="SceneMusic"/>)으로 바꾼다. 판을 내리면 작업대 탭의 곡으로 되돌린다.
+        /// 작업대가 숨어 멈췄으면 다음에 보일 때 셸이 튼다(TabHost.Show).
+        /// </summary>
+        private void ResumeTabMusic()
+        {
+            if (!_root || !_root.gameObject.activeInHierarchy) return;
+            var music = _root.GetComponentInChildren<SceneMusic>();
+            if (music) music.Play();
         }
 
         private void Unsubscribe()

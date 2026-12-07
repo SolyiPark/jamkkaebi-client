@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -279,6 +280,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             _root.transform.SetAsLastSibling();
             _root.SetActive(true);
+            SoundManager.Play(SoundEffect.PopupOpen);
             Notice = string.Empty;
             ShowTab(SettingsTab.General);
         }
@@ -566,7 +568,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             float left = CommonPopup.ButtonRowLeft(cancellable ? 2 : 1);
             if (cancellable)
             {
-                CommonPopup.AddButton(panel, popupArt, "Cancel", "취소", CommonPopup.HintInk, left, buttonTop, CancelDialog);
+                ButtonSound.Attach(CommonPopup.AddButton(panel, popupArt, "Cancel", "취소", CommonPopup.HintInk, left, buttonTop,
+                    CancelDialog), SoundEffect.UiBack);
                 left += CommonPopup.ButtonWidth + CommonPopup.ButtonGap;
             }
             Button confirmButton = CommonPopup.AddButton(panel, popupArt, "Confirm", confirm, CommonPopup.ConfirmInk, left,
@@ -608,6 +611,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Button dismiss = DesignUI.Button(shade, Close);
             dismiss.transition = Selectable.Transition.None;
             dismiss.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(dismiss, SoundEffect.PopupClose);
 
             // 시안(1080×2400) 크기의 층을 가운데에 두고 그 안에 판을 놓는다. 판은 바탕의 형제라 판을 누른 것이 바탕의 닫기로 올라가지 않는다.
             RectTransform design = UIFactory.Rect("Design", root, new Vector2(.5f, .5f), new Vector2(.5f, .5f));
@@ -664,6 +668,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             Button close = DesignUI.Button(circle, Close);
             close.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(close, SoundEffect.PopupClose);
         }
 
         private Image TabButton(string name, string caption, TMP_FontAsset font, float left, Action click, out TMP_Text label)

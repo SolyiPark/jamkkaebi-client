@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -177,6 +178,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!x) DesignUI.Text("Label", _close, bold, "X", 44, Color.white, CloseSize / 2, CloseSize * .68f, CloseSize);
             CloseButton = DesignUI.Button(close, () => CloseClicked?.Invoke());
             CloseButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(CloseButton, SoundEffect.UiBack);
 
             // 셔터.
             Image ring = DesignUI.Fill("Shutter", _design, WorkbenchUI.PillSprite, RingColor, 0, 0, ShutterRing, ShutterRing);
@@ -194,6 +196,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             icon.preserveAspect = true;
             ShutterButton = DesignUI.Button(ring, () => ShutterClicked?.Invoke());
             ShutterButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(ShutterButton, SoundEffect.ScreenshotShutter);
 
             // 번쩍임과 팝업은 사진에 찍히지 않는다(찍은 뒤에만 뜬다). 띠 묶음 바깥에 둔다.
             _flash = UIFactory.Image("Flash", _root, new Color(1, 1, 1, 0), Vector2.zero, Vector2.one);
@@ -331,6 +334,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 PhotoCloseSize);
             PopupX = DesignUI.Button(x, () => PopupCloseClicked?.Invoke());
             PopupX.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(PopupX, SoundEffect.PopupClose);
 
             float left = center - ColumnPitch / 2 - CommonPopup.ButtonWidth / 2;
             ShareButton = CommonPopup.AddButton(_card, _popupArt, "Share", ShareLabel, CommonPopup.HintInk, left, buttonTop,

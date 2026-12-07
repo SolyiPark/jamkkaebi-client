@@ -1187,6 +1187,7 @@ GameObject:
   - component: {fileID: 1620724647}
   - component: {fileID: 1620724646}
   - component: {fileID: 1620724645}
+  - component: {fileID: 1620724648}
   m_Layer: 9
   m_Name: Workbench Root
   m_TagString: Untagged
@@ -1251,6 +1252,21 @@ Transform:
   - {fileID: 1413304332}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1620724648
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1620724644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e75c3cf7b277a4014bdd61180f1e2d06, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Common.Audio.SceneMusic
+  _track: 3
+  _fade: 0.6
+  _stopOnDisable: 0
 --- !u!1 &1624478722
 GameObject:
   m_ObjectHideFlags: 0

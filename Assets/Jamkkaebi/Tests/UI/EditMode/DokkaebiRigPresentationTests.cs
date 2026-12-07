@@ -2,6 +2,7 @@ using System.Linq;
 using System.Reflection;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Friends;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -71,6 +72,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void DialogueLineMapsToRigTrigger(SpiritDialogueAction action, bool asksForCare, string expected)
         {
             Assert.That(DokkaebiDetailScreen.ReactionTrigger(new SpiritDialogueLine("대사", action, asksForCare)), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void DialogueLinePicksTalkOrSadSound()
+        {
+            var care = new SpiritDialogueLine("정화해 줘", SpiritDialogueAction.Idle, true);
+            var plain = new SpiritDialogueLine("안녕");
+            Assert.That(DokkaebiDetailScreen.LineSound(care, false), Is.EqualTo(SoundEffect.DokkaebiSad),
+                "관리를 부탁하는 대사는 열 때의 첫 대사여도 시무룩한 목소리다");
+            Assert.That(DokkaebiDetailScreen.LineSound(care, true), Is.EqualTo(SoundEffect.DokkaebiSad));
+            Assert.That(DokkaebiDetailScreen.LineSound(plain, true), Is.EqualTo(SoundEffect.DokkaebiTalk));
+            Assert.That(DokkaebiDetailScreen.LineSound(plain, false), Is.EqualTo(SoundEffect.None));
+            Assert.That(DokkaebiDetailScreen.LineSound(new SpiritDialogueLine("", SpiritDialogueAction.Idle, true), true),
+                Is.EqualTo(SoundEffect.None), "말없음은 소리가 없다");
+            Assert.That(DokkaebiDetailScreen.LineSound(null, true), Is.EqualTo(SoundEffect.None));
+        }
+
+        [Test]
+        public void VoicePitchIsHigherForGirlsAndLowerForBoysWithinTwentyPercent()
+        {
+            foreach (int girl in new[] { 1, 2, 6, 7, 9 })
+                Assert.That(DokkaebiDetailScreen.VoicePitch(girl), Is.GreaterThan(1f).And.AtMost(1.2f), $"relicId {girl}");
+            foreach (int boy in new[] { 3, 4, 5, 8 })
+                Assert.That(DokkaebiDetailScreen.VoicePitch(boy), Is.LessThan(1f).And.AtLeast(0.8f), $"relicId {boy}");
+            Assert.That(DokkaebiDetailScreen.VoicePitch(0), Is.EqualTo(1f));
+            Assert.That(Enumerable.Range(1, 9).Select(DokkaebiDetailScreen.VoicePitch).Distinct().Count(), Is.EqualTo(9),
+                "도깨비마다 피치가 다르다");
         }
 
         [Test]

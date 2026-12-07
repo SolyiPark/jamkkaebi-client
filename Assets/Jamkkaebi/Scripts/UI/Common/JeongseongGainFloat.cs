@@ -1,3 +1,4 @@
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 
@@ -47,13 +48,19 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>
         /// 떠오르기 시작한 뒤 elapsed초 지점의 모습으로 놓는다. 처음 기준선에서 위로 천천히 멈추듯 떠오르며
         /// 처음 0.15초에 나타나고 마지막 0.45초에 사라진다. 그 밖의 시간이거나 글이 비었으면 숨긴다.
+        /// 숨어 있다가 나타나는 순간 <see cref="SoundEffect.JeongseongGain"/>을 낸다.
         /// </summary>
         /// <param name="baseline">떠오르기 전 기준선(시안 px).</param>
         public static void Apply(TMP_Text label, float elapsed, float baseline)
         {
             if (!label) return;
             bool shown = !string.IsNullOrEmpty(label.text) && elapsed > 0 && elapsed < Length;
-            if (label.gameObject.activeSelf != shown) label.gameObject.SetActive(shown);
+            if (label.gameObject.activeSelf != shown)
+            {
+                label.gameObject.SetActive(shown);
+                // 떠오르기 시작할 때 한 번 소리를 낸다. 끝까지 건너뛰어 나타나지 않으면 내지 않는다
+                if (shown) SoundManager.Play(SoundEffect.JeongseongGain);
+            }
             if (!shown) return;
             float progress = elapsed / Length;
             float y = baseline - Rise * (1 - (1 - progress) * (1 - progress));
