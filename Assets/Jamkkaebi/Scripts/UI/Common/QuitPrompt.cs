@@ -1,3 +1,4 @@
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -109,7 +110,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             message.sizeDelta -= new Vector2(0, MessageDrop);
             // 그만두는 버튼이 왼쪽, 하겠다는 버튼이 오른쪽이다(공용 팝업의 다른 확인 창과 같은 순서).
             float left = CommonPopup.ButtonRowLeft(2);
-            CommonPopup.AddButton(panel, _art, "Cancel", CancelCaption, CommonPopup.HintInk, left, top, Close);
+            // 그만두는 버튼은 다른 취소 버튼처럼 뒤로 가기 소리를 낸다.
+            ButtonSound.Attach(CommonPopup.AddButton(panel, _art, "Cancel", CancelCaption, CommonPopup.HintInk, left, top, Close),
+                SoundEffect.UiBack);
             CommonPopup.AddButton(panel, _art, "Quit", QuitCaption, CommonPopup.ConfirmInk,
                 left + CommonPopup.ButtonWidth + CommonPopup.ButtonGap, top, Quit);
         }
