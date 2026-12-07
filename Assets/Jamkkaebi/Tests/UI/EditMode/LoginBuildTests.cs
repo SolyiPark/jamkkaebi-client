@@ -111,6 +111,43 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(error, Is.Null);
         }
 
+        [TestCase("https://saved.invalid")]
+        [TestCase(null)]
+        public void BuildAddress_EnvironmentSet_WinsOverSaved(string saved)
+        {
+            // Act
+            string value = ServerAddressBuildStep.Pick("https://env.invalid", saved, out ServerAddressBuildStep.AddressSource source);
+
+            // Assert: 터미널에서 켠 Unity는 지금처럼 환경 변수를 쓴다
+            Assert.That(value, Is.EqualTo("https://env.invalid"));
+            Assert.That(source, Is.EqualTo(ServerAddressBuildStep.AddressSource.Environment));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void BuildAddress_EnvironmentBlank_UsesSaved(string environment)
+        {
+            // Act: Hub에서 켠 Unity처럼 환경 변수가 없다
+            string value = ServerAddressBuildStep.Pick(environment, "https://saved.invalid", out ServerAddressBuildStep.AddressSource source);
+
+            // Assert
+            Assert.That(value, Is.EqualTo("https://saved.invalid"));
+            Assert.That(source, Is.EqualTo(ServerAddressBuildStep.AddressSource.Saved));
+        }
+
+        [TestCase(null, null)]
+        [TestCase("", "   ")]
+        public void BuildAddress_BothBlank_MeansMockBuild(string environment, string saved)
+        {
+            // Act
+            string value = ServerAddressBuildStep.Pick(environment, saved, out ServerAddressBuildStep.AddressSource source);
+
+            // Assert
+            Assert.That(value, Is.Null);
+            Assert.That(source, Is.EqualTo(ServerAddressBuildStep.AddressSource.None));
+        }
+
         [TestCase("example.invalid")]
         [TestCase("ftp://example.invalid")]
         [TestCase("https://user:pw@example.invalid")]
