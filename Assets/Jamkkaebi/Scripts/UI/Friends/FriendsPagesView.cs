@@ -194,6 +194,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
             input.onValidateInput = (_, _, c) => char.ToUpperInvariant(c);
             input.navigation = new Navigation { mode = Navigation.Mode.None };
             input.transition = Selectable.Transition.None;
+            // 친구 탭 위쪽이라 키보드에 가리지 않아 칸을 올리지는 않는다.
+            MobileInput.Configure(input);
             edge.gameObject.SetActive(true);
             input.SetTextWithoutNotify(code ?? "");
 

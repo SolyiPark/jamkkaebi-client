@@ -312,7 +312,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             Assert.That(screen.ProvidersEnabled, Is.False, "제공자 버튼은 내려간다");
             Assert.That(screen.NicknameText, Is.EqualTo("달토끼"), "서버가 붙여 준 이름이 먼저 들어 있다");
-            Assert.That(screen.Message, Is.EqualTo(LoginMessages.NicknamePrompt));
+            Assert.That(screen.NicknameMessage, Is.EqualTo(LoginMessages.NicknamePrompt), "안내는 이름 정하기 팝업에 보인다");
+            Assert.That(screen.Message, Is.Empty, "팝업 뒤의 안내 글은 비운다");
             Assert.That(_entered, Is.Zero, "이름을 정하기 전에는 들어가지 않는다");
 
             // 규칙에 걸리면 보내지 않고 사유를 보인다.
@@ -320,14 +321,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             screen.NicknameText = "가";
             screen.PressConfirmNickname();
             yield return null;
-            Assert.That(screen.Message, Is.EqualTo(LoginMessages.ForNickname(NicknameFailure.TooShort, null)));
+            Assert.That(screen.NicknameMessage, Is.EqualTo(LoginMessages.ForNickname(NicknameFailure.TooShort, null)));
             Assert.That(_sent.Count, Is.EqualTo(sent));
 
             // 서버가 거절하면 서버가 적은 사유를 보이고, 고쳐서 다시 누를 수 있다.
             _nicknameRejection = "사용할 수 없는 단어가 들어 있습니다.";
             screen.NicknameText = "나쁜말";
             screen.PressConfirmNickname();
-            yield return WaitFor(() => screen.Message == _nicknameRejection, "거절 사유");
+            yield return WaitFor(() => screen.NicknameMessage == _nicknameRejection, "거절 사유");
             Assert.That(screen.ConfirmEnabled, Is.True);
             Assert.That(screen.NicknameText, Is.EqualTo("나쁜말"), "입력한 글은 그대로 둔다");
             Assert.That(_entered, Is.Zero);
@@ -373,7 +374,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _unreachable = true;
             screen.NicknameText = "별토끼";
             screen.PressConfirmNickname();
-            yield return WaitFor(() => screen.Message == LoginMessages.ForNickname(NicknameFailure.Unreachable, null), "연결 실패 안내");
+            yield return WaitFor(() => screen.NicknameMessage == LoginMessages.ForNickname(NicknameFailure.Unreachable, null), "연결 실패 안내");
             Assert.That(screen.NicknameVisible, Is.True);
             Assert.That(_entered, Is.Zero, "모의 모드로 들어가지 않는다");
 
@@ -412,7 +413,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => screen.NicknameVisible, "닉네임 단계");
 
             Assert.That(screen.NicknameText, Is.EqualTo("새이름"));
-            Assert.That(screen.Message, Is.EqualTo(LoginMessages.NicknamePrompt));
+            Assert.That(screen.NicknameMessage, Is.EqualTo(LoginMessages.NicknamePrompt));
         }
 
         private IEnumerator ArriveAtNickname(LoginScreen screen)

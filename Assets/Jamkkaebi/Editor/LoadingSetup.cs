@@ -24,8 +24,9 @@ using UnityEngine;
 /// </remarks>
 public static class LoadingSetup
 {
-    private const string FontPath = "Assets/Jamkkaebi/Fonts/NotoSansCJKkr-Regular.otf";
     private const string MessageFontPath = "Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Regular SDF.asset";
+    private const string LoginMessageFontPath = "Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Bold SDF.asset";
+    private const string LoginMessageOutlinePath = "Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Bold SDF Outline Ink.mat";
     private const string PopupArtPath = "Assets/Jamkkaebi/Configuration/CommonPopupArt.asset";
     private const string GaugeArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string TitleArtFolder = "Assets/Jamkkaebi/Art/Title";
@@ -82,10 +83,13 @@ public static class LoadingSetup
             for (int i = 0; i <= LastArtwork; i++) artworks[i] = Artwork(i);
             SetSprites(serialized.FindProperty("_backgroundLayers"), artworks);
             serialized.FindProperty("_logo").objectReferenceValue = Load<Sprite>(LogoPath);
-            serialized.FindProperty("_font").objectReferenceValue = Load<Font>(FontPath);
+            // 안내 글은 셸 프로필 바의 닉네임과 같은 양식(세종학당체 Bold, 'Outline Ink' 재질)을 쓴다.
+            serialized.FindProperty("_messageFont").objectReferenceValue = Load<TMP_FontAsset>(LoginMessageFontPath);
+            serialized.FindProperty("_messageOutline").objectReferenceValue = Load<Material>(LoginMessageOutlinePath);
             serialized.FindProperty("_buttonFont").objectReferenceValue = Load<TMP_FontAsset>(ButtonFontPath);
             serialized.FindProperty("_googleLogo").objectReferenceValue = Load<Sprite>(GoogleLogoPath);
             serialized.FindProperty("_kakaoButton").objectReferenceValue = Load<Sprite>(KakaoButtonPath);
+            serialized.FindProperty("_popupArt").objectReferenceValue = Load<CommonPopupArt>(PopupArtPath);
         });
     }
 

@@ -91,10 +91,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float ToastFade = .3f;
         private const float ButtonGap = 40;
         private const float MessageTop = 200;
-        private const float InputWidth = 760;
-        private const float InputHeight = 120;
-        private const float InputTop = 400;
-        private const float InputRadius = 24;
         private const float GridTop = 280;
         private const float GridHeight = 370;
         private const float CellGap = 18;
@@ -107,8 +103,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private static readonly Color PopupBack = new Color32(244, 243, 243, 255);
         // 기본 도깨비 실루엣은 흰 그림이라 밝은 바탕에서 보이도록 회색(#bcbcbc, 입력칸 안내 글자색)으로 칠한다.
         private static readonly Color SilhouetteInk = new Color32(188, 188, 188, 255);
-        private static readonly Color PlaceholderInk = new Color32(188, 188, 188, 255); // #bcbcbc(작업대 이름 바꾸기와 같은 색)
-        private static readonly Color InputEdge = new Color32(112, 105, 105, 110);
         // 고를 그림 칸: 지금 쓰는 그림은 '하겠다는' 초록을 옅게 깔고, 나머지는 흰 칸이다.
         private static readonly Color Cell = Color.white;
         private static readonly Color CurrentCell = new Color32(206, 232, 225, 255);
@@ -639,6 +633,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _root.SetActive(false);
             RectTransform panel = _popup.Panel;
             _popup.DimButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            // 이름을 적는 동안 키보드가 틀을 가리면 틀을 키보드 위로 올린다.
+            KeyboardAvoider.Attach(panel);
 
             // 닉네임과 친구 코드를 보이는 단계.
             RectTransform info = DesignUI.Rect("Info", panel, 0, 0, CommonPopup.Width, PopupHeight);
@@ -685,7 +681,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _edit = edit.gameObject;
             _editMessage = Paragraph("Text", edit, body, string.Empty, 38, CommonPopup.HintInk, Inset, MessageTop, ContentWidth, 160);
             _editMessage.fontWeight = FontWeight.SemiBold;
-            _nicknameInput = AddInput(edit, art);
+            _nicknameInput = NicknameInput.Add(edit, art);
 
             // 프로필 그림을 고르는 단계. 고를 그림이 많으면 칸들을 위아래로 넘긴다.
             RectTransform avatars = DesignUI.Rect("Choose Avatar", panel, 0, 0, CommonPopup.Width, PopupHeight);
@@ -778,57 +774,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return content;
         }
 
-        /// <summary>새 닉네임 입력칸. 흰 둥근 칸 가운데에 이름처럼 큰 글자로 쓴다.</summary>
-        private static TMP_InputField AddInput(RectTransform parent, CommonPopupArt art)
-        {
-            Image field = Rounded("Input", parent, Color.white, (CommonPopup.Width - InputWidth) / 2, InputTop, InputWidth, InputHeight,
-                InputRadius);
-            field.raycastTarget = true;
-            Outline edge = field.gameObject.AddComponent<Outline>();
-            edge.effectColor = InputEdge;
-            edge.effectDistance = new Vector2(2, -2);
-            // 입력칸은 꺼 둔 채로 글자 칸을 다 연결한 뒤 켠다. 켜질 때 글자 칸이 있어야 커서·선택 표시를 만든다(작업대 이름 바꾸기와 같다).
-            field.gameObject.SetActive(false);
-            RectTransform area = UIFactory.Rect("Text Area", field.rectTransform, Vector2.zero, Vector2.one);
-            area.offsetMin = new Vector2(40, 0);
-            area.offsetMax = new Vector2(-40, 0);
-            area.gameObject.AddComponent<RectMask2D>();
-            TMP_FontAsset font = art ? art.NameFont : null;
-            TMP_Text placeholder = FieldText("Placeholder", area, font, "이름", PlaceholderInk);
-            TMP_Text text = FieldText("Text", area, font, string.Empty, CommonPopup.TextInk);
-
-            TMP_InputField input = field.gameObject.AddComponent<TMP_InputField>();
-            input.textViewport = area;
-            input.textComponent = text;
-            input.placeholder = placeholder;
-            input.lineType = TMP_InputField.LineType.SingleLine;
-            // 입력한 글의 꺾쇠가 서식으로 읽히지 않게 한다.
-            input.richText = false;
-            // 이모지는 UTF-16 두 칸이라 넉넉히 받고, 실제 길이는 NicknameRule이 코드포인트로 센다.
-            input.characterLimit = NicknameRule.MaxLength * 2;
-            // 방향키로 창 밖의 버튼(하단 탭)으로 옮겨 가지 않게 한다.
-            input.navigation = new Navigation { mode = Navigation.Mode.None };
-            input.transition = Selectable.Transition.None;
-            field.gameObject.SetActive(true);
-            return input;
-        }
-
-        private static TMP_Text FieldText(string name, RectTransform area, TMP_FontAsset font, string text, Color color)
-        {
-            RectTransform rect = UIFactory.Rect(name, area, Vector2.zero, Vector2.one);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            if (font) label.font = font;
-            label.text = text;
-            label.fontSize = 56;
-            label.color = color;
-            label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.richText = false;
-            label.raycastTarget = false;
-            return label;
-        }
-
-        /// <summary>모서리가 둥근 직사각형. 알약 그림의 모서리를 radius로 줄여 쓴다.</summary>
         private static Image Rounded(string name, RectTransform parent, Color color, float x, float y, float width, float height,
             float radius)
         {

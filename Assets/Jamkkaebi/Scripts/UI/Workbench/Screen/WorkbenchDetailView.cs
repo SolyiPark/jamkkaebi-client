@@ -1198,6 +1198,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             input.characterLimit = SpiritNameRule.MaxLength * 2;
             input.navigation = new Navigation { mode = Navigation.Mode.None };
             input.transition = Selectable.Transition.None;
+            MobileInput.Configure(input);
+            // 이름을 적는 동안 키보드가 틀을 가리면 틀을 키보드 위로 올린다.
+            KeyboardAvoider.Attach(panel);
             input.text = current;
             field.gameObject.SetActive(true);
             RenameInput = input;
