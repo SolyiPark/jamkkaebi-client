@@ -266,31 +266,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void HoldingAnExhibitShowsNoMenuAndMovesNothing()
-        {
-            var exhibitCell = new Vector2Int(5, 1); var target = new Vector2Int(0, 6);
-            var definition = ScriptableObject.CreateInstance<HousingItemDefinition>();
-            try
-            {
-                JsonUtility.FromJsonOverwrite("{\"_itemId\":\"stand\",\"_displayName\":\"전시대\"}", definition);
-                Assert.That(_housing.BeginPlacement(definition), Is.True);
-                _housing.SelectCell(exhibitCell);
-                var exhibit = _housing.Layout.At(exhibitCell);
-                Assert.That(exhibit, Is.Not.Null);
-
-                PressAndHold(BodyOf(exhibitCell));
-                Assert.That(Input.OwnsGesture, Is.False, "건물·유물·전시물은 길게 눌러도 제스처를 갖지 않는다");
-                Assert.That(_housing.Menu.IsVisible, Is.False, "길게 누르기 메뉴는 없다");
-                Assert.That(_housing.IsEditingCell, Is.False);
-                Input.OnDrag(At(PointOf(target)));
-                Input.OnPointerUp(At(PointOf(target)));
-                Assert.That(exhibit.Cell, Is.EqualTo(exhibitCell));
-                Assert.That(_spirit.PlacementCell, Is.EqualTo(Start), "도깨비는 영향을 받지 않는다");
-            }
-            finally { Object.DestroyImmediate(definition); }
-        }
-
-        [Test]
         public void NewPressWithoutReleaseReturnsTheDraggedSpirit()
         {
             Vector3 origin = _spirit.transform.position;

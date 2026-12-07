@@ -43,7 +43,7 @@
 
 홈의 5번 아트워크 상판은 **화면에 선을 표시하지 않는 7×7 논리 격자**입니다. 원점·두 축·범위는 `Assets/Jamkkaebi/Configuration/ExhibitionGrid.asset`에 있습니다. 게임을 켠 뒤 홈을 처음 보일 때의 등장 연출과 탭을 오갈 때의 배경 시차는 서로 다른 연출입니다.
 
-도깨비의 대사는 `com.jamkkaebi.npc` 패키지가 만듭니다. **지금 씬 그대로는 규칙 기반 기본 대사만 나옵니다.** 기기에서 도는 언어 모델(LLMUnity)로 대사를 만드는 코드와 로딩 화면에서 모델을 받을지 묻는 코드가 있지만, 두 스위치(`Loading.unity`의 `LoadingScreen._offerModelDownload`, `UIPrototype.unity`의 `SharedRecords._deviceSlmEnabled`)가 모두 꺼져 있습니다. 둘은 함께 켜야 하고, 켜도 조건을 채운 Android 기기에서만 움직입니다. 모델 파일은 저장소에 없으며, 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다. 규약과 구조는 [NPC 상호작용 규약](Docs/npc-interaction-contract.md), [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
+도깨비의 대사는 `com.jamkkaebi.npc` 패키지가 만듭니다. **지금 씬 그대로는 규칙 기반 기본 대사만 나옵니다.** 기기에서 도는 언어 모델(LLMUnity)로 대사를 만드는 코드와 로딩 화면에서 모델을 받을지 묻는 코드가 있지만, 두 스위치(`Loading.unity`의 `LoadingScreen._offerModelDownload`, `UIPrototype.unity`의 `SharedRecords._deviceSlmEnabled`)가 모두 꺼져 있습니다. 둘은 함께 켜야 하고, 켜도 조건을 채운 Android 기기에서만 움직입니다. 모델 파일은 저장소에 없으며, 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다. 구조는 [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
 
 ## 구조
 
