@@ -33,6 +33,14 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         private AudioSource[] _voices;
         private int _nextVoice;
         private readonly Dictionary<SoundEffect, float> _lastPlayed = new Dictionary<SoundEffect, float>();
+        // 버튼 소리와 팝업 소리가 같은 누르기에서 겹치지 않게, 이번 프레임에 낸 것을 기억한다.
+        private int _buttonFrame = -1;
+        private AudioSource _buttonVoice;
+        private int _popupFrame = -1;
+        // 되풀이 소리(StartLoop). 번호로 찾아 멈춘다. 효과음 소리통과 따로 두어 짧은 소리가 끊지 않게 한다.
+        private readonly Dictionary<int, (AudioSource Source, SoundEffectEntry Entry)> _loops =
+            new Dictionary<int, (AudioSource Source, SoundEffectEntry Entry)>();
+        private int _lastLoop;
 
         // 배경음 소리통 둘. _musicLevel은 잦아듦(0~1), _musicTarget은 향하는 값, _musicVolume은 줄의 크기다.
         private readonly AudioSource[] _music = new AudioSource[2];
@@ -47,13 +55,38 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
 
         private MusicTrack Current { get; set; }
 
-        /// <summary>효과음을 한 번 낸다.</summary>
-        /// <returns>소리를 냈으면 true. 효과음이 꺼졌거나, 파일이 없거나, 방금 같은 소리를 냈으면 false.</returns>
-        public static bool Play(SoundEffect sound)
+        /// <summary>
+        /// 효과음을 한 번 낸다. 같은 프레임에 버튼 소리(<see cref="SoundEffect.UiTap"/>·<see cref="SoundEffect.UiBack"/>)와
+        /// 팝업 소리(<see cref="SoundEffect.PopupOpen"/>·<see cref="SoundEffect.PopupClose"/>)나 <see cref="SoundEffect.Error"/>가
+        /// 함께 오면 뒤의 것만 낸다.
+        /// </summary>
+        /// <param name="sound">낼 소리.</param>
+        /// <param name="volumeScale">라이브러리 음량에 곱할 배율(0~1). 같은 소리를 자리마다 작게 낼 때 쓴다.</param>
+        /// <param name="pitchScale">재생 피치에 곱할 배율. 같은 목소리를 도깨비마다 조금 높거나 낮게 낼 때 쓴다(1이면 그대로).</param>
+        /// <returns>소리를 냈으면 true. 효과음이 꺼졌거나, 파일이 없거나, 방금 같은 소리를 냈거나, 팝업 소리에 자리를 내줬으면 false.</returns>
+        public static bool Play(SoundEffect sound, float volumeScale = 1f, float pitchScale = 1f)
         {
             if (sound == SoundEffect.None) return false;
             SoundManager manager = GetOrCreate();
-            return manager && manager.PlayEffect(sound);
+            return manager && manager.PlayEffect(sound, Mathf.Clamp01(volumeScale), pitchScale > 0f ? pitchScale : 1f);
+        }
+
+        /// <summary>
+        /// 효과음을 멈출 때까지 되풀이해 낸다(예: 집어 든 도깨비가 버둥거리는 동안). 설정창의 효과음 음량을 계속 따른다.
+        /// 효과음이 꺼져 있어도 시작해 두므로, 도중에 켜면 들린다.
+        /// </summary>
+        /// <returns><see cref="StopLoop"/>에 넘길 번호. 파일이 없거나 낼 수 없으면 0.</returns>
+        public static int StartLoop(SoundEffect sound)
+        {
+            if (sound == SoundEffect.None) return 0;
+            SoundManager manager = GetOrCreate();
+            return manager ? manager.BeginLoop(sound) : 0;
+        }
+
+        /// <summary><see cref="StartLoop"/>으로 시작한 소리를 멈춘다. 0이나 이미 멈춘 번호는 무시한다.</summary>
+        public static void StopLoop(int loop)
+        {
+            if (loop != 0 && _instance) _instance.EndLoop(loop);
         }
 
         /// <summary>배경음을 바꾼다. 이미 그 배경음이면 그대로 둔다. 파일이 없거나 <see cref="MusicTrack.None"/>이면 흐르던 배경음을 잦아들게 한다.</summary>
@@ -83,6 +116,7 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         internal static SoundManager InstanceForTests => _instance;
 
         internal IReadOnlyList<AudioSource> VoicesForTests => _voices;
+        internal AudioSource LoopForTests(int loop) => _loops.TryGetValue(loop, out var found) ? found.Source : null;
         internal AudioSource ActiveMusicForTests => _music[_activeMusic];
         internal AudioSource FadingMusicForTests => _music[1 - _activeMusic];
 
@@ -138,7 +172,7 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
             if (_instance == this) _instance = null;
         }
 
-        private bool PlayEffect(SoundEffect sound)
+        private bool PlayEffect(SoundEffect sound, float volumeScale, float pitchScale)
         {
             float output = GameSettings.Current.EffectsOutput;
             if (output <= 0f || !_library) return false;
@@ -146,16 +180,66 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
             AudioClip clip = entry?.PickClip(count => Random.Range(0, count));
             if (!clip) return false;
 
+            // 같은 프레임에 팝업 소리가 이미 났으면 버튼 소리는 내지 않는다(팝업 소리가 그 누르기의 소리다).
+            int frame = Time.frameCount;
+            bool button = IsButtonSound(sound);
+            if (button && _popupFrame == frame) return false;
+
             float now = Time.unscaledTime;
             if (_lastPlayed.TryGetValue(sound, out float last) && now - last < entry.MinInterval) return false;
             _lastPlayed[sound] = now;
 
             AudioSource voice = FreeVoice();
             voice.clip = clip;
-            voice.volume = entry.Volume * output;
-            voice.pitch = 1f + (entry.PitchJitter > 0f ? Random.Range(-entry.PitchJitter, entry.PitchJitter) : 0f);
+            voice.volume = entry.Volume * output * volumeScale;
+            voice.pitch = (1f + (entry.PitchJitter > 0f ? Random.Range(-entry.PitchJitter, entry.PitchJitter) : 0f)) * pitchScale;
             voice.Play();
+
+            if (button)
+            {
+                _buttonFrame = frame;
+                _buttonVoice = voice;
+            }
+            else if (ReplacesButtonSound(sound))
+            {
+                _popupFrame = frame;
+                // 같은 프레임에 먼저 낸 버튼 소리는 끊는다. 버튼의 onClick 순서와 상관없이 팝업 소리 하나만 들린다.
+                if (_buttonFrame == frame && _buttonVoice && _buttonVoice != voice) _buttonVoice.Stop();
+                _buttonVoice = null;
+            }
             return true;
+        }
+
+        /// <summary>버튼을 누를 때 나는 소리. 같은 누르기에서 팝업이 열리고 닫히면 팝업 소리에 자리를 내준다.</summary>
+        private static bool IsButtonSound(SoundEffect sound) => sound == SoundEffect.UiTap || sound == SoundEffect.UiBack;
+
+        /// <summary>같은 누르기의 버튼 소리를 대신하는 소리. 팝업이 열리고 닫히거나, 누른 일을 할 수 없을 때다.</summary>
+        private static bool ReplacesButtonSound(SoundEffect sound) =>
+            sound == SoundEffect.PopupOpen || sound == SoundEffect.PopupClose || sound == SoundEffect.Error;
+
+        private int BeginLoop(SoundEffect sound)
+        {
+            if (!_library) return 0;
+            SoundEffectEntry entry = _library.Find(sound);
+            AudioClip clip = entry?.PickClip(count => Random.Range(0, count));
+            if (!clip) return 0;
+
+            AudioSource source = NewSource($"Loop {sound}", true);
+            source.clip = clip;
+            source.volume = entry.Volume * GameSettings.Current.EffectsOutput;
+            source.pitch = 1f + (entry.PitchJitter > 0f ? Random.Range(-entry.PitchJitter, entry.PitchJitter) : 0f);
+            source.Play();
+            int loop = ++_lastLoop;
+            if (loop == 0) loop = ++_lastLoop;   // 한 바퀴 돌아도 0은 "없음"으로 남긴다
+            _loops[loop] = (source, entry);
+            return loop;
+        }
+
+        private void EndLoop(int loop)
+        {
+            if (!_loops.TryGetValue(loop, out var found)) return;
+            _loops.Remove(loop);
+            if (found.Source) Destroy(found.Source.gameObject);
         }
 
         // 쉬는 소리통을 먼저 쓰고, 모두 바쁘면 차례로 돌아가며 가장 먼저 낸 것을 끊는다.
@@ -227,6 +311,11 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
 
         private void Update()
         {
+            // 되풀이 소리는 설정창의 효과음 음량·끄기를 다음 프레임부터 따른다
+            float effects = GameSettings.Current.EffectsOutput;
+            foreach (var loop in _loops.Values)
+                if (loop.Source) loop.Source.volume = loop.Entry.Volume * effects;
+
             float step = Time.unscaledDeltaTime;
             for (int i = 0; i < _music.Length; i++)
             {

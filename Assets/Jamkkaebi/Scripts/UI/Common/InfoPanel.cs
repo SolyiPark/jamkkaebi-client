@@ -1,3 +1,4 @@
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,6 +39,10 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (_previousButton != null) _previousButton.onClick.AddListener(ShowPreviousPage);
             if (_nextButton != null) _nextButton.onClick.AddListener(ShowNextPage);
             if (_closeButton != null) _closeButton.onClick.AddListener(Close);
+            // 씬·프리팹의 버튼이라 소리는 여기서 붙인다
+            if (_previousButton != null) ButtonSound.Attach(_previousButton);
+            if (_nextButton != null) ButtonSound.Attach(_nextButton);
+            if (_closeButton != null) ButtonSound.Attach(_closeButton, SoundEffect.PopupClose);
         }
 
         private void OnDestroy()

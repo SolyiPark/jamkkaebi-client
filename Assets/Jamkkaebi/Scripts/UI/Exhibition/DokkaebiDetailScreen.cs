@@ -3,6 +3,7 @@ using System.Collections;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -147,6 +148,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             Render();
             ApplyFocus();
+            SoundManager.Play(SoundEffect.DokkaebiTap, pitchScale: VoicePitch(RelicId));
             _openedAt = Time.unscaledTime;
             _view.SetReveal(Application.isPlaying ? 0 : 1);
             DokkaebiDetailLog.Write($"열림 relicId={RelicId}");
@@ -205,9 +207,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         private ExhibitionCameraController CameraController => _housing ? _housing.GetComponent<ExhibitionCameraController>() : null;
 
-        private void AskStatus() => RequestLine(SpiritDialogueInput.AskStatus);
+        private void AskStatus() => RequestLine(SpiritDialogueInput.AskStatus, true);
 
-        private void ListenStory() => RequestLine(SpiritDialogueInput.ListenStory);
+        private void ListenStory() => RequestLine(SpiritDialogueInput.ListenStory, true);
 
         private void GoToWorkbench()
         {
@@ -323,7 +325,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 ? new SpiritDialogueState(_detail.Clarity, _detail.LastPurifiedAt, _detail.CareCount)
                 : SpiritDialogueState.Unknown;
 
-        private void RequestLine(SpiritDialogueInput input)
+        /// <param name="byChoice">사용자가 선택지 버튼을 눌러 대사를 바꾸는지. 그때만 대사가 뜰 때 말소리를 낸다.</param>
+        private void RequestLine(SpiritDialogueInput input, bool byChoice = false)
         {
             if (!IsOpen) return;
             // 같은 도깨비의 요청은 하나만 유지한다. 앞선 요청은 버린다.
@@ -341,11 +344,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _view.SetChoicesInteractable(false);
             DokkaebiDetailLog.Write($"대사 요청 relicId={relicId} 입력={input}");
             _lineRoutine = Run(Dialogue.Request(relicId, input, State(),
-                line => OnLine(request, relicId, input, line), text => OnThinking(request, text)));
+                line => OnLine(request, relicId, input, line, byChoice), text => OnThinking(request, text)));
         }
 
         /// <returns>대사를 띄웠으면 true. 늦게 와서 버렸으면 false. 대사 경계가 띄운 것만 들려준 것으로 남긴다.</returns>
-        private bool OnLine(int request, int relicId, SpiritDialogueInput input, SpiritDialogueLine line)
+        private bool OnLine(int request, int relicId, SpiritDialogueInput input, SpiritDialogueLine line, bool byChoice = false)
         {
             if (request != _request || !IsOpen)
             {
@@ -357,6 +360,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _lineRoutine = null;
             _view.ShowLine(line?.Text);
             _view.SetChoicesInteractable(true);
+            SoundManager.Play(LineSound(line, byChoice), pitchScale: VoicePitch(relicId));
             DokkaebiDetailLog.Write(line == null || line.IsSilent
                 ? $"대사 없음 relicId={relicId} 입력={input}"
                 : $"대사 표시 relicId={relicId} 입력={input}");
@@ -370,6 +374,42 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             // 지금 요청이 아직 응답을 받지 않았을 때만 반영한다. 늦게 온 알림이 띄운 대사를 덮지 않게 한다.
             if (request != _request || !IsOpen || !_lineRequested || string.IsNullOrEmpty(text)) return;
             _view.ShowLine(text);
+        }
+
+        /// <summary>
+        /// 도깨비 목소리(누르기·말소리·시무룩)의 피치 배율. 여자 도깨비는 조금 높게, 남자 도깨비는 조금 낮게 낸다.
+        /// 원래 목소리가 듣기 좋으므로 1에서 ±20% 안에서만 나눈다. 모르는 번호면 1(그대로)이다.
+        /// </summary>
+        /// <remarks>키는 서버 relicId(1~9, <see cref="WorkbenchRelicSeed"/>와 같은 번호)다.</remarks>
+        internal static float VoicePitch(int relicId)
+        {
+            switch (relicId)
+            {
+                // 여자
+                case 1: return 1.08f;   // 거북이(거북이 모양 연적)
+                case 2: return 1.11f;   // 향산이(금동대향로)
+                case 6: return 1.14f;   // 밤바다(나전칠기)
+                case 9: return 1.17f;   // 묘작이(묘작도)
+                case 7: return 1.20f;   // 봉이(봉 뒤꽂이)
+                // 남자
+                case 3: return 0.92f;   // 개굴이(개구리 모양 토우)
+                case 4: return 0.88f;   // 석류동이(청자 석류 모양 연적)
+                case 5: return 0.84f;   // 구름결(상감 청자 매병)
+                case 8: return 0.80f;   // 말발굽(마패)
+                default: return 1f;
+            }
+        }
+
+        /// <summary>대사를 띄울 때 낼 소리. 내지 않으면 <see cref="SoundEffect.None"/>.</summary>
+        /// <remarks>
+        /// 관리(정화)를 부탁하는 대사는 열 때의 첫 대사여도 시무룩한 목소리(<see cref="SoundEffect.DokkaebiSad"/>)를 낸다.
+        /// 그 밖의 대사는 선택지를 눌러 바뀔 때만 말소리(<see cref="SoundEffect.DokkaebiTalk"/>)를 내고, 열 때의 첫 대사와 말없음은 소리가 없다.
+        /// </remarks>
+        internal static SoundEffect LineSound(SpiritDialogueLine line, bool byChoice)
+        {
+            if (line == null || line.IsSilent || string.IsNullOrEmpty(line.Text)) return SoundEffect.None;
+            if (line.AsksForCare) return SoundEffect.DokkaebiSad;
+            return byChoice ? SoundEffect.DokkaebiTalk : SoundEffect.None;
         }
 
         /// <summary>

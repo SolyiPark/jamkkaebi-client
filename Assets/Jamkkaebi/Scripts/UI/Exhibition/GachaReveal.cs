@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -339,6 +340,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 CloseFallback, CloseRect.x, CloseRect.y, CloseRect.width, CloseRect.height);
             CloseButton = DesignUI.Button(closeImage, () => CloseClicked?.Invoke());
             CloseButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(CloseButton, SoundEffect.UiBack);
             TMP_Text closeLabel = DesignUI.Text("Label", closeImage.rectTransform, nameFont, GachaDataBuilder.CloseLabel,
                 CloseTextSize, Color.white, CloseTextCenter - CloseRect.x, CloseTextBaseline - CloseRect.y, CloseRect.width);
             closeLabel.characterSpacing = Tracking;
@@ -447,6 +449,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             Current = stage;
             _time = 0;
+            if (stage == Stage.Opening) SoundManager.Play(SoundEffect.GachaStart);
+            if (stage == Stage.Result) SoundManager.Play(SoundEffect.GachaReveal);
             if (stage == Stage.Result && Data != null) Show(Data);
             if (stage == Stage.Result && !_resultBurst)
             {

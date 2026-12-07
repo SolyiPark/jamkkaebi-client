@@ -75,6 +75,70 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Play_PopupSoundReplacesTheButtonSoundOfTheSameFrame()
+        {
+            AudioClip open = NewClip("open");
+            SetField(_library.Find(SoundEffect.PopupOpen), "_clips", new[] { open });
+
+            // 버튼 소리가 먼저 오면(버튼의 onClick이 팝업보다 먼저 불림) 팝업 소리가 그것을 끊는다.
+            Assert.That(SoundManager.Play(SoundEffect.UiTap), Is.True);
+            AudioSource tapVoice = SoundManager.InstanceForTests.VoicesForTests.Single(v => v.clip == _tap);
+            // 소리 장치가 없는 실행에서는 처음부터 재생 중이 아닐 수 있어, 재생 중이었을 때만 끊겼는지 본다.
+            bool wasPlaying = tapVoice.isPlaying;
+            Assert.That(SoundManager.Play(SoundEffect.PopupOpen), Is.True);
+            if (wasPlaying) Assert.That(tapVoice.isPlaying, Is.False, "같은 프레임의 버튼 소리는 끊는다");
+            else Debug.Log("[SoundManagerTests] 소리 장치가 없어 버튼 소리 끊기는 확인하지 못했습니다.");
+
+            // 다음 프레임: 팝업 소리가 먼저 오면 버튼 소리는 내지 않는다.
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(SoundManager.Play(SoundEffect.PopupOpen), Is.True);
+            Assert.That(SoundManager.Play(SoundEffect.UiTap), Is.False, "팝업 소리가 이미 났으면 버튼 소리는 내지 않는다");
+
+            // 팝업 소리가 없는 프레임의 버튼 소리는 그대로 난다.
+            yield return null;
+            Assert.That(SoundManager.Play(SoundEffect.UiTap), Is.True);
+
+            // 할 수 없다는 소리(Error)도 같은 프레임의 버튼 소리를 대신한다.
+            AudioClip error = NewClip("error");
+            SetField(_library.Find(SoundEffect.Error), "_clips", new[] { error });
+            yield return new WaitForSecondsRealtime(.1f);
+            Assert.That(SoundManager.Play(SoundEffect.Error), Is.True);
+            Assert.That(SoundManager.Play(SoundEffect.UiTap), Is.False, "오류 소리가 이미 났으면 버튼 소리는 내지 않는다");
+        }
+
+        [UnityTest]
+        public IEnumerator Loop_RepeatsFollowsTheEffectsVolumeAndStops()
+        {
+            AudioClip drag = NewClip("drag");
+            SetField(_library.Find(SoundEffect.DokkaebiDrag), "_clips", new[] { drag });
+            SetField(_library.Find(SoundEffect.DokkaebiDrag), "_volume", .5f);
+            Assert.That(SoundManager.StartLoop(SoundEffect.UiBack), Is.EqualTo(0), "파일이 없는 이름은 시작하지 않는다");
+
+            int loop = SoundManager.StartLoop(SoundEffect.DokkaebiDrag);
+            Assert.That(loop, Is.Not.EqualTo(0));
+            AudioSource source = SoundManager.InstanceForTests.LoopForTests(loop);
+            Assert.That(source, Is.Not.Null);
+            Assert.That(source.clip, Is.SameAs(drag));
+            Assert.That(source.loop, Is.True, "멈출 때까지 되풀이한다");
+            Assert.That(SoundManager.InstanceForTests.VoicesForTests, Has.None.SameAs(source), "짧은 효과음 소리통과 따로 쓴다");
+
+            // 설정창의 효과음 음량·끄기를 다음 프레임부터 따른다.
+            _settings.SetEffectsVolume(.6f);
+            yield return null;
+            Assert.That(source.volume, Is.EqualTo(.5f * .6f).Within(.0001f));
+            _settings.SetEffects(false);
+            yield return null;
+            Assert.That(source.volume, Is.EqualTo(0f));
+
+            SoundManager.StopLoop(loop);
+            Assert.That(SoundManager.InstanceForTests.LoopForTests(loop), Is.Null);
+            yield return null;
+            Assert.That(source == null, Is.True, "멈추면 소리통을 지운다");
+            SoundManager.StopLoop(loop);   // 두 번 멈춰도 된다
+            SoundManager.StopLoop(0);
+        }
+
+        [UnityTest]
         public IEnumerator Play_IsSilentWhenEffectsAreOff()
         {
             _settings.SetEffects(false);

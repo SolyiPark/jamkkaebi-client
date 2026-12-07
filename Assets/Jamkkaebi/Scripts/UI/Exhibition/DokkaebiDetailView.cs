@@ -1,5 +1,6 @@
 using System;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -371,6 +372,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             Button button = DesignUI.Button(exit, () => CloseClicked?.Invoke());
             button.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(button, SoundEffect.UiBack);
             return button;
         }
 

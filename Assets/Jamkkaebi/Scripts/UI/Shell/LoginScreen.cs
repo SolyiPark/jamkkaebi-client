@@ -1,6 +1,6 @@
 using System;
-using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Common.Audio;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEngine;
@@ -421,6 +421,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             button.targetGraphic = fill;
             button.onClick.AddListener(clicked);
             UseOpaqueDisabledTint(button);
+            ButtonSound.Attach(button);
 
             var label = new GameObject("Caption", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             label.transform.SetParent(fill.transform, false);
@@ -462,6 +463,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             button.targetGraphic = image;
             button.onClick.AddListener(clicked);
             UseOpaqueDisabledTint(button);
+            ButtonSound.Attach(button);
             return button;
         }
 

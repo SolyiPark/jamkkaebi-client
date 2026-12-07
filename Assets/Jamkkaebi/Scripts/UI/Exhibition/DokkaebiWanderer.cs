@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.UI.Exhibition
@@ -22,6 +23,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private float _idle;
         private ExhibitionBehaviorPolicy _policy;
         private bool _dragPaused;
+        // 집어 든 동안 되풀이하는 버둥 소리(SoundManager.StartLoop). 없으면 0.
+        private int _dragSound;
         private Animator[] _animators = Array.Empty<Animator>();
         private DokkaebiVisualView _view;
         private DokkaebiWanderPlan _plan;
@@ -80,10 +83,16 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         public void SetPaused(bool paused)
         {
+            bool picked = paused && !_dragPaused;
             _dragPaused = paused;
             if (Paused) SetWalking(false);
-            // 끌기의 정지는 집어 든 동안이다. 그동안 버둥거린다.
+            // 끌기의 정지는 집어 든 동안이다. 그동안 버둥거리며 버둥 소리를 되풀이한다.
             if (_view) _view.SetDragged(paused);
+            if (paused) StartDragSound();
+            else StopDragSound();
+            // 막 집어 들었으면 누를 때와 같은 도깨비 목소리를 한 번 낸다(도깨비마다 피치가 다르다).
+            if (picked && isActiveAndEnabled)
+                SoundManager.Play(SoundEffect.DokkaebiTap, pitchScale: DokkaebiDetailScreen.VoicePitch(RelicId));
         }
 
         /// <summary>
@@ -235,9 +244,29 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (animator && animator.isActiveAndEnabled) animator.SetBool(IsMoving, walking);
         }
 
+        private void StartDragSound()
+        {
+            if (_dragSound == 0 && isActiveAndEnabled) _dragSound = SoundManager.StartLoop(SoundEffect.DokkaebiDrag);
+        }
+
+        private void StopDragSound()
+        {
+            SoundManager.StopLoop(_dragSound);
+            _dragSound = 0;
+        }
+
+        // 집어 든 채 꺼지면(탭 숨김 등) 소리를 멈추고, 다시 켜졌을 때 아직 들려 있으면 다시 낸다.
+        private void OnEnable()
+        {
+            if (_dragPaused) StartDragSound();
+        }
+
+        private void OnDisable() => StopDragSound();
+
         /// <summary>NPC 종료 시 하우징에 남은 기준 자리와 이동 경로 예약을 해제합니다.</summary>
         private void OnDestroy()
         {
+            StopDragSound();
             if (_layout != null && _walker != null) _layout.RemoveWalker(_walker.Id);
         }
     }

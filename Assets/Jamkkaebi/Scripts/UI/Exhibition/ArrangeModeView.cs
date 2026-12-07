@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -268,6 +269,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             ConfirmButton = MenuButton("Confirm", 1, _art ? _art.Confirm : null, "V", () => ConfirmClicked?.Invoke());
             RecallButton = MenuButton("Recall", 2, _art ? _art.Recall : null, "회수", () => RecallClicked?.Invoke());
             RotateButton = MenuButton("Rotate", 3, _art ? _art.Rotate : null, "회전", () => RotateClicked?.Invoke());
+            // 버튼은 모두 버튼 소리를 낸다(DesignUI.Button). 취소만 뒤로 가기 소리다
+            ButtonSound.Attach(CancelButton, SoundEffect.UiBack);
             _ringRoot.gameObject.SetActive(false);
 
             // 제목.
@@ -348,6 +351,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             ExitButton = DesignUI.Button(exit, () => ExitClicked?.Invoke());
             ExitButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            ButtonSound.Attach(ExitButton, SoundEffect.UiBack);
 
             SetTab(0);
             _root.gameObject.SetActive(false);

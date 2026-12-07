@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Jamkkaebi.Scripts.Gameplay.Purification;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using TMPro;
 using UnityEngine;
@@ -52,11 +53,24 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         /// <summary>확인(나가기)을 눌렀을 때.</summary>
         public event Action ExitRequested;
 
+        // 마지막으로 채운 결과가 성공인지. 열 때 소리를 고른다.
+        private bool _succeeded;
+
+        /// <summary>결과 창이 열릴 때 낼 소리. 팝업 소리 대신 성공·실패 소리로 연다.</summary>
+        public static SoundEffect SoundFor(bool succeeded) =>
+            succeeded ? SoundEffect.MinigameClear : SoundEffect.MinigameFail;
+
+        protected override SoundEffect OpenSound => SoundFor(_succeeded);
+
         private void Awake()
         {
             if (_nextButton != null) _nextButton.onClick.AddListener(OnNextClicked);
             if (_retryButton != null) _retryButton.onClick.AddListener(OnRetryClicked);
             if (_exitButton != null) _exitButton.onClick.AddListener(OnExitClicked);
+            // 프리팹의 버튼이라 소리는 여기서 붙인다
+            if (_nextButton != null) ButtonSound.Attach(_nextButton);
+            if (_retryButton != null) ButtonSound.Attach(_retryButton);
+            if (_exitButton != null) ButtonSound.Attach(_exitButton);
         }
 
         private void OnDestroy()
@@ -70,6 +84,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         public void Bind(ResultPopupData data)
         {
             bool succeeded = data.Succeeded;
+            _succeeded = succeeded;
 
             if (_panelImage != null)
             {

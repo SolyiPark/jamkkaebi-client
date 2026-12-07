@@ -15,169 +15,218 @@ MonoBehaviour:
   _effects:
   - _name: UiTap
     _id: 1
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: f461b747f51f6498abadd6350e97f173, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: UiBack
     _id: 2
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 237adcbafa5d0461693aca6c4864b299, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: PopupOpen
     _id: 4
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: acc01de1380c34258a6f09c9d642f64a, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: PopupClose
     _id: 5
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 209f08df7de644728b638078e9f3c27c, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: Error
     _id: 7
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 2cdd48c4de7ec4830a4caf5763711aa5, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DigTile
     _id: 20
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: a3bdefc6aa1cf4330a1e2d1d012d9d0e, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DigScout
     _id: 21
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: ebbf29265d31f41b8ac9b4b710518772, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DigDamage
     _id: 22
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: afca381ad6aac4d0984ac6a8dfa4a5a3, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DigFound
     _id: 23
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 0ac5244daed65422d81814327eb179cc, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: MinigameClear
     _id: 24
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 9e1d1112a0e0041e4884a7e188af7675, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: MinigameFail
     _id: 25
-    _clips: []
-    _volume: 1
-    _pitchJitter: 0
-    _minInterval: 0.05
-  - _name: DigThreat
-    _id: 27
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: c429d4ea8fc9c45baaa72e771e496be5, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DigHelper
     _id: 28
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 93c549df0b5dd459b823da49bdafacdc, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DigBonus
     _id: 29
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: a58b77b7c87724c24a0b2cab8fe00118, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: ToolSelect
     _id: 31
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: ddfb25e9bfe1149078682b2978d5b518, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: MinigameStart
     _id: 32
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: e1f0f6b90e4a74b13a4bb48e09dbe971, type: 3}
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: ScrollRollup
+    _id: 33
+    _clips:
+    - {fileID: 8300000, guid: a6d935e26eda74ae8aa7cfb38c8cd187, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: PurifyDone
     _id: 41
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: cf689c6d5cdd740de8e99153e7a7a703, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: CollectionRegister
     _id: 42
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: edff526ef63674cf7baaf0692e68e1cd, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: BuildingUpgrade
     _id: 43
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 9f38c246242c3408d897f1c36644083b, type: 3}
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: PurifyStamp
+    _id: 45
+    _clips:
+    - {fileID: 8300000, guid: 0c4cf2ae860594261b6331b2f5395c43, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: GachaReveal
     _id: 60
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: e99338035962f40889517a23f8b263d8, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: GachaStart
     _id: 62
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 75ff8c9f6983b4ee9922cb93104e3924, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: JeongseongGain
     _id: 63
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 788a9503c6aa44530a48d08d4091f7a2, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: HousingPlace
     _id: 70
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: aa2c75f8afe2c4d57a53493e345fa0eb, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: HousingRotate
     _id: 71
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 0758d7a02df5945afb23201fd3e828fb, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: HousingPickUp
     _id: 72
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: c2a0a3d850df44df5a6b5b0f0b6792f9, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DokkaebiTap
     _id: 73
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: b9b5b0205da29435bab2d6887b4627f9, type: 3}
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DokkaebiDrag
+    _id: 74
+    _clips:
+    - {fileID: 8300000, guid: 33af2a7a437e44c58a144f1d4935d046, type: 3}
+    _volume: 0.5
+    _pitchJitter: 0
+    _minInterval: 0.05
+  - _name: DokkaebiSad
+    _id: 75
+    _clips:
+    - {fileID: 8300000, guid: 07c530f803e874a6abfe0e72f5c5d979, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: ScreenshotShutter
     _id: 80
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 608c0428c42674f479a7c03b899a00e6, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
   - _name: DokkaebiTalk
     _id: 81
-    _clips: []
+    _clips:
+    - {fileID: 8300000, guid: 1a35d126cf1e845da9cbd9d82f10710e, type: 3}
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05

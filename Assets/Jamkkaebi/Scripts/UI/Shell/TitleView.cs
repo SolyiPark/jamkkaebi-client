@@ -1,3 +1,4 @@
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -166,6 +167,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             tap.transition = Selectable.Transition.None;
             tap.navigation = new Navigation { mode = Navigation.Mode.None };
             tap.onClick.AddListener(() => Tapped?.Invoke());
+            ButtonSound.Attach(tap);
 
             // 시안 영역: 노치를 뺀 안전 영역의 가운데.
             RectTransform safe = UIFactory.Rect("Safe Area", root, Vector2.zero, Vector2.one);

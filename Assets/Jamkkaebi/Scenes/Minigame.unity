@@ -765,6 +765,7 @@ GameObject:
   - component: {fileID: 459454114}
   - component: {fileID: 105534117}
   - component: {fileID: 459454117}
+  - component: {fileID: 459454118}
   m_Layer: 5
   m_Name: BackdropCanvas
   m_TagString: Untagged
@@ -853,6 +854,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 49956a8bd64af434ea323e154117c0d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Minigame.MinigameHaptics
+  _adapter: {fileID: 1276415655}
+--- !u!114 &459454118
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 459454113}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5fb3817ae68647118fe36f68919a9d3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Minigame.MinigameSounds
   _adapter: {fileID: 1276415655}
 --- !u!1 &469258852
 GameObject:

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -693,6 +694,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             _save = CommonPopup.AddButton(panel, art, "Save Nickname", "저장", CommonPopup.ConfirmInk, 0, 0, SaveNickname);
             _back = CommonPopup.AddButton(panel, art, "Cancel Edit", "취소", CommonPopup.HintInk, 0, 0, CancelEdit);
+            ButtonSound.Attach(_back, SoundEffect.UiBack);
             BuildToast(body);
             return true;
         }

@@ -6,6 +6,7 @@ using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
 using UnityEngine;
@@ -600,6 +601,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         {
                             SetPage(Page.Result);
                             _detail.RenderSuccess(show);
+                            // 최초 정화를 마쳐 도감에 처음 오를 때도 정화 소리다. 등록 소리(CollectionRegister)는 도감 쪽에서 낸다
+                            SoundManager.Play(SoundEffect.PurifyDone);
                         });
                     }
                     else

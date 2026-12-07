@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -807,6 +808,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 button.targetGraphic = background;
                 button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(() => SelectTab(index));
+                ButtonSound.Attach(button);
                 buttons.Add(button);
                 markers.Add(UIFactory.Image("Selection", background.transform, tab.markerColor,
                     new Vector2(0,1), Vector2.one, new Vector2(0,-8), Vector2.zero));

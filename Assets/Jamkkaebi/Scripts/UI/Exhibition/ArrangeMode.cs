@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -218,7 +219,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Cancel();
             if (!TryFindFreeAnchor(item.Footprint, out var cell))
             {
-                _view.ShowMessage(NoRoom);
+                ShowError(NoRoom);
                 return false;
             }
             _object = _housing.CreateArrangePreview(item, out _visual);
@@ -245,7 +246,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             else
             {
                 done = _housing.ArrangeAddSpirit(item, SpiritOrigin());
-                if (!done) _view.ShowMessage(NoRoom);
+                if (!done) ShowError(NoRoom);
             }
             RefreshItems();
             return done;
@@ -296,6 +297,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _newItem = null;
             _editId = placementId;
             BeginEdit(placement.Size, placement.Cell, placement.Flipped);
+            // 격자 위의 물건을 집을 때만 돌 소리를 낸다. 서랍·메뉴 버튼은 버튼 소리다(ArrangeModeView)
+            SoundManager.Play(SoundEffect.HousingPickUp);
             return true;
         }
 
@@ -369,7 +372,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!_editing) return false;
             if (!CanConfirm)
             {
-                _view.ShowMessage(CannotPlace);
+                ShowError(CannotPlace);
                 return false;
             }
             bool done;
@@ -378,7 +381,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 var item = _newItem;
                 DiscardPreview();
                 done = _housing.ArrangePlace(item, _cell, _flipped);
-                if (!done) _view.ShowMessage(CannotPlace);
+                if (!done) ShowError(CannotPlace);
             }
             else
             {
@@ -386,7 +389,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 if (!done)
                 {
                     // 놓을 수 없어 하우징이 원래 자리로 되돌렸다. 미리 보기를 다시 그려 편집을 이어 간다.
-                    _view.ShowMessage(CannotPlace);
+                    ShowError(CannotPlace);
                     ApplyPreview();
                     return false;
                 }
@@ -418,6 +421,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             EndEdit();
             RefreshItems();
             return recalled;
+        }
+
+        // 할 수 없는 배치를 알린다.
+        private void ShowError(string message)
+        {
+            SoundManager.Play(SoundEffect.Error);
+            _view.ShowMessage(message);
         }
 
         private void BeginEdit(Vector2Int size, Vector2Int cell, bool flipped)

@@ -7,7 +7,7 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
     /// 값(숫자)은 에셋에 저장되므로 한 번 정한 숫자는 바꾸거나 다시 쓰지 않는다. 새 이름은 비어 있는 숫자로 덧붙인다.
     /// 무리별로 숫자 구간을 나눠 두었다(화면 공통 1~, 발굴 20~, 작업대·도감 40~, 뽑기·보상 60~, 전시관 70~, 기타 80~).
     /// 팀의 사운드 에셋 시트(SFX 탭)의 ID가 이 이름과 같다.
-    /// 지운 이름의 숫자(3 TabSwitch, 6 Toggle, 26 DigReinforced, 30 DigRejected, 40 PurifyStart, 44 CollectionPageTurn, 61 Reward)는 다시 쓰지 않는다.
+    /// 지운 이름의 숫자(3 TabSwitch, 6 Toggle, 26 DigReinforced, 27 DigThreat, 30 DigRejected, 40 PurifyStart, 44 CollectionPageTurn, 61 Reward)는 다시 쓰지 않는다.
     /// </remarks>
     public enum SoundEffect
     {
@@ -39,8 +39,6 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         MinigameClear = 24,
         /// <summary>판을 실패했다.</summary>
         MinigameFail = 25,
-        /// <summary>위협 타일을 열었다.</summary>
-        DigThreat = 27,
         /// <summary>도움 타일이 한 줄을 열기 시작했다.</summary>
         DigHelper = 28,
         /// <summary>정성 보너스 타일을 열었다.</summary>
@@ -49,14 +47,18 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         ToolSelect = 31,
         /// <summary>판이 시작됐다.</summary>
         MinigameStart = 32,
+        /// <summary>페이즈 연출의 족자가 말려 두 족자봉이 맞닿았다(<see cref="PhaseIntroPanel"/>).</summary>
+        ScrollRollup = 33,
 
         // 작업대·도감
         /// <summary>정화 결과를 받았다.</summary>
         PurifyDone = 41,
-        /// <summary>도감에 등록했다(복원 완료).</summary>
+        /// <summary>도감에 새로 등록된 것이 있어 도감에 들어갈 때 띄우는 팝업(아직 없음). 작업대의 정화 완료에서는 내지 않는다.</summary>
         CollectionRegister = 42,
         /// <summary>건물을 강화했다.</summary>
         BuildingUpgrade = 43,
+        /// <summary>정화 성공 연출에서 매듭에 도장이 내려찍히기 시작했다(<see cref="Jamkkaebi.Scripts.UI.Workbench.WorkbenchDetailView"/>).</summary>
+        PurifyStamp = 45,
 
         // 뽑기·보상
         /// <summary>뽑기 결과가 드러났다.</summary>
@@ -75,6 +77,10 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         HousingPickUp = 72,
         /// <summary>전시관의 도깨비를 눌렀다.</summary>
         DokkaebiTap = 73,
+        /// <summary>전시관에서 도깨비를 집어 든 동안(버둥거림) 되풀이해 낸다(<see cref="SoundManager.StartLoop"/>).</summary>
+        DokkaebiDrag = 74,
+        /// <summary>흐려지거나 재봉인된 도깨비가 관리(정화)를 부탁하는 대사를 했다(시무룩한 목소리).</summary>
+        DokkaebiSad = 75,
 
         // 기타
         /// <summary>스크린샷을 찍었다.</summary>

@@ -530,6 +530,7 @@ public static class MinigameHudSetup
         flashSo.ApplyModifiedProperties();
 
         ConnectHaptics(adapter, canvas);
+        ConnectSounds(adapter, canvas.rootCanvas.gameObject);
 
         var flyer = GetOrAddComponent<BonusCurrencyFlyer>(hud.gameObject);
         var flyerSo = new SerializedObject(flyer);
@@ -634,6 +635,52 @@ public static class MinigameHudSetup
     {
         var haptics = GetOrAddComponent<MinigameHaptics>(canvas.rootCanvas.gameObject);
         var so = new SerializedObject(haptics);
+        so.FindProperty("_adapter").objectReferenceValue = adapter;
+        so.ApplyModifiedProperties();
+    }
+
+    /// <summary>
+    /// 효과음(<see cref="MinigameSounds"/>)만 진동(<see cref="MinigameHaptics"/>)과 같은 오브젝트에 붙이고 어댑터에 잇는다. HUD를 다시 만들지 않는다. 여러 번 실행해도 결과가 같다.
+    /// 씬을 열지 않았어도 된다(열려 있지 않으면 열어 고치고 저장한다).
+    /// </summary>
+    [MenuItem("Jamkkaebi/Minigame/Setup Sounds")]
+    public static void SetupSoundsMenu()
+    {
+        bool openSceneChanged = SetupSounds();
+        Debug.Log(openSceneChanged
+            ? "[MinigameHudSetup] 미니게임 효과음을 이었습니다. 열려 있던 씬은 고친 채로 두었으니 저장해주세요."
+            : "[MinigameHudSetup] 미니게임 효과음을 이었습니다.");
+    }
+
+    /// <summary>미니게임 씬에 효과음을 잇는다. 배치 모드에서도 부른다.</summary>
+    /// <returns>열려 있던 씬을 고쳐 사용자가 저장해야 하면 true.</returns>
+    public static bool SetupSounds()
+    {
+        return EditorSceneAccess.Edit(ScenePath, scene =>
+        {
+            // 진동(MinigameHaptics)과 같은 오브젝트에 붙인다
+            MinigameSessionAdapter adapter = null;
+            MinigameHaptics haptics = null;
+            foreach (GameObject top in scene.GetRootGameObjects())
+            {
+                if (!adapter) adapter = top.GetComponentInChildren<MinigameSessionAdapter>(true);
+                if (!haptics) haptics = top.GetComponentInChildren<MinigameHaptics>(true);
+            }
+            if (adapter == null || haptics == null)
+            {
+                Debug.LogError($"[MinigameHudSetup] {ScenePath}에서 MinigameSessionAdapter와 MinigameHaptics를 찾지 못했습니다. " +
+                               "Build HUD나 Setup Haptics를 먼저 실행해주세요.");
+                return false;
+            }
+            ConnectSounds(adapter, haptics.gameObject);
+            return true;
+        });
+    }
+
+    private static void ConnectSounds(MinigameSessionAdapter adapter, GameObject host)
+    {
+        var sounds = GetOrAddComponent<MinigameSounds>(host);
+        var so = new SerializedObject(sounds);
         so.FindProperty("_adapter").objectReferenceValue = adapter;
         so.ApplyModifiedProperties();
     }
