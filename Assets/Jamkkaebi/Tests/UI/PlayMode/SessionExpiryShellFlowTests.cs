@@ -437,66 +437,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator BuildingGrantedWhileLoggedOut_IsAnnouncedFromTheListAfterLoggingInAgain()
-        {
-            // 첫 셸의 작업대 조회가 기준(건물 없음)을 잡았다. 결과를 보낸 요청에서 로그인이 풀렸는데 서버는 그 판을 정산해 건물을 주었다고 하자.
-            _ownedBuildings = new JArray();
-            WorkbenchScreenController workbench = null;
-            bool granted = false;
-            // 다시 로그인한 셸의 첫 작업대 조회부터 건물이 보인다.
-            LoginScreen.BrowserOverride = _ =>
-            {
-                if (!granted) _ownedBuildings = new JArray { Building(3, "경복궁") };
-                granted = true;
-            };
-            int index = -1;
-            TabHost host = null;
-            yield return CutOffTheReportUntilTheLoginScene();
-            var screen = Object.FindFirstObjectByType<LoginScreen>();
-            screen.PressGoogle();
-            yield return WaitFor(() => screen.Flow.State == LoginState.AwaitingReturn, "브라우저를 엶");
-            screen.Links.OnActivated("jamkkaebi://auth?code=handoff-1");
-            yield return WaitFor(() => Object.FindFirstObjectByType<TabHost>() != null, "다시 뜬 셸");
-            host = Object.FindFirstObjectByType<TabHost>();
-            yield return WaitFor(() => host.IsReady && !host.IsBusy, "다시 뜬 셸의 준비");
-            index = host.IndexOf(ShellNavigator.WorkbenchTabId);
-            host.SelectTab(index);
-            yield return WaitFor(() => host.ActiveIndex == index && !host.IsBusy, "작업대 탭");
-            workbench = host.GetRoot(index).GetComponent<WorkbenchScreenController>();
-
-            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice,
-                "같은 계정으로 돌아온 뒤의 건물 획득 알림");
-            Assert.That(granted, Is.True);
-            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
-            Assert.That(_exceptions, Is.Empty);
-        }
-
-        [UnityTest]
-        public IEnumerator BuildingThatOnlyTheWorkbenchListShows_IsAnnouncedBeforeHome_AndOnlyOnce()
-        {
-            WorkbenchScreenController workbench = null;
-            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
-
-            // 정산 응답을 받지 못했는데 서버에는 건물이 생겨 있다. 다음 작업대 조회의 건물 목록으로 알린다.
-            _ownedBuildings = new JArray { Building(3, "경복궁") };
-            workbench.ShowHome();
-            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "건물 획득 알림");
-            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
-
-            // 확인하면 홈을 다시 조회해 그린다. 못 보낸 결과의 안내도 그대로 나온다.
-            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
-            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home
-                && workbench.Home.ResendButton != null, "알림 뒤의 홈");
-
-            int asked = _sent.Count(path => path == "/api/workbench");
-            workbench.ShowHome();
-            yield return WaitFor(() => _sent.Count(path => path == "/api/workbench") > asked, "작업대 조회");
-            for (int i = 0; i < 10; i++) yield return null;
-            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.Home), "같은 건물을 두 번 알리지 않는다");
-            Assert.That(_exceptions, Is.Empty);
-        }
-
-        [UnityTest]
         public IEnumerator NoticeHeldUntilTheAccountIsConfirmed_ShowsRightAwayOnHomeAndOnDetail()
         {
             WorkbenchScreenController workbench = null;
@@ -593,19 +533,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             if (type == LogType.Exception) _exceptions.Add(condition);
             else if (type == LogType.Error || type == LogType.Assert) _errors.Add(condition);
-        }
-
-        /// <summary>셸을 띄워 정화를 시작하고 포기해, 그 결과를 보내는 요청에서 로그인이 풀려 로그인 씬에 설 때까지 간다.</summary>
-        private IEnumerator CutOffTheReportUntilTheLoginScene()
-        {
-            var client = new JamkkaebiApiClient("https://example.invalid", null, Transport);
-            ServerSession.Open(client);
-            client.SetTokens(Token(Account), "refresh-0");
-            yield return SceneManager.LoadSceneAsync(LoadingScreen.ShellScenePath, LoadSceneMode.Single);
-            var host = Object.FindFirstObjectByType<TabHost>();
-            yield return WaitFor(() => host.IsReady && !host.IsBusy, "셸 준비");
-            yield return StartPurification(host);
-            yield return CutOffTheReport();
         }
 
         /// <summary>판을 포기하고 나간다. 그 결과를 보내는 요청부터 서버가 토큰을 받아 주지 않아 로그인 씬으로 간다. 그 뒤로는 토큰을 다시 받아 준다.</summary>

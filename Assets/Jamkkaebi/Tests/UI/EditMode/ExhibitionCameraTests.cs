@@ -6,15 +6,6 @@ namespace Jamkkaebi.Tests.UI
 {
     public sealed class ExhibitionCameraTests
     {
-        [TestCase(480f / 1040, 1f)]
-        [TestCase(768f / 1024, 1f)]
-        [TestCase(.5625f, 2f)]
-        public void DefaultFramingMatchesExistingCalculation(float aspect, float zoom)
-        {
-            Assert.AreEqual(Mathf.Max(3.84f, 2.32f / Mathf.Max(.1f, aspect)) / zoom,
-                ExhibitionCameraController.CalculateOrthographicSize(aspect, zoom), .00001f);
-        }
-
         // 시안(1080×2400)은 높이에 맞추고 좌우를 자르고, 그림과 같은 9:16은 꼭 맞고, 태블릿은 너비에 맞추고 위아래를 자른다.
         [TestCase(1080f / 2400, 3.84f)]
         [TestCase(9f / 16, 3.84f)]

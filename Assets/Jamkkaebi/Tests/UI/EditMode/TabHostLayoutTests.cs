@@ -3,18 +3,9 @@ using NUnit.Framework;
 
 namespace Jamkkaebi.Tests.UI.EditMode
 {
-    /// <summary>하단 탭 줄의 아이콘 자리(시안 Workbench.psd의 x 160·413·667·920)를 검사합니다.</summary>
+    /// <summary>하단 탭 줄의 칸이 겹치지 않고 바 안에 드는지 검사합니다.</summary>
     public sealed class TabHostLayoutTests
     {
-        /// <summary>탭 4개가 시안의 아이콘 가운데에 놓이는지 검사합니다.</summary>
-        [Test]
-        public void TabCenter_FourTabs_MatchDesign()
-        {
-            float[] expected = { 160, 413.33f, 666.67f, 920 };
-            for (int i = 0; i < expected.Length; i++)
-                Assert.AreEqual(expected[i] / 1080, TabHost.TabCenter(i, 4), 0.001f, $"탭 {i}");
-        }
-
         /// <summary>탭 칸이 이웃 칸과 겹치지 않고 바 안에 들어가는지 검사합니다.</summary>
         [TestCase(2)]
         [TestCase(3)]

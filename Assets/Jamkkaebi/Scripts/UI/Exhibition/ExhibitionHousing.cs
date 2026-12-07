@@ -24,7 +24,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private MirrorSceneRoot _root;
         private ExhibitionDummyVisuals _visuals;
         private readonly Dictionary<int, GameObject> _objects = new Dictionary<int, GameObject>();
-        private readonly Dictionary<int, HousingItemDefinition> _definitions = new Dictionary<int, HousingItemDefinition>();
         // 놓인 도깨비. 키는 하우징 배치 인스턴스 ID이고 전시물의 배치 ID와 겹치지 않는다.
         private readonly Dictionary<int, DokkaebiWanderer> _wanderers = new Dictionary<int, DokkaebiWanderer>();
         // 놓인 도깨비(배치 ID)마다 나눠 준 스텐실 슬롯. 배치 ID는 다시 쓰지 않으므로 ID가 아니라 지금 서 있는 도깨비끼리 겹치지 않게 나눈다.
@@ -35,7 +34,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Dictionary<int, ExhibitionRelic> _relics = new Dictionary<int, ExhibitionRelic>();
         // 놓을 때 받은 도깨비 이름. 키는 relicId다. 보유 목록을 아직 읽지 못했을 때 상세 화면이 쓴다.
         private readonly Dictionary<int, string> _spiritNames = new Dictionary<int, string>();
-        private HousingItemDefinition _pendingItem;
         private ExhibitionPlaceable _pendingPlaceable;
         private int _selectedId;
         private int _draggedId;
@@ -204,23 +202,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             obj.transform.SetParent(_content, false);
             obj.AddComponent<ExhibitionDepth>().Configure(_surface, obj.transform);
             return obj;
-        }
-
-        private bool TryAdd(HousingItemDefinition definition, Vector2Int cell)
-        {
-            if (!definition || !definition.IsValid || !Layout.TryPlace(definition.ItemId, cell, definition.Footprint, out var placement)) return false;
-            var obj = ContentObject(definition.DisplayName + " " + placement.Id);
-            if (definition.VisualPrefab) Instantiate(definition.VisualPrefab, obj.transform, false);
-            else _visuals.ExhibitionStand(obj.transform);
-            var hitArea = obj.AddComponent<BoxCollider2D>();
-            hitArea.size = definition.HitSize; hitArea.offset = definition.HitOffset;
-            MirrorSceneRoot.SetLayer(obj.transform, _root.RenderLayer);
-            obj.transform.position = _surface.CellWorldPosition(cell);
-            _objects.Add(placement.Id, obj);
-            _definitions.Add(placement.Id, definition);
-            UpdateFacing(placement);
-            PlacementAdded?.Invoke(placement);
-            return true;
         }
 
         /// <summary>이 건물이 전시관에 놓여 있는지.</summary>
@@ -608,14 +589,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return found;
         }
 
-        private void UpdateFacing(HousingPlacement placement)
-        {
-            var obj = _objects[placement.Id];
-            if (!_definitions[placement.Id].VisualPrefab) _visuals.SetFacing(obj.transform, placement.QuarterTurns);
-            else foreach (var component in obj.GetComponentsInChildren<MonoBehaviour>(true))
-                if (component is IHousingRotationView view) view.SetFacing(placement.QuarterTurns);
-        }
-
         /// <summary>RT 좌표에서 가장 앞에 보이는 전시물 또는 도깨비의 배치 인스턴스 ID. 없으면 0.</summary>
         public int ItemAtTexturePoint(Vector2 texturePoint)
         {
@@ -679,12 +652,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                         Menu.SetMessage(flipped ? "건물을 좌우로 뒤집었습니다." : "이곳에서는 뒤집을 수 없습니다.");
                         break;
                     }
-                    if (!_definitions.ContainsKey(id)) { ResetSelection(); break; }
-                    if (!Layout.TryRotate(id)) { ResetSelection(); Menu.SetMessage("이곳에서는 회전할 수 없습니다."); break; }
-                    var placement = Layout.GetPlacement(id);
-                    UpdateFacing(placement);
                     ResetSelection();
-                    Menu.SetMessage($"전시물 방향: {placement.QuarterTurns * 90}°");
                     break;
             }
         }
@@ -752,17 +720,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _draggedId = 0;
         }
 
-        public bool BeginPlacement(HousingItemDefinition definition)
-        {
-            if (!CanEdit || !definition || !definition.IsValid) return false;
-            if (_selectionController) _selectionController.Clear();
-            ResetSelection();
-            _pendingItem = definition;
-            _placing = true;
-            RefreshSelection("빈칸을 터치해 전시물을 배치하세요.");
-            return true;
-        }
-
         /// <summary>보유 객체(도깨비나 건물)를 놓을 빈칸 터치를 기다린다.</summary>
         /// <returns>편집할 수 없거나, 이미 놓인 도깨비·건물이거나, 서버 배치를 불러오기 전의 건물이면 false.</returns>
         public bool BeginPlacement(ExhibitionPlaceable placeable)
@@ -821,8 +778,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!CanEdit || !_surface.Grid.Contains(cell)) return;
             if (_placing)
             {
-                bool added = _pendingPlaceable == null ? TryAdd(_pendingItem, cell)
-                    : _pendingPlaceable.IsSpirit ? TryAddSpirit(_pendingPlaceable, cell)
+                bool added = _pendingPlaceable.IsSpirit ? TryAddSpirit(_pendingPlaceable, cell)
                     : TryAddBuilding(_pendingPlaceable, AnchorForTouch(cell, _pendingPlaceable.Footprint));
                 if (added) ResetSelection();
                 else RefreshSelection("다른 빈칸을 선택하세요.");
@@ -871,7 +827,6 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (!Layout.Remove(id)) return;
             Discard(_objects[id]);
             _objects.Remove(id);
-            _definitions.Remove(id);
             _buildings.Remove(id);
             _relics.Remove(id);
             if (_selectedId == id) ResetSelection();
@@ -1072,7 +1027,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void ResetSelection()
         {
             _selectedId = 0; _placing = false;
-            _pendingItem = null; _pendingPlaceable = null;
+            _pendingPlaceable = null;
             RefreshSelection("전시물을 꾹 눌러 편집하세요.");
         }
 

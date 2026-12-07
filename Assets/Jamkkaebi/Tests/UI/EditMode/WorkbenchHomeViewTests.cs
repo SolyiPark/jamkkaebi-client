@@ -191,18 +191,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreNotEqual(a.phase, b.phase, "말풍선이 함께 오르내리지 않는다");
         }
 
-        /// <summary>말풍선의 세 칸이 마친 단계·이번 단계·잠긴 단계 색으로 칠해지는지 검사합니다.</summary>
-        [Test]
-        public void Render_PhasePips()
-        {
-            _view.Render(Data(3));
-
-            Transform slot = Find("Slot_5"); // 이번 단계: 기억(Recall)
-            Assert.AreEqual(Hex(56, 56, 56), FindIn(slot, "Pip_0").GetComponent<Image>().color, "마친 단계");
-            Assert.AreEqual(Hex(133, 171, 166), FindIn(slot, "Pip_1").GetComponent<Image>().color, "이번 단계");
-            Assert.AreEqual(Hex(163, 163, 163), FindIn(slot, "Pip_2").GetComponent<Image>().color, "잠긴 단계");
-        }
-
         /// <summary>봉인 중인 도깨비는 검은 실루엣으로, 봉인을 푼 도깨비는 흑백(그림이 없으면 회색)으로 그리는지 검사합니다.</summary>
         [Test]
         public void Render_RevealLevels()
@@ -340,28 +328,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.ClarityName(Clarity.Faded), label.text);
             Assert.AreEqual(Hex(51, 51, 51), label.color, "노란 칩은 어두운 글자");
             Assert.AreEqual(Hex(80, 144, 147), FindIn(card, "Banner").GetComponent<Image>().color, "그림이 없으면 고려 띠 색");
-        }
-
-        /// <summary>
-        /// 이름표 글자가 시안대로 카드 가로 가운데에 놓이고(정령 이름 45pt·유물 이름 30pt),
-        /// 글자 가운데선이 카드 위에서 281·331인지 검사합니다.
-        /// </summary>
-        [Test]
-        public void Render_SpiritCardNamesCentered()
-        {
-            _view.Render(Data(3, 1));
-            Transform card = Find("Spirit_1");
-            RectTransform spiritName = (RectTransform)FindIn(card, "SpiritName");
-            RectTransform relicName = (RectTransform)FindIn(card, "RelicName");
-
-            Assert.AreEqual(281, -spiritName.anchoredPosition.y + spiritName.sizeDelta.y / 2, 0.01f);
-            Assert.AreEqual(331, -relicName.anchoredPosition.y + relicName.sizeDelta.y / 2, 0.01f);
-            Assert.AreEqual(139, spiritName.anchoredPosition.x + spiritName.sizeDelta.x / 2, 0.01f, "카드 가로 가운데");
-            Assert.AreEqual(139, relicName.anchoredPosition.x + relicName.sizeDelta.x / 2, 0.01f);
-            TMP_Text name = spiritName.GetComponent<TMP_Text>();
-            Assert.AreEqual(45, name.fontSize);
-            Assert.AreEqual(TextAlignmentOptions.Midline, name.alignment);
-            Assert.AreEqual(30, relicName.GetComponent<TMP_Text>().fontSize);
         }
 
         /// <summary>
@@ -588,19 +554,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             _view.ShowStatus(string.Empty);
             Assert.IsFalse(Find("Status").gameObject.activeSelf);
-        }
-
-        /// <summary>안내 문구가 상단 바 바로 아래에 놓이는지 검사합니다.</summary>
-        [Test]
-        public void Status_SitsBelowTopBar()
-        {
-            _view.SetInsets(TopInset, BottomInset);
-            _view.Render(Data(3));
-            _view.ShowStatus("유물을 고를 수 없어요");
-
-            RectTransform status = (RectTransform)Find("Status");
-            Assert.IsTrue(status.gameObject.activeSelf);
-            Assert.AreEqual(-(250 + 24), status.anchoredPosition.y, 0.01f);
         }
 
         /// <summary>

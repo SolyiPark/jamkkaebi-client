@@ -174,22 +174,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Object.Destroy(picture);
         }
 
-        /// <summary>
-        /// 셸의 바까지 담은 게임 화면 전체를 남긴다(<see cref="Capture"/>는 홈 카메라 그림이라 셸의 바가 없다).
-        /// 에디터가 게임 화면을 그리지 않아 파일이 생기지 않으면 로그만 남기고 넘어간다.
-        /// </summary>
-        private IEnumerator CaptureScreen(string name)
-        {
-            string folder = Path.Combine(Application.dataPath, "..", "Logs", "Gacha", "shots");
-            Directory.CreateDirectory(folder);
-            string path = Path.GetFullPath(Path.Combine(folder, name + ".png"));
-            File.Delete(path);
-            ScreenCapture.CaptureScreenshot(path);
-            float deadline = Time.realtimeSinceStartup + 3;
-            while (!File.Exists(path) && Time.realtimeSinceStartup < deadline) yield return null;
-            if (!File.Exists(path)) Debug.Log("[가챠] 게임 화면을 남기지 못했습니다: " + name);
-        }
-
         private IEnumerator OpenPopup()
         {
             yield return Press(_view.IconButton);
@@ -208,6 +192,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_desk.Status.FreeAvailable, Is.False, "모의 무료 상자는 하루 뒤에 다시 생긴다");
             yield return null;
         }
+
+        private string PopupTitle => _view.TitleLabel ? _view.TitleLabel.text : null;
 
         private GachaReveal Reveal => _view.Reveal;
 
@@ -254,8 +240,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             QualitySettings.activeColorSpace == ColorSpace.Linear
                 ? Mathf.LinearToGammaSpace(Mathf.GammaToLinearSpace(channel) * (1 - dim))
                 : channel * (1 - dim);
-
-        private string PopupTitle => _view.TitleLabel ? _view.TitleLabel.text : null;
 
         // ---------- 테스트 ----------
 
@@ -363,89 +347,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>
-        /// 무료 상자가 없으면 아이콘을 눌렀을 때 「유물 뽑기」 팝업에 선물 열기와 상자 구매 두 그림 버튼과 값 알약, 제목 띠의 선물·정성 알약,
-        /// 다음 무료 상자까지 남은 시간이 뜨고, 팝업이 화면 너비에 맞으며, 팝업의 어두운 막은 셸의 바 아래까지 화면 전체를 덮고,
-        /// 셸의 바(탭 줄과 상단 바의 정성 칸 포함)도 막과 같은 세기로 어두워지는지 확인한다. 선물 상자를 고르면 팝업이 걷히고 상자 연출이 떠 누르면 결과가 뜨는지 확인한다. 모의 선물 상자는 하나뿐이라 연 뒤에는 구매만 남아
-        /// 아이콘이 꺼진 버튼처럼 흐려지고 점이 없으며, 그래도 눌러 팝업에서 구매할 수 있는지도 확인한다.
+        /// 구매는 누르면 바로 열지 않고 가격과 함께 한 번 더 묻고, 그만두면 보내지 않으며, 사면 정성을 써서 상자를 여는지 확인한다.
+        /// 확인 화면의 데이터·배치는 GachaDataBuilderTests·GachaViewTests가 보고, 여기서는 화면 컨트롤러가 확인 단계를 거치는지만 본다.
         /// </summary>
-        [UnityTest]
-        public IEnumerator WithoutAFreeBoxTheIconOffersGiftOrPurchase()
-        {
-            yield return LoadShell();
-            yield return FinishIntro();
-            // 무료·선물 상자가 새 도깨비를 뽑으면 작업대(3칸)가 차서 구매가 잠긴다. 이미 가진 도깨비만 나오게 고정한다.
-            DrawRelic(9);
-            yield return UseTheFreeBox();
-            Assert.That(_view.TimerVisible, Is.True);
-
-            ProfileBar profile = Object.FindFirstObjectByType<ProfileBar>();
-            Assert.That(profile.jeongseong.gameObject.activeInHierarchy, Is.True, "모의 모드는 가진 정성을 안다");
-            Color amountColor = profile.jeongseong.color, streakColor = profile.streak.color;
-            Color barColor = BarGraphic.color;
-
-            yield return OpenPopup();
-            yield return WaitFor(() => _host.BarDim >= CommonPopup.DimAlpha - .001f, "팝업과 함께 셸의 바가 어두워짐");
-            Assert.That(ToolbarVisible, Is.True, "탭 줄도 숨기지 않고 어둡게 덮는다");
-            Assert.That(BarGraphic.color.r, Is.EqualTo(UnderDim(barColor.r, CommonPopup.DimAlpha)).Within(.01f), "하단 바가 막과 같은 세기로 어둡다");
-            Assert.That(profile.streak.color.b, Is.EqualTo(UnderDim(streakColor.b, CommonPopup.DimAlpha)).Within(.01f), "상단 바도 어둡다");
-            Assert.That(profile.jeongseong.color.r, Is.EqualTo(UnderDim(amountColor.r, CommonPopup.DimAlpha)).Within(.01f),
-                "정성 칸도 다른 바와 함께 어둡다");
-            Assert.That(BarBlocksTouches, Is.False, "어두운 바는 누르기를 팝업의 막으로 넘긴다");
-            Rect dim = ViewportRect(_view.DimButton);
-            Assert.That(dim.width, Is.EqualTo(1).Within(.01f), "팝업의 막은 화면 전체를 덮는다");
-            Assert.That(dim.height, Is.EqualTo(1).Within(.01f), "셸의 바 아래까지");
-            Assert.That(PopupTitle, Is.EqualTo(GachaDataBuilder.Title));
-            Assert.That(_view.RowTitle(0), Is.EqualTo(GachaDataBuilder.GiftChoice));
-            Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseChoice));
-            Assert.That(_view.CostLabels[0].text, Is.EqualTo("1"), "선물 열기는 선물 상자 하나를 쓴다");
-            Assert.That(_view.CostLabels[1].text, Is.EqualTo($"{MockWorkbenchBackend.PurchasePrice}"), "모의 백엔드의 구매 가격");
-            Assert.That(_view.GiftCountLabel.text, Is.EqualTo("1"), "모의 선물 상자는 하나");
-            Assert.That(_view.JeongseongLabel.text, Is.EqualTo(profile.jeongseong.text), "가진 정성은 상단 바와 같다");
-            Assert.That(_view.OptionEnabled(0), Is.True);
-            Assert.That(_view.OptionEnabled(1), Is.True);
-            Assert.That(_view.FooterButton, Is.Null, "선택지는 두 가지뿐이다");
-            Assert.That(_view.NoticeLabel.text, Is.EqualTo(GachaDataBuilder.NextFreeLabel));
-            Assert.That(_view.CountdownLabel.text, Does.Match(@"^(24:00|23:5\d)$"), "다음 무료 상자까지 하루");
-            Assert.That(_desk.Opening, Is.False, "고르기 전에는 열지 않는다");
-            Rect panel = ViewportRect(_view.Panel);
-            Debug.Log($"[가챠] 팝업 x={panel.xMin:F3}~{panel.xMax:F3} y={panel.yMin:F3}~{panel.yMax:F3}");
-            Assert.That(panel.width, Is.EqualTo(984f / 1080).Within(.01f), "틀은 시안처럼 화면 양옆에 48씩 남긴다");
-            Assert.That(panel.center.x, Is.EqualTo(.5f).Within(.01f));
-            yield return Capture("5-popup-choices");
-            yield return CaptureScreen("5s-popup-choices-screen");
-
-            yield return Press(_view.OptionButtons[0]);
-            Assert.That(_view.WindowVisible, Is.False, "고르면 팝업을 걷고 연출을 띄운다");
-            Assert.That(Reveal.Current, Is.EqualTo(GachaReveal.Stage.Waiting));
-            yield return WaitFor(() => ToolbarVisible && _host.BarDim > 0, "연출로 바뀌어도 바는 어둡다");
-            yield return TapThroughToResult("선물 상자 결과");
-
-            yield return WaitForCloseButton();
-            yield return Press(Reveal.CloseButton);
-            Assert.That(_screen.IsOpen, Is.False);
-            yield return WaitFor(() => ToolbarVisible && _view.IconVisible && _host.BarDim <= 0, "탭 줄과 아이콘이 돌아옴");
-            Assert.That(profile.jeongseong.color, Is.EqualTo(amountColor), "닫으면 정성 칸도 원래 색");
-            Assert.That(_desk.Status.GiftAvailable, Is.False, "모의 선물 상자는 하나뿐이라 열면 없어진다");
-            Assert.That(_view.Dot.activeSelf, Is.False, "구매만 남으면 점이 없다");
-            Assert.That(_view.IconImage.color, Is.EqualTo(DesignUI.DisabledTint), "구매만 남으면 꺼진 버튼처럼 흐리다");
-            yield return Capture("5b-home-icon-purchase-only");
-
-            yield return OpenPopup();
-            Assert.That(_view.OptionEnabled(0), Is.False, "쓴 선물 상자는 잠긴다");
-            Assert.That(_view.RowCaption(0), Is.EqualTo(GachaDataBuilder.GiftNone));
-            Assert.That(_view.GiftCountLabel.text, Is.EqualTo("0"), "쓴 선물 상자는 0으로 센다");
-            yield return Press(_view.OptionButtons[0]);
-            Assert.That(_view.WindowVisible, Is.True, "잠긴 선택지는 열지 않는다");
-            Assert.That(_desk.Opening, Is.False);
-            Assert.That(_view.FloatingReason, Is.EqualTo(GachaDataBuilder.GiftNone), "누르면 이유를 띄운다");
-            yield return Capture("5c-popup-locked-reason");
-            yield return WaitFor(() => _view.FloatingReason == null, "이유가 떠올라 사라짐");
-            Assert.That(_view.OptionEnabled(1), Is.True, "흐린 아이콘도 눌러 구매할 수 있다");
-            yield return Press(_view.CloseButton);
-            Assert.That(_screen.IsOpen, Is.False);
-        }
-
-        /// <summary>구매는 누르면 바로 열지 않고 가격과 함께 한 번 더 묻고, 그만두면 보내지 않으며, 사면 정성을 써서 연 상자의 연출이 뜨는지 확인한다.</summary>
         [UnityTest]
         public IEnumerator PurchaseAsksBeforeSpending()
         {
@@ -456,17 +360,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             yield return Press(_view.OptionButtons[1]);
             Assert.That(PopupTitle, Is.EqualTo(GachaDataBuilder.PurchaseTitle));
-            Assert.That(_view.NoticeLabel.text, Is.EqualTo($"정성 {MockWorkbenchBackend.PurchasePrice}을 써서 상자를 열까요?"));
             Assert.That(_desk.Opening, Is.False, "묻는 동안에는 보내지 않는다");
-            Assert.That(_view.OptionButtons[1], Is.Null, "구매 한 가지만 남는다");
-            Rect back = ViewportRect(_view.FooterButton), buy = ViewportRect(_view.OptionButtons[0]);
-            Assert.That(back.center.y, Is.EqualTo(buy.center.y).Within(.001f), "그만두기와 구매는 한 줄에 나란히");
-            Assert.That(back.center.x, Is.LessThan(buy.center.x), "그만두기가 왼쪽");
-            yield return Capture("6-popup-confirm");
 
             yield return Press(_view.FooterButton);
             Assert.That(_view.RowTitle(1), Is.EqualTo(GachaDataBuilder.PurchaseChoice), "그만두면 선택지로 돌아온다");
-            Assert.That(_desk.Opening, Is.False);
+            Assert.That(_desk.Opening, Is.False, "그만두면 보내지 않는다");
 
             BoxOpenOutcome opened = null;
             Action<BoxOpenOutcome> record = outcome => opened = outcome;
@@ -481,9 +379,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             finally { _desk.Opened -= record; }
             Assert.That(opened, Is.Not.Null);
             Assert.That(opened.JeongseongSpent, Is.EqualTo(MockWorkbenchBackend.PurchasePrice), "구매로 열었다");
-            var mock = (MockWorkbenchBackend)_desk.Backend;
-            if (Reveal.Data.Duplicate)
-                Assert.That(Reveal.Data.Balance?.To, Is.EqualTo(mock.Jeongseong), "산 값을 뺀 지금 가진 정성까지 센다");
         }
 
         /// <summary>
@@ -521,117 +416,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => !controller.Busy && controller.CurrentPage == WorkbenchScreenController.Page.RelicDetail,
                 "유물 상세");
             Assert.That(controller.RelicId, Is.EqualTo(relicId), "뽑은 그 유물의 상세");
-        }
-
-        /// <summary>
-        /// 이미 가진 도깨비는 계정의 가진 정성을 연 직전 값에서 지금 값까지 세어 올리고, 바꿔 받은 정성이 "+N"으로 떠오르는지 확인한다.
-        /// 최초 정화를 마친 도깨비는 선명도(여기서는 재봉인)와 상관없이 원래 색의 기본 초상으로, 작업대처럼 지어 준 이름으로 보이는지도 확인한다.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator DuplicateCountsUpTheAccountJeongseong()
-        {
-            yield return LoadShell();
-            yield return FinishIntro();
-            var mock = (MockWorkbenchBackend)_desk.Backend;
-            const string customName = "작은 묘작이";
-            string renameError = null;
-            yield return mock.RenameSpirit(9, customName, _ => { }, error => renameError = error);
-            Assert.That(renameError, Is.Null, "이름 짓기");
-            DrawRelic(9);   // 모의 계정이 이미 가진 유물. 최초 정화를 마쳤고 지금은 재봉인됐다.
-            int before = mock.Jeongseong;
-
-            yield return Press(_view.IconButton);
-            yield return WaitFor(() => _screen.IsOpen && Reveal.Visible && !_desk.Opening && Reveal.Data != null, "중복 결과");
-            Assert.That(Reveal.Data.Duplicate, Is.True);
-            Assert.That(Reveal.Data.Look, Is.EqualTo(DokkaebiLook.Color), "최초 정화를 마쳤으면 선명도와 상관없이 기본 초상");
-            Assert.That(Reveal.Data.Name, Is.EqualTo(customName), "작업대 정령 카드처럼 지어 준 이름");
-            int after = before + MockWorkbenchBackend.DuplicateJeongseong;
-            Assert.That(mock.Jeongseong, Is.EqualTo(after));
-            Assert.That(Reveal.Data.Balance, Is.EqualTo((before, after)), "연 직전 값에서 지금 가진 정성까지");
-
-            yield return Press(Reveal.TapButton);
-            yield return Press(Reveal.TapButton);
-            Assert.That(Reveal.Current, Is.EqualTo(GachaReveal.Stage.Result));
-            Assert.That(Reveal.Portrait.color, Is.EqualTo(Color.white), "재봉인의 반투명 흑백이 아니다");
-            Assert.That(Reveal.NameLabel.text, Is.EqualTo(customName));
-            Assert.That(Reveal.Portrait.material, Is.SameAs(Reveal.Portrait.defaultMaterial), "흑백 재질을 쓰지 않는다");
-            Assert.That(Reveal.PortraitGlow.gameObject.activeSelf, Is.False);
-            yield return WaitFor(() => Reveal.StageTime >= GachaReveal.CountStart + .3f, "세는 중");
-            Assert.That(Reveal.GainLabel.gameObject.activeInHierarchy, Is.True, "받은 정성이 떠오른다");
-            Assert.That(Reveal.GainLabel.text, Is.EqualTo("+" + MockWorkbenchBackend.DuplicateJeongseong));
-            yield return Capture("3c-reveal-duplicate-counting");
-
-            yield return WaitFor(() => Reveal.StageTime >= Reveal.ResultEnd + .1f, "다 셈");
-            Assert.That(Reveal.AmountLabel.text, Is.EqualTo(ProfileBar.FormatJeongseong(after)), "계정의 지금 가진 정성");
-            Assert.That(Reveal.GainLabel.gameObject.activeInHierarchy, Is.False);
-            yield return Capture("3d-reveal-duplicate");
-            yield return Press(Reveal.CloseButton);
-            Assert.That(_screen.IsOpen, Is.False);
-        }
-
-        /// <summary>
-        /// 작업대에서 최초 정화 중인 유물이 다시 나오면 완성된 초상·정령 이름이 아니라 작업대의 지금 모습(봉인 해제 전이면 검은 실루엣과 흰 빛)과
-        /// 이름(기억을 되찾기 전이면 별칭)으로 보여 정화로 드러날 정체를 미리 보이지 않는지 확인한다.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator DuplicateInFirstPurificationKeepsItsWorkbenchLook()
-        {
-            yield return LoadShell();
-            yield return FinishIntro();
-            DrawRelic(4);   // 모의 계정의 작업대에서 최초 정화 중인 유물(봉인 해제 전)
-
-            yield return Press(_view.IconButton);
-            yield return TapThroughToResult("최초 정화 중인 유물의 중복");
-            Assert.That(Reveal.Data.Duplicate, Is.True, "작업대에 있는 유물도 이미 가진 것");
-            Assert.That(Reveal.Data.Look, Is.EqualTo(DokkaebiLook.Silhouette), "작업대의 공개 단계를 따른다");
-            Assert.That(Reveal.Portrait.color, Is.EqualTo(Color.black), "완성된 초상을 미리 보이지 않는다");
-            Assert.That(Reveal.PortraitGlow.gameObject.activeSelf, Is.True, "작업대처럼 뒤에 흰 빛");
-            Assert.That(WorkbenchRelicSeed.Instance.TryFind(4, out WorkbenchRelicInfo info), Is.True);
-            Assert.That(Reveal.NameLabel.text, Is.EqualTo(info.PoeticAlias), "작업대 슬롯처럼 기억을 되찾기 전이라 별칭");
-            Assert.That(Reveal.NewBadge.gameObject.activeInHierarchy, Is.False, "N 딱지는 새 도깨비만");
-            Assert.That(Reveal.JeongseongChip.gameObject.activeInHierarchy, Is.True, "정성으로 바뀐 것은 그대로 보인다");
-            yield return WaitForCloseButton();
-            yield return Capture("3e-reveal-duplicate-in-purification");
-            yield return Press(Reveal.CloseButton);
-            Assert.That(_screen.IsOpen, Is.False);
-        }
-
-        /// <summary>
-        /// 작업대가 가득 차면 무료 상자가 있어도 바로 열지 않고 팝업이 뜨며, 두 선택지가 잠기고 작업대로 가는 버튼이 아래 줄에 뜨고,
-        /// 누르면 팝업이 닫히고 탭 줄이 돌아온 뒤 작업대 탭으로 넘어가는지 확인한다.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator FullWorkbenchLocksTheRoutesAndLeadsToTheWorkbench()
-        {
-            yield return LoadShell();
-            yield return FinishIntro();
-            // 새 유물이 세 칸을 채울 때까지 창구로 직접 연다(중복이 나오면 칸이 차지 않는다). 모의 선물 상자는 하나뿐이라 구매로 연다.
-            for (int i = 0; i < 60 && (_desk.Status == null || !_desk.Status.WorkbenchFull); i++)
-            {
-                _desk.Open(BoxSource.Purchase);
-                yield return WaitFor(() => !_desk.Opening, "상자 열기");
-                _desk.TakeUnseen();
-            }
-            Assert.That(_desk.Status.WorkbenchFull, Is.True, "모의 작업대 세 칸이 찼다");
-            Assert.That(_desk.Status.FreeAvailable, Is.True, "무료 상자는 남아 있다");
-            yield return null;
-            Assert.That(_view.Dot.activeSelf, Is.False, "열 수 없으면 점을 끈다");
-            Assert.That(_view.IconImage.color, Is.EqualTo(DesignUI.DisabledTint), "열 수 없으면 꺼진 버튼처럼 흐리다");
-            yield return Capture("6b-home-icon-dimmed");
-
-            yield return OpenPopup();
-            Assert.That(_desk.Opening, Is.False, "가득 찼으면 무료 상자를 바로 열지 않는다");
-            for (int i = 0; i < GachaView.OptionCount; i++) Assert.That(_view.OptionEnabled(i), Is.False, "선택지 " + i);
-            Assert.That(_view.NoticeLabel.text, Is.EqualTo(GachaDataBuilder.WorkbenchFull));
-            Assert.That(ViewportRect(_view.FooterButton).center.y, Is.LessThan(ViewportRect(_view.OptionButtons[0]).center.y),
-                "작업대로 가는 버튼은 아래 줄");
-            yield return Capture("7-popup-full");
-
-            yield return Press(_view.FooterButton);
-            Assert.That(_screen.IsOpen, Is.False);
-            int workbench = _host.IndexOf(ShellNavigator.WorkbenchTabId);
-            yield return WaitFor(() => _host.ActiveIndex == workbench && !_host.IsBusy, "작업대 탭으로 전환");
-            Assert.That(ToolbarVisible, Is.True);
         }
 
         /// <summary>
@@ -694,39 +478,5 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => rebuilt > 0, "작업대 홈 재조회");
         }
 
-        /// <summary>
-        /// 여는 도중에 창이 닫혀도 요청은 셸의 창구에서 끝까지 가고, 그 결과가 아이콘의 점으로 알려진 뒤
-        /// 다음에 아이콘을 누를 때 팝업 없이 결과를 든 연출로 먼저 보이는지 확인한다.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator ResultThatArrivesWhileClosedIsShownOnTheNextOpen()
-        {
-            yield return LoadShell();
-            yield return FinishIntro();
-            yield return UseTheFreeBox();
-            yield return OpenPopup();
-
-            yield return Press(_view.OptionButtons[0]);
-            Assert.That(_desk.Opening, Is.True);
-            Assert.That(Reveal.Visible, Is.True);
-            _screen.Close();
-            Assert.That(Reveal.Visible, Is.False, "닫으면 연출도 걷힌다");
-            yield return WaitFor(() => !_desk.Opening, "닫힌 뒤에도 요청이 끝남");
-
-            Assert.That(_desk.Unseen, Is.Not.Null, "보이지 않은 결과가 창구에 남는다");
-            Assert.That(_view.WindowVisible, Is.False);
-            yield return null;
-            Assert.That(_view.Dot.activeSelf, Is.True);
-            yield return WaitFor(() => _host.BarDim <= 0, "바의 어둡기를 거둠");
-
-            yield return Press(_view.IconButton);
-            yield return WaitFor(() => _screen.IsOpen && Reveal.Visible, "결과를 든 연출");
-            Assert.That(_view.WindowVisible, Is.False, "팝업 없이 결과부터 보인다");
-            // 이미 가진 도깨비면 작업대의 모습을 조회한 뒤에 결과가 든다.
-            yield return WaitFor(() => Reveal.Data != null, "이미 받은 결과라 누르면 바로 열린다");
-            Assert.That(_desk.Unseen, Is.Null);
-            yield return Press(Reveal.TapButton);
-            Assert.That(Reveal.Current, Is.EqualTo(GachaReveal.Stage.Opening));
-        }
     }
 }

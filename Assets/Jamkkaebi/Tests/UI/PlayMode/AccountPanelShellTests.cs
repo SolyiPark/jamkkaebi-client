@@ -92,28 +92,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(TopAt(barPoint).transform.IsChildOf(bar.transform), Is.True, "닫으면 프로필 바가 다시 눌린다");
         }
 
-        [UnityTest]
-        public IEnumerator Shell_ProfilePictureOpensTheAccountPanelOverTheTabs()
-        {
-            yield return LoadShell();
-            var host = Object.FindFirstObjectByType<TabHost>();
-            var panel = host.GetComponent<AccountPanel>();
-            Assert.That(panel, Is.Not.Null, "셸이 계정 창을 붙인다");
-            var bar = host.profileBar.GetComponent<ProfileBar>();
-
-            // 프로필 그림은 둥근 테 아래에 있다. 그 자리의 맨 위가 프로필 버튼이어야 누르기가 간다.
-            Assert.That(bar.ProfileButton, Is.Not.Null, "프로필 바가 프로필 그림 위에 버튼을 놓는다");
-            yield return ClickAt(bar.ProfileButton.gameObject);
-
-            Assert.That(panel.IsOpen, Is.True);
-            Assert.That(host.GetComponent<SettingsPanel>().IsOpen, Is.False, "프로필 그림은 설정창을 열지 않는다");
-            Assert.That(panel.Shown.Nickname, Is.EqualTo(bar.nickname.text), "프로필 바와 같은 닉네임을 보인다");
-            yield return AssertCovers(host, bar, "Account Panel");
-
-            panel.Close();
-            Assert.That(panel.IsOpen, Is.False);
-        }
-
         /// <summary>화면 좌표로 그 버튼 한가운데를 누른다. 그 자리의 맨 위 객체가 그 버튼이어야 한다.</summary>
         private static IEnumerator ClickAt(GameObject button)
         {

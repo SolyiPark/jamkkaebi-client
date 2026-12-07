@@ -36,12 +36,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private static string Folder => Path.Combine(Application.dataPath, "..", "Logs", "ResponsiveLayout");
 
         // (너비, 높이, 위 노치 px, 아래 홈 표시줄 px, 이름). UnityTest의 TestCaseSource는 결과(null)를 적어야 돈다.
+        // 배율 계산은 DesignFitTests(EditMode)가 여러 비율로 본다. 셸을 띄우는 화면마다 4초쯤 걸려 기준 화면과 노치 화면만 둔다.
         private static readonly TestCaseData[] Screens =
         {
             new TestCaseData(1080, 2400, 0, 0, "1080x2400").Returns(null),
-            new TestCaseData(1080, 1920, 0, 0, "1080x1920").Returns(null),
-            new TestCaseData(1536, 2048, 0, 0, "1536x2048").Returns(null),
-            new TestCaseData(1812, 2176, 0, 0, "1812x2176").Returns(null),
             new TestCaseData(1170, 2532, 141, 102, "1170x2532-notch").Returns(null),
         };
 
