@@ -25,3 +25,14 @@ MonoBehaviour:
     \uC815\uD574\uC9C0\uBA74 \uBC14\uAFC9\uB2C8\uB2E4.)"
   _portraits: {fileID: 11400000, guid: 0a1026639312a4d3ab0a47990ebcbbdf, type: 2}
   _defaultAvatar: {fileID: 21300000, guid: dd30cc874948841a194b9fa27f5eeb23, type: 3}
+  _avatarCircles:
+  - {fileID: 21300000, guid: d9e3f121970e94487b199f42d62a4d21, type: 3}
+  - {fileID: 21300000, guid: fec7fba5887064208ab9d9fb6503a93b, type: 3}
+  - {fileID: 21300000, guid: 26e848458385d4b4d979fe5141ca0010, type: 3}
+  - {fileID: 21300000, guid: b789d84adb7584b078ca961a7c6f8e03, type: 3}
+  - {fileID: 21300000, guid: 0084650acc0b14d32af8b9ccef66ab8a, type: 3}
+  - {fileID: 21300000, guid: 620cb06ac395a406099625702b00f5d5, type: 3}
+  - {fileID: 21300000, guid: bd0c013422e874547bd2004732caef3e, type: 3}
+  - {fileID: 21300000, guid: 696d6720eb7b542f0a5d636a91ae54cb, type: 3}
+  - {fileID: 21300000, guid: 8577769f5f1b94fe3be86a217bef07e4, type: 3}
+  _defaultAvatarCircle: {fileID: 21300000, guid: dddff968398ee49b699f9dcddb6095b8, type: 3}

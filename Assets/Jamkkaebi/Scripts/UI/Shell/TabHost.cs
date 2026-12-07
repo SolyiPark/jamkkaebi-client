@@ -164,6 +164,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 WorkbenchHomeArt portraits = settingsArt ? settingsArt.Portraits : null;
                 account.AvatarLooks = spiritId => AccountProfile.FindLook(spiritId, portraits, WorkbenchRelicSeed.Instance,
                     SharedRecords.Current ? SharedRecords.Current.SealMediums : null);
+                // 미리 동그랗게 구운 그림이 있으면 계정 창과 프로필 바 모두 그 그림을 마스크 없이 그린다(가장자리가 부드럽다).
+                Func<int?, Sprite> circles = settingsArt ? new Func<int?, Sprite>(settingsArt.AvatarCircle) : null;
+                account.AvatarCircles = circles;
+                if (SharedRecords.Current) SharedRecords.Current.AvatarCircles = circles;
                 account.Initialize(bar, () => AccountBlocked, input.Cancel);
                 // 프로필 그림으로 고를 도깨비는 셸의 작업대 조회에서 읽는다. 셸의 공유 기록이 없으면 고르기를 감춘다.
                 account.AvatarChoices = (loaded, failed) =>

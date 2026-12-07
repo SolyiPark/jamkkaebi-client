@@ -1,3 +1,4 @@
+using System;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Workbench;
 using UnityEngine;
@@ -25,12 +26,38 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [SerializeField] private WorkbenchHomeArt _portraits;
         [Tooltip("기본 프로필 그림. 로딩 화면·타이틀 구멍과 같은 기본 도깨비 실루엣(Art/Common/Loading/LoadingDokkaebi).")]
         [SerializeField] private Sprite _defaultAvatar;
+        [Tooltip("동그랗게 구운 도깨비 프로필 그림(칸 번호 + 1이 유물 번호). 도깨비 그림을 봉인 매개체의 깨어난 배경 위에 놓고 가장자리를 부드럽게 잘랐다. " +
+                 "에디터 메뉴 Jamkkaebi/UI/Bake Profile Avatars가 Art/Profile에 굽고 채운다.")]
+        [SerializeField] private Sprite[] _avatarCircles = Array.Empty<Sprite>();
+        [Tooltip("동그랗게 구운 기본 프로필 그림(기본 도깨비 실루엣을 팝업 바탕색 위에). 같은 메뉴가 굽는다.")]
+        [SerializeField] private Sprite _defaultAvatarCircle;
 
         public CommonPopupArt Popup => _popup;
         public Sprite Panel => _panel;
         public string Credits => _credits;
         public WorkbenchHomeArt Portraits => _portraits;
         public Sprite DefaultAvatar => _defaultAvatar;
+
+        /// <summary>
+        /// 동그랗게 구운 프로필 그림. 마스크로 자르지 않고 그대로 그려 가장자리가 부드럽다.
+        /// </summary>
+        /// <param name="spiritId">도깨비의 유물 번호. null이면 기본 그림.</param>
+        /// <returns>구운 그림. 아직 굽지 않았거나 모르는 번호면 null(부르는 쪽이 마스크로 잘라 그린다).</returns>
+        public Sprite AvatarCircle(int? spiritId)
+        {
+            if (!spiritId.HasValue) return _defaultAvatarCircle;
+            int index = spiritId.Value - 1;
+            return _avatarCircles != null && index >= 0 && index < _avatarCircles.Length ? _avatarCircles[index] : null;
+        }
+
+        /// <summary>구운 프로필 그림을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        /// <param name="spirits">칸 번호 + 1이 유물 번호인 도깨비 그림.</param>
+        /// <param name="fallback">기본 그림.</param>
+        public void ConfigureAvatarCircles(Sprite[] spirits, Sprite fallback)
+        {
+            _avatarCircles = spirits ?? Array.Empty<Sprite>();
+            _defaultAvatarCircle = fallback;
+        }
 
         /// <summary>그림을 한꺼번에 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void Configure(CommonPopupArt popup, Sprite panel)

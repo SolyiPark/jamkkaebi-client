@@ -85,6 +85,21 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public SealMediumCatalog SealMediums => _sealMediums;
 
         /// <summary>
+        /// 도깨비 번호로 동그랗게 구운 프로필 그림을 찾는 길. 셸(TabHost)이 넣는다. 넣으면 프로필 바를 바로 다시 그린다.
+        /// 없거나 그림을 못 찾으면 프로필 바는 도감 그림과 매개체 타일로 대신 그린다(<see cref="AccountProfile.Create"/>).
+        /// </summary>
+        public Func<int?, Sprite> AvatarCircles
+        {
+            get => _avatarCircles;
+            set
+            {
+                _avatarCircles = value;
+                if (Current == this && isActiveAndEnabled) ShowAccount();
+            }
+        }
+        private Func<int?, Sprite> _avatarCircles;
+
+        /// <summary>
         /// 새로 받은 건물을 알릴 차례. 같은 건물을 두 번 알리지 않게 한다. 씬보다 오래 사는 하나라, 알림을 보기 전에
         /// 로그인이 풀려 셸이 다시 떠도 남는다.
         /// </summary>
@@ -244,7 +259,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 계정이 없어지면(로그아웃, 토큰 폐기) 앞 계정의 닉네임과 그림을 남기지 않고 씬의 값으로 되돌린다.
             _profile.SetProfile(account == null
                 ? _profileDefaults
-                : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance, _sealMediums));
+                : AccountProfile.Create(account, _profileDefaults, _collectionCatalog, WorkbenchRelicSeed.Instance, _sealMediums,
+                    _avatarCircles));
         }
 
         /// <summary>
