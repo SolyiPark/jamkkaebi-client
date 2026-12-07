@@ -57,7 +57,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
         // ---------- 홈 ----------
 
-        /// <summary>기억 회복 전 슬롯은 별칭, 뒤에는 실제 이름을 제목으로 쓰는지 검사합니다.</summary>
+        /// <summary>기억 회복 전 슬롯은 별칭, 뒤에는 "실제 이름의 도깨비"를 제목으로 쓰는지 검사합니다.</summary>
         [Test]
         public void Home_SlotTitleFollowsRevealLevel()
         {
@@ -68,7 +68,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 new WorkbenchSlot(8, RevealLevel.Named, Phase.Guard)
             }));
 
-            CollectionAssert.AreEqual(new[] { "백제, 향이 스민 산맥", "고려, 살결에 새긴 구름", "마패" },
+            CollectionAssert.AreEqual(new[] { "백제, 향이 스민 산맥", "고려, 살결에 새긴 구름", "마패의 도깨비" },
                 home.Slots.Select(s => s.Title));
             CollectionAssert.AreEqual(new[] { "삼국", "고려", "조선" }, home.Slots.Select(s => s.EraName));
             Assert.AreEqual(Phase.Recall, home.Slots[1].NextPhase);
@@ -221,11 +221,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(WorkbenchText.PurifyButton, data.PurifyButton);
         }
 
-        /// <summary>기억 회복을 마치면 상세 제목이 실제 이름으로 바뀌는지 검사합니다.</summary>
+        /// <summary>기억 회복을 마치면 상세 제목(도깨비 이름 칸)이 "실제 이름의 도깨비"로 바뀌는지 검사합니다.</summary>
         [Test]
         public void RelicDetail_AfterRecall_ShowsRealName()
         {
-            Assert.AreEqual("금동대향로", _builder.RelicDetail(InProgressDetail(2, Phase.Guard)).Title);
+            Assert.AreEqual("금동대향로의 도깨비", _builder.RelicDetail(InProgressDetail(2, Phase.Guard)).Title);
         }
 
         /// <summary>안내 문구는 이번 페이즈를 마치면 생기는 변화(모습 → 색 → 이름)인지 검사합니다.</summary>
@@ -234,7 +234,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             Assert.AreEqual("완료하면 도깨비의 모습이 나타나요", _builder.RelicDetail(InProgressDetail(2, Phase.Unseal)).Notice);
             Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", _builder.RelicDetail(InProgressDetail(2, Phase.Recall)).Notice);
-            Assert.AreEqual("완료하면 도깨비가 이름을 알려 줘요",
+            Assert.AreEqual("완료하면 도깨비가 완전히 깨어나요",
                 _builder.RelicDetail(InProgressDetail(2, Phase.Guard)).Notice);
         }
 
@@ -433,7 +433,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 new SettlementResult(PlayResult.Success, NextAction.Done, null, true, null));
             Assert.AreEqual(DokkaebiLook.Color, guard.Before, "오염 관리 완료는 모습이 그대로");
             Assert.AreEqual(DokkaebiLook.Color, guard.After);
-            Assert.AreEqual("도깨비가 이름을 알려 줬어요", guard.Line);
+            Assert.AreEqual("도깨비가 완전히 깨어났어요!\n이제 도깨비를 전시관에 놓을 수 있어요", guard.Line, "두 줄로 쓴다");
 
             PlayPlan next = new PlayPlan(EntryRoute.Care, new[] { Phase.Recall },
                 new[] { MinigameDifficulty.Normal, MinigameDifficulty.Hard }, Clarity.Faded);

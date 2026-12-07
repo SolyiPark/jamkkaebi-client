@@ -92,9 +92,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             pill.raycastTarget = false;
             RectTransform row = pill.rectTransform;
             FriendsListView.Avatar(row, art, looks, profile.SpiritId, 14, 14);
-            TMP_Text name = FriendsListView.Label("Name", row, art && art.Popup ? art.Popup.NameFont : null, profile.Name, 44, Text,
-                164, 58, 400, TextAlignmentOptions.Left);
-            name.overflowMode = TextOverflowModes.Ellipsis;
+            FriendsListView.NameLabel(row, art, profile.Name);
             if (subtitle == null) FriendsListView.Stats(row, art, profile);
             else FriendsListView.Label("Subtitle", row, BodyFont(art), subtitle, 30, Hint, 164, 104, 400, TextAlignmentOptions.Left);
             return row;
@@ -104,7 +102,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         /// <param name="x">줄 왼쪽 끝 기준 버튼 왼쪽 끝(<see cref="RightButton"/>, <see cref="LeftButton"/>).</param>
         public static Button RowButton(RectTransform row, FriendsArt art, string id, string caption, float x, Ink ink, bool enabled,
             Action click, Action<string, Button> register) =>
-            PillButton(row, art, id, caption, x, (FriendsListView.RowHeight - ButtonHeight) / 2, ButtonWidth, ButtonHeight, 36, ink,
+            PillButton(row, art, id, caption, x, (FriendsListView.RowHeight - ButtonHeight) / 2, ButtonWidth, ButtonHeight, 41, ink,
                 enabled, click, register);
 
         /// <summary>흰 알약 그림 위에 SemiBold 글자를 둔 버튼.</summary>
@@ -160,7 +158,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             own.fontWeight = FontWeight.SemiBold;
             own.characterSpacing = 4;
             PillButton(edge.rectTransform, art, "Copy", "복사", 1000 - 22 - ButtonWidth, (height - ButtonHeight) / 2, ButtonWidth,
-                ButtonHeight, 36, Ink.Accept, !string.IsNullOrEmpty(code), copy, register);
+                ButtonHeight, 41, Ink.Accept, !string.IsNullOrEmpty(code), copy, register);
         }
 
         /// <summary>친구 코드 입력칸(776×112)과 찾기 버튼(204×112).</summary>

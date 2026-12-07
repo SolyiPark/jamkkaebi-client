@@ -32,12 +32,21 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>오늘 아직 성공하지 않았을 때 연속 일수 글자의 불투명도에 곱하는 값.</summary>
         public const float PendingAlpha = 0.5f;
 
+        /// <summary>닉네임이 길 때 줄일 수 있는 가장 작은 글자 크기. 가장 긴 닉네임(10자)도 말줄임 없이 들어간다.</summary>
+        public const float NicknameMinSize = 28;
+
+        // 연속 일수 칸의 레이아웃. 칸의 최소 너비를 지금 숫자의 너비로 맞춰 닉네임에 자리를 남긴다.
+        private LayoutElement _streakLayout;
         // 씬에 넣어 둔 연속 일수 글자색. 처음 그릴 때 한 번 기억한다.
         private Color _streakColor;
         private bool _streakColorKnown;
         // 씬에 넣어 둔 프로필 그림 바탕. 처음 그릴 때 한 번 기억한다.
         private Sprite _defaultBackdrop;
         private bool _defaultBackdropKnown;
+        // 씬에 넣어 둔 프로필 그림의 자리. 동그랗게 구운 그림(ProfileData.AvatarIsCircle)이 아니면 이 자리로 되돌린다. 처음 놓을 때 한 번 기억한다.
+        private bool _avatarRectKnown;
+        private Vector2 _avatarAnchorMin, _avatarAnchorMax, _avatarPivot, _avatarPosition, _avatarSize;
+        private bool _avatarPreserveAspect;
 
         /// <summary>설정 버튼을 눌렀다.</summary>
         public event Action Clicked;
@@ -54,6 +63,14 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (TryGetComponent(out Graphic background)) background.raycastTarget = true;
             if (settings) settings.onClick.AddListener(Click);
             ProfileButton = BuildProfileButton();
+            // 닉네임 줄은 닉네임·불꽃·연속 일수를 한 줄에 잇는다. 닉네임이 길면 말줄임 대신 글자를 줄여 다 보인다.
+            if (nickname)
+            {
+                nickname.fontSizeMax = nickname.fontSize;
+                nickname.fontSizeMin = Mathf.Min(NicknameMinSize, nickname.fontSize);
+                nickname.enableAutoSizing = true;
+            }
+            if (streak) streak.TryGetComponent(out _streakLayout);
         }
 
         private void OnDestroy()
@@ -116,6 +133,8 @@ namespace Jamkkaebi.Scripts.UI.Common
                 Color color = _streakColor;
                 if (!data.succeededToday) color.a *= PendingAlpha;
                 streak.color = color;
+                // 연속 일수가 닉네임 때문에 줄지 않게 하되, 지금 숫자보다 넓게 잡아 닉네임 자리를 빼앗지 않는다.
+                if (_streakLayout) _streakLayout.minWidth = Mathf.Ceil(streak.GetPreferredValues(streak.text).x);
             }
             DisplayJeongseong(data);
             if (avatar)
@@ -123,6 +142,7 @@ namespace Jamkkaebi.Scripts.UI.Common
                 avatar.sprite = data.avatar;
                 // 그림이 없으면 초상을 감추고 둥근 바탕만 보인다.
                 avatar.color = data.avatar ? Color.white : Color.clear;
+                PlaceAvatar(data.avatar && data.AvatarIsCircle);
             }
             if (avatarBackdrop)
             {
@@ -133,6 +153,44 @@ namespace Jamkkaebi.Scripts.UI.Common
                 }
                 avatarBackdrop.sprite = data.avatarBackdrop ? data.avatarBackdrop : _defaultBackdrop;
             }
+        }
+
+        /// <summary>
+        /// 프로필 그림을 둥근 칸에 놓는다. 미리 동그랗게 구운 그림(<paramref name="circle"/>)이면 칸(그림의 부모)을 꽉 채우고,
+        /// 칸의 마스크를 꺼 그림의 부드러운 가장자리를 그대로 보이며, 씬의 바탕은 감춘다(그림에 바탕이 들어 있다).
+        /// 아니면 씬에 넣어 둔 자리·마스크·바탕으로 되돌린다.
+        /// </summary>
+        private void PlaceAvatar(bool circle)
+        {
+            RectTransform rect = avatar.rectTransform;
+            if (!_avatarRectKnown)
+            {
+                _avatarAnchorMin = rect.anchorMin;
+                _avatarAnchorMax = rect.anchorMax;
+                _avatarPivot = rect.pivot;
+                _avatarPosition = rect.anchoredPosition;
+                _avatarSize = rect.sizeDelta;
+                _avatarPreserveAspect = avatar.preserveAspect;
+                _avatarRectKnown = true;
+            }
+            Mask mask = rect.parent && rect.parent != transform ? rect.parent.GetComponent<Mask>() : null;
+            if (mask) mask.enabled = !circle;
+            if (avatarBackdrop) avatarBackdrop.enabled = !circle;
+            if (circle && rect.parent != transform)
+            {
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                avatar.preserveAspect = true;
+                return;
+            }
+            rect.anchorMin = _avatarAnchorMin;
+            rect.anchorMax = _avatarAnchorMax;
+            rect.pivot = _avatarPivot;
+            rect.anchoredPosition = _avatarPosition;
+            rect.sizeDelta = _avatarSize;
+            avatar.preserveAspect = _avatarPreserveAspect;
         }
 
         // 모르는 잔액은 그리지 않는다. 앞 계정의 값을 남기지 않도록 글자를 끈다.

@@ -263,17 +263,36 @@ namespace Jamkkaebi.Scripts.UI.Common
             catch (FormatException) { SetTokens(null, null); return new ServerApiResult(false, "INVALID_RESPONSE", "로그인 응답을 읽을 수 없어요.", status: result.Status); }
         }
         /// <summary>로그인 handoff 검증에 사용할 암호학적 난수 verifier를 생성합니다.</summary>
+        /// <remarks>
+        /// 해시(<see cref="VerifierHash"/>)에 '+'가 들어가는 verifier는 버리고 다시 뽑습니다. 서버가 해시를 로그인 주소의 쿼리에 그대로 실어
+        /// 되돌려 받을 때 '+'가 공백으로 바뀌어, 교환에서 해시가 맞지 않고(A008 "로그인 확인 시간이 지났어요") 로그인이 실패하기 때문입니다.
+        /// 해시 44자에 '+'가 없을 확률은 절반쯤이라 보통 한두 번에 끝납니다. 서버가 쿼리를 인코딩하도록 고쳐지면 없어도 됩니다.
+        /// </remarks>
         public static string CreateVerifier()
         {
-            var bytes = new byte[32]; using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
-            return Convert.ToBase64String(bytes);
+            using (var random = RandomNumberGenerator.Create())
+            {
+                var bytes = new byte[32];
+                while (true)
+                {
+                    random.GetBytes(bytes);
+                    string verifier = Convert.ToBase64String(bytes);
+                    if (VerifierHash(verifier).IndexOf('+') < 0) return verifier;
+                }
+            }
+        }
+        /// <summary>verifier의 SHA-256 해시(Base64). 로그인 시작 요청에 실어 보내고, 서버가 교환 때 verifier와 맞춰 봅니다.</summary>
+        public static string VerifierHash(string verifier)
+        {
+            if (verifier == null) throw new ArgumentNullException(nameof(verifier));
+            using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(verifier)));
         }
         /// <summary>지원 제공자와 verifier의 SHA-256 해시로 OAuth 시작 주소를 요청합니다.</summary>
         public IEnumerator StartLogin(string provider, string verifier, Action<ServerApiResult> completed)
         {
             if (provider != "GOOGLE" && provider != "KAKAO") throw new ArgumentException("지원하지 않는 로그인 제공자입니다.");
-            string hash; using (var sha = SHA256.Create()) hash = Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(verifier)));
-            return Send("POST", "/api/auth/login/start", new JObject { ["provider"] = provider, ["verifierHash"] = hash }, completed, false);
+            return Send("POST", "/api/auth/login/start", new JObject { ["provider"] = provider, ["verifierHash"] = VerifierHash(verifier) },
+                completed, false);
         }
         /// <summary>handoff와 verifier를 토큰으로 교환하고 성공한 토큰을 메모리에 반영합니다.</summary>
         /// <remarks>재발급과 같은 관문을 지난다. 진행 중인 재발급이 끝난 뒤에 나가고, 부른 코루틴이 멈춰도 응답의 토큰은 메모리에 들어간다.</remarks>

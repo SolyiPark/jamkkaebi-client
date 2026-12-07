@@ -53,6 +53,13 @@ namespace Jamkkaebi.Scripts.UI.Friends
         public const float RowWidth = 1000;
         public const float RowHeight = 154;
         public const float RowStep = 172;
+        /// <summary>
+        /// 알약 줄 이름 칸의 글자 크기와 너비. 이름이 길면(닉네임 최대 10자) 자르지 않고 <see cref="NameMinSize"/>까지 줄여
+        /// 한 줄에 다 보인다. 오른쪽의 '방문함'·버튼 자리를 침범하지 않게 너비는 그대로 둔다.
+        /// </summary>
+        public const float NameSize = 44;
+        public const float NameMinSize = 32;
+        public const float NameWidth = 400;
         /// <summary>목록 끝 아래 여백.</summary>
         public const float BottomMargin = 40;
         /// <summary>위 탭의 페이지 이름. <see cref="FriendsListHeader.Tab"/>의 순서와 같다.</summary>
@@ -202,9 +209,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             Avatar(row, art, looks, profile.SpiritId, 14, 14);
 
             // 이름(위)과 기록(아래)을 한 덩어리로 줄 가운데에 둔다.
-            TMP_Text name = Label("Name", row, popup ? popup.NameFont : null, profile.Name, 44, Text, 164, 58, 400,
-                TextAlignmentOptions.Left);
-            name.overflowMode = TextOverflowModes.Ellipsis;
+            NameLabel(row, art, profile.Name);
             Stats(row, art, profile);
 
             // 오른쪽: 선물 상자 104칸(그림 96), 그 왼쪽 30에 구분선 3×96, 다시 30 왼쪽에 접속 글.
@@ -241,6 +246,21 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (!giftable) Dim(box, art, .4f);
             register("Gift_" + profile.Code, giftButton);
             return row;
+        }
+
+        /// <summary>
+        /// 알약 줄의 이름 칸(친구 목록·요청·차단 줄이 함께 쓴다). 길면 글자를 <see cref="NameSize"/>에서 <see cref="NameMinSize"/>까지
+        /// 줄여 다 보이고, 그래도 넘치면 말줄임한다. 글 상자의 세로 가운데에 맞추므로 줄어도 줄 가운데 높이는 그대로다.
+        /// </summary>
+        internal static TMP_Text NameLabel(RectTransform row, FriendsArt art, string text)
+        {
+            TMP_Text name = Label("Name", row, art && art.Popup ? art.Popup.NameFont : null, text, NameSize, Text, 164, 58,
+                NameWidth, TextAlignmentOptions.Left);
+            name.enableAutoSizing = true;
+            name.fontSizeMax = NameSize;
+            name.fontSizeMin = NameMinSize;
+            name.overflowMode = TextOverflowModes.Ellipsis;
+            return name;
         }
 
         /// <summary>이름 아래 기록 줄: 불꽃과 연속 출석 날 수, 수집률. 0일이면 불꽃을 흑백으로 흐리게 한다.</summary>

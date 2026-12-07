@@ -59,8 +59,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         private const float CloseTop = 39;
         private const float CloseSize = 72;
         private const float CloseHitMargin = 26;
-        // 공용 버튼 글자: 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold.
-        private const float ButtonTextSize = 56;
+        /// <summary>공용 버튼 글자 크기: 미니게임 결과 팝업의 버튼과 같은 Pretendard SemiBold.</summary>
+        public const float ButtonTextSize = 56;
         private const float ButtonBaseline = 77;
         private const float DisabledTextAlpha = .35f;
         // 버튼 그림(ResultButton)의 9칸 경계. 높이의 절반으로 맞춰 양 끝을 반원으로 둔다.

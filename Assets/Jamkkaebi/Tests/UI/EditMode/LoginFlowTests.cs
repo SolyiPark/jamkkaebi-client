@@ -67,6 +67,27 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { AuthorizeUrl }, _opened);
             Assert.That(_store.Load(LoginFlow.VerifierKey), Is.Not.Null.And.Not.Empty, "브라우저에 가 있는 동안 verifier를 보관한다");
             Assert.That((string)_bodies[0]["verifierHash"], Is.Not.EqualTo(_store.Load(LoginFlow.VerifierKey)), "verifier 원문은 내보내지 않는다");
+            Assert.That((string)_bodies[0]["verifierHash"], Is.EqualTo(JamkkaebiApiClient.VerifierHash(_store.Load(LoginFlow.VerifierKey))),
+                "보관한 verifier의 해시를 보낸다");
+        }
+
+        /// <summary>
+        /// 서버가 해시를 로그인 주소의 쿼리에 그대로 실어 되돌려 받으면 '+'가 공백으로 바뀌어 교환이 실패한다(A008).
+        /// 그래서 해시에 '+'가 없는 verifier만 쓴다. 한 번에 '+'가 없을 확률이 절반쯤이라 여러 번 뽑아 본다.
+        /// </summary>
+        [Test]
+        public void CreateVerifier_NeverYieldsAHashWithAPlus()
+        {
+            var verifiers = new HashSet<string>();
+            for (int i = 0; i < 200; i++)
+            {
+                string verifier = JamkkaebiApiClient.CreateVerifier();
+                string hash = JamkkaebiApiClient.VerifierHash(verifier);
+                Assert.That(hash, Does.Not.Contain("+"), "쿼리에서 공백으로 바뀌는 글자");
+                Assert.That(hash.Length, Is.EqualTo(44), "Base64(SHA-256)");
+                verifiers.Add(verifier);
+            }
+            Assert.That(verifiers.Count, Is.EqualTo(200), "매번 새 난수");
         }
 
         [Test]
