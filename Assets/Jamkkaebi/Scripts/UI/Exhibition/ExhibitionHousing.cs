@@ -22,6 +22,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         [Tooltip("홈 왼쪽 아래 아이콘 그림. 비면 반투명 판으로 그린다. 메뉴 Jamkkaebi/Home/Apply Home Design이 넣는다.")]
         [SerializeField] private HomeHudArt _hudArt;
         private MirrorSceneRoot _root;
+        private ExhibitionView _view;
         private ExhibitionDummyVisuals _visuals;
         private readonly Dictionary<int, GameObject> _objects = new Dictionary<int, GameObject>();
         // 놓인 도깨비. 키는 하우징 배치 인스턴스 ID이고 전시물의 배치 ID와 겹치지 않는다.
@@ -181,6 +182,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             gameObject.AddComponent<HousingSurfaceInput>().Configure(this);
             Inventory = gameObject.AddComponent<ExhibitionInventory>();
             Inventory.Changed += OnInventoryChanged;
+            // 홈은 다른 탭에 가 있어도 꺼지지 않는다. 작업대에서 정화해 선명도가 바뀌었을 수 있으니 다시 보일 때마다 정령 상태를 다시 읽는다.
+            _view = GetComponent<ExhibitionView>();
+            if (_view) _view.BecameVisible += OnHomeVisible;
             CreateControls();
             ResetSelection();
             // 도깨비는 플레이어가 목록에서 골라 놓는다. 모의 모드만 목록을 처음 읽을 때 하나를 세워 둔다(PlaceDemoSpirit).
@@ -741,6 +745,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             : placeable.IsRelic ? IsRelicPlaced(placeable.ServerId)
             : IsBuildingPlaced(placeable.ServerId);
 
+        private void OnHomeVisible()
+        {
+            if (Inventory) Inventory.Refresh();
+        }
+
         private void OnInventoryChanged()
         {
             RefreshSpiritClarity();
@@ -1156,6 +1165,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void OnDestroy()
         {
             if (Inventory) Inventory.Changed -= OnInventoryChanged;
+            if (_view) _view.BecameVisible -= OnHomeVisible;
             if (ServerSync) ServerSync.StateChanged -= OnInventoryChanged;
             if (_root) _root.InsetsChanged -= ApplyInsets;
             _visuals?.Dispose();
