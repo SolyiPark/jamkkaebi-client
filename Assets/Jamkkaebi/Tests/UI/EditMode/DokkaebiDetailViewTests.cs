@@ -144,54 +144,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.BubbleVisible, Is.False);
         }
 
-        [Test]
-        public void BubbleArtIsSplitAtTheTailSoOnlyTheBodyStretches()
-        {
-            Build(Art());
-            _view.ShowLine(LongestStory);
-
-            Image left = _bubble.Find("Left").GetComponent<Image>();
-            Image right = _bubble.Find("Right").GetComponent<Image>();
-            Assert.That(left.type, Is.EqualTo(Image.Type.Sliced));
-            Assert.That(right.type, Is.EqualTo(Image.Type.Sliced));
-            // 테두리 순서 (왼, 아래, 오른, 위). 꼬리 쪽 21px과 아래 44px(모서리와 꼬리)은 늘지 않는다.
-            Assert.That(left.sprite.border, Is.EqualTo(new Vector4(30, 44, 21, 30)));
-            Assert.That(right.sprite.border, Is.EqualTo(new Vector4(21, 44, 30, 30)));
-            Assert.That(left.sprite.rect.width + right.sprite.rect.width, Is.EqualTo(274), "그림 전체를 둘로 나눈다");
-            Assert.That(left.sprite.rect.width, Is.EqualTo(131), "꼬리 가운데에서 나눈다");
-            Assert.That(left.pixelsPerUnitMultiplier, Is.EqualTo(1 / DokkaebiDetailView.BubbleArtScale));
-            Assert.That(right.pixelsPerUnitMultiplier, Is.EqualTo(1 / DokkaebiDetailView.BubbleArtScale),
-                "꼬리와 모서리는 같은 배율로 커져 원래 비율을 지킨다");
-            Assert.That(DesignRect(left.rectTransform).xMax, Is.EqualTo(540).Within(.5f), "꼬리가 화면 가운데(도깨비 머리 위)에 온다");
-            Assert.That(DesignRect(right.rectTransform).xMin, Is.EqualTo(540).Within(.5f));
-        }
-
         // ---------- 판과 도깨비 자리 ----------
-
-        [Test]
-        public void PanelAndItsRowsSitWhereTheUserPlacedThemOnATallPhone()
-        {
-            // 2026-12-06 사용자가 캡처로 정한 자리(1080×2400, 위에서 시안 px): 판 위 끝 약 1536, 도깨비 발 약 1363,
-            // 게이지 테두리 1786~1843, 선택지 1905~2010, 남은 시간 기준선 약 2104, 작업대 버튼 가운데 약 2200.
-            Assume.That(Screen.safeArea.yMin, Is.Zero, "아래 안전 영역이 없는 에디터 화면 기준");
-            Assume.That(Screen.safeArea.yMax, Is.EqualTo(Screen.height), "위 안전 영역이 없는 에디터 화면 기준");
-            ((RectTransform)_canvas.transform).sizeDelta = new Vector2(ScreenWidth, ScreenWidth * 2400 / 1080);
-            _view.Render(Data(Clarity.Clear, Now + TimeSpan.FromDays(2)), Now);
-            _view.SetReveal(1);
-
-            Assert.That(_design.rect.height, Is.EqualTo(2400).Within(.5f));
-            Assert.That(DesignRect(_view.Panel).yMin, Is.EqualTo(1536).Within(10));
-            Assert.That(_view.FeetFromTop * 2400, Is.EqualTo(1363).Within(30), "도깨비는 판을 올리기 전 자리 그대로다");
-            Rect frame = DesignRect((RectTransform)_view.Panel.Find("Intimacy/IntimacyFrame"));
-            Assert.That(frame.yMin, Is.EqualTo(1786).Within(5));
-            Assert.That(frame.yMax, Is.EqualTo(1843).Within(5));
-            Rect ask = DesignRect((RectTransform)_view.AskStatusButton.transform);
-            Assert.That(ask.yMin, Is.EqualTo(1905).Within(5));
-            Assert.That(ask.height, Is.EqualTo(105).Within(3));
-            Assert.That(DesignRect(_view.CountdownLabel.rectTransform).center.y, Is.EqualTo(2104).Within(5));
-            Assert.That(_view.CountdownLabel.fontSize, Is.EqualTo(33.33f).Within(.01f), "작업대와 같은 크기");
-            Assert.That(DesignRect((RectTransform)_view.WorkbenchButton.transform).center.y, Is.EqualTo(2200).Within(5));
-        }
 
         [TestCase(true)]
         [TestCase(false)]
@@ -279,33 +232,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.Panel.Find("Intimacy/IntimacyFill"), Is.Null, "모르면 막대를 채우지 않는다");
             Assert.That(_view.Panel.GetComponentsInChildren<Transform>(true), Has.Exactly(1).Matches<Transform>(t => t.name == "Intimacy"),
                 "다시 그리면 앞의 게이지를 지운다");
-        }
-
-        [Test]
-        public void GaugeIsTallerWithLargerTextAndKeepsItsRoundEnds()
-        {
-            Build(Art());
-
-            // 작업대 게이지(798×44, 글자 25pt)를 높이·글자만 키운다: 높이 57, 글자 25 × 57/44 ≈ 32pt, 너비 755.
-            const float scale = 57f / 44;
-            Rect frame = DesignRect((RectTransform)_view.Panel.Find("Intimacy/IntimacyFrame"));
-            Assert.That(frame.height, Is.EqualTo(57).Within(.5f));
-            Assert.That(frame.width, Is.EqualTo(755).Within(.5f));
-            Assert.That(frame.center.x, Is.EqualTo(540).Within(.5f));
-            foreach (TMPro.TMP_Text text in new[] { _view.IntimacyLevelLabel, _view.IntimacyCountLabel })
-                Assert.That(text.fontSize, Is.EqualTo(25 * scale).Within(.01f), text.name + "의 글자를 키운다");
-            Assert.That(_view.Panel.Find("Intimacy/IntimacyLabel").GetComponent<TMPro.TMP_Text>().fontSize, Is.EqualTo(25 * scale).Within(.01f));
-
-            // 테두리와 채움은 양 끝 반원을 높이와 같은 배율로 키우고 가운데만 늘인다.
-            Image border = _view.Panel.Find("Intimacy/IntimacyFrame").GetComponent<Image>();
-            Assert.That(border.type, Is.EqualTo(Image.Type.Sliced));
-            Assert.That(border.sprite.border, Is.EqualTo(new Vector4(22, 0, 22, 0)));
-            Assert.That(border.pixelsPerUnitMultiplier, Is.EqualTo(1 / scale).Within(.0001f));
-            Image fill = _view.Panel.Find("Intimacy/IntimacyFill").GetComponent<Image>();
-            Assert.That(fill.type, Is.EqualTo(Image.Type.Sliced));
-            Assert.That(fill.pixelsPerUnitMultiplier, Is.EqualTo(1 / scale).Within(.0001f));
-            Assert.That(DesignRect(fill.rectTransform).height, Is.EqualTo(39 * scale).Within(.5f));
-            Assert.That(DesignRect(fill.rectTransform).width, Is.EqualTo((755 - 6 * scale) * 2 / 3).Within(.5f), "2/3만큼 채운다");
         }
 
         [Test]

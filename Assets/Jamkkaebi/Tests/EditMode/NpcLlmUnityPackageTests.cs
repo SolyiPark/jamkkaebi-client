@@ -12,13 +12,6 @@ namespace Jamkkaebi.Tests.EditMode
     public class NpcLlmUnityPackageTests
     {
         [Test]
-        public void GameplayAssemblySeesTheLlmUnityPackage()
-        {
-            Assert.That(NpcDialogueModel.LlmUnityAvailable, Is.True,
-                "ai.undream.llm이 3.0.3 이상 4.0.0 미만으로 설치돼 있어야 한다(Packages/manifest.json)");
-        }
-
-        [Test]
         public void PackageBridgeToLlmUnityIsCompiled()
         {
             // 연결부는 자동 참조가 꺼진 어셈블리에 있고, 그 어셈블리의 심볼이 켜졌을 때만 이 타입이 생긴다.

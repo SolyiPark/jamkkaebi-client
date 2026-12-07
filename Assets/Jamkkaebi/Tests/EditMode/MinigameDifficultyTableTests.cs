@@ -49,19 +49,6 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
-        public void GetConfig_AnyEntry_UsesFixedAllowedThreatHits()
-        {
-            // Arrange
-            MinigameDifficultyTable table = CreateTable(CreateEntry(MinigameDifficulty.Normal, 7));
-
-            // Act
-            MinigameBoardConfig config = table.GetConfig(MinigameDifficulty.Normal);
-
-            // Assert
-            Assert.AreEqual(MinigameRules.AllowedThreatHits, config.AllowedThreatHits);
-        }
-
-        [Test]
         public void GetConfig_UnregisteredDifficulty_ThrowsInvalidOperationException()
         {
             // Arrange

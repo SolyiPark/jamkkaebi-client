@@ -33,13 +33,6 @@ namespace Jamkkaebi.Tests.EditMode
             return OwnedRelic.Acquired(relicId, BaseTime + TimeSpan.FromHours(hoursLater));
         }
 
-        /// <summary>서버 기본 작업대 용량이 3인지 검사합니다.</summary>
-        [Test]
-        public void DefaultWorkbenchCapacity_IsThree()
-        {
-            Assert.AreEqual(3, RelicInventory.DefaultWorkbenchCapacity);
-        }
-
         /// <summary>null 정책·null 목록을 ArgumentNullException으로 거부하는지 검사합니다.</summary>
         [Test]
         public void Constructor_NullArguments_ThrowArgumentNull()

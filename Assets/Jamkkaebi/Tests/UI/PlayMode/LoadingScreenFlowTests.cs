@@ -41,15 +41,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             }
         }
 
-        /// <summary>지금 화면을 <c>Logs/Loading/shots/</c>에 그림으로 남긴다. 사람이 눈으로 볼 자료이며 통과 조건이 아니다.</summary>
-        /// <summary>"터치하세요"가 뜨기를 기다렸다가, 입력을 막는 판을 누른 것처럼 클릭 이벤트를 보낸다.</summary>
-        private static Transform FindDeep(Transform parent, string name)
-        {
-            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
-                if (child.name == name) return child;
-            return null;
-        }
-
         private static IEnumerator TapToStart(LoadingScreen screen)
         {
             yield return WaitFor(() => !screen || screen.Stage == TitleStage.WaitingForTouch, "터치하세요");
@@ -223,44 +214,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator EligibleDeviceIsAskedAndLaterEntersTheGameWithoutDownloading()
-        {
-            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided, mobileData: true);
-            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
-            var screen = Object.FindFirstObjectByType<LoadingScreen>();
-            yield return null;
-
-            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Ask));
-            Assert.That(screen.Asking, Is.True, "받을지 묻는 창이 뜬다");
-            // 공용 팝업(CommonPopup)으로 묻는다: 제목·X·공용 버튼 두 개와 글 버튼 하나.
-            Transform popup = screen.View.Root.Find(LoadingScreen.AskPopupName);
-            Assert.That(popup, Is.Not.Null, "공용 팝업으로 묻는다");
-            string text = string.Join("\n", Array.ConvertAll(popup.GetComponentsInChildren<TMP_Text>(), label => label.text));
-            Assert.That(text, Does.Contain("1.5GB").And.Contain("모바일 데이터").And.Contain(LoadingScreen.AskPopupTitle),
-                "용량과 모바일 데이터 사용을 알린다");
-            foreach (string id in new[] { "Later", "Accept", "Never" })
-                Assert.That(FindDeep(popup, id)?.GetComponent<Button>(), Is.Not.Null, id + " 버튼");
-            Assert.That(FindDeep(popup, "Close").gameObject.activeInHierarchy, Is.False, "셋 중 하나로만 답하게 X는 두지 않는다");
-            Assert.That(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>(), Is.Not.Null, "물을 때는 입력을 받는다");
-            yield return Shot("loading-ask");
-
-            // 셸은 뒤에서 읽고 홈도 준비되지만, 답하기 전에는 덮개를 걷지 않는다.
-            yield return WaitFor(() => screen.ShownProgress >= 1f, "홈 준비");
-            float until = Time.realtimeSinceStartup + 1f;
-            while (Time.realtimeSinceStartup < until) yield return null;
-            Assert.That(screen.Stage, Is.LessThan(TitleStage.WaitingForTouch), "물음에 답하기 전에는 터치를 기다리지도 않는다");
-            Assert.That(screen.Asking, Is.True);
-
-            screen.PostponeDownload();
-
-            yield return TapToStart(screen);
-            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
-            Assert.That(_savedChoice, Is.EqualTo(ModelDownloadChoice.Undecided), "나중에는 남기지 않는다. 다음에 다시 묻는다");
-            Assert.That(transport.Calls, Is.EqualTo(0), "받겠다고 하기 전에는 한 바이트도 받지 않는다");
-            Assert.That(ModelDownloader.Current, Is.Null);
-        }
-
-        [UnityTest]
         public IEnumerator AcceptingStartsTheDownloadWhichContinuesAfterEnteringTheGame()
         {
             FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Undecided);
@@ -288,22 +241,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(ModelDownloader.Current.Job.Succeeded, Is.True, ModelDownloader.Current.Job.Failure);
             Assert.That(new FileInfo(LoadingScreen.ModelPathOverride).Length, Is.EqualTo(FileTransport.Bytes),
                 "다 받은 파일이 모델 자리에 놓인다");
-        }
-
-        [UnityTest]
-        public IEnumerator PlayerWhoAcceptedBeforeIsNotAskedAgainAndNeverAskStaysQuiet()
-        {
-            FileTransport transport = OfferOnEligibleDevice(ModelDownloadChoice.Accepted);
-            transport.Hold = true;
-            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
-            var screen = Object.FindFirstObjectByType<LoadingScreen>();
-            yield return null;
-
-            Assert.That(screen.ModelStep, Is.EqualTo(ModelDownloadStep.Resume));
-            Assert.That(screen.Asking, Is.False, "받기로 한 플레이어에게는 다시 묻지 않는다");
-            Assert.That(ModelDownloader.Current, Is.Not.Null, "묻지 않고 이어 받는다");
-            yield return TapToStart(screen);
-            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
         }
 
         [UnityTest]

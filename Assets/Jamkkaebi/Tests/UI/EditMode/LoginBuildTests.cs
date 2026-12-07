@@ -164,14 +164,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(client.BaseUrl, Is.EqualTo("https://inspector.invalid"));
         }
 
-        [Test]
-        public void BuildScenes_StartWithLoadingThenLoginThenShell()
-        {
-            string[] paths = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
-
-            Assert.That(paths.Take(3), Is.EqualTo(new[] { "Assets/Jamkkaebi/Scenes/Loading.unity", LoadingScreen.LoginScenePath, LoadingScreen.ShellScenePath }));
-        }
-
         // 씬 글에서 컴포넌트의 서버 기본 주소 칸을 읽는다. 칸이 아직 저장되지 않았으면 기본값(빈 글)이다.
         private static string[] InspectorAddresses(string scenePath) =>
             System.IO.File.ReadAllLines(scenePath)

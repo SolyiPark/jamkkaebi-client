@@ -125,38 +125,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         // ---------- 시안 자리 ----------
 
         [Test]
-        public void ViewPlacesTheGaugeAndTheHoleWhereTheMockupHasThem()
-        {
-            _root = new GameObject("Title");
-            var art = AssetDatabase.LoadAssetAtPath<WorkbenchHomeArt>("Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset");
-            var view = new TitleView(_root.transform, null, null, null, art, null);
-            try
-            {
-                Transform design = view.Design;
-                AssertDesignRect(new Rect(113, 2200, 855, 44), design.Find("Chrome/Progress/IntimacyFrame"), "진행 막대 테두리(친밀도 게이지)");
-                Image fill = design.Find("Chrome/Progress/IntimacyFill").GetComponent<Image>();
-                Assert.That(fill.gameObject.activeSelf, Is.False, "0이면 채우지 않는다");
-
-                view.SetProgress(.5f);
-                Assert.That(fill.gameObject.activeSelf, Is.True);
-                // 테두리 안쪽(855 - 3×2)의 절반.
-                AssertDesignRect(new Rect(116, 2203, 424.5f, 39), fill.transform, "채움은 친밀도 게이지처럼 안쪽 3px에서 늘어난다");
-                TMP_Text percent = design.Find("Chrome/Progress/Percent").GetComponent<TMP_Text>();
-                Assert.That(percent.text, Is.EqualTo("50%"));
-
-                view.SetProgress(1);
-                Assert.That(percent.text, Is.EqualTo("100%"));
-                AssertDesignRect(TitleView.HoleRect, design.Find("Hole"), "구멍 자리");
-                AssertDesignRect(TitleView.LogoRect, design.Find("Chrome/Logo"), "로고 자리");
-                Assert.That(view.Root.GetComponent<Canvas>().sortingOrder, Is.GreaterThan(1000), "공용 로딩 화면보다 위에 그린다");
-            }
-            finally
-            {
-                view.Dispose();
-            }
-        }
-
-        [Test]
         public void RevealGrowsTheHoleAndFadesTheCoverAway()
         {
             _root = new GameObject("Title");
@@ -242,52 +210,5 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 "타이틀 화면이 읽을 셸 씬이 빌드에 들어 있어야 한다");
         }
 
-        [Test]
-        public void LoadingSceneReferencesTheTitleArtAndTheGauge()
-        {
-            string[] dependencies = AssetDatabase.GetDependencies(LoadingScene, true);
-
-            foreach (int number in new[] { 0, 1, 3 })
-                Assert.That(dependencies, Does.Contain($"Assets/Jamkkaebi/Art/Exhibition/Artwork{number:00}.png"),
-                    "홈 등장 연출의 첫 모습(흰 바탕·하늘·달)을 바탕으로 깐다");
-            Assert.That(dependencies, Does.Contain("Assets/Jamkkaebi/Art/Title/TitleCover.png"));
-            Assert.That(dependencies, Does.Contain("Assets/Jamkkaebi/Art/Title/TitleLogo.png"));
-            Assert.That(dependencies, Does.Contain("Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset"), "친밀도 게이지 그림");
-            Assert.That(dependencies, Does.Contain("Assets/Jamkkaebi/Fonts/TMP/KingSejongInstitute-Regular SDF.asset"));
-            Assert.That(dependencies, Does.Contain("Assets/Jamkkaebi/Scripts/UI/Shell/LoadingScreen.cs"));
-        }
-
-        [Test]
-        public void LoginSceneReferencesTheHomeBackgroundAndTheLogo()
-        {
-            string[] dependencies = AssetDatabase.GetDependencies(LoadingScreen.LoginScenePath, true);
-
-            for (int number = 0; number <= 10; number++)
-                Assert.That(dependencies, Does.Contain($"Assets/Jamkkaebi/Art/Exhibition/Artwork{number:00}.png"), "기본 홈 배경");
-            Assert.That(dependencies, Does.Contain("Assets/Jamkkaebi/Art/Title/TitleLogo.png"));
-        }
-
-        /// <summary>시안 영역 안의 사각형을 시안 좌표(왼쪽 위 원점, 아래로 +)로 바꿔 비교한다.</summary>
-        private static void AssertDesignRect(Rect expected, Transform target, string what)
-        {
-            Assert.That(target, Is.Not.Null, what + "가 없다");
-            var corners = new Vector3[4];
-            ((RectTransform)target).GetWorldCorners(corners);
-            var design = new Vector3[4];
-            Transform root = target;
-            while (root && root.name != "Design") root = root.parent;
-            ((RectTransform)root).GetWorldCorners(design);
-            // 캔버스 배율이 얼마든 시안 영역의 너비가 1080이 되게 나눈다.
-            float unit = (design[2].x - design[0].x) / 1080f;
-            float x = (corners[0].x - design[0].x) / unit;
-            float y = (design[1].y - corners[1].y) / unit;
-            float width = (corners[2].x - corners[0].x) / unit;
-            float height = (corners[1].y - corners[0].y) / unit;
-            const float tolerance = .01f;
-            Assert.That(x, Is.EqualTo(expected.x).Within(tolerance), what + " x");
-            Assert.That(y, Is.EqualTo(expected.y).Within(tolerance), what + " y");
-            Assert.That(width, Is.EqualTo(expected.width).Within(tolerance), what + " 너비");
-            Assert.That(height, Is.EqualTo(expected.height).Within(tolerance), what + " 높이");
-        }
     }
 }

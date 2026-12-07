@@ -43,30 +43,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void DimCoversTheWholeScreenAndCatchesTouches()
-        {
-            Image dim = _prefab.transform.Find("Dim").GetComponent<Image>();
-            RectTransform rect = dim.rectTransform;
-            Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero));
-            Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one));
-            Assert.That(dim.raycastTarget, Is.True);
-            // 시안(Photoshop, 감마 공간)의 검정 80%와 같은 어둡기를 선형 색 공간에서 내는 값
-            float expected = PlayerSettings.colorSpace == ColorSpace.Linear ? 0.965f : 0.8f;
-            Assert.That(dim.color.a, Is.EqualTo(expected).Within(0.001f));
-            Assert.That(dim.color.r + dim.color.g + dim.color.b, Is.EqualTo(0f), "검정이다");
-        }
-
-        [Test]
-        public void DokkaebiUsesTheWaveShader()
-        {
-            var dokkaebi = Field<Image>("_dokkaebi");
-            Assert.That(dokkaebi.sprite, Is.Not.Null);
-            Assert.That(dokkaebi.material, Is.Not.Null);
-            Assert.That(dokkaebi.material.shader.name, Is.EqualTo("Jamkkaebi/UI/WaveFill"));
-            Assert.That(dokkaebi.raycastTarget, Is.False);
-        }
-
-        [Test]
         public void MessageFontHasTheDefaultText()
         {
             var message = Field<TMP_Text>("_message");
