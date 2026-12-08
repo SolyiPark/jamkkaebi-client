@@ -94,6 +94,16 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </summary>
         bool ModelLoading { get; }
 
+        /// <summary>
+        /// 알린(<see cref="Expect"/>) 정령의 상황마다 미리 만든 대사가 1개씩 찰 때까지, 많아야 max만큼 기다린다. 돌려준 코루틴을 로딩 화면이 돌린다.
+        /// 모델을 올리는 시간도 이 안에 든다. 다 차지 않아도 끝나고, 남은 상황은 뒤에서 계속 만든다.
+        /// 부른 때까지 알린 정령만 센다. 미리 만들지 않는 구현(<see cref="MakesLinesAhead"/>가 false)이면 바로 끝난다.
+        /// </summary>
+        /// <param name="max">기다리는 가장 긴 시간.</param>
+        /// <param name="progress">찬 비율(0~1)이 바뀔 때마다 화면 스레드에서 불린다. 필요 없으면 null.</param>
+        /// <param name="finished">끝날 때 한 번, 결과를 사람이 읽는 한 줄로 불린다(로그용). 필요 없으면 null.</param>
+        IEnumerator WaitForLines(TimeSpan max, Action<float> progress = null, Action<string> finished = null);
+
         /// <summary>대사를 요청한다. 돌려준 코루틴을 화면이 돌린다.</summary>
         /// <param name="relicId">도깨비가 깃든 유물의 relicId. 1부터 시작한다.</param>
         /// <param name="state">화면이 아는 정령의 상태. 모르면 <see cref="SpiritDialogueState.Unknown"/>.</param>

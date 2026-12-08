@@ -50,6 +50,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public bool ModelLoading => false;
 
+        public IEnumerator WaitForLines(TimeSpan max, Action<float> progress = null, Action<string> finished = null)
+        {
+            finished?.Invoke(NoLinesAhead);
+            return Done();
+        }
+
+        /// <summary>미리 만들지 않아 기다리지 않았을 때 <see cref="WaitForLines"/>가 알리는 글.</summary>
+        public const string NoLinesAhead = "대사를 미리 만들지 않음";
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {

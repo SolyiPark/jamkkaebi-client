@@ -63,6 +63,54 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public bool ModelLoading => _service.ModelLoading;
 
+        public IEnumerator WaitForLines(TimeSpan max, Action<float> progress = null, Action<string> finished = null)
+        {
+            if (!_service.MakesLinesAhead)
+            {
+                finished?.Invoke(SilentSpiritDialogueSource.NoLinesAhead);
+                yield break;
+            }
+            // 패키지는 진행률을 다른 스레드에서 알린다. 마지막 것만 받아 두고 화면 스레드에서 읽어 알린다.
+            var latest = new LatestProgress();
+            Task<NpcPrefetchProgress> waiting = _service.WaitForLinesAsync(max, latest);
+            float shown = -1;
+            while (!waiting.IsCompleted)
+            {
+                NpcPrefetchProgress now = latest.Value;
+                if (now != null && now.Fraction != shown)
+                {
+                    shown = now.Fraction;
+                    progress?.Invoke(shown);
+                }
+                yield return null;
+            }
+            // 패키지의 기다리기는 예외를 던지지 않는다. 그래도 실패하면 결과 대신 까닭을 남긴다(로딩은 그대로 넘어간다).
+            string summary;
+            if (waiting.Status == TaskStatus.RanToCompletion)
+            {
+                NpcPrefetchProgress result = waiting.Result;
+                progress?.Invoke(result.Fraction);
+                summary = result.ToString();
+            }
+            else
+            {
+                summary = $"미리 만든 대사를 기다리지 못함: {waiting.Exception?.GetBaseException().Message ?? "취소됨"}";
+            }
+            Debug.Log("[NPC] " + summary);
+            DevLog.Write(DevLog.Prefetch, "로딩 화면의 기다리기 끝: " + summary);
+            finished?.Invoke(summary);
+        }
+
+        /// <summary>마지막으로 알린 진행률만 들고 있는다. 어느 스레드에서 알려도 된다.</summary>
+        private sealed class LatestProgress : IProgress<NpcPrefetchProgress>
+        {
+            private volatile NpcPrefetchProgress _value;
+
+            public NpcPrefetchProgress Value => _value;
+
+            public void Report(NpcPrefetchProgress value) => _value = value;
+        }
+
         /// <summary>진행 중인 요청을 모두 버리고 모델을 내린다. 셸이 내려갈 때 부른다.</summary>
         public void Dispose()
         {

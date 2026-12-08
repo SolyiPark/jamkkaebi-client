@@ -96,9 +96,6 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>미리 만든 대사와 최근 띄운 대사를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.</summary>
         public const string LinesFileName = "npc_lines.txt";
 
-        /// <summary>정령 하나의 상황마다 미리 만들어 둘 대사 수. 쓴 만큼은 요청 관리자가 뒤에서 다시 만든다.</summary>
-        public const int PrefetchPerSituation = 1;
-
         /// <summary>이 기기에서 기기 안의 모델을 쓸지 정한다. 위에서부터 처음 걸리는 이유를 돌려준다.</summary>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
         public static NpcDeviceSlmVerdict Decide(NpcDeviceSlmState state)

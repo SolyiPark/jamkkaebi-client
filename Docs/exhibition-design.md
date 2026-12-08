@@ -376,6 +376,14 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 의존 방향은 그대로다(`Jamkkaebi.UI` → `Jamkkaebi.Gameplay` → `Jamkkaebi.Npc`). UI 어셈블리는 LLMUnity를 참조하지 않는다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1085개 중 1082개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. **확인하지 않은 것: 빌드.** LLMUnity가 들어간 뒤의 Android 빌드 성공 여부, APK 크기, IL2CPP 빌드 시간, Windows 2D Animation 종료 우회와의 충돌은 보지 않았다. 모델을 올리지 않으므로 기기에서의 동작도 보지 않았다.
 
+## NPC 대사 패키지를 npc-v0.6.0으로 올림 (2026-12-09)
+
+- `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.5.0`에서 `npc-v0.6.0`으로 바꿨다(서버 저장소 `2f2cefc`). lock 파일의 해시도 함께 바꿨다. 서버는 바뀌지 않았다.
+- 까닭(기기 시험): 로딩이 3초 남짓에 끝났고, 안부를 물으면 "음..."이 최대 3초 뜬 뒤 기본 대사 2~4개만 번갈아 나왔다. 기기는 대사 하나에 10~20초가 걸려 3초 안에 그 자리에서 만든 적이 없는데, 그 시도가 뒤에서 만들던 대사를 멈춰 보관함이 채워지지 않았다.
+- 패키지에서 바뀐 것: 느린 기기(최근 생성 다섯 번의 중앙값 > 3초)는 그 자리에서 만들지 않고 바로 기본 대사로 답한다(`SkipLiveWhenSlow`, 기본 켬). 상황마다 보관 한도가 3개에서 8개로 늘었고 쓴 뒤에도 한도까지 다시 채운다. 뒤에서 만드는 순서가 모든 상황에 1개씩 먼저다. 로딩 화면용 `WaitForPrefetchAsync`·`PrefetchProgressOf`·`NpcPrefetchProgress`가 생겼다.
+- 클라이언트 변경: `NpcDialogueService.Expect`가 `PrefetchTemplate(template)`을 개수 없이 불러 한도(8)까지 채우게 했다(`NpcDeviceSlm.PrefetchPerSituation` 삭제). 알린 견본을 모아 두고 `WaitForLinesAsync`로 기다린다. 로딩 화면은 미리 만드는 구성이면 상황마다 1개씩 찰 때까지 최대 30초 기다린다(`Docs/mobile-ui-scene-contract.md`의 "미리 만든 대사 기다리기"). `RefillAfterUse = true`와 응답 `Note` 로그는 전부터 있었다. `SlmTimeout`은 3초 그대로다.
+- 검증: 바뀐 어셈블리(Npc 0.6.0 소스, Gameplay, UI, 테스트 어셈블리 셋)를 Unity의 Roslyn으로 에디터 밖에서 컴파일해 오류 0을 확인했다. **Unity 안의 테스트 실행과 기기(APK) 확인은 하지 않았다.**
+
 ## NPC 대사 패키지를 npc-v0.5.0으로 올림 (2026-12-04)
 
 - `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.4.0`에서 `npc-v0.5.0`으로 바꿨다(서버 저장소 `63beb10`, PR #51). lock 파일의 해시도 함께 바뀐다.

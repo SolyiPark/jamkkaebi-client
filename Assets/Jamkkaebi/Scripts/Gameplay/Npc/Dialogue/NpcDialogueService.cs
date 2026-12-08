@@ -59,8 +59,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private bool _disposed;
         // 미리 만든 대사 파일을 요청 관리자에 붙였는지.
         private bool _linesAttached;
-        // 디버그 기록용. 미리 만들어 달라고 한 상황 수와, 앞서 알린 보관 대사 수·그때의 시각(아직 알린 적이 없으면 -1).
-        private int _expectedSituations;
+        // 미리 만들어 달라고 한 견본. 로딩 화면이 이것들의 상황이 찼는지 센다(WaitForLinesAsync). 화면 스레드에서만 고친다.
+        private readonly List<ReactionRequest> _expectedTemplates = new List<ReactionRequest>();
+        // 디버그 기록용. 앞서 알린 보관 대사 수·그때의 시각(아직 알린 적이 없으면 -1).
         private int _reportedLines = -1;
         private double _reportedAt;
         // 정리할 때 뒤에서 만들던 대사가 멈추기를 기다리는 한도. 셸이 내려가는 화면 스레드에서 기다리므로 짧게 둔다.
@@ -518,6 +519,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 기다리지 않는다. 모델이 아직 올라오지 않았으면 올라온 뒤에 만든다. 미리 만들지 않는 모델, 페르소나가 없는 정령이면 아무 일도 하지 않는다.
         /// 이미 만들어 둔 것은 다시 만들지 않는다.
         /// </summary>
+        /// <remarks>
+        /// 상황마다 보관 한도(npc-v0.6.0부터 8개)까지 채운다. 패키지가 모든 상황에 1개씩 먼저 만든 뒤 2개, 3개로 넘어가므로
+        /// 로딩이 짧아도 빈 상황이 고르게 준다. 로딩 화면은 <see cref="WaitForLinesAsync"/>로 상황마다 1개씩 차기를 기다린다.
+        /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
         public void Expect(int relicId, SpiritDialogueState state)
@@ -529,8 +534,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             // 견본의 시간대·닉네임은 패키지가 채우고, 만든 대사에서는 칸으로 남는다. 선명도처럼 어떤 말을 할지 정하는 값은 지금 값을 쓴다.
             foreach (ReactionRequest template in _builder.PrefetchTemplates(InputFor(relicId, SpiritDialogueInput.Tap, state)))
             {
-                _manager.PrefetchTemplate(template, NpcDeviceSlm.PrefetchPerSituation);
-                _expectedSituations++;
+                // 개수를 넣지 않아야 보관 한도까지 채운다. 개수를 넣으면 그 수까지만 만든다.
+                _manager.PrefetchTemplate(template);
+                _expectedTemplates.Add(template);
                 // 실제 요청의 상황 문장과 견줄 수 있게 견본의 상황 문장을 남긴다. 둘이 다르면 만들어 둔 대사를 쓰지 못한다.
                 DevLog.Write(DevLog.Prefetch, $"도깨비 {relicId} {template.Input} 견본 | 상황: {template.Situation}");
             }
@@ -554,18 +560,69 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 double now = DevLog.Seconds;
                 string gap = _reportedLines < 0 ? "처음 셈" : $"앞선 변화로부터 {now - _reportedAt:0.0}초";
                 DevLog.Write(DevLog.Prefetch,
-                    $"보관한 대사 {Math.Max(_reportedLines, 0)} → {stored}개 ({gap}, 요청한 상황 {_expectedSituations}개)");
+                    $"보관한 대사 {Math.Max(_reportedLines, 0)} → {stored}개 ({gap}, 요청한 상황 {_expectedTemplates.Count}개)");
                 _reportedLines = stored;
                 _reportedAt = now;
             }
-            return modelStatus + $" · 보관한 대사 {stored}개 · 요청한 상황 {_expectedSituations}개";
+            string slow = _manager.LiveTooSlow ? " · 느린 기기(그 자리 생성 안 함)" : "";
+            return modelStatus + $" · 보관한 대사 {stored}개 · 요청한 상황 {_expectedTemplates.Count}개" + slow;
+        }
+
+        /// <summary>로딩 화면이 미리 만든 대사를 기다리는 기본 한도. 패키지의 기본값(<see cref="NpcRequestManager.PrefetchWaitLimit"/>, 30초)이다.</summary>
+        public TimeSpan LinesWaitLimit => _manager.PrefetchWaitLimit;
+
+        /// <summary>
+        /// 지금까지 알린(<see cref="Expect"/>) 정령의 상황마다 미리 만든 대사가 1개씩 찰 때까지, 많아야 max만큼 기다린다. 로딩 화면이 부른다.
+        /// 예외를 던지지 않고, 끝난 까닭은 결과의 <see cref="NpcPrefetchProgress.Stop"/>에 있다. 다 차지 않아도 남은 상황은 뒤에서 계속 만든다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>부른 때까지 알린 견본만 센다. 셸이 가진 정령을 다 알린 뒤에 부른다. 알린 것이 없으면 바로 끝난다(AllReady, 0/0).</item>
+        /// <item>모델을 올리는 시간도 max 안에 든다. 모델을 올리지 못하면 더 기다려도 차지 않으므로 바로 멈춘다(Cancelled).</item>
+        /// <item>미리 만들지 않는 모델이거나 정리된 뒤에는 바로 끝난다.</item>
+        /// <item>progress는 찬 상황 수가 바뀔 때마다(처음 한 번 포함) 패키지가 쓰는 스레드에서 불린다. 화면 값을 바로 고치지 말고 옮겨 담는다.</item>
+        /// </list>
+        /// </remarks>
+        public Task<NpcPrefetchProgress> WaitForLinesAsync(TimeSpan max, IProgress<NpcPrefetchProgress> progress = null)
+        {
+            if (!MakesLinesAhead) return Task.FromResult(_manager.PrefetchProgressOf(null));
+            // 패키지가 기다리는 동안 셀 목록이 바뀌지 않게 지금 것을 옮겨 넘긴다.
+            return WaitForLinesAsync(new List<ReactionRequest>(_expectedTemplates), max, progress);
+        }
+
+        private async Task<NpcPrefetchProgress> WaitForLinesAsync(List<ReactionRequest> templates, TimeSpan max,
+            IProgress<NpcPrefetchProgress> progress)
+        {
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+            // 모델을 올리지 못했으면(실패, 정리) 더 기다려도 대사가 차지 않는다. 그때 기다리기를 멈춘다.
+            _ = ModelLoad.ContinueWith(_ =>
+            {
+                if (ModelReady) return;
+                try { stop.Cancel(); }
+                catch (ObjectDisposedException) { /* 기다리기가 먼저 끝났다 */ }
+            }, TaskScheduler.Default);
+            try
+            {
+                return await _manager.WaitForPrefetchAsync(templates, max, stop.Token, progress).ConfigureAwait(false);
+            }
+            finally
+            {
+                stop.Dispose();
+            }
         }
 
         /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>
         public bool ModelReady => _model != null && _model.Generator.IsReady;
 
-        /// <summary>대사를 미리 만들어 두는지. 미리 만드는 모델이 붙어 있고 정리되지 않았을 때만 true다.</summary>
-        public bool MakesLinesAhead => _model != null && _model.Prefetches && !_disposed;
+        /// <summary>
+        /// 대사를 미리 만들어 두는지. 미리 만드는 모델이 붙어 있고 정리되지 않았을 때만 true다.
+        /// 모델을 올리지 못했으면(올리기가 끝났는데 준비되지 않음) 만들 수 없으므로 false다. 올리는 중에는 true다.
+        /// 로딩 화면은 이 값이 꺼지면 대사를 더 기다리지 않는다.
+        /// </summary>
+        public bool MakesLinesAhead => _model != null && _model.Prefetches && !_disposed && !ModelLoadFailed;
+
+        // 올리기를 시작했고 끝났는데 모델이 준비되지 않았는지.
+        private bool ModelLoadFailed => _modelLoad != null && _modelLoad.IsCompleted && !ModelReady;
 
         /// <summary>
         /// 모델을 올리는 중인지. 모델이 없거나, 올리기가 끝났거나(성공이든 실패든), 정리된 뒤에는 false다.

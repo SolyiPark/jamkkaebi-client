@@ -72,6 +72,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(LoadingScreen.DialogueWaitTimeout, Is.EqualTo(60f));
         }
 
+        [Test]
+        public void LinesMadeAheadMoveTheBarFromJustShortOfFullToFull()
+        {
+            float start = LoadingScreen.Progress(0.9f, true, true, dialogueReady: false);
+            Assert.That(LoadingScreen.LinesProgress(0), Is.EqualTo(start).Within(0.001f), "하나도 차지 않았으면 대사를 기다리기 시작한 자리다");
+            Assert.That(LoadingScreen.LinesProgress(.5f), Is.InRange(start, 1f));
+            Assert.That(LoadingScreen.LinesProgress(1), Is.EqualTo(1f));
+            Assert.That(LoadingScreen.LinesProgress(2), Is.EqualTo(1f), "넘치는 값은 끝에서 멈춘다");
+            Assert.That(LoadingScreen.LinesWaitTimeout, Is.EqualTo(30f), "패키지의 기본 한도(PrefetchWaitLimit)와 같다");
+        }
+
         // ---------- 구멍에 세우기 ----------
 
         [Test]
