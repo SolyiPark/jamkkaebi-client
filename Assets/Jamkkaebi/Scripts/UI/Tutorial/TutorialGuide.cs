@@ -22,6 +22,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
     /// 그 자리를 재어 오버레이(<see cref="TutorialSpotlight"/>)를 띄운다. 잴 수 없으면 오버레이를 걷는다.</item>
     /// <item>오버레이는 자기 Overlay 캔버스(<see cref="SortingOrder"/>)에 그린다. 셸 위, 로딩 화면·타이틀·종료 묻기 창 아래다.</item>
     /// <item>끝냈거나 이미 진행한 계정이면 아무것도 묻지 않고 쉰다. 계정이 바뀌면 그 계정으로 처음부터 다시 본다.</item>
+    /// <item>기록을 둘 곳과 계정 열쇠는 <see cref="TutorialAccount"/>가 정한다.</item>
     /// </list>
     /// </remarks>
     public sealed class TutorialGuide : MonoBehaviour
@@ -29,17 +30,11 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <summary>오버레이 캔버스의 정렬 순서. 로딩 화면(1000)과 타이틀(2000) 아래, 셸(0)과 미니게임 HUD 위다.</summary>
         public const int SortingOrder = 900;
 
-        /// <summary>모의 모드 계정 열쇠. 모의 모드는 기록을 메모리에만 둔다.</summary>
-        public const string MockOwner = "mock";
-
         /// <summary>작업대 조회가 실패했을 때 다시 묻기까지 기다리는 시간(초).</summary>
         public const float RetrySeconds = 5;
 
         /// <summary>강조할 곳이 이보다 적게 움직이면(화면 픽셀) 오버레이를 다시 그리지 않는다.</summary>
         public const float MoveTolerance = 2;
-
-        /// <summary>테스트가 기록을 둘 곳을 바꾼다. null이면 서버 계정은 PlayerPrefs, 모의 모드는 메모리다.</summary>
-        internal static IPreferenceStore StoreOverride { get; set; }
 
         private TabHost _host;
         private TMP_FontAsset _messageFont;
@@ -55,7 +50,6 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         private SharedRecords _records;
         private string _owner;
         private TutorialRecord _record;
-        private IPreferenceStore _mockStore;
         private bool _accountDirty;
         private float _ownerRetryAt;
 
@@ -167,25 +161,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             bool retryOwner = _owner == null && records && Time.unscaledTime >= _ownerRetryAt;
             if (records == _records && !_accountDirty && !retryOwner) return;
             _accountDirty = false;
-            string owner = OwnerOf(records);
+            string owner = TutorialAccount.OwnerOf(records);
             if (owner == null) _ownerRetryAt = Time.unscaledTime + 1;
             if (records == _records && owner == _owner) return;
             Reset(records, owner);
-        }
-
-        /// <summary>계정 열쇠. 서버 계정은 친구 코드가 드러나지 않는 파일 열쇠, 모의 모드는 <see cref="MockOwner"/>. 모르면 null.</summary>
-        private static string OwnerOf(SharedRecords records)
-        {
-            if (!records) return null;
-            if (!records.UsesServer) return MockOwner;
-            return ServerAccount.FileKey(records.Api.AccountSubject);
-        }
-
-        private IPreferenceStore StoreFor(SharedRecords records)
-        {
-            if (StoreOverride != null) return StoreOverride;
-            if (records.UsesServer) return new PlayerPrefsStore();
-            return _mockStore ?? (_mockStore = new MemoryPreferenceStore());
         }
 
         private void Reset(SharedRecords records, string owner)
@@ -194,7 +173,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             Hide();
             _records = records;
             _owner = owner;
-            _record = records && owner != null ? new TutorialRecord(StoreFor(records), owner) : null;
+            _record = records && owner != null ? new TutorialRecord(TutorialAccount.StoreFor(records), owner) : null;
             _slotCount = null;
             _spiritCount = null;
             _phases = 0;
