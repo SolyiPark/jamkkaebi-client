@@ -179,6 +179,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image pill = DesignUI.Fill("Name Pill", title, WorkbenchUI.PillSprite, Color.white, CenterX - pillWidth / 2,
                 NamePillTop, pillWidth, NamePillHeight);
             pill.type = Image.Type.Sliced;
+            // 모서리 반지름을 높이의 절반으로 맞춰 양 끝이 반원인 캡슐로 만든다.
+            pill.pixelsPerUnitMultiplier = WorkbenchUI.PillSprite.border.x / (NamePillHeight / 2);
             pill.transform.SetSiblingIndex(name.transform.GetSiblingIndex());
 
             // 안내 문장

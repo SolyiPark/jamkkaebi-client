@@ -1753,7 +1753,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
 
         /// <summary>
-        /// 새 건물 획득 연출(<see cref="BuildingAwardReveal"/>). 화면을 어둡게 가리고 뽑기의 흰 방사형 빛 속에서 건물 그림이 튀어나온 뒤
+        /// 새 건물 획득 연출(<see cref="BuildingAwardReveal"/>). 작업대 방을 어둡게 가리고 뽑기의 흰 방사형 빛 속에서 건물 그림이 튀어나온 뒤
         /// 첫 별이 찍히고 제목·이름·안내 두 줄이 떠오른다. 움직임은 <see cref="Tick"/>이 진행한다.
         /// 연출 중에 화면을 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 <see cref="NoticeConfirmed"/>를 알린다.
         /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다.
@@ -1763,6 +1763,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
+            // 정화 성공 연출처럼 작업대 방을 그리고 그 위를 어둡게 가린다.
+            BuildRoom(BuildDesign());
             Image dim = UIFactory.Image("NoticeDim", _fullRoot, Color.black, Vector2.zero, Vector2.one);
             dim.raycastTarget = false;
             _buildingAward = new BuildingAwardReveal(dim, DesignLayer("NoticeStage"), _art, data, illustration,
