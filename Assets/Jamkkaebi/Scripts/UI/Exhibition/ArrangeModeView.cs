@@ -39,7 +39,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float MessageTop = 222;
         private const float MessageHeight = 80;
         private const float MessageSize = 38;
-        private const float MessageSeconds = 2.2f;
+        private const float MessageSeconds = 1.1f;
         // 뒤로 가기(왼쪽 위 블록 화살표, 그림 308×284). 세로 가운데를 실제로 그려진 제목 글자(외곽선 포함 위 100~아래 192)의 가운데에 맞춘다.
         // 시안 글자 상자(99~179)보다 세종학당체 글자가 아래로 더 내려오므로 시안 상자 대신 그려진 글자를 잰 값을 쓴다.
         private const float BackLeft = 51;

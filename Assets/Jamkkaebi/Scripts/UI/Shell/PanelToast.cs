@@ -23,8 +23,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float MinTextSize = 26; // 두 줄로도 화면 너비를 넘는 안내만 이 크기까지 줄인다
         private const float Padding = 56;
         private const float LinePadding = 26; // 두 줄일 때 글자 위아래 여백(시안 px)
-        private const float Seconds = 2.5f;
-        private const float Fade = .3f;
+        private const float Seconds = 1.25f;
+        private const float Fade = .2f;
         // 화면 양옆에 남길 여백(시안 px). 글이 길어도 캡슐이 화면 밖으로 나가지 않는다.
         private const float ScreenMargin = 48;
         private static readonly Color Back = new Color(0, 0, 0, .8f);

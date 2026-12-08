@@ -285,7 +285,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float SpiritStatusHeight = 70;
         // 화면 가운데에 잠깐 뜨는 안내(정화 실패 등). 미니게임의 "이미 열린 칸이에요"와 같은 시간에 사라진다.
         private const float NoticeHeight = 96;
-        private const float NoticeDuration = 1.2f;
+        private const float NoticeDuration = .6f;
         private const float NoticeHoldRatio = .5f;
 
         private static readonly Color DesignWall = new Color32(213, 207, 203, 255);

@@ -15,8 +15,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
     public sealed class FriendsToast
     {
         /// <summary>떠 있는 시간(초). 흐려지는 시간을 포함한다.</summary>
-        public const float Seconds = 2.5f;
-        public const float FadeLength = .3f;
+        public const float Seconds = 1.25f;
+        public const float FadeLength = .2f;
         private const float Height = 96;
         private const float TextSize = 40;
         private const float Padding = 56;

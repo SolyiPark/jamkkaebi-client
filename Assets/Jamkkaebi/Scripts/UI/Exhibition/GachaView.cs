@@ -114,7 +114,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float FloatTextSize = 34;
         private const float FloatGap = 12;            // 그림 위에서 안내 아래까지
         private const float FloatRise = 40;
-        private const float FloatDuration = 1.2f;
+        private const float FloatDuration = .6f;
         private const float FloatHoldRatio = .5f;     // 이만큼 지난 뒤 서서히 투명해진다
         private static readonly Color FloatColor = new Color(1, 1, 1, .85f);
 
