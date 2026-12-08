@@ -636,6 +636,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (panelSprite) panel.type = Image.Type.Sliced;
             panel.raycastTarget = true;
             _panel = panel.rectTransform;
+            // 창을 켤 때마다 판이 미니게임 팝업과 같은 팝 연출로 나타난다.
+            PopIn.Attach(_panel);
 
 
             float tabsLeft = (PanelWidth - (TabWidth * 2 + TabGap)) / 2;

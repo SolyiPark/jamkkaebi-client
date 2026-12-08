@@ -130,6 +130,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly string[] _optionTitles = new string[OptionCount];
         private readonly string[] _optionCaptions = new string[OptionCount];
         private CommonPopup _popup;
+        // 이번에 짓는 팝업이 팝 연출로 나타날지. 처음 뜰 때만 true다.
+        private bool _popOnOpen = true;
         private float _popupHeight;
         private float _laidOutScale = -1;
         private Vector2 _laidOutWindow;
@@ -287,6 +289,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             if (!_window) return;
+            // 떠 있던 팝업을 다시 그릴 때(남은 시간·상태 갱신)는 팝 연출 없이 바꾼다. 처음 뜰 때만 튀어나온다.
+            _popOnOpen = _popup == null || !_window.gameObject.activeSelf;
             ClearPopup();
             _window.gameObject.SetActive(true);
             if (data.Choices)
@@ -328,7 +332,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             // 선물상자 창은 팝업이지만 여는 소리 대신 누른 버튼의 소리만 낸다. 다시 그릴 때도 소리가 나지 않는다
             _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke(),
-                openSound: false);
+                openSound: false, pop: _popOnOpen);
             RectTransform panel = _popup.Panel;
             const float center = CommonPopup.Width / 2;
 
@@ -392,7 +396,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             // 선물상자 창은 팝업이지만 여는 소리 대신 누른 버튼의 소리만 낸다. 다시 그릴 때도 소리가 나지 않는다
             _popup = CommonPopup.Open(_window, art, "Gacha Popup", data.Title, _popupHeight, () => CloseClicked?.Invoke(),
-                openSound: false);
+                openSound: false, pop: _popOnOpen);
             RectTransform panel = _popup.Panel;
             const float center = CommonPopup.Width / 2;
 
