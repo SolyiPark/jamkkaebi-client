@@ -53,7 +53,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>기본 시점이 배경 그림으로 화면을 덮는지(<see cref="CalculateCoverOrthographicSize"/>).</summary>
         public bool CoverArtwork => _coverArtwork;
         public void Configure(Camera camera) => _camera = camera;
-        /// <summary>기본 시점의 맞춤 방식을 바꾼다. 포커스 배율(<see cref="SetFocus(Transform, float, Vector2)"/>)에는 영향이 없다.</summary>
+        /// <summary>기본 시점의 맞춤 방식을 바꾼다. 포커스 배율(<see cref="SetFocus(Transform, float, Vector2, bool)"/>)에는 영향이 없다.</summary>
         public void SetCoverArtwork(bool cover) => _coverArtwork = cover;
         public void SetView(Vector2 center, float zoom) { _center = center; _zoom = Mathf.Clamp(zoom, .75f, 2); }
 
@@ -125,15 +125,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         /// <param name="zoom">기본 화면(배율 1) 대비 확대 배율. 0보다 커야 하고 하한 0.75 아래는 0.75로 올립니다.</param>
         /// <param name="viewportAnchor">대상의 바닥 접점이 놓일 화면 위치. 왼쪽 아래가 (0,0), 오른쪽 위가 (1,1)입니다.</param>
+        /// <param name="insideArtwork">
+        /// true면 대상이 그림 가장자리에 가까워도 배경 그림 밖이 보이지 않게 카메라 중심을 막습니다(<see cref="ClampCenter"/>).
+        /// 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있습니다.
+        /// </param>
         /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우.</exception>
-        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor)
+        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, bool insideArtwork = false)
         {
             if (!(zoom > 0) || float.IsInfinity(zoom)) throw new System.ArgumentOutOfRangeException(nameof(zoom), "배율은 0보다 커야 합니다.");
-            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, _transitionSeconds);
+            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, _transitionSeconds, insideArtwork);
         }
 
         /// <summary>
-        /// <see cref="SetFocus(Transform, float, Vector2)"/>와 같되, 지금 시점에서 포커스 시점으로 옮겨 가는 시간을 정한다.
+        /// <see cref="SetFocus(Transform, float, Vector2, bool)"/>와 같되, 지금 시점에서 포커스 시점으로 옮겨 가는 시간을 정한다.
         /// 타이틀 화면처럼 천천히 다가가는 연출에 쓴다.
         /// </summary>
         /// <param name="transitionSeconds">옮겨 가는 시간(초). 0이면 바로 옮긴다.</param>

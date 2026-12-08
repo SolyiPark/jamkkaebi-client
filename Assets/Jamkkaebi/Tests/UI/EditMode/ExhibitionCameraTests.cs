@@ -173,6 +173,14 @@ namespace Jamkkaebi.Tests.UI
                 // 가운데의 대상은 막을 일이 없어 정한 자리에 선다.
                 target.transform.position = Vector3.zero; controller.Apply();
                 Assert.AreEqual(.3f, camera.WorldToViewportPoint(target.transform.position).y, .0001f);
+
+                // 상세 화면처럼 전환 시간을 정하지 않는 포커스도 같은 방식으로 막는다.
+                target.transform.position = new Vector3(-2.1f, -3.8f, 0);
+                JsonUtility.FromJsonOverwrite("{\"_transitionSeconds\":0}", controller);
+                controller.SetFocus(target.transform, 3, new Vector2(.5f, .3f), insideArtwork: true); controller.Apply();
+                center = camera.transform.localPosition; size = camera.orthographicSize;
+                Assert.GreaterOrEqual(center.x - size * camera.aspect, -ExhibitionCameraController.ArtworkHalfWidth - .0001f);
+                Assert.GreaterOrEqual(center.y - size, -ExhibitionCameraController.ArtworkHalfHeight - .0001f);
             }
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
         }
