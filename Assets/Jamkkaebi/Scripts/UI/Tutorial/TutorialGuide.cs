@@ -271,6 +271,12 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         }
 
         /// <summary>
+        /// 작업대 홈에 보내지 못한 정화 결과의 다시 보내기·버리기 상자가 떠 있는지. 그 결과를 처리하기 전에는 정화를 시작할 수 없고,
+        /// 안내 오버레이가 그 상자를 막으면 진행할 길이 없다.
+        /// </summary>
+        internal static bool HoldsUnsent(WorkbenchHomeView home) => home != null && home.ResendButton;
+
+        /// <summary>
         /// 안내 글에 보일 정화 횟수. 작업대 상세가 보이면 그 유물의 페이즈이고(칸에 없으면 0), 아니면 강조하는 첫 칸 유물의 페이즈다.
         /// 칸이 여럿이어도 가리키는 유물과 다른 칸의 횟수를 보이지 않는다.
         /// </summary>
@@ -415,9 +421,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             WorkbenchScreenController workbench = Workbench();
             WorkbenchDetailView detailView = workbench ? workbench.Detail : null;
             scene.WorkbenchPage = workbench ? workbench.CurrentPage : WorkbenchScreenController.Page.Home;
-            scene.WorkbenchBusy = workbench && (workbench.Busy || detailView != null
+            scene.WorkbenchBusy = workbench && (workbench.Busy || HoldsUnsent(workbench.Home) || detailView != null
                 && (detailView.SuccessShowing || detailView.DifficultyPopupShowing || detailView.RenamePopupShowing));
             scene.PurifyReady = IsPressable(PurifyButtonOf(workbench));
+            scene.WorkbenchSheetOpen = workbench && workbench.Home != null && !workbench.Home.Sheet.IsCollapsed;
         }
 
         /// <summary>
