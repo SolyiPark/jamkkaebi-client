@@ -265,8 +265,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public IReadOnlyList<PhaseStep> Steps { get; }
         public string PurifyButton { get; }
 
+        /// <summary>이번 판을 성공하면 받는 정성(기획값, 완벽·보너스 타일 제외). 정화 버튼 글자 오른쪽에 "+N"으로 보인다. 모르면 null.</summary>
+        public int? Jeongseong { get; }
+
         public RelicDetailData(int relicId, RevealLevel revealLevel, string title, string eraName,
-            IReadOnlyList<PhaseStep> steps, string purifyButton)
+            IReadOnlyList<PhaseStep> steps, string purifyButton, int? jeongseong = null)
         {
             RelicId = relicId;
             RevealLevel = revealLevel;
@@ -274,6 +277,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             EraName = eraName;
             Steps = steps;
             PurifyButton = purifyButton;
+            Jeongseong = jeongseong;
             // 진행 중인 칸은 steps가 이미 알려 주므로 페이즈를 따로 받지 않는다(둘이 어긋날 일이 없다).
             Notice = steps?.Where(step => step.State == PhaseStepState.Current)
                 .Select(step => WorkbenchText.PhaseReward(step.Phase))

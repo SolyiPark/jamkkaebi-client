@@ -74,6 +74,42 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", Find("Notice").GetComponent<TMP_Text>().text);
         }
 
+        /// <summary>
+        /// 받는 정성을 알면 정화 버튼 글자 오른쪽에 난이도 카드와 같은 "+N" 칸을 두고, 글자와 칸 덩어리를 버튼 가운데에 놓는지,
+        /// 칸은 누르기를 받지 않는지, 모르면 칸 없이 글자만 가운데인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderRelic_ShowsTheJeongseongRewardBesideThePurifyCaption()
+        {
+            WorkbenchHomeArt art = Art();
+            art.levelUpCostPill = NewSprite();
+            WorkbenchDetailView view = View(art);
+            view.RenderRelic(new RelicDetailData(2, RevealLevel.Form, "조선, 쪽머리에 내려앉은 봉황", "조선",
+                WorkbenchViewDataBuilder.FirstRouteSteps(Phase.Recall), WorkbenchText.PurifyButton, 5));
+
+            RectTransform pill = Find("PurifyReward");
+            Assert.IsNotNull(pill);
+            Assert.AreSame(art.levelUpCostPill, pill.GetComponent<Image>().sprite, "난이도 카드와 같은 하트 알약");
+            Assert.IsFalse(pill.GetComponent<Image>().raycastTarget, "눌러도 정화 버튼이 눌린다");
+            TMP_Text amount = pill.Find("Amount").GetComponent<TMP_Text>();
+            Assert.AreEqual("+5", amount.text);
+            Assert.AreEqual((Color32)new Color32(43, 128, 110, 255), (Color32)amount.color);
+
+            Rect caption = DesignRect(Find("PurifyCaption"));
+            Rect reward = DesignRect(pill);
+            Assert.AreEqual(1736, reward.y, .05f, "칸의 세로 가운데가 버튼 가운데");
+            Assert.AreEqual(52, reward.height, .05f);
+            Assert.Less(caption.x + caption.width, reward.x, "칸은 글자 오른쪽");
+            float groupCenter = (caption.x + 4 + reward.x + reward.width) / 2;
+            Assert.AreEqual(543.2f, groupCenter, .05f, "글자와 칸 덩어리가 버튼 가운데");
+            Assert.LessOrEqual(reward.x + reward.width, 167 + 747, "칸이 버튼 안에 들어간다");
+
+            view.RenderRelic(Relic(Phase.Recall, RevealLevel.Form));
+            Assert.IsNull(Find("PurifyReward"), "모르면 칸이 없다");
+            Rect alone = DesignRect(Find("PurifyCaption"));
+            Assert.AreEqual(543.2f, alone.x + alone.width / 2, .05f, "글자만 가운데");
+        }
+
         private void AssertText(string name, float size, Color color, float x, float baseline)
         {
             RectTransform rect = Find(name);

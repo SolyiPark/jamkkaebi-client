@@ -203,6 +203,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float BuildingCostSize = 29.17f;
         private const float BuildingCostBaseline = 38;    // 비용 칸 위에서
         private const float BuildingCostRight = 118;      // 비용 칸 왼쪽에서 숫자 오른쪽 끝까지
+
+        // 최초 정화 상세의 정화 버튼(167, 1685, 747×154) 글자와 그 오른쪽의 받는 정성 칸.
+        private const float PurifyCaptionX = 543.2f;      // 글자(칸이 있으면 글자와 칸 덩어리)의 가운데
+        private const float PurifyCaptionWidth = 394;     // 글꼴이 없을 때 어림한 "유물 정화하기"(62.5pt)의 너비
+        private const float PurifyCaptionMaxWidth = 520;  // 칸까지 버튼 안에 들어가도록 글자 너비를 이 안으로 줄인다
+        private const float PurifyCaptionSlack = 4;       // 글자 상자 양옆의 여유
+        private const float PurifyRewardGap = 20;         // 글자 오른쪽 끝과 칸 사이
+        private const float PurifyRewardTop = 1736;       // 칸(52 높이)의 세로 가운데가 버튼 가운데(1762)
         private const float BuildingButtonGap = 41;       // 마지막 줄 아래에서 버튼 위까지
         private const float BuildingButtonLeft = 219;     // 강화 버튼(546×113, 유물 정화 버튼 그림을 0.731배)
         private const float BuildingButtonWidth = 546;
@@ -468,16 +476,39 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             WorkbenchHomeView.Press(purify, () => PurifyClicked?.Invoke());
             Register("Purify", purify.GetComponent<Button>());
             TMP_Text caption = DesignText("PurifyCaption", design, _art ? _art.titleFont : null, data.PurifyButton, 62.5f, Color.white,
-                543.2f, 1780.5f, 700);
+                PurifyCaptionX, 1780.5f, 700);
             caption.enableAutoSizing = true;
             caption.fontSizeMin = 40;
             caption.fontSizeMax = 62.5f;
             if (_art && _art.purifyOutline) caption.fontSharedMaterial = _art.purifyOutline;
+            if (data.Jeongseong is int reward) BuildPurifyReward(design, caption, reward);
 
             BuildBackButton(design);
             BuildRelicStatus(design, 2004);
             PlaceCard();
             End();
+        }
+
+        /// <summary>
+        /// 최초 정화 상세의 정화 버튼 글자 오른쪽에 받는 정성 "+N" 칸을 둔다. 난이도 선택 카드의 칸과 같은 하트 알약·초록 숫자다.
+        /// 글자와 칸을 한 덩어리로 보고 버튼 가운데에 놓는다. 칸은 누르기를 받지 않아 눌러도 버튼이 눌린다.
+        /// </summary>
+        private void BuildPurifyReward(RectTransform design, TMP_Text caption, int reward)
+        {
+            // 글꼴이 없으면(TMP 기본 글꼴도 없는 테스트) 잴 수 없으니 시안의 글자 너비로 어림한다.
+            float measured = caption.font ? caption.GetPreferredValues(caption.text, 0, 0).x : PurifyCaptionWidth;
+            float textWidth = Mathf.Min(measured, PurifyCaptionMaxWidth);
+            float left = PurifyCaptionX - (textWidth + PurifyRewardGap + BuildingCostWidth) / 2;
+            // 글자 상자를 글자 너비로 줄여 왼쪽으로 옮긴다(가운데 정렬이라 상자 가운데가 글자 가운데다).
+            // 자동 크기가 반올림 오차로 글자를 줄이지 않게 양옆에 조금 여유를 둔다.
+            RectTransform text = caption.rectTransform;
+            text.anchoredPosition = new Vector2(left - PurifyCaptionSlack, text.anchoredPosition.y);
+            text.sizeDelta = new Vector2(textWidth + PurifyCaptionSlack * 2, text.sizeDelta.y);
+
+            Image pill = Fill("PurifyReward", design, _art ? _art.levelUpCostPill : null, BuildingCostFallback,
+                left + textWidth + PurifyRewardGap, PurifyRewardTop, BuildingCostWidth, BuildingCostHeight);
+            pill.raycastTarget = false;
+            CostAmount(pill.rectTransform, "+" + reward.ToString("N0"), CardRewardInk);
         }
 
         /// <summary>상세 책상 윗면 가운데(시안 좌표). 넓은 화면에서 방 그림을 이 점을 중심으로 키운다.</summary>
