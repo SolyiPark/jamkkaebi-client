@@ -420,6 +420,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (Current == Stage.Hidden || !_root) return;
             float dt = Mathf.Clamp(deltaTime, 0, .1f);
             _time += dt;
+            if (Current == Stage.Waiting && RattleStarts(_time - dt, _time)) SoundManager.Play(SoundEffect.GachaShake);
             if (Current == Stage.Opening && _time >= OpeningLength) Enter(Stage.Result);
             Relayout();
             Apply();
@@ -443,6 +444,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _particles.Clear();
             _pool.Clear();
             if (_root) UnityEngine.Object.Destroy(_root.gameObject);
+        }
+
+        /// <summary>
+        /// 기다리는 상자가 (from, to] 사이에 크게 덜컹이기 시작하는지. 덜컹임은 등장이 끝난 순간부터 <see cref="RattleEvery"/>초마다 시작한다.
+        /// 덜컹임(0.5초, 반 주기 5번)과 흔들림 소리(0.5초, 탁탁 4번)의 길이가 같아 시작에 맞추면 끝까지 맞는다.
+        /// </summary>
+        /// <param name="from">지난 프레임의 기다림 시간(초).</param>
+        /// <param name="to">이번 프레임의 기다림 시간(초).</param>
+        internal static bool RattleStarts(float from, float to)
+        {
+            if (to < WaitingIntro || to <= from) return false;
+            if (from < WaitingIntro) return true;
+            return Mathf.FloorToInt((to - WaitingIntro) / RattleEvery) > Mathf.FloorToInt((from - WaitingIntro) / RattleEvery);
         }
 
         private void Enter(Stage stage)

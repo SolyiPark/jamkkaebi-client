@@ -67,6 +67,8 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         GachaStart = 62,
         /// <summary>정성을 얻었다(숫자가 떠오를 때).</summary>
         JeongseongGain = 63,
+        /// <summary>뽑기를 기다리는 닫힌 상자가 크게 덜컹이기 시작했다(<see cref="Jamkkaebi.Scripts.UI.Exhibition.GachaReveal"/>).</summary>
+        GachaShake = 64,
 
         // 전시관
         /// <summary>배치 모드에서 물건을 내려놓았다.</summary>

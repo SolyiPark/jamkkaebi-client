@@ -494,6 +494,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ShakeSoundStartsWithEveryRattle()
+        {
+            Assert.That(GachaReveal.RattleStarts(.4f, .45f), Is.True, "등장이 끝나는 순간 첫 덜컹임");
+            Assert.That(GachaReveal.RattleStarts(.3f, .4f), Is.False, "등장 중에는 덜컹이지 않는다");
+            Assert.That(GachaReveal.RattleStarts(.45f, .5f), Is.False, "덜컹이는 동안 다시 내지 않는다");
+            Assert.That(GachaReveal.RattleStarts(3f, 3.1f), Is.True, "2.6초 뒤 다음 덜컹임");
+            Assert.That(GachaReveal.RattleStarts(3.1f, 3.2f), Is.False);
+            Assert.That(GachaReveal.RattleStarts(1f, 1f), Is.False, "시간이 흐르지 않으면 내지 않는다");
+
+            int count = 0;
+            for (float t = 0; t < 6; t += .05f)
+                if (GachaReveal.RattleStarts(t, t + .05f)) count++;
+            Assert.That(count, Is.EqualTo(3), "0.45·3.05·5.65초에 한 번씩");
+        }
+
+        [Test]
         public void SetOutcomeRejectsNull()
         {
             _reveal.Begin();
