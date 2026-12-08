@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Jamkkaebi.Npc;
@@ -7,6 +8,7 @@ using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace Jamkkaebi.Tests.EditMode
@@ -321,6 +323,88 @@ namespace Jamkkaebi.Tests.EditMode
             var silent = new SilentSpiritDialogueSource();
             Assert.That(silent.ModelLoading, Is.False);
             Assert.That(silent.MakesLinesAhead, Is.False);
+        }
+
+        // ---------- 로딩 화면이 미리 만든 대사를 기다리기 ----------
+
+        [Test]
+        public void WaitingForLinesCountsTheExpectedSituationsAndEndsWithinTheLimit()
+        {
+            Start(prefetches: true, store: null);
+            _service.Expect(PersonaRelic, ClearState());
+            Assert.That(_service.LinesWaitLimit, Is.EqualTo(TimeSpan.FromSeconds(30)), "패키지의 기본 한도");
+
+            Task<NpcPrefetchProgress> waiting = _service.WaitForLinesAsync(TimeSpan.FromSeconds(2));
+
+            Assert.That(waiting.Wait(WaitMs), Is.True, "한도 안에 끝난다");
+            NpcPrefetchProgress result = waiting.Result;
+            Assert.That(result.Total, Is.GreaterThan(0), "알린 정령의 상황을 센다");
+            Assert.That(new[] { NpcPrefetchStop.AllReady, NpcPrefetchStop.TimedOut, NpcPrefetchStop.NothingQueued }, Does.Contain(result.Stop),
+                "모델이 올라와 있으니 끝난 까닭은 다 찼거나 한도를 넘겼거나 더 만들 것이 없는 것이다");
+        }
+
+        [Test]
+        public void WaitingForLinesWithNothingExpectedOrNoPrefetchingModelEndsAtOnce()
+        {
+            Start(prefetches: true, store: null);
+            Task<NpcPrefetchProgress> nothing = _service.WaitForLinesAsync(TimeSpan.FromSeconds(30));
+            Assert.That(nothing.Wait(WaitMs), Is.True);
+            Assert.That(nothing.Result.Total, Is.EqualTo(0), "알린 정령이 없으면 셀 것이 없다");
+            Assert.That(nothing.Result.Stop, Is.EqualTo(NpcPrefetchStop.AllReady));
+
+            _service.Dispose();
+            _service = null;
+            Start(prefetches: false, store: null);
+            _service.Expect(PersonaRelic, ClearState());
+            Task<NpcPrefetchProgress> live = _service.WaitForLinesAsync(TimeSpan.FromSeconds(30));
+            Assert.That(live.IsCompleted, Is.True, "그 자리 생성 모델은 기다리지 않는다");
+            Assert.That(live.Result.AllReady, Is.True);
+        }
+
+        [Test]
+        public void WaitingForLinesStopsWhenTheModelFailsToLoad()
+        {
+            _backend.LoadGate = new TaskCompletionSource<bool>();
+            NpcDialogueModel model = NpcDialogueModel.FromBackend(_backend, _personas, _actions, _forbidden,
+                TimeSpan.FromSeconds(30), "테스트 모델", true);
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
+            _service.Expect(PersonaRelic, ClearState());
+            Task<NpcPrefetchProgress> waiting = _service.WaitForLinesAsync(TimeSpan.FromSeconds(30));
+            Assert.That(waiting.Wait(QuietMs), Is.False, "모델을 올리는 동안 기다린다");
+
+            LogAssert.Expect(LogType.Warning, new Regex("NPC 대사 모델을 준비하지 못해"));
+            _backend.LoadGate.SetException(new InvalidOperationException("모델 파일이 깨졌다"));
+
+            Assert.That(waiting.Wait(WaitMs / 4), Is.True, "올리지 못하면 한도까지 기다리지 않는다");
+            Assert.That(waiting.Result.Stop, Is.EqualTo(NpcPrefetchStop.Cancelled));
+        }
+
+        [Test]
+        public void SourceWaitsForLinesAsACoroutineAndReportsTheResult()
+        {
+            Start(prefetches: true, store: null);
+            var source = new NpcSpiritDialogueSource(_service);
+            source.Expect(PersonaRelic, ClearState());
+            var fractions = new List<float>();
+            string summary = null;
+
+            LogAssert.Expect(LogType.Log, new Regex(@"^\[NPC\] 미리 만든 상황 \d+/\d+"));
+            System.Collections.IEnumerator waiting = source.WaitForLines(TimeSpan.FromSeconds(2), fractions.Add, s => summary = s);
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(WaitMs);
+            while (waiting.MoveNext())
+            {
+                Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "한도 안에 끝난다");
+                Thread.Sleep(10);
+            }
+
+            Assert.That(summary, Does.StartWith("미리 만든 상황 "));
+            Assert.That(fractions, Is.Not.Empty, "막대에 쓸 비율을 알린다");
+            Assert.That(fractions, Has.All.InRange(0f, 1f));
+
+            string skipped = null;
+            System.Collections.IEnumerator silent = new SilentSpiritDialogueSource().WaitForLines(TimeSpan.FromSeconds(30), null, s => skipped = s);
+            Assert.That(silent.MoveNext(), Is.False, "미리 만들지 않는 구현은 바로 끝난다");
+            Assert.That(skipped, Is.EqualTo(SilentSpiritDialogueSource.NoLinesAhead));
         }
 
         /// <summary>

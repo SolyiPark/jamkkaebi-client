@@ -74,6 +74,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public ISpiritDialogueSource Dialogue { get; private set; }
 
+        /// <summary>
+        /// 가진 정령을 대사 쪽에 다 알렸는지(<see cref="DialogueExpectations"/>). 미리 만들지 않는 구성이거나 작업대 조회가 실패했어도
+        /// 더 알릴 것이 없으므로 true다. 로딩 화면은 이것이 true가 된 뒤에 미리 만든 대사를 센다(그 전에 세면 셀 것이 없다).
+        /// </summary>
+        public bool SpiritsExpected { get; private set; }
+
         public IWorkbenchBackend Workbench { get; private set; }
 
         /// <summary>상자를 여는 하나의 창구. 상자 상태와 결과를 받지 못한 열기 요청을 탭 화면보다 오래 기억한다.</summary>
@@ -311,16 +317,26 @@ namespace Jamkkaebi.Scripts.UI.Shell
                     if (!Dialogue.MakesLinesAhead)
                     {
                         DevLog.Write(DevLog.Prefetch, "작업대 조회 응답: 대사를 미리 만들지 않는 구성이라 알리지 않음");
+                        SpiritsExpected = true;
                         return;
                     }
                     DevLog.Write(DevLog.Prefetch, $"작업대 조회 응답: 도깨비 {snapshot.Spirits.Count}마리의 대사를 미리 만들어 달라고 함");
-                    if (isActiveAndEnabled) StartCoroutine(DialogueExpectations.Run(Workbench, Dialogue, snapshot.Spirits));
+                    if (isActiveAndEnabled) StartCoroutine(ExpectSpirits(snapshot.Spirits));
+                    else SpiritsExpected = true;
                 },
                 error =>
                 {
                     Debug.LogWarning($"작업대를 조회하지 못했습니다. {error}", this);
                     DevLog.Write(DevLog.Prefetch, $"작업대 조회 실패: 이번 실행에서는 대사를 미리 만들지 않음. {error}");
+                    SpiritsExpected = true;
                 });
+        }
+
+        // 가진 정령을 대사 쪽에 다 알린 뒤 알렸다고 표시한다. 셸이 내려가 멈추면 표시하지 않는다(로딩 화면도 함께 다시 돈다).
+        private IEnumerator ExpectSpirits(IEnumerable<WorkbenchSpirit> spirits)
+        {
+            yield return DialogueExpectations.Run(Workbench, Dialogue, spirits);
+            SpiritsExpected = true;
         }
 
         /// <summary>

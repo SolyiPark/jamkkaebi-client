@@ -35,8 +35,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 골라(<see cref="TitleFocus"/>) 구멍 안에 서도록 천천히 다가간다. 아무것도 없으면 다가가지 않는다.
     /// </item>
     /// <item>
-    /// 셸이 대사 모델을 올리는 중이면 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 막대를 끝 바로 앞에 세우고
-    /// 안내 글을 띄운 채 머문다(<see cref="WaitForDialogue"/>). 모델을 쓰지 않는 기기에서는 거치지 않는다.
+    /// 셸이 대사를 미리 만드는 모델(기기 안의 모델)을 쓰면, 가진 도깨비를 다 알린 뒤 상황마다 미리 만든 대사가 1개씩 찰 때까지
+    /// (한도 <see cref="LinesWaitTimeout"/>, 모델을 올리는 시간 포함) 찬 비율만큼 막대를 움직이며 안내 글을 띄운 채 머문다(<see cref="WaitForLines"/>).
+    /// 미리 만들지 않는 모델(에디터의 LM Studio)이면 모델이 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 막대를 끝 바로 앞에 세우고 머문다.
+    /// 모델을 쓰지 않는 기기에서는 거치지 않는다.
     /// </item>
     /// <item>다가가기를 마치면 진행 막대 대신 "화면을 터치하세요"를 띄운다. 플레이어가 화면을 누르면 구멍을 키우고 덮개를 걷으며 카메라를 기본 시점으로 되돌린다. 바를 되돌리고 이 씬을 내린다.</item>
     /// </list>
@@ -70,6 +72,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 홈이 준비된 뒤 대사 모델이 올라오기를 기다리는 가장 긴 시간(초). 넘으면 그대로 들여보내고, 모델은 뒤에서 마저 올라온다.
         /// </summary>
         public const float DialogueWaitTimeout = 60f;
+
+        /// <summary>
+        /// 대사를 미리 만드는 모델일 때, 홈이 준비된 뒤 미리 만든 대사가 상황마다 1개씩 차기를 기다리는 가장 긴 시간(초).
+        /// 가진 도깨비를 알리는 시간과 모델을 올리는 시간도 이 안에 든다. 넘으면 그대로 들여보내고, 남은 상황은 뒤에서 계속 만든다.
+        /// NPC 패키지의 기본값(npc-v0.6.0 <c>PrefetchWaitLimit</c>)과 같다.
+        /// </summary>
+        public const float LinesWaitTimeout = 30f;
 
         /// <summary>바탕을 걷는 시간(초).</summary>
         public const float BaseFadeSeconds = .35f;
@@ -162,6 +171,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>검증용. 셸의 대사 쪽에 묻는 대신 이것으로 대사 모델을 올리는 중인지 정한다.</summary>
         internal static Func<bool> DialogueLoadingOverride { get; set; }
 
+        /// <summary>
+        /// 검증용. 셸 대신 이것이 돌려준 대사 쪽의 미리 만든 대사를 기다린다(null을 돌려주면 기다리지 않는다).
+        /// 정하면 가진 도깨비는 이미 다 알린 것으로 본다.
+        /// </summary>
+        internal static Func<ISpiritDialogueSource> LinesSourceOverride { get; set; }
+
         /// <summary>검증용. 비출 대상을 고르는 수(0 이상 개수 미만). 비우면 무작위다.</summary>
         internal static Func<int, int> FocusPickOverride { get; set; }
 
@@ -247,12 +262,35 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <param name="waited">홈이 준비된 뒤 모델을 기다린 시간(초).</param>
         public static bool DialogueReady(bool modelLoading, float waited) => !modelLoading || waited >= DialogueWaitTimeout;
 
+        /// <summary>미리 만든 대사를 기다리는 동안의 막대 값. 찬 비율(0~1)을 끝 바로 앞(대사 기다리기 몫)부터 끝까지에 옮긴다.</summary>
+        public static float LinesProgress(float fraction) => Mathf.Lerp(DialogueWaitShare, 1, Mathf.Clamp01(fraction));
+
         /// <summary>지금 셸의 대사 쪽이 모델을 올리는 중인지. 셸이 없으면(내려감, 아직 안 뜸) 올리는 중이 아니다.</summary>
         private static bool DialogueLoading()
         {
             if (DialogueLoadingOverride != null) return DialogueLoadingOverride();
             SharedRecords records = SharedRecords.Current;
             return records && records.Dialogue != null && records.Dialogue.ModelLoading;
+        }
+
+        /// <summary>
+        /// 미리 만든 대사를 기다릴 대사 쪽. 셸에 대사를 미리 만드는 모델이 붙어 있을 때만 있고, 아니면 null이다.
+        /// 검증이 모델 올리기만 정했으면(<see cref="DialogueLoadingOverride"/>) 그쪽 길을 보도록 null이다.
+        /// </summary>
+        private static ISpiritDialogueSource LinesSource()
+        {
+            if (LinesSourceOverride != null) return LinesSourceOverride();
+            if (DialogueLoadingOverride != null) return null;
+            SharedRecords records = SharedRecords.Current;
+            return records && records.Dialogue != null && records.Dialogue.MakesLinesAhead ? records.Dialogue : null;
+        }
+
+        /// <summary>셸이 가진 도깨비를 대사 쪽에 다 알렸는지. 셸이 없으면 더 알릴 것이 없으니 true다.</summary>
+        private static bool SpiritsExpected()
+        {
+            if (LinesSourceOverride != null) return true;
+            SharedRecords records = SharedRecords.Current;
+            return !records || records.SpiritsExpected;
         }
 
         private void Awake()
@@ -396,8 +434,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 homeWait += Time.unscaledDeltaTime;
                 yield return null;
             }
-            // 대사 모델을 올리는 중이면 막대를 끝 바로 앞에 세워 두고, 다가가기를 마친 뒤에 마저 기다린다.
-            _targetProgress = Progress(1, true, true, !DialogueLoading());
+            // 대사 모델을 올리는 중이거나 미리 만든 대사를 기다릴 것이면 막대를 끝 바로 앞에 세워 두고, 다가가기를 마친 뒤에 마저 기다린다.
+            _targetProgress = Progress(1, true, true, !DialogueLoading() && LinesSource() == null);
             Trace(HomeSummary(housing, intro, homeWait));
             // 배치를 막 읽었으면 도깨비가 이 프레임에 놓인다. 한 프레임 기다려 놓인 뒤에 고른다.
             yield return null;
@@ -417,7 +455,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _tapped = false;
             _view.ShowTouchPrompt();
             Stage = TitleStage.WaitingForTouch;
-            // 여기까지가 게임에 들어갈 수 있게 되기까지의 시간이다. 대사 모델과 미리 만든 대사는 기다리지 않았다.
+            // 여기까지가 게임에 들어갈 수 있게 되기까지의 시간이다. 미리 만든 대사는 한도 안에서만 기다렸다.
             Trace($"\"화면을 터치하세요\" 표시. 이때의 대사 상태: {DevMode.Status?.Invoke() ?? "모름"}");
             while (!_tapped) yield return null;
             Trace($"화면을 누름. 이때의 대사 상태: {DevMode.Status?.Invoke() ?? "모름"}");
@@ -426,16 +464,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
 
         /// <summary>
-        /// 대사 모델을 올리는 중이면 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 머문다. 그동안 구멍 너머로 홈이 보이고
-        /// 막대 위에는 <see cref="DialogueMessage"/>를 띄운다. 올리는 중이 아니면 바로 지나간다.
+        /// 대사를 미리 만드는 모델이면 미리 만든 대사를 기다리고(<see cref="WaitForLines"/>), 아니면 대사 모델을 올리는 중일 때
+        /// 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 머문다. 그동안 구멍 너머로 홈이 보이고
+        /// 막대 위에는 <see cref="DialogueMessage"/>를 띄운다. 기다릴 것이 없으면 바로 지나간다.
         /// </summary>
         /// <remarks>
         /// 모델이 올라오기 전에 들어가면 그동안의 대사가 모두 기본 대사이고, 대사를 미리 만드는 일도 시작되지 않는다.
-        /// 여기서는 모델만 기다린다. 대사가 미리 만들어지기까지는 기다리지 않는다(기기에서 대사 하나에 십여 초가 걸린다).
         /// 기다리는 사이 셸이 내려가면(로그인 만료) 이 씬도 함께 다시 읽혀 이 코루틴은 사라진다.
         /// </remarks>
         private IEnumerator WaitForDialogue()
         {
+            ISpiritDialogueSource lines = LinesSource();
+            if (lines != null)
+            {
+                yield return WaitForLines(lines);
+                yield break;
+            }
             if (!DialogueLoading()) yield break;
             Stage = TitleStage.WaitingForDialogue;
             _view.Message.text = DialogueMessage;
@@ -449,6 +493,29 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Trace(DialogueLoading()
                 ? $"대사 모델을 기다리다 시간 초과({waited:0.0}초). 그대로 들여보냄"
                 : $"대사 모델을 기다림({waited:0.0}초)");
+        }
+
+        /// <summary>
+        /// 셸이 가진 도깨비를 대사 쪽에 다 알리기를 기다린 뒤, 상황마다 미리 만든 대사가 1개씩 찰 때까지 머문다.
+        /// 둘을 합쳐 <see cref="LinesWaitTimeout"/>을 넘기지 않는다. 찬 비율만큼 막대를 움직이고, 결과는 로그에 남는다(대사 쪽이 남김).
+        /// </summary>
+        /// <remarks>
+        /// 기기에서는 대사 하나에 10~20초가 걸려 한도 안에 다 차지 않는 것이 보통이다(npc-v0.6.0 문서의 첫 실행).
+        /// 다 차지 않아도 들여보내고, 빈 상황은 그동안 기본 대사로 답하며 뒤에서 계속 만든다. 두 번째 실행부터는 파일에 남긴 대사로 빨리 찬다.
+        /// </remarks>
+        private IEnumerator WaitForLines(ISpiritDialogueSource dialogue)
+        {
+            Stage = TitleStage.WaitingForDialogue;
+            _view.Message.text = DialogueMessage;
+            float started = Time.unscaledTime;
+            Trace("미리 만든 대사가 상황마다 하나씩 차기를 기다림");
+            // 다 알리기 전에 세면 셀 것이 없어 바로 끝난다. 알리기(도깨비마다 상세 조회)를 먼저 기다린다.
+            while (!SpiritsExpected() && Time.unscaledTime - started < LinesWaitTimeout) yield return null;
+            float left = Mathf.Max(0, LinesWaitTimeout - (Time.unscaledTime - started));
+            string result = null;
+            yield return dialogue.WaitForLines(TimeSpan.FromSeconds(left), fraction => _targetProgress = LinesProgress(fraction),
+                summary => result = summary);
+            Trace($"미리 만든 대사 기다리기 끝({Time.unscaledTime - started:0.0}초): {result ?? "결과 없음"}");
         }
 
         // 홈이 준비됐다고 본 까닭을 디버그 기록용 한 줄로 만든다.

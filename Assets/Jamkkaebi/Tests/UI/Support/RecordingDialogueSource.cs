@@ -135,6 +135,24 @@ namespace Jamkkaebi.Tests.UI.Support
         /// <summary>대사 모델을 올리는 중인 척할지. 테스트가 정한다.</summary>
         public bool ModelLoading { get; set; }
 
+        /// <summary>미리 만든 대사의 찬 비율인 척할 값(0~1). 1이 되면 <see cref="WaitForLines"/>가 끝난다. 테스트가 정한다.</summary>
+        public float LinesFraction { get; set; }
+
+        /// <summary><see cref="WaitForLines"/>를 부른 때의 한도. 온 순서다.</summary>
+        public List<TimeSpan> LineWaits { get; } = new List<TimeSpan>();
+
+        public IEnumerator WaitForLines(TimeSpan max, Action<float> progress = null, Action<string> finished = null)
+        {
+            LineWaits.Add(max);
+            while (LinesFraction < 1)
+            {
+                progress?.Invoke(LinesFraction);
+                yield return null;
+            }
+            progress?.Invoke(1);
+            finished?.Invoke("다 참");
+        }
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null) =>
             Respond(relicId, input, state, null, completed, thinking);

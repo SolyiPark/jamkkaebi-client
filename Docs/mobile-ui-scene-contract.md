@@ -321,6 +321,7 @@
 - **확인한 것과 하지 않은 것:** [통합 검증](integration-validation.md)의 "2026-12-06 타이틀 화면".
 - **대사 모델 기다리기(2026-12-09):** 위 흐름의 4와 5 사이에, 셸의 대사 쪽이 기기 안의 대사 모델을 올리는 중이면(`ISpiritDialogueSource.ModelLoading`) 다 올라올 때까지 머문다(`TitleStage.WaitingForDialogue`, `LoadingScreen.WaitForDialogue`). 그동안 막대는 95%에 서고 안내 글은 "도깨비들이 말할 준비를 하는 중…"이며, 구멍 너머로 홈이 보인다. 한도는 60초(`DialogueWaitTimeout`)이고 넘으면 그대로 들여보낸다(모델은 뒤에서 마저 올라온다). 모델을 쓰지 않는 기기·구성(스위치 꺼짐, 모델 파일 없음, 설정에서 AI 대화 끔, 모의 대사)에서는 거치지 않는다. **모델만 기다리고, 대사가 미리 만들어지기까지는 기다리지 않는다**(기기에서 대사 하나에 십여 초가 걸려 들어간 직후에는 기본 대사가 나올 수 있다).
 - **미리 만들 대사의 상태(2026-12-09):** 셸(`SharedRecords`)은 작업대 조회 응답을 받으면, 대사를 미리 만드는 구성일 때만(`ISpiritDialogueSource.MakesLinesAhead`) 도깨비마다 상세를 하나씩 조회해 마지막 정화 시각을 채운 뒤 대사 쪽에 알린다(`DialogueExpectations`). 작업대 조회에는 그 시각이 없어, 시각 없이 미리 만든 안부는 상세 화면이 청하는 안부와 상황이 달라 쓰이지 못했다. 조회가 실패하면 다시 보내지 않고 시각 없이 알린다. 대사를 미리 만들지 않는 구성에서는 조회하지 않는다.
+- **미리 만든 대사 기다리기(2026-12-09, npc-v0.6.0):** 대사를 미리 만드는 구성(기기 안의 모델)이면 위의 모델 기다리기 대신, 셸이 가진 도깨비를 다 알린 뒤(`SharedRecords.SpiritsExpected`) 알린 상황마다 미리 만든 대사가 1개씩 찰 때까지 머문다(`LoadingScreen.WaitForLines` → `ISpiritDialogueSource.WaitForLines` → 패키지의 `NpcRequestManager.WaitForPrefetchAsync`). 알리기와 차기를 합쳐 한도 30초(`LinesWaitTimeout`, 모델을 올리는 시간 포함)이고, 막대는 95%부터 찬 비율만큼 움직인다. 다 차지 않아도 들여보내고 남은 상황은 뒤에서 계속 만든다. 결과는 `[NPC] 미리 만든 상황 n/m (Stop, …ms)`로 로그에 남는다. 모델을 올리지 못하면 한도까지 기다리지 않는다. 미리 만들지 않는 모델(에디터의 LM Studio)은 위의 모델 기다리기(60초)를 그대로 거친다.
 
 ## 2026-12-07 계정 창을 공용 팝업으로
 

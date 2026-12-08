@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Tests.UI.Support;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using TMPro;
@@ -94,6 +95,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             }
             _memoryPath = null;
             LoadingScreen.DialogueLoadingOverride = null;
+            LoadingScreen.LinesSourceOverride = null;
             LoadingScreen.SituationOverride = null;
             LoadingScreen.TransportOverride = null;
             LoadingScreen.ModelPathOverride = null;
@@ -219,6 +221,39 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "모델이 올라온 뒤 터치 기다리기");
             Assert.That(screen.ShownProgress, Is.EqualTo(1f));
             Assert.That(screen.View.TouchPromptVisible, Is.True);
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+        }
+
+        /// <summary>
+        /// 대사를 미리 만드는 모델이면 상황마다 미리 만든 대사가 1개씩 찰 때까지(한도 30초) 머물고, 찬 비율만큼 막대가 움직인다.
+        /// 대사 쪽은 대역이다. 한도에 걸리는 경우와 실제 모델로 차는 시간은 여기서 돌리지 않는다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TitleWaitsForLinesMadeAheadBeforeAskingForATouch()
+        {
+            var lines = new RecordingDialogueSource { MakesLinesAhead = true };
+            LoadingScreen.LinesSourceOverride = () => lines;
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForDialogue, "미리 만든 대사 기다리기");
+            Assert.That(screen.Message, Is.EqualTo(LoadingScreen.DialogueMessage));
+            yield return WaitFor(() => lines.LineWaits.Count == 1, "대사 쪽에 기다리기를 청함");
+            Assert.That(lines.LineWaits[0].TotalSeconds, Is.InRange(LoadingScreen.LinesWaitTimeout - 5, LoadingScreen.LinesWaitTimeout),
+                "남은 한도를 넘긴다");
+
+            lines.LinesFraction = .5f;
+            float until = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(screen.Stage, Is.EqualTo(TitleStage.WaitingForDialogue), "다 차기 전에는 터치를 기다리지 않는다");
+            Assert.That(screen.ShownProgress, Is.EqualTo(LoadingScreen.LinesProgress(.5f)).Within(0.01f), "찬 만큼 막대가 움직인다");
+            Assert.That(screen.View.TouchPromptVisible, Is.False);
+
+            lines.LinesFraction = 1;
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "다 찬 뒤 터치 기다리기");
+            Assert.That(screen.ShownProgress, Is.EqualTo(1f));
             yield return TapToStart(screen);
             yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
         }
