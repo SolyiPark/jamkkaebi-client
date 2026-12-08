@@ -288,9 +288,17 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             BoxDesk boxes = _records ? _records.Boxes : null;
             if (boxes != _boxes)
             {
-                if (_boxes != null) _boxes.Opened -= OnBoxOpened;
+                if (_boxes != null)
+                {
+                    _boxes.Opened -= OnBoxOpened;
+                    _boxes.Failed -= OnBoxFailed;
+                }
                 _boxes = boxes;
-                if (_boxes != null) _boxes.Opened += OnBoxOpened;
+                if (_boxes != null)
+                {
+                    _boxes.Opened += OnBoxOpened;
+                    _boxes.Failed += OnBoxFailed;
+                }
             }
             CollectionProgress collection = _records ? _records.Collection : null;
             if (collection != _collection)
@@ -310,7 +318,11 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         private void Unsubscribe()
         {
-            if (_boxes != null) _boxes.Opened -= OnBoxOpened;
+            if (_boxes != null)
+            {
+                _boxes.Opened -= OnBoxOpened;
+                _boxes.Failed -= OnBoxFailed;
+            }
             if (_collection != null) _collection.Changed -= OnCollectionChanged;
             if (_detailView != null) _detailView.AskStatusClicked -= OnAskStatus;
             _boxes = null;
@@ -319,6 +331,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         }
 
         private void OnBoxOpened(BoxOpenOutcome _) => Fetch();
+
+        /// <summary>열기 응답을 받지 못했어도 서버는 이미 열었을 수 있다. 작업대를 다시 물어 실제로 얻었는지 본다.</summary>
+        private void OnBoxFailed(string _) => Fetch();
 
         private void OnCollectionChanged() => Fetch();
 
