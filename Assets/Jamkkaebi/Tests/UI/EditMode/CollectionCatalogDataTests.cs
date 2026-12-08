@@ -96,6 +96,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(actual.SpiritName, Is.EqualTo(wanted.SpiritName));
                 Assert.That(actual.Description, Is.EqualTo(wanted.Description));
                 Assert.That(actual.ConservationNote, Is.EqualTo(wanted.ConservationNote));
+                Assert.That(actual.Facts.SameAs(wanted.Facts), Is.True, $"{wanted.Id}의 상세 자료가 CSV와 다릅니다.");
             }
         }
     }

@@ -23,6 +23,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Collection
         [SerializeField] private Sprite _lockedIllustration;
         [Tooltip("유물 상세의 배경 그림입니다. 비어 있으면 시대 배경 또는 공통 배경을 사용합니다.")]
         [SerializeField] private Sprite _backgroundIllustration;
+        [Tooltip("상세 카드 뒷면과 출처 표기의 자료입니다. 도감 텍스트 CSV에서 채웁니다.")]
+        [SerializeField] private CollectionRelicFacts _facts = new CollectionRelicFacts();
 
         /// <summary>개별 인스턴스와 구분되는 유물 종류의 고정 ID입니다.</summary>
         public string Id => _id;
@@ -43,6 +45,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Collection
         public Sprite LockedIllustration => _lockedIllustration;
         /// <summary>유물 상세 배경이며 null이면 시대 배경 또는 공통 배경을 사용합니다.</summary>
         public Sprite BackgroundIllustration => _backgroundIllustration;
+        /// <summary>상세 카드 뒷면(명칭·국적/시대·출토지·재질·크기)과 출처 자료입니다. 없으면 빈 자료입니다.</summary>
+        public CollectionRelicFacts Facts => _facts ?? (_facts = new CollectionRelicFacts());
 
         /// <summary>유물 종류의 표시 정보와 선택적 그림을 구성합니다. ID와 시대 참조는 카탈로그가 검증합니다.</summary>
         /// <param name="id">카탈로그 내에서 유일한 유물 종류 ID입니다.</param>
@@ -57,11 +61,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Collection
         /// <param name="thumbnail">유물 목록 카드의 선택적 전용 그림입니다.</param>
         /// <param name="lockedIllustration">미복원 카드의 선택적 잠금 그림입니다.</param>
         /// <param name="backgroundIllustration">유물 상세의 선택적 배경입니다.</param>
+        /// <param name="facts">상세 카드 뒷면과 출처 자료입니다. null이면 빈 자료입니다.</param>
         public CollectionRelicDefinition(string id, string eraId, string name, string spiritName,
             string description, string conservationNote, Color accent, Sprite illustration = null,
             Sprite spiritIllustration = null, Sprite thumbnail = null, Sprite lockedIllustration = null,
-            Sprite backgroundIllustration = null)
+            Sprite backgroundIllustration = null, CollectionRelicFacts facts = null)
         {
+            _facts = facts ?? new CollectionRelicFacts();
             _id = id;
             _eraId = eraId;
             _name = name;
