@@ -126,6 +126,12 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public void Expect(int relicId, SpiritDialogueState state) => Expects.Add((relicId, state));
 
+        /// <summary>대사를 미리 만들어 두는 구현인 척할지. 테스트가 정한다.</summary>
+        public bool MakesLinesAhead { get; set; }
+
+        /// <summary>대사 모델을 올리는 중인 척할지. 테스트가 정한다.</summary>
+        public bool ModelLoading { get; set; }
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {

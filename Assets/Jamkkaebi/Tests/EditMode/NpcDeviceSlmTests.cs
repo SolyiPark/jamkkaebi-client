@@ -266,6 +266,92 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.Throws<ArgumentNullException>(() => silent.Expect(PersonaRelic, null));
         }
 
+        // ---------- 타이틀 화면과 셸이 묻는 준비 상태 ----------
+
+        [Test]
+        public void ModelLoadingIsTrueOnlyWhileTheModelIsBeingLoaded()
+        {
+            _backend.LoadGate = new TaskCompletionSource<bool>();
+            NpcDialogueModel model = NpcDialogueModel.FromBackend(_backend, _personas, _actions, _forbidden,
+                TimeSpan.FromSeconds(30), "테스트 모델", true);
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
+            var source = new NpcSpiritDialogueSource(_service);
+
+            Assert.That(source.ModelLoading, Is.True, "올리는 동안 타이틀 화면이 기다린다");
+            Assert.That(source.MakesLinesAhead, Is.True, "모델이 올라오기 전에도 미리 만들 것을 받아 둔다");
+
+            _backend.LoadGate.SetResult(true);
+            Assert.That(_service.ModelLoad.Wait(WaitMs), Is.True);
+            Assert.That(source.ModelLoading, Is.False, "다 올리면 더 기다리지 않는다");
+            Assert.That(source.MakesLinesAhead, Is.True);
+
+            source.Dispose();
+            Assert.That(source.MakesLinesAhead, Is.False, "정리한 뒤에는 미리 만들지 않는다");
+            Assert.That(source.ModelLoading, Is.False);
+        }
+
+        [Test]
+        public void DisposingWhileTheModelLoadsStopsTheWait()
+        {
+            _backend.LoadGate = new TaskCompletionSource<bool>();
+            NpcDialogueModel model = NpcDialogueModel.FromBackend(_backend, _personas, _actions, _forbidden,
+                TimeSpan.FromSeconds(30), "테스트 모델", true);
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
+            Assume.That(_service.ModelLoading, Is.True);
+
+            _service.Dispose();
+
+            Assert.That(_service.ModelLoading, Is.False, "셸이 내려가면 올리는 중이라고 답하지 않는다");
+            _backend.LoadGate.TrySetResult(true);
+        }
+
+        [Test]
+        public void SourcesWithoutAPrefetchingModelNeverAskForLinesAhead()
+        {
+            Start(prefetches: false, store: null);
+            Assert.That(_service.ModelLoading, Is.False, "다 올린 모델은 기다릴 것이 없다");
+            Assert.That(_service.MakesLinesAhead, Is.False, "그 자리 생성 모델은 미리 만들지 않는다");
+
+            using (var plain = new NpcDialogueService(_personas, _lines, _actions, _clock))
+            {
+                Assert.That(plain.ModelLoading, Is.False, "모델이 없으면 기다릴 것이 없다");
+                Assert.That(plain.MakesLinesAhead, Is.False);
+            }
+
+            var silent = new SilentSpiritDialogueSource();
+            Assert.That(silent.ModelLoading, Is.False);
+            Assert.That(silent.MakesLinesAhead, Is.False);
+        }
+
+        /// <summary>
+        /// 마지막 정화 시각을 채워 미리 만든 안부는 상세 화면이 청하는 안부와 같은 상황이어야 쓰인다.
+        /// 시각 없이 만들면 최근에 정화한 도깨비의 안부와 상황이 달라 쓰이지 못한다(셸이 상세를 조회해 시각을 채우는 까닭).
+        /// </summary>
+        [Test]
+        public void StatusLinesMadeAheadMatchTheScreenOnlyWhenTheLastCareTimeIsKnown()
+        {
+            Start(prefetches: true, store: null);
+            // 시계는 한국 시간 12월 1일 정오다. 같은 날 한국 시간 10시에 정화했다.
+            var caredToday = new SpiritDialogueState(Clarity.Clear, new DateTime(2026, 12, 1, 1, 0, 0, DateTimeKind.Utc), 3);
+            var timeUnknown = new SpiritDialogueState(Clarity.Clear, null, 3);
+
+            NpcDialogueTurn turn = _service.Begin(PersonaRelic, SpiritDialogueInput.AskStatus, caredToday);
+            string asked = NpcLineCache.TemplateKeyOf(turn.Context.Request);
+            _service.Finish(turn, null);
+
+            Assert.That(TemplateKeys(caredToday), Does.Contain(asked), "상세의 시각으로 만든 견본은 화면의 안부와 같은 상황이다");
+            Assert.That(TemplateKeys(timeUnknown), Does.Not.Contain(asked), "시각 없이 만든 견본은 최근에 정화한 도깨비의 안부에 쓰이지 못한다");
+        }
+
+        private List<string> TemplateKeys(SpiritDialogueState state)
+        {
+            var keys = new List<string>();
+            var builder = new NpcContextBuilder(_personas);
+            foreach (ReactionRequest template in builder.PrefetchTemplates(_service.InputFor(PersonaRelic, SpiritDialogueInput.Tap, state)))
+                keys.Add(NpcLineCache.TemplateKeyOf(template));
+            return keys;
+        }
+
         /// <summary>LLMUnity의 모델 목록 항목 가운데 이 테스트가 보는 필드.</summary>
         [Serializable]
         private sealed class Entry
@@ -304,10 +390,13 @@ namespace Jamkkaebi.Tests.EditMode
             public int Calls => Volatile.Read(ref _calls);
             public bool IsLoaded => _loaded;
 
-            public Task LoadAsync(CancellationToken ct)
+            /// <summary>넣어 두면 이것이 끝날 때까지 모델 올리기가 끝나지 않는다.</summary>
+            public TaskCompletionSource<bool> LoadGate { get; set; }
+
+            public async Task LoadAsync(CancellationToken ct)
             {
+                if (LoadGate != null) await LoadGate.Task.ConfigureAwait(false);
                 _loaded = true;
-                return Task.CompletedTask;
             }
 
             public void Unload() => _loaded = false;

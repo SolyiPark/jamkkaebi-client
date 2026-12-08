@@ -52,6 +52,26 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(LoadingScreen.HomeReady(true, true, false, false, LoadingScreen.HomeDataTimeout), Is.True, "너무 오래 걸리면 시작한다");
         }
 
+        [Test]
+        public void BarStopsShortOfFullWhileTheDialogueModelLoads()
+        {
+            Assert.That(LoadingScreen.Progress(0.9f, true, true, dialogueReady: false), Is.InRange(0.86f, 0.99f),
+                "홈이 준비돼도 대사 모델을 기다리는 동안에는 다 차지 않는다");
+            Assert.That(LoadingScreen.Progress(0.9f, true, true, dialogueReady: true), Is.EqualTo(1f));
+            Assert.That(LoadingScreen.Progress(0.9f, true, false, dialogueReady: false), Is.EqualTo(0.85f).Within(0.001f),
+                "홈이 준비되기 전에는 대사 모델을 보지 않는다");
+        }
+
+        [Test]
+        public void DialogueIsReadyOnceTheModelStopsLoadingOrTheWaitTimesOut()
+        {
+            Assert.That(LoadingScreen.DialogueReady(false, 0), Is.True, "모델을 올리지 않는 기기는 기다리지 않는다");
+            Assert.That(LoadingScreen.DialogueReady(true, 0), Is.False, "올리는 동안 기다린다");
+            Assert.That(LoadingScreen.DialogueReady(true, LoadingScreen.DialogueWaitTimeout - 0.01f), Is.False);
+            Assert.That(LoadingScreen.DialogueReady(true, LoadingScreen.DialogueWaitTimeout), Is.True, "한도를 넘기면 그대로 들여보낸다");
+            Assert.That(LoadingScreen.DialogueWaitTimeout, Is.EqualTo(60f));
+        }
+
         // ---------- 구멍에 세우기 ----------
 
         [Test]

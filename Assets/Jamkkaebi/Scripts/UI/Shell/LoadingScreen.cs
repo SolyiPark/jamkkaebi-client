@@ -34,6 +34,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 등장 연출이 끝나고 서버 배치를 다 읽으면(또는 실패·시간 초과) 진행 막대가 다 찬다. 돌아다니는 도깨비 하나를, 없으면 유물·건물 하나를
     /// 골라(<see cref="TitleFocus"/>) 구멍 안에 서도록 천천히 다가간다. 아무것도 없으면 다가가지 않는다.
     /// </item>
+    /// <item>
+    /// 셸이 대사 모델을 올리는 중이면 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 막대를 끝 바로 앞에 세우고
+    /// 안내 글을 띄운 채 머문다(<see cref="WaitForDialogue"/>). 모델을 쓰지 않는 기기에서는 거치지 않는다.
+    /// </item>
     /// <item>다가가기를 마치면 진행 막대 대신 "화면을 터치하세요"를 띄운다. 플레이어가 화면을 누르면 구멍을 키우고 덮개를 걷으며 카메라를 기본 시점으로 되돌린다. 바를 되돌리고 이 씬을 내린다.</item>
     /// </list>
     /// <list type="bullet">
@@ -62,6 +66,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>셸이 준비되기를 기다리는 가장 긴 시간(초). 넘으면 오류를 남기고 덮개를 걷어 셸의 안내가 보이게 한다.</summary>
         public const float ShellReadyTimeout = 60f;
 
+        /// <summary>
+        /// 홈이 준비된 뒤 대사 모델이 올라오기를 기다리는 가장 긴 시간(초). 넘으면 그대로 들여보내고, 모델은 뒤에서 마저 올라온다.
+        /// </summary>
+        public const float DialogueWaitTimeout = 60f;
+
         /// <summary>바탕을 걷는 시간(초).</summary>
         public const float BaseFadeSeconds = .35f;
 
@@ -72,8 +81,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const float RevealSeconds = .9f;
 
         // 진행 막대의 몫: 셸 씬 읽기는 여기까지, 셸이 준비되면 그다음까지, 홈이 준비되면 끝까지.
+        // 홈은 준비됐는데 대사 모델을 기다리는 동안에는 끝 바로 앞에 머문다.
         private const float SceneShare = .6f;
         private const float ShellReadyShare = .85f;
+        private const float DialogueWaitShare = .95f;
         // 막대가 목표 값을 따라가는 빠르기(초당).
         private const float ProgressSpeed = 1.6f;
         // Unity는 씬을 다 읽고 켜기 직전에 진행률을 0.9에서 멈춘다.
@@ -116,6 +127,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>불러오는 동안의 안내 글.</summary>
         public const string LoadingMessage = "불러오는 중…";
 
+        /// <summary>홈은 준비됐고 대사 모델이 올라오기를 기다리는 동안의 안내 글.</summary>
+        public const string DialogueMessage = "도깨비들이 말할 준비를 하는 중…";
+
         /// <summary>남긴 로그인으로 잇다가 서버에 닿지 못했을 때의 안내 글.</summary>
         public const string UnreachableMessage = "서버에 연결하지 못했어요.";
 
@@ -144,6 +158,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         /// <summary>검증용. 모델 파일의 기대 크기를 바꾼다. 테스트가 1.5GB를 쓰지 않게 한다.</summary>
         internal static long? ModelSizeOverride { get; set; }
+
+        /// <summary>검증용. 셸의 대사 쪽에 묻는 대신 이것으로 대사 모델을 올리는 중인지 정한다.</summary>
+        internal static Func<bool> DialogueLoadingOverride { get; set; }
 
         /// <summary>검증용. 비출 대상을 고르는 수(0 이상 개수 미만). 비우면 무작위다.</summary>
         internal static Func<int, int> FocusPickOverride { get; set; }
@@ -207,9 +224,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <param name="sceneLoad">씬 읽기 진행률. Unity는 다 읽으면 0.9를 준다.</param>
         /// <param name="shellReady">셸이 모든 탭을 읽고 시작 탭을 보였는지.</param>
         /// <param name="homeReady">홈 등장 연출이 끝나고 서버 배치를 다 읽었는지(또는 실패·시간 초과).</param>
-        public static float Progress(float sceneLoad, bool shellReady, bool homeReady)
+        /// <param name="dialogueReady">대사 모델을 더 기다릴 것이 없는지(<see cref="DialogueReady"/>). 홈이 준비된 뒤에만 본다.</param>
+        public static float Progress(float sceneLoad, bool shellReady, bool homeReady, bool dialogueReady = true)
         {
-            if (homeReady) return 1;
+            if (homeReady) return dialogueReady ? 1 : DialogueWaitShare;
             if (shellReady) return ShellReadyShare;
             return Mathf.Clamp01(sceneLoad / LoadedProgress) * SceneShare;
         }
@@ -220,6 +238,22 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public static bool HomeReady(bool introComplete, bool hasServerSync, bool loaded, bool failed, float waited) =>
             introComplete && (!hasServerSync || loaded || failed || waited >= HomeDataTimeout);
+
+        /// <summary>
+        /// 대사 모델을 더 기다릴 것이 없는지. 올리는 중이 아니거나(모델을 쓰지 않는 기기, 다 올림, 올리지 못함),
+        /// 기다린 시간이 <see cref="DialogueWaitTimeout"/>을 넘었으면 된 것으로 본다. 미리 만든 대사가 찼는지는 보지 않는다.
+        /// </summary>
+        /// <param name="modelLoading">대사 모델을 올리는 중인지(<see cref="ISpiritDialogueSource.ModelLoading"/>).</param>
+        /// <param name="waited">홈이 준비된 뒤 모델을 기다린 시간(초).</param>
+        public static bool DialogueReady(bool modelLoading, float waited) => !modelLoading || waited >= DialogueWaitTimeout;
+
+        /// <summary>지금 셸의 대사 쪽이 모델을 올리는 중인지. 셸이 없으면(내려감, 아직 안 뜸) 올리는 중이 아니다.</summary>
+        private static bool DialogueLoading()
+        {
+            if (DialogueLoadingOverride != null) return DialogueLoadingOverride();
+            SharedRecords records = SharedRecords.Current;
+            return records && records.Dialogue != null && records.Dialogue.ModelLoading;
+        }
 
         private void Awake()
         {
@@ -362,7 +396,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 homeWait += Time.unscaledDeltaTime;
                 yield return null;
             }
-            _targetProgress = 1;
+            // 대사 모델을 올리는 중이면 막대를 끝 바로 앞에 세워 두고, 다가가기를 마친 뒤에 마저 기다린다.
+            _targetProgress = Progress(1, true, true, !DialogueLoading());
             Trace(HomeSummary(housing, intro, homeWait));
             // 배치를 막 읽었으면 도깨비가 이 프레임에 놓인다. 한 프레임 기다려 놓인 뒤에 고른다.
             yield return null;
@@ -374,6 +409,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 float until = Time.unscaledTime + FocusSeconds;
                 while (Time.unscaledTime < until) yield return null;
             }
+            yield return WaitForDialogue();
+            _targetProgress = 1;
             // 막대가 끝까지 찬 것이 보이고 물음에 답한 뒤, "화면을 터치하세요"를 띄워 플레이어가 누를 때 걷는다.
             // 카메라가 저절로 계속 움직이면 어지러워, 걷는 때는 플레이어가 정한다.
             while (_view.Progress < 1 || Asking) yield return null;
@@ -386,6 +423,32 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Trace($"화면을 누름. 이때의 대사 상태: {DevMode.Status?.Invoke() ?? "모름"}");
 
             yield return Reveal(camera, host);
+        }
+
+        /// <summary>
+        /// 대사 모델을 올리는 중이면 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 머문다. 그동안 구멍 너머로 홈이 보이고
+        /// 막대 위에는 <see cref="DialogueMessage"/>를 띄운다. 올리는 중이 아니면 바로 지나간다.
+        /// </summary>
+        /// <remarks>
+        /// 모델이 올라오기 전에 들어가면 그동안의 대사가 모두 기본 대사이고, 대사를 미리 만드는 일도 시작되지 않는다.
+        /// 여기서는 모델만 기다린다. 대사가 미리 만들어지기까지는 기다리지 않는다(기기에서 대사 하나에 십여 초가 걸린다).
+        /// 기다리는 사이 셸이 내려가면(로그인 만료) 이 씬도 함께 다시 읽혀 이 코루틴은 사라진다.
+        /// </remarks>
+        private IEnumerator WaitForDialogue()
+        {
+            if (!DialogueLoading()) yield break;
+            Stage = TitleStage.WaitingForDialogue;
+            _view.Message.text = DialogueMessage;
+            Trace("대사 모델이 올라오기를 기다림");
+            float waited = 0;
+            while (!DialogueReady(DialogueLoading(), waited))
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Trace(DialogueLoading()
+                ? $"대사 모델을 기다리다 시간 초과({waited:0.0}초). 그대로 들여보냄"
+                : $"대사 모델을 기다림({waited:0.0}초)");
         }
 
         // 홈이 준비됐다고 본 까닭을 디버그 기록용 한 줄로 만든다.

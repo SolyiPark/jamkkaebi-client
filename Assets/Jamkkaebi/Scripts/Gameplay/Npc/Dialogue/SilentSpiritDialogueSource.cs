@@ -46,6 +46,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (state == null) throw new ArgumentNullException(nameof(state));
         }
 
+        public bool MakesLinesAhead => false;
+
+        public bool ModelLoading => false;
+
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
         {
