@@ -180,15 +180,18 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float BuildingRowStarWidth = 56;
         private const float BuildingRowStarHeight = 54;
         private const float BuildingRowStarPitch = 38.5f;
-        private const float BuildingLockTop = 18;         // 자물쇠(34×45)는 줄마다 같은 x, 레벨 2 줄의 별 두 개 가운데
-        private const int BuildingLockLevel = 2;
+        // 줄 오른쪽 끝의 상태 아이콘: 잠긴 줄은 자물쇠(34×45), 연 줄은 체크(64×64 그림, 보이는 부분 약 45×35).
+        // 별 왼쪽 여백(43)만큼 줄 오른쪽 끝에서 들어온 자리에 두고, 둘 다 같은 점을 가운데로 줄 세로 가운데에 놓는다.
+        private const float BuildingStateRight = 851;
+        private const float BuildingLockTop = 18;
+        private const float BuildingDoneSize = 64;
+        private static readonly Color BuildingDoneFallback = new Color32(76, 175, 80, 255);
         private const float BuildingLockWidth = 34;
         private const float BuildingLockHeight = 45;
         private const float BuildingEffectSize = 33.33f;
         private const float BuildingEffectBaseline = 52;
         private const float BuildingEffectWidth = 540;
-        private const float BuildingCostLeft = 735;       // 줄 안의 비용 칸(133×52)
-        private const float BuildingCostTop = 16;
+        // 비용 칸(133×52). 2026-12-08부터 레벨 줄에는 두지 않고(해금 때 받는 정성으로 읽힐 수 있어) 강화 버튼에만 둔다.
         private const float BuildingCostWidth = 133;
         private const float BuildingCostHeight = 52;
         private const float BuildingCostSize = 29.17f;
@@ -1975,7 +1978,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 강화 팝업의 레벨 한 줄: 왼쪽에 레벨 수만큼의 별, 가운데 효과, 오른쪽 비용. 잠긴 줄은 어둡게 덮고 별 위에 자물쇠를 놓는다.
+        /// 강화 팝업의 레벨 한 줄: 왼쪽에 레벨 수만큼의 별, 가운데 효과, 오른쪽 끝에 상태 아이콘(연 줄은 체크, 잠긴 줄은 자물쇠). 잠긴 줄은 어둡게 덮는다.
+        /// 비용은 줄에 쓰지 않는다. 해금하면 받는 정성으로 잘못 읽힐 수 있어 다음 레벨 비용만 강화 버튼에 보인다.
         /// 자물쇠는 모든 줄에서 레벨 2 줄의 자리(왼쪽 끝 맞춤)에 둔다.
         /// </summary>
         private void BuildLevelRow(RectTransform panel, BuildingLevelRow row, float top)
@@ -1999,22 +2003,24 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DesignText("Effect", rect, _art ? _art.bubbleFont : null, text, BuildingEffectSize, TextInk,
                 CommonPopup.Width / 2 - BuildingRowLeft, BuildingEffectBaseline, BuildingEffectWidth);
 
-            Image cost = Fill("Cost", rect, _art ? _art.levelUpCostPill : null, BuildingCostFallback, BuildingCostLeft,
-                BuildingCostTop, BuildingCostWidth, BuildingCostHeight);
-            cost.raycastTarget = false;
-            CostAmount(cost.rectTransform, row.Cost.HasValue ? row.Cost.Value.ToString("N0") : WorkbenchText.UnknownCost, TextInk);
-
-            if (row.Unlocked) return;
+            float stateCenter = BuildingStateRight - BuildingLockWidth / 2;
+            if (row.Unlocked)
+            {
+                // 연 줄은 비용 칸 자리였던 오른쪽 끝에 체크를 둔다(2026-12-08)
+                Image done = Fill("Done", rect, _art ? _art.levelUpDone : null, BuildingDoneFallback,
+                    stateCenter - BuildingDoneSize / 2, (BuildingRowHeight - BuildingDoneSize) / 2, BuildingDoneSize, BuildingDoneSize);
+                done.raycastTarget = false;
+                return;
+            }
             float multiply = QualitySettings.activeColorSpace == ColorSpace.Linear
                 ? Mathf.GammaToLinearSpace(BuildingLockedMultiply) : BuildingLockedMultiply;
             var shadeColor = new Color(0, 0, 0, 1 - multiply);
             Image shade = Fill("Shade", rect, rowSprite, shadeColor, 0, 0, BuildingRowWidth, BuildingRowHeight);
             shade.color = shadeColor;
             shade.raycastTarget = false;
-            // 별 수가 달라도 자물쇠가 한 세로줄에 서도록 레벨 2 줄의 별 무리 가운데에 맞춘다.
-            float starsWidth = BuildingRowStarWidth + BuildingRowStarPitch * (BuildingLockLevel - 1);
+            // 자물쇠는 체크와 같은 오른쪽 끝 자리에 둔다(2026-12-08, 예전에는 별 위)
             Image lockIcon = Fill("Lock", rect, _art ? _art.levelUpLock : null, Color.white,
-                BuildingRowStarLeft + starsWidth / 2 - BuildingLockWidth / 2, BuildingLockTop, BuildingLockWidth, BuildingLockHeight);
+                stateCenter - BuildingLockWidth / 2, BuildingLockTop, BuildingLockWidth, BuildingLockHeight);
             lockIcon.raycastTarget = false;
         }
 

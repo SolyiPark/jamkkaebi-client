@@ -66,9 +66,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>강화 비용만큼 정성이 없을 때. 꺼진 강화 버튼을 누르면 띄운다.</summary>
         public const string NotEnoughJeongseong = "정성이 부족해요";
 
-        /// <summary>강화 팝업의 비용 칸에서 비용을 모를 때.</summary>
-        public const string UnknownCost = "-";
-
         /// <summary>
         /// 강화 팝업의 레벨 줄 문구(<see cref="BuildingLevelEffects"/>). 앞은 보통 글자, 뒤(Emphasis)는 강조 색으로 쓴다.
         /// 예: 1레벨 ("위협 타일 손상도 33% → ", "25%"). 효과가 없는 레벨이면 null.
