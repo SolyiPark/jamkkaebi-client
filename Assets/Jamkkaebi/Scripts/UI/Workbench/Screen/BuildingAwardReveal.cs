@@ -56,7 +56,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float LineGap = 60;
         private const float LineSize = 37;
         private const float LineAlpha = .92f;
-        // 건너뛰기 안내는 정화 성공 연출과 같은 자리·모양이다.
+        // 누르기 안내는 정화 성공 연출과 같은 자리·모양이다. 문구는 처음부터 「화면을 터치하세요」다.
         private const float HintBaseline = 1909;
         private const float HintSize = 41;
 
@@ -190,7 +190,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 DesignUI.Text("Line_" + i, lines, art ? art.bodyFont : null, data.Lines[i], LineSize,
                     new Color(1, 1, 1, LineAlpha), CenterX, LineBaseline + i * LineGap, DesignWidth - 120);
 
-            _hint = DesignUI.Text("NoticeSkipHint", stage, art ? art.bodyFont : null, WorkbenchText.SkipHint, HintSize, Color.white,
+            _hint = DesignUI.Text("NoticeTapHint", stage, art ? art.bodyFont : null, WorkbenchText.TapHint, HintSize, Color.white,
                 CenterX, HintBaseline, 900);
 
             foreach (CanvasGroup group in new[] { _slots, _title, _lines }) group.blocksRaycasts = false;

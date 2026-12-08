@@ -497,6 +497,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(Text(canvas, "Line_0").text, Is.EqualTo("첫 줄"));
                 Assert.That(Text(canvas, "Line_1").text, Is.EqualTo("둘째 줄"));
                 Assert.That(Text(canvas, "NoticeTitle").text, Is.EqualTo("새 건물을 얻었어요"));
+                Assert.That(Text(canvas, "NoticeTapHint").text, Is.EqualTo("화면을 터치하세요"), "연출 중에도 같은 누르기 안내");
                 Assert.That(canvas.GetComponentsInChildren<Transform>(true).Any(t => t.name == "BuildingNoticePopup"), Is.False,
                     "팝업이 아니라 화면 전체 연출이다");
 
