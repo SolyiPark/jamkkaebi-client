@@ -215,12 +215,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Text(content + "Uid/Value"), Is.EqualTo(Account), "UID는 친구 코드다");
             Press(content + "Uid/Copy");
             Assert.That(_copied, Is.EqualTo(Account));
-            Assert.That(Text("Design/Panel/Notice"), Is.EqualTo(_panel.Notice));
             Assert.That(_panel.Notice, Is.Not.Empty);
+            Assert.That(_panel.ToastTextForTests, Is.EqualTo(_panel.Notice), "알림은 판 아래 토스트로 띄운다");
+            Assert.That(_canvas.transform.Find("Settings Panel/Design/Panel/Notice"), Is.Null, "판에는 알림 글을 쓰지 않는다");
 
             _panel.Close();
             _bar.Click();
             Assert.That(_panel.Notice, Is.Empty, "다시 열면 앞의 알림은 남지 않는다");
+            Assert.That(_panel.ToastTextForTests, Is.Null, "다시 열면 토스트도 걷힌다");
         }
 
         [UnityTest]
@@ -385,6 +387,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(Text(row + "Action/Caption"), Is.EqualTo("받기"));
             Press(row + "Action");
             Assert.That(_panel.Notice, Is.EqualTo(SettingsModelRow.BlockedNotice(ModelDownloadStep.WaitForWifi)));
+            Assert.That(_panel.ToastTextForTests, Is.EqualTo(_panel.Notice), "받지 못하는 이유도 토스트로 띄운다");
             Assert.That(ModelDownloader.Current, Is.Null, "받지 않는다");
             Assert.That(_savedChoice, Is.Null, "받기로 했다고 남기지 않는다");
 

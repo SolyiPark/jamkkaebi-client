@@ -92,7 +92,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float BodyTop = 234;
         private const float BodyWidth = PanelWidth - BodyLeft * 2;
         private const float BodyBottom = 140;
-        private const float NoticeBaseline = PanelHeight - 92;
+        // 판 아래 끝과 토스트 사이.
+        private const float ToastGap = 40;
 
         // 설정 탭의 줄.
         private const float RowInset = 20;
@@ -153,7 +154,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private TMP_Text _creditsTabLabel;
         private ScrollRect _general;
         private ScrollRect _credits;
-        private TMP_Text _notice;
+        private PanelToast _toast;
         private TMP_Text _modelLine;
         private Button _modelAction;
         private TMP_Text _modelActionLabel;
@@ -185,7 +186,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>지금 그린 추가 파일 줄.</summary>
         public SettingsModelRow Model { get; private set; }
 
-        /// <summary>판 아래에 보이는 알림. 없으면 빈 글자.</summary>
+        /// <summary>마지막 알림. 판에 글로 쓰지 않고 판 아래 토스트로 잠깐 띄운다. 없으면 빈 글자.</summary>
         public string Notice { get; private set; } = string.Empty;
 
         /// <summary>
@@ -266,6 +267,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 _nextModelRefresh = Time.unscaledTime + .5f;
                 Render();
             }
+            _toast?.Tick(Time.unscaledDeltaTime);
         }
 
         /// <summary>창을 연다. 이미 떠 있거나 지금 열면 안 되는 화면이면 아무 일도 하지 않는다.</summary>
@@ -282,6 +284,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _root.SetActive(true);
             SoundManager.Play(SoundEffect.PopupOpen);
             Notice = string.Empty;
+            _toast?.Hide();
             ShowTab(SettingsTab.General);
         }
 
@@ -318,7 +321,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!IsOpen || Dialog != SettingsDialog.None || !Shown.CanCopy) return;
             if (CopyOverride != null) CopyOverride(Shown.FriendCode);
             else GUIUtility.systemCopyBuffer = Shown.FriendCode;
-            Notice = CopiedNotice;
+            Tell(CopiedNotice);
             Render();
         }
 
@@ -398,7 +401,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             string blocked = SettingsModelRow.BlockedNotice(step);
             if (blocked != null)
             {
-                Notice = blocked;
+                Tell(blocked);
                 Render();
                 return;
             }
@@ -406,7 +409,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             ModelDownloadOffer.SaveChoice(ModelDownloadChoice.Accepted);
             ModelDownloader.Begin(new ModelDownloadJob(NpcDeviceSlm.ModelUrl, ModelPath(), NpcDeviceSlm.ModelSizeBytes,
                 UnityWebRequestModelTransport.FollowingSettings()));
-            Notice = ModelStartedNotice;
+            Tell(ModelStartedNotice);
             Render();
         }
 
@@ -432,12 +435,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 string part = ModelDownloadJob.PartPathOf(path);
                 if (File.Exists(part)) File.Delete(part);
                 ModelDownloadOffer.SaveChoice(ModelDownloadChoice.NeverAsk);
-                Notice = ModelDeletedNotice;
+                Tell(ModelDeletedNotice);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Settings] 대사 모델 파일을 지우지 못했습니다. " + error.Message);
-                Notice = ModelDeleteFailedNotice;
+                Tell(ModelDeleteFailedNotice);
             }
             Render();
         }
@@ -529,8 +532,17 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _copy.SetActive(Shown.CanCopy);
             _accountButtons.SetActive(Shown.CanSignOut);
             _signedOutHint.SetActive(!Shown.CanSignOut);
-            _notice.text = Notice;
         }
+
+        /// <summary>알림을 남기고 판 아래 토스트로 띄운다.</summary>
+        private void Tell(string notice)
+        {
+            Notice = notice;
+            _toast?.Show(notice);
+        }
+
+        /// <summary>검증용. 떠 있는 토스트의 글자. 없으면 null.</summary>
+        internal string ToastTextForTests => _toast?.ShownText;
 
         private static void PaintTab(Image tab, TMP_Text label, bool selected)
         {
@@ -548,6 +560,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             CommonPopupArt popupArt = _art ? _art.Popup : null;
             Dialog = dialog;
             Notice = string.Empty;
+            _toast?.Hide();
             // 로그아웃하는 동안에는 닫을 수 없다. 닫기와 바깥 누르기가 아무 일도 하지 않는다.
             _dialogPopup = CommonPopup.Open((RectTransform)_root.transform, popupArt, "Dialog", title, CommonPopup.MessageHeight,
                 CancelDialog,
@@ -638,9 +651,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             BuildClose(popupArt);
 
-            _notice = DesignUI.Text("Notice", _panel, bodyFont, string.Empty, 32, CommonPopup.HintInk, PanelWidth / 2,
-                NoticeBaseline, BodyWidth);
-            _notice.fontWeight = FontWeight.SemiBold;
+            // 알림은 판에 쓰지 않고 판 아래 가운데에 토스트로 띄운다.
+            _toast = new PanelToast(design, bodyFont);
+            _toast.Rect.anchoredPosition = new Vector2(0, DesignUI.Height / 2 - (PanelTop + PanelHeight + ToastGap));
             return true;
         }
 
