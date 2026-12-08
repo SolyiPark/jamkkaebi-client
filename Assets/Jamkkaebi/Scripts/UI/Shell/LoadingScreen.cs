@@ -71,12 +71,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         public const float DialogueWaitTimeout = 60f;
 
-        /// <summary>
-        /// 대사를 미리 만드는 기기에서 대사 준비 단계에 머무는 가장 짧은 시간(초). 모델이 이보다 일찍 올라와도 이만큼은 머물러,
-        /// 들어가기 전에 대사를 미리 만들 시간을 준다. <see cref="DialogueWaitTimeout"/>보다 길 수 없다.
-        /// </summary>
-        public const float DialogueWaitMinimum = 30f;
-
         /// <summary>바탕을 걷는 시간(초).</summary>
         public const float BaseFadeSeconds = .35f;
 
@@ -168,9 +162,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>검증용. 셸의 대사 쪽에 묻는 대신 이것으로 대사 모델을 올리는 중인지 정한다.</summary>
         internal static Func<bool> DialogueLoadingOverride { get; set; }
 
-        /// <summary>검증용. <see cref="DialogueWaitMinimum"/> 대신 쓸 가장 짧은 대기 시간(초). 테스트가 30초를 기다리지 않게 한다.</summary>
-        internal static float? DialogueWaitMinimumOverride { get; set; }
-
         /// <summary>검증용. 비출 대상을 고르는 수(0 이상 개수 미만). 비우면 무작위다.</summary>
         internal static Func<int, int> FocusPickOverride { get; set; }
 
@@ -249,14 +240,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             introComplete && (!hasServerSync || loaded || failed || waited >= HomeDataTimeout);
 
         /// <summary>
-        /// 대사 준비 단계를 끝내도 되는지. 모델을 올리는 중이 아니고(다 올림, 올리지 못함) 가장 짧은 대기 시간을 채웠거나,
+        /// 대사 모델을 더 기다릴 것이 없는지. 올리는 중이 아니거나(모델을 쓰지 않는 기기, 다 올림, 올리지 못함),
         /// 기다린 시간이 <see cref="DialogueWaitTimeout"/>을 넘었으면 된 것으로 본다. 미리 만든 대사가 찼는지는 보지 않는다.
         /// </summary>
         /// <param name="modelLoading">대사 모델을 올리는 중인지(<see cref="ISpiritDialogueSource.ModelLoading"/>).</param>
-        /// <param name="waited">대사 준비 단계에 들어온 뒤 기다린 시간(초).</param>
-        /// <param name="minimum">이 단계에 머무는 가장 짧은 시간(초).</param>
-        public static bool DialogueReady(bool modelLoading, float waited, float minimum = DialogueWaitMinimum) =>
-            waited >= DialogueWaitTimeout || (!modelLoading && waited >= minimum);
+        /// <param name="waited">홈이 준비된 뒤 모델을 기다린 시간(초).</param>
+        public static bool DialogueReady(bool modelLoading, float waited) => !modelLoading || waited >= DialogueWaitTimeout;
 
         /// <summary>지금 셸의 대사 쪽이 모델을 올리는 중인지. 셸이 없으면(내려감, 아직 안 뜸) 올리는 중이 아니다.</summary>
         private static bool DialogueLoading()
@@ -264,26 +253,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (DialogueLoadingOverride != null) return DialogueLoadingOverride();
             SharedRecords records = SharedRecords.Current;
             return records && records.Dialogue != null && records.Dialogue.ModelLoading;
-        }
-
-        /// <summary>
-        /// 대사 준비 단계를 거칠지. 모델을 올리는 중이거나, 셸의 대사 쪽이 대사를 미리 만드는 기기여야 한다.
-        /// 모델을 쓰지 않는 기기·구성과 에디터에서는 거치지 않는다.
-        /// </summary>
-        private static bool DialogueWaitNeeded()
-        {
-            return DialogueLoading() || DialogueMakesLinesAhead();
-        }
-
-        /// <summary>
-        /// 지금도 셸의 대사 쪽이 대사를 미리 만들 수 있는지. 모델을 올리지 못했거나 셸이 내려갔으면 아니다.
-        /// 검증용 대역(<see cref="DialogueLoadingOverride"/>)을 쓰면 미리 만드는 기기로 본다.
-        /// </summary>
-        private static bool DialogueMakesLinesAhead()
-        {
-            if (DialogueLoadingOverride != null) return true;
-            SharedRecords records = SharedRecords.Current;
-            return records && records.Dialogue != null && records.Dialogue.MakesLinesAhead;
         }
 
         private void Awake()
@@ -428,8 +397,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield return null;
             }
             // 대사 모델을 올리는 중이면 막대를 끝 바로 앞에 세워 두고, 다가가기를 마친 뒤에 마저 기다린다.
-            // 대사 준비 단계를 거칠 것이면(모델이 이미 올라와 가장 짧은 대기만 남았어도) 막대를 끝 바로 앞에 세운다.
-            _targetProgress = Progress(1, true, true, !DialogueWaitNeeded());
+            _targetProgress = Progress(1, true, true, !DialogueLoading());
             Trace(HomeSummary(housing, intro, homeWait));
             // 배치를 막 읽었으면 도깨비가 이 프레임에 놓인다. 한 프레임 기다려 놓인 뒤에 고른다.
             yield return null;
@@ -458,33 +426,29 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
 
         /// <summary>
-        /// 대사 모델을 올리는 중이면 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 머문다. 모델이 일찍 올라와도
-        /// <see cref="DialogueWaitMinimum"/>만큼은 머문다. 그동안 구멍 너머로 홈이 보이고 막대 위에는 <see cref="DialogueMessage"/>를 띄운다.
-        /// 모델을 쓰지 않는 기기에서는 바로 지나간다(<see cref="DialogueWaitNeeded"/>).
+        /// 대사 모델을 올리는 중이면 다 올라올 때까지(한도 <see cref="DialogueWaitTimeout"/>) 머문다. 그동안 구멍 너머로 홈이 보이고
+        /// 막대 위에는 <see cref="DialogueMessage"/>를 띄운다. 올리는 중이 아니면 바로 지나간다.
         /// </summary>
         /// <remarks>
         /// 모델이 올라오기 전에 들어가면 그동안의 대사가 모두 기본 대사이고, 대사를 미리 만드는 일도 시작되지 않는다.
-        /// 대사가 다 만들어지기까지는 기다리지 않는다(기기에서 대사 하나에 십여 초가 걸린다). 가장 짧은 대기 시간은
-        /// 그 가운데 몇 개라도 만들 시간을 주려는 것이다(2026-12-09 사용자 결정, 30초).
+        /// 여기서는 모델만 기다린다. 대사가 미리 만들어지기까지는 기다리지 않는다(기기에서 대사 하나에 십여 초가 걸린다).
         /// 기다리는 사이 셸이 내려가면(로그인 만료) 이 씬도 함께 다시 읽혀 이 코루틴은 사라진다.
         /// </remarks>
         private IEnumerator WaitForDialogue()
         {
-            if (!DialogueWaitNeeded()) yield break;
-            float minimum = DialogueWaitMinimumOverride ?? DialogueWaitMinimum;
+            if (!DialogueLoading()) yield break;
             Stage = TitleStage.WaitingForDialogue;
             _view.Message.text = DialogueMessage;
             Trace("대사 모델이 올라오기를 기다림");
             float waited = 0;
-            // 모델을 올리지 못했으면 미리 만들 대사가 없다. 가장 짧은 대기를 채우지 않고 들여보낸다.
-            while (!DialogueReady(DialogueLoading(), waited, DialogueMakesLinesAhead() ? minimum : 0))
+            while (!DialogueReady(DialogueLoading(), waited))
             {
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
             Trace(DialogueLoading()
                 ? $"대사 모델을 기다리다 시간 초과({waited:0.0}초). 그대로 들여보냄"
-                : $"대사 준비를 기다림({waited:0.0}초, 가장 짧게 {minimum:0}초)");
+                : $"대사 모델을 기다림({waited:0.0}초)");
         }
 
         // 홈이 준비됐다고 본 까닭을 디버그 기록용 한 줄로 만든다.

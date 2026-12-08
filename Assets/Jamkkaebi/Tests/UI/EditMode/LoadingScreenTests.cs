@@ -65,16 +65,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
         [Test]
         public void DialogueIsReadyOnceTheModelStopsLoadingOrTheWaitTimesOut()
         {
-            Assert.That(LoadingScreen.DialogueReady(false, 0, minimum: 0), Is.True, "가장 짧은 대기가 없으면 모델이 올라온 대로 끝낸다");
-            Assert.That(LoadingScreen.DialogueReady(false, 0), Is.False, "모델이 일찍 올라와도 가장 짧은 대기는 채운다");
-            Assert.That(LoadingScreen.DialogueReady(false, LoadingScreen.DialogueWaitMinimum - 0.01f), Is.False);
-            Assert.That(LoadingScreen.DialogueReady(false, LoadingScreen.DialogueWaitMinimum), Is.True);
-            Assert.That(LoadingScreen.DialogueReady(true, LoadingScreen.DialogueWaitMinimum), Is.False, "가장 짧은 대기를 채워도 올리는 중이면 기다린다");
+            Assert.That(LoadingScreen.DialogueReady(false, 0), Is.True, "모델을 올리지 않는 기기는 기다리지 않는다");
             Assert.That(LoadingScreen.DialogueReady(true, 0), Is.False, "올리는 동안 기다린다");
             Assert.That(LoadingScreen.DialogueReady(true, LoadingScreen.DialogueWaitTimeout - 0.01f), Is.False);
             Assert.That(LoadingScreen.DialogueReady(true, LoadingScreen.DialogueWaitTimeout), Is.True, "한도를 넘기면 그대로 들여보낸다");
             Assert.That(LoadingScreen.DialogueWaitTimeout, Is.EqualTo(60f));
-            Assert.That(LoadingScreen.DialogueWaitMinimum, Is.EqualTo(30f));
         }
 
         // ---------- 구멍에 세우기 ----------
