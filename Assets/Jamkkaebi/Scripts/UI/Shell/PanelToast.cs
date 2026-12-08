@@ -19,6 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public const float Height = 96;
 
         private const float TextSize = 40;
+        private const float MinTextSize = 26; // 화면 너비를 넘는 긴 안내는 이 크기까지 줄여 캡슐 안에 맞춘다
         private const float Padding = 56;
         private const float Seconds = 2.5f;
         private const float Fade = .3f;
@@ -52,9 +53,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _text.alignment = TextAlignmentOptions.Center;
             _text.richText = false;
             var text = (RectTransform)_text.transform;
+            // 글자 칸은 캡슐에서 좌우 여백을 뺀 자리다. 캡슐이 가장 넓어도 모자라면 글자를 줄인다.
             text.anchorMin = Vector2.zero;
             text.anchorMax = Vector2.one;
-            text.offsetMin = text.offsetMax = Vector2.zero;
+            text.offsetMin = new Vector2(Padding, 0);
+            text.offsetMax = new Vector2(-Padding, 0);
+            _text.fontSizeMin = MinTextSize;
+            _text.fontSizeMax = TextSize;
             Rect.gameObject.SetActive(false);
         }
 
@@ -71,9 +76,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 꺼진 글자는 너비를 재지 못하므로 먼저 켠다.
             Rect.gameObject.SetActive(true);
             _text.text = text;
+            _text.enableAutoSizing = false;
+            _text.fontSize = TextSize;
             // 글꼴이 없으면(TMP 기본 글꼴도 없는 테스트) 잴 수 없으니 글자 수로 어림한다.
             float width = _text.font ? _text.GetPreferredValues(text, 0, 0).x : text.Length * TextSize;
-            Rect.sizeDelta = new Vector2(Mathf.Min(DesignUI.Width - ScreenMargin * 2, width + Padding * 2), Height);
+            float maxWidth = DesignUI.Width - ScreenMargin * 2;
+            Rect.sizeDelta = new Vector2(Mathf.Min(maxWidth, width + Padding * 2), Height);
+            _text.enableAutoSizing = width + Padding * 2 > maxWidth;
             _left = Seconds;
             _group.alpha = 1;
             Rect.SetAsLastSibling();

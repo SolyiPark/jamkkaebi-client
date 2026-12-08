@@ -88,6 +88,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float BubblePadX = 50;
         private const float BubblePadTop = 34;
         private const float BubblePadBottom = 30 + 34;
+        // 자리가 아주 모자랄 때 말풍선을 낮출 수 있는 한계. 가장 작은 글자 한 줄과 위아래 여백이 들어간다.
+        private const float BubbleFloorHeight = BubblePadTop + BubblePadBottom + MinBubbleFontSize * 1.4f;
         // 꼬리 끝과 도깨비 머리 사이.
         private const float BubbleGap = 12;
 
@@ -541,9 +543,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             float stageTop = _top + StageTop;
             float body = BodyFraction * _height;
-            float above = BubbleMinHeight + BubbleGap;
             // 칩 아래 무대에 가장 작은 말풍선과 몸통이 들어가지 않으면(태블릿처럼 낮은 화면) 판을 줄여 자리를 낸다.
-            float room = _height - _bottom - (stageTop + above + body + FeetClearance);
+            float room = _height - _bottom - (stageTop + BubbleMinHeight + BubbleGap + body + FeetClearance);
+            // 판을 가장 작게 줄여도 모자라면(짧은 폴더블) 가장 작은 말풍선을 한 줄이 들어가는 높이까지 낮춘다.
+            float shortfall = PanelHeight * MinPanelScale - room;
+            float minBubble = shortfall > 0 ? Mathf.Max(BubbleFloorHeight, BubbleMinHeight - shortfall) : BubbleMinHeight;
+            room += BubbleMinHeight - minBubble;
+            float above = minBubble + BubbleGap;
             PanelScale = Mathf.Clamp(room / PanelHeight, MinPanelScale, 1);
             float panelHeight = PanelHeight * PanelScale;
 
@@ -564,8 +570,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             // 말풍선: 꼬리 끝이 머리 바로 위에 오고, 긴 대사는 위로(칩 아래까지) 늘어난다.
             float bubbleBottom = headTop - BubbleGap;
-            MaxBubbleHeight = Mathf.Max(BubbleMinHeight, bubbleBottom - (_top + BubbleCeiling));
-            float height = Mathf.Clamp(_bubbleNeeded, BubbleMinHeight, MaxBubbleHeight);
+            MaxBubbleHeight = Mathf.Max(minBubble, bubbleBottom - (_top + BubbleCeiling));
+            float height = Mathf.Clamp(_bubbleNeeded, minBubble, MaxBubbleHeight);
             bool overflow = _bubbleNeeded > MaxBubbleHeight + .5f;
             if (BubbleLabel.enableAutoSizing != overflow)
             {

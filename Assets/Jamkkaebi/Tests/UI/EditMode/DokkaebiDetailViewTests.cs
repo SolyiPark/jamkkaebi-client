@@ -211,10 +211,24 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.PanelScale, Is.EqualTo(1), "긴 폰(1080×2400)에서는 판을 줄이지 않는다");
 
             // 3:4 태블릿: 시안 판 높이 1440.
-            ((RectTransform)_canvas.transform).sizeDelta = new Vector2(768, 1024);
+            AssertShortScreenLayout(new Vector2(768, 1024), 1440);
+        }
+
+        [Test]
+        public void ShortFoldableLowersTheBubbleWhenThePanelCannotShrinkFurther()
+        {
+            // 펼친 폴더블(1840×2208): 시안 판 높이 1296. 판을 가장 작게 줄여도 모자라 말풍선을 낮춘다.
+            AssertShortScreenLayout(new Vector2(1840, 2208), 1296);
+            Assert.That(_view.PanelScale, Is.EqualTo(DokkaebiDetailView.MinPanelScale));
+            Assert.That(DesignRect(_bubble).height, Is.LessThan(DokkaebiDetailView.BubbleMinHeight));
+        }
+
+        private void AssertShortScreenLayout(Vector2 canvasSize, float designHeight)
+        {
+            ((RectTransform)_canvas.transform).sizeDelta = canvasSize;
             _view.ShowLine(ShortLine);
             float height = _design.rect.height;
-            Assume.That(height, Is.EqualTo(1440).Within(.5f));
+            Assume.That(height, Is.EqualTo(designHeight).Within(.5f));
             Assert.That(_view.PanelScale, Is.LessThan(1).And.GreaterThanOrEqualTo(DokkaebiDetailView.MinPanelScale));
 
             float feet = _view.FeetFromTop * height;
