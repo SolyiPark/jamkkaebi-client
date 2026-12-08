@@ -14,12 +14,24 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
     {
         private static readonly Vector3[] Corners = new Vector3[4];
 
-        /// <summary>UI 요소의 화면 사각형. 잴 수 없으면(꺼졌거나 그 탭이 보이지 않음) null.</summary>
+        /// <summary>
+        /// UI 요소의 화면 사각형. 잴 수 없으면(꺼졌거나, 그리는 캔버스가 꺼졌거나, 그 탭이 보이지 않음) null.
+        /// </summary>
+        /// <remarks>
+        /// 셸은 콘텐츠가 화면을 덮는 동안 오브젝트는 켜 둔 채 캔버스 컴포넌트만 끈다. 그래서 오브젝트가 켜져 있어도
+        /// 위쪽 캔버스가 하나라도 꺼져 있으면 보이지 않는 것으로 본다.
+        /// </remarks>
         public static Rect? ScreenRectOf(RectTransform target)
         {
             if (!target || !target.gameObject.activeInHierarchy) return null;
-            Canvas canvas = target.GetComponentInParent<Canvas>();
+            Canvas canvas = null;
+            foreach (Canvas parent in target.GetComponentsInParent<Canvas>())
+            {
+                if (!parent.enabled) return null;
+                canvas = parent;
+            }
             if (!canvas) return null;
+            // GetComponentsInParent는 가까운 것부터 주므로 마지막이 맨 위 캔버스다.
             canvas = canvas.rootCanvas;
             Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             target.GetWorldCorners(Corners);

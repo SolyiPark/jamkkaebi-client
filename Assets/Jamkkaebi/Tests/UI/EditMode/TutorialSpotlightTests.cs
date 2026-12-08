@@ -98,6 +98,29 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void TargetUnderADisabledCanvasCannotBeMeasured()
+        {
+            // 셸은 콘텐츠가 화면을 덮는 동안 오브젝트는 켜 둔 채 캔버스만 끈다.
+            RectTransform panel = UIFactory.Rect("Panel", (RectTransform)_canvas.transform, Vector2.zero, Vector2.zero);
+            panel.pivot = Vector2.zero;
+            panel.anchoredPosition = new Vector2(100, 200);
+            panel.sizeDelta = new Vector2(300, 150);
+            var nested = panel.gameObject.AddComponent<Canvas>();
+            RectTransform button = UIFactory.Rect("Button", panel, Vector2.zero, Vector2.one);
+
+            Rect? shown = TutorialTarget.ScreenRectOf(button);
+            Assert.That(shown.HasValue, Is.True);
+            Assert.That(shown.Value.center.x, Is.EqualTo(250).Within(.01f));
+            Assert.That(shown.Value.center.y, Is.EqualTo(275).Within(.01f));
+
+            nested.enabled = false;
+            Assert.That(TutorialTarget.ScreenRectOf(button).HasValue, Is.False, "가까운 캔버스가 꺼졌으면 보이지 않는다");
+            nested.enabled = true;
+            _canvas.GetComponent<Canvas>().enabled = false;
+            Assert.That(TutorialTarget.ScreenRectOf(button).HasValue, Is.False, "맨 위 캔버스가 꺼졌으면 보이지 않는다");
+        }
+
+        [Test]
         public void PointCutsACircleAndBlocksOnlyOutsideTheHole()
         {
             var font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
