@@ -33,7 +33,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public const string SaveFailed = "저장하지 못했어요. 다시 시도해 주세요";
         public const string ShareFailed = "공유하지 못했어요. 다시 시도해 주세요";
         /// <summary>결과 토스트가 떠 있는 시간(초).</summary>
-        public const float ToastSeconds = 2.5f;
+        public const float ToastSeconds = 1.25f;
 
         /// <summary>
         /// 저장 결과를 기다리는 가장 긴 시간(초). 갤러리 패키지가 기기 저장 공간 부족 같은 쓰기 실패를 알리지 못하면 결과가 오지 않으므로,
