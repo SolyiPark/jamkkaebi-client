@@ -160,8 +160,9 @@ public static class CollectionArtSetup
         Undo.RecordObject(tabs, "Setup Collection Tab");
         collection.showProfile = false;
         collection.overlayBars = true;
-        collection.toolbarGradient = false;
-        collection.toolbarBlur = true;
+        // 하단 바 아래는 작업대와 같은 어두운 그라데이션을 깐다(흐림·밝은 그라데이션은 쓰지 않는다).
+        collection.toolbarGradient = true;
+        collection.toolbarBlur = false;
         EditorUtility.SetDirty(tabs);
         AssetDatabase.SaveAssetIfDirty(tabs);
     }
