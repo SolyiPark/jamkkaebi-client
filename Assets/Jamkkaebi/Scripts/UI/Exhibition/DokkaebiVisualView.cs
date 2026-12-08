@@ -104,6 +104,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             instance.transform.localScale = definition.Scale;
             if (material)
                 foreach (var renderer in instance.GetComponentsInChildren<SpriteRenderer>(true)) renderer.sharedMaterial = material;
+            // 날개·구름·꼬리·귀·솔 장식은 Additive 레이어가 기본 자세에 변화량만 더한다. 애니메이터는 다시 켜질 때 그 순간의 자세를
+            // 기본 자세로 잡으므로, 움직이던 중에 꺼지면(앞·뒤 전환, 화면 가림) 그만큼 밀린 자세가 기본이 되어 전환할 때마다 쌓인다.
+            // 꺼질 때 처음 기본 자세를 되돌려 두면 다시 켜도 제자리에서 시작한다.
+            foreach (var animator in instance.GetComponentsInChildren<Animator>(true)) animator.writeDefaultValuesOnDisable = true;
             return instance;
         }
 
