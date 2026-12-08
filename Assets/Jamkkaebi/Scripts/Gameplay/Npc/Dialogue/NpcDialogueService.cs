@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jamkkaebi.Npc;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Diagnostics;
 using Jamkkaebi.Scripts.Gameplay.Npc.Memory;
 using UnityEngine;
 using Random = System.Random;
@@ -58,6 +59,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private bool _disposed;
         // 미리 만든 대사 파일을 요청 관리자에 붙였는지.
         private bool _linesAttached;
+        // 디버그 기록용. 미리 만들어 달라고 한 상황 수와, 앞서 알린 보관 대사 수·그때의 시각(아직 알린 적이 없으면 -1).
+        private int _expectedSituations;
+        private int _reportedLines = -1;
+        private double _reportedAt;
         // 정리할 때 뒤에서 만들던 대사가 멈추기를 기다리는 한도. 셸이 내려가는 화면 스레드에서 기다리므로 짧게 둔다.
         private static readonly TimeSpan LinesCloseWait = TimeSpan.FromMilliseconds(500);
 
@@ -451,6 +456,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             {
                 _manager.LoadStore(lineStore, version);
                 _linesAttached = true;
+                DevLog.Write(DevLog.Prefetch, $"남겨 둔 대사 파일을 읽음: {_manager.Cache.TotalCount}개");
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
@@ -477,7 +483,35 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
             // 견본의 시간대·닉네임은 패키지가 채우고, 만든 대사에서는 칸으로 남는다. 선명도처럼 어떤 말을 할지 정하는 값은 지금 값을 쓴다.
             foreach (ReactionRequest template in _builder.PrefetchTemplates(InputFor(relicId, SpiritDialogueInput.Tap, state)))
+            {
                 _manager.PrefetchTemplate(template, NpcDeviceSlm.PrefetchPerSituation);
+                _expectedSituations++;
+                // 실제 요청의 상황 문장과 견줄 수 있게 견본의 상황 문장을 남긴다. 둘이 다르면 만들어 둔 대사를 쓰지 못한다.
+                DevLog.Write(DevLog.Prefetch, $"도깨비 {relicId} {template.Input} 견본 | 상황: {template.Situation}");
+            }
+        }
+
+        /// <summary>
+        /// 모델과 미리 만든 대사의 지금 상태를 한 줄로 돌려주고, 앞서 물었을 때와 달라진 것을 디버그 기록에 남긴다.
+        /// 디버그 화면이 주기적으로 부른다. 보관한 대사 수가 바뀐 사이의 시간이 곧 대사 하나를 만드는 데 걸린 시간이다.
+        /// </summary>
+        public string ReportProgress()
+        {
+            if (_model == null) return "모델 없음(기본 대사만)";
+            bool ready = ModelReady;
+            if (!_model.Prefetches) return ready ? "모델 준비됨 · 미리 만들지 않는 모델" : "모델 올리는 중";
+
+            int stored = _disposed ? 0 : _manager.Cache.TotalCount;
+            if (stored != _reportedLines)
+            {
+                double now = DevLog.Seconds;
+                string gap = _reportedLines < 0 ? "처음 셈" : $"앞선 변화로부터 {now - _reportedAt:0.0}초";
+                DevLog.Write(DevLog.Prefetch,
+                    $"보관한 대사 {Math.Max(_reportedLines, 0)} → {stored}개 ({gap}, 요청한 상황 {_expectedSituations}개)");
+                _reportedLines = stored;
+                _reportedAt = now;
+            }
+            return (ready ? "모델 준비됨" : "모델 올리는 중") + $" · 보관한 대사 {stored}개 · 요청한 상황 {_expectedSituations}개";
         }
 
         /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>
@@ -497,19 +531,24 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         private async Task LoadModelAsync()
         {
+            double started = DevLog.Seconds;
+            DevLog.Write(DevLog.Model, $"올리기 시작: {_model.Description}");
             try
             {
                 await _model.Generator.LoadAsync(_shutdown.Token).ConfigureAwait(false);
                 Debug.Log($"NPC 대사 모델을 준비했습니다. {_model.Description}");
+                DevLog.Write(DevLog.Model, $"올리기 끝: {DevLog.Seconds - started:0.0}초 걸림");
             }
             catch (OperationCanceledException)
             {
                 // 올리는 중에 정리됐다.
+                DevLog.Write(DevLog.Model, $"올리기 취소됨: {DevLog.Seconds - started:0.0}초 만에");
             }
             catch (Exception error)
             {
                 // LM Studio가 꺼져 있거나 그 이름의 모델이 없는 경우다. 화면은 달라지지 않고 기본 대사가 나온다.
                 Debug.LogWarning($"NPC 대사 모델을 준비하지 못해 기본 대사로 답합니다. {_model.Description}: {error.Message}");
+                DevLog.Write(DevLog.Model, $"올리기 실패: {DevLog.Seconds - started:0.0}초 만에. {error.Message}");
             }
         }
 
@@ -544,6 +583,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (verdict == NpcDeviceSlmVerdict.Ready) return NpcDialogueModel.Device(device.Host, personas, actions, forbidden);
             if (verdict != NpcDeviceSlmVerdict.SwitchedOff)
                 Debug.Log($"기기 안의 NPC 대사 모델을 쓰지 않고 기본 대사로 답합니다. 이유: {verdict}");
+            DevLog.Write(DevLog.Model, $"기기 안의 모델을 쓰지 않음: {verdict}");
             return null;
         }
 

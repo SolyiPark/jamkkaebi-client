@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Jamkkaebi.Scripts.Gameplay.Diagnostics;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
@@ -752,7 +753,68 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 RowHeight / 2 + LabelSize * .36f, 400, TextAlignmentOptions.BaselineRight);
             y += RowHeight;
 
+            // 개발 빌드에서만 보이는 구역. 출시 빌드에는 구역 자체가 없다.
+            if (DevMode.Available)
+            {
+                y = Section(content, DevSectionName, "개발", bodyFont, y, false);
+                y = SwitchRow(content, "Debug Overlay", "디버그 표시", "로딩과 대사의 기록을 화면에 띄워요.\n꺼도 기록 파일은 계속 남아요.",
+                    bodyFont, y, () => settings.DebugOverlay, settings.SetDebugOverlay);
+                y = ResetLinesRow(content, popupArt, bodyFont, y);
+                y = LogFileRow(content, bodyFont, y);
+            }
+
             content.sizeDelta = new Vector2(BodyWidth, y + RowInset);
+        }
+
+        /// <summary>개발 구역의 오브젝트 이름(테스트가 찾는다).</summary>
+        public const string DevSectionName = "Dev";
+
+        /// <summary>미리 만든 대사를 비우기로 해 두었을 때의 안내 글.</summary>
+        public const string ResetPendingLine = "다음에 앱을 켤 때 비워요.";
+
+        /// <summary>미리 만든 대사를 비우기 전의 안내 글.</summary>
+        public const string ResetIdleLine = "모델은 두고 미리 만든 대사만 지워요.";
+
+        private TMP_Text _resetLine;
+
+        /// <summary>검증용. 미리 만든 대사가 있는 폴더를 바꾼다. 비우면 기기의 저장 폴더다.</summary>
+        internal static string LinesDirectoryOverride { get; set; }
+
+        private static string LinesDirectory() =>
+            string.IsNullOrEmpty(LinesDirectoryOverride) ? Application.persistentDataPath : LinesDirectoryOverride;
+
+        private float ResetLinesRow(RectTransform content, CommonPopupArt popupArt, TMP_FontAsset font, float y)
+        {
+            RectTransform row = DesignUI.Rect("Reset Lines", content, 0, y, BodyWidth, RowWithHintHeight);
+            Label("Label", row, font, "미리 만든 대사", LabelSize, CommonPopup.TextInk, RowInset, 62, 520,
+                TextAlignmentOptions.BaselineLeft);
+            float buttonWidth = CommonPopup.ButtonWidth * SmallButtonScale;
+            _resetLine = Label("Line", row, font, PrefetchedLinesReset.Pending(LinesDirectory()) ? ResetPendingLine : ResetIdleLine,
+                HintSize, CommonPopup.HintInk, RowInset, 112, BodyWidth - RowInset * 3 - buttonWidth,
+                TextAlignmentOptions.BaselineLeft);
+            SmallButton(row, popupArt, "Action", "비우기", CommonPopup.HintInk, BodyWidth - RowInset - buttonWidth,
+                (RowWithHintHeight - CommonPopup.ButtonHeight * SmallButtonScale) / 2, PressResetLines);
+            return y + RowWithHintHeight;
+        }
+
+        /// <summary>미리 만든 대사를 다음 실행 때 비우게 한다. 화면의 버튼이 부르고, 테스트도 이것으로 누른다.</summary>
+        public void PressResetLines()
+        {
+            bool requested = PrefetchedLinesReset.Request(LinesDirectory());
+            if (_resetLine) _resetLine.text = requested ? ResetPendingLine : "표시를 남기지 못했어요.";
+        }
+
+        private float LogFileRow(RectTransform content, TMP_FontAsset font, float y)
+        {
+            RectTransform row = DesignUI.Rect("Log File", content, 0, y, BodyWidth, RowWithHintHeight);
+            Label("Label", row, font, "기록 파일", LabelSize, CommonPopup.TextInk, RowInset, 62, 520,
+                TextAlignmentOptions.BaselineLeft);
+            // 폴더는 길어 줄에 들어가지 않는다. 이름만 보이고, 폴더는 앱의 저장 폴더(persistentDataPath)다.
+            string path = DevLog.FilePath;
+            TMP_Text line = Label("Line", row, font, path != null ? Path.GetFileName(path) : "파일에 남기지 않는 중", HintSize,
+                CommonPopup.HintInk, RowInset, 112, BodyWidth - RowInset * 2, TextAlignmentOptions.BaselineLeft);
+            line.richText = false;
+            return y + RowWithHintHeight;
         }
 
         private float Section(RectTransform content, string id, string title, TMP_FontAsset font, float y, bool first)

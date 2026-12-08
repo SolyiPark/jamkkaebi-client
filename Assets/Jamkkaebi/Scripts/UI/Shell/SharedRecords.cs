@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Diagnostics;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common;
@@ -180,7 +181,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Collection = new CollectionProgress(_collectionCatalog);
             Recorder = new CollectionRecorder(Collection, WorkbenchRelicSeed.Instance);
             if (Api != null) _viewedReporter = new CollectionViewedReporter(Collection, WorkbenchRelicSeed.Instance, Api, this);
+            // 에디터에서 셸 씬을 직접 열면 로딩 화면을 거치지 않는다. 그때도 디버그 기록을 여기서 시작한다.
+            DevMode.Begin();
+            DevLog.Write(DevLog.Loading, Api != null ? "셸 시작(서버 모드)" : "셸 시작(모의 모드)");
             Dialogue = CreateDialogue();
+            var npcDialogue = Dialogue as NpcSpiritDialogueSource;
+            DevMode.Status = npcDialogue != null ? npcDialogue.ReportProgress : (Func<string>)(() => "대사 자료를 읽지 못함");
             if (_profile != null) _profileDefaults = _profile.Current;
             // 모의 모드에는 서버 계정이 없어 프로필이 정성을 모른다. 모의 백엔드의 잔액을 대신 그린다.
             if (Api == null && Workbench is MockWorkbenchBackend mock)
@@ -301,10 +307,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
                     Recorder.SyncSpirits(snapshot.Spirits);
                     // 가진 정령을 대사 쪽에 알린다. 대사를 미리 만드는 구현(기기 안의 모델)만 일을 한다.
                     // 마지막 정화 시각은 이 조회에 없어 모르는 값으로 둔다.
+                    DevLog.Write(DevLog.Prefetch, $"작업대 조회 응답: 도깨비 {snapshot.Spirits.Count}마리의 대사를 미리 만들어 달라고 함");
                     foreach (WorkbenchSpirit spirit in snapshot.Spirits)
                         Dialogue.Expect(spirit.RelicId, new SpiritDialogueState(spirit.Clarity, null, spirit.CareCount));
                 },
-                error => { Debug.LogWarning($"작업대를 조회하지 못했습니다. {error}", this); });
+                error =>
+                {
+                    Debug.LogWarning($"작업대를 조회하지 못했습니다. {error}", this);
+                    DevLog.Write(DevLog.Prefetch, $"작업대 조회 실패: 이번 실행에서는 대사를 미리 만들지 않음. {error}");
+                });
         }
 
         /// <summary>
@@ -341,7 +352,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void OnDestroy()
         {
             if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged -= ShowMockJeongseong;
-            if (Current == this) Current = null;
+            if (Current == this)
+            {
+                Current = null;
+                DevMode.Status = null;
+            }
             _viewedReporter?.Dispose();
             // 진행 중인 대사 요청을 버리고, 붙어 있는 모델이 있으면 내린다.
             (Dialogue as IDisposable)?.Dispose();
@@ -374,8 +389,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             {
                 // 모델 오브젝트는 앱이 켜져 있는 동안 남는 이 셸 오브젝트에 붙는다.
                 // 설정에서 AI 대화를 껐으면 스위치가 꺼진 것과 같다(다음에 앱을 켤 때부터 적용된다).
-                var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled && GameSettings.Current.AiDialogue,
-                    DialogueLinesPath());
+                string linesPath = DialogueLinesPath();
+                // 개발용. 설정에서 비우기를 눌러 두었으면 대사 생성기가 파일을 읽기 전에 지운다.
+                if (DevMode.Available && Application.isPlaying && PrefetchedLinesReset.Apply(DialogueDirectory(), linesPath))
+                    DevLog.Write(DevLog.Prefetch, "미리 만든 대사와 모델의 기억을 비움(설정에서 요청)");
+                var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled && GameSettings.Current.AiDialogue, linesPath);
                 return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(Api), device);
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)
