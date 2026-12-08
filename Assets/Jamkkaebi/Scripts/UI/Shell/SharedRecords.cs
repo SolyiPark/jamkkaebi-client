@@ -42,6 +42,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         [Tooltip("프로필 그림 뒤에 까는 봉인 매개체 타일을 찾는 목록(SealMediumCatalog.asset). 비우면 프로필 바의 기본 바탕을 둔다.")]
         [SerializeField] private SealMediumCatalog _sealMediums;
 
+        [Tooltip("개발용. 모의 모드에서 데모 상태(도깨비 넷·건물) 대신 아무것도 없는 새 계정으로 시작한다. 튜토리얼처럼 첫 접속 흐름을 볼 때 켠다. " +
+                 "서버 모드에는 영향이 없다. 켠 채로 씬을 커밋하지 않는다.")]
+        [SerializeField] private bool _mockStartsEmpty;
+
         /// <summary>
         /// 모의 모드에서 도깨비 대화 기억과 이야기 순서를 남기는 파일 이름. Application.persistentDataPath 아래에 둔다.
         /// 서버 모드는 계정마다 다른 파일을 쓴다(<see cref="DialogueMemoryFileNameFor"/>).
@@ -173,7 +177,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
-            Workbench = Api != null ? CreateServerWorkbench() : WorkbenchDemo.CreateBackend(Clock);
+            Workbench = Api != null ? CreateServerWorkbench()
+                : _mockStartsEmpty ? WorkbenchDemo.CreateEmptyBackend(Clock) : WorkbenchDemo.CreateBackend(Clock);
             Boxes = new BoxDesk(Workbench, routine => StartCoroutine(routine));
             // 건물 알림의 기억은 앞 셸에서 넘어온다. 모의 모드는 백엔드가 새로 만들어져 앞의 것이 뜻이 없으니 비운다.
             // 서버 모드는 같은 계정이면 그대로 잇는다(보지 못한 알림도, 가진 건물의 기준도). 로그인해 들어왔으면 계정을 이미 알고 있어,
