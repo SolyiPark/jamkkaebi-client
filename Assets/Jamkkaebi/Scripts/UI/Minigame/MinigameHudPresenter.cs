@@ -80,6 +80,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         private InfoPanel _infoPanel;
         private ResultPopup _resultPopup;
         private bool _exitRequested;
+        // 미니게임에 처음 들어왔으면 첫 판의 페이즈 연출이 끝난 뒤 도움말을 한 번 띄운다
+        private bool _helpOnStart;
         
         /// <summary>작업대에서 연 판을 끝내고 나가려 할 때(결과창의 나가기, 또는 포기). 실행기가 씬을 내린다.</summary>
         public event Action ExitRequested;
@@ -109,6 +111,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (_infoButton != null) _infoButton.onClick.AddListener(OpenInfoPanel);
             if (_infoButton != null) ButtonSound.Attach(_infoButton);
             if (_phaseIntroPanel != null) _phaseIntroPanel.Finished += OnPhaseIntroFinished;
+            _helpOnStart = _uiLoader != null && MinigameHelpIntro.ShouldShow();
         }
 
         private void OpenInfoPanel()
@@ -127,6 +130,9 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         private void OnInfoPanelOpened()
         {
+            // 직접 연 경우도 본 것으로 친다. 이후로는 자동으로 띄우지 않는다
+            _helpOnStart = false;
+            MinigameHelpIntro.MarkSeen();
             _isInfoPanelOpen = true;
             RefreshInputBlock();
         }
@@ -141,6 +147,15 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         {
             _isPhaseIntroPlaying = false;
             RefreshInputBlock();
+            ShowHelpOnFirstVisit();
+        }
+
+        /// <summary>미니게임에 처음 들어왔으면 도움말을 띄운다. 페이즈 연출을 가리지 않게 연출이 끝난 뒤(연출이 없으면 판 시작 때) 부른다.</summary>
+        private void ShowHelpOnFirstVisit()
+        {
+            if (!_helpOnStart) return;
+            _helpOnStart = false;
+            OpenInfoPanel();
         }
 
         private void RefreshInputBlock() => _adapter.IsInputBlocked = _isInfoPanelOpen || _isPhaseIntroPlaying;
@@ -207,6 +222,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (isNewSession)
             {
                 PlayPhaseIntro();
+                if (_phaseIntroPanel == null) ShowHelpOnFirstVisit();
                 _exitRequested = false;
                 // 새 판은 이전 판의 손상도에서 내려오는 연출 없이 바로 시작 값으로 맞춘다
                 _displayedDamage = session.DamageGauge;
