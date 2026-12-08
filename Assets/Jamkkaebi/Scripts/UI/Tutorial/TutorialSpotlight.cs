@@ -146,7 +146,44 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             _tapped = null;
             _tapCatcher.gameObject.SetActive(false);
             _blockers.gameObject.SetActive(true);
+            LayoutBubble(message, CutHole(screenRect), false);
+        }
 
+        /// <summary>구멍 없이 화면을 어둡게 덮고 말한다. 화면 어디든 누르면 tapped를 한 번 부른다.</summary>
+        /// <exception cref="ArgumentNullException">message가 null인 경우.</exception>
+        public void Say(string message, Action tapped) => Say(message, null, tapped);
+
+        /// <summary>
+        /// screenRect(화면 픽셀)를 동그라미로 보이며 말한다. 구멍 안도 누를 수 없고, 화면 어디든 누르면 tapped를 한 번 부른다.
+        /// 무엇을 가리키는지 보여 주기만 하는 설명에 쓴다. screenRect가 null이면 구멍 없이 화면 전체를 어둡게 덮는다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">message가 null인 경우.</exception>
+        public void Say(string message, Rect? screenRect, Action tapped)
+        {
+            if (message == null) throw new ArgumentNullException(nameof(message));
+
+            Show();
+            _tapped = tapped;
+            _blockers.gameObject.SetActive(false);
+            _tapCatcher.gameObject.SetActive(true);
+            if (screenRect.HasValue)
+            {
+                LayoutBubble(message, CutHole(screenRect.Value), true);
+                return;
+            }
+
+            Hole = null;
+            _cutout.gameObject.SetActive(false);
+            Rect bounds = Bounds;
+            Place(_fills[0].rectTransform, bounds);
+            for (int i = 1; i < _fills.Length; i++) Place(_fills[i].rectTransform, new Rect(bounds.position, Vector2.zero));
+            LayoutBubble(message, null, true);
+        }
+
+        /// <summary>screenRect를 감싸는 동그라미 구멍을 뚫고, 그 밖을 어둡게 덮는다. 구멍 밖의 막도 같은 자리에 놓는다.</summary>
+        /// <returns>오버레이 좌표의 구멍(바깥 정사각형).</returns>
+        private Rect CutHole(Rect screenRect)
+        {
             Rect bounds = Bounds;
             Rect hole = TutorialSpotlightLayout.HoleFor(ToLocal(screenRect));
             Hole = hole;
@@ -156,27 +193,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             Rect[] around = TutorialSpotlightLayout.Surround(bounds, hole);
             for (int i = 0; i < _fills.Length; i++) Place(_fills[i].rectTransform, around[i]);
             for (int i = 0; i < _blocks.Length; i++) Place(_blocks[i].rectTransform, around[i]);
-
-            LayoutBubble(message, hole, false);
-        }
-
-        /// <summary>구멍 없이 화면을 어둡게 덮고 말한다. 화면 어디든 누르면 tapped를 한 번 부른다.</summary>
-        /// <exception cref="ArgumentNullException">message가 null인 경우.</exception>
-        public void Say(string message, Action tapped)
-        {
-            if (message == null) throw new ArgumentNullException(nameof(message));
-
-            Show();
-            _tapped = tapped;
-            Hole = null;
-            _blockers.gameObject.SetActive(false);
-            _tapCatcher.gameObject.SetActive(true);
-            _cutout.gameObject.SetActive(false);
-            Rect bounds = Bounds;
-            Place(_fills[0].rectTransform, bounds);
-            for (int i = 1; i < _fills.Length; i++) Place(_fills[i].rectTransform, new Rect(bounds.position, Vector2.zero));
-
-            LayoutBubble(message, null, true);
+            return hole;
         }
 
         /// <summary>오버레이를 숨긴다. 다시 띄울 때까지 터치를 막지 않는다.</summary>
