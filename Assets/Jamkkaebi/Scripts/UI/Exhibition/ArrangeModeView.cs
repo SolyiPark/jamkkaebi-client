@@ -17,7 +17,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <list type="bullet">
     /// <item>시안 Design/Jamkkaebi/UI/Home/HomeArrange.psd(1080×2400)의 px로 짓고 캔버스 너비에 맞춰 줄인다. 제목은 위 안전 영역 아래에 둔다.</item>
     /// <item>서랍은 시안의 그룹 32다. 펼치면 판 위쪽이 화면 아래에서 <see cref="DrawerOpenHeight"/>만큼, 접으면 손잡이까지
-    /// <see cref="DrawerClosedHeight"/>만큼 보인다. 탭·손잡이를 눌러 펼치고 접으며, 미끄러지듯 움직인다.</item>
+    /// <see cref="DrawerClosedHeight"/>만큼 보인다. 탭·손잡이를 눌러 펼치고 접으며, 미끄러지듯 움직인다. 배치 모드를 켤 때는 접힌 채 시작한다.</item>
     /// <item>카드는 세 칸씩 줄을 지어 세로로 넘긴다. 카드 아래 파란 띠에 이름을 쓴다.</item>
     /// <item>동그란 메뉴는 시안의 onlyRef(예시) 대신 받은 레퍼런스처럼 고리 둘레에 둥근 버튼을 둔다. 위 왼쪽 취소, 위 오른쪽 확정,
     /// 아래 왼쪽 회수, 아래 오른쪽 회전이다. 새로 놓는 물건에는 회수가 없다.</item>
@@ -168,6 +168,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly RectTransform _messageBox;
         private readonly RectTransform _list;
         private readonly RectTransform _content;
+        private readonly ScrollRect _scroll;
         private readonly RectTransform _ringRoot;
         private readonly Image _ring;
         private readonly RectTransform _handle;
@@ -188,6 +189,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private float _drawerT = 1;
         private float _messageLeft;
         private int _tab;
+        // 다음 목록을 맨 위부터 보일지. 탭·모드를 바꾸거나 다시 켤 때만 켠다. 같은 목록을 새로 그릴 때는 보던 자리를 지킨다.
+        private bool _scrollToTop = true;
 
         public TMP_Text Title { get; }
         public Button ExitButton { get; }
@@ -216,7 +219,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         public bool Visible => _root && _root.gameObject.activeSelf;
         /// <summary>서랍이 펼쳐져 있는지(움직이는 중이면 향하는 쪽).</summary>
-        public bool DrawerOpen { get; private set; } = true;
+        public bool DrawerOpen { get; private set; }
         /// <summary>서랍이 펼쳐진 정도. 0은 접힘, 1은 펼침.</summary>
         public float DrawerProgress => _drawerT;
         public int SelectedTab => _tab;
@@ -325,13 +328,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Image listTouch = _list.gameObject.AddComponent<Image>();
             listTouch.color = Color.clear;
             _content = DesignUI.Rect("Content", _list, 0, 0, ListWidth, 0);
-            var scroll = _list.gameObject.AddComponent<ScrollRect>();
-            scroll.content = _content;
-            scroll.viewport = _list;
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 40;
+            _scroll = _list.gameObject.AddComponent<ScrollRect>();
+            _scroll.content = _content;
+            _scroll.viewport = _list;
+            _scroll.horizontal = false;
+            _scroll.vertical = true;
+            _scroll.movementType = ScrollRect.MovementType.Clamped;
+            _scroll.scrollSensitivity = 40;
             Empty = DesignUI.Text("Empty", _list, _font, "", 40, EmptyInk, ListWidth / 2, 220, ListWidth);
             Empty.richText = false;
 
@@ -357,7 +360,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _root.gameObject.SetActive(false);
         }
 
-        /// <summary>배치 모드 화면을 보이거나 숨긴다. 보일 때는 서랍을 접은 채 시작해 펼친다.</summary>
+        /// <summary>배치 모드 화면을 보이거나 숨긴다. 보일 때는 서랍을 접은 채 시작한다(탭·손잡이를 눌러야 올라온다).</summary>
         public void SetVisible(bool visible)
         {
             if (_root.gameObject.activeSelf != visible) _root.gameObject.SetActive(visible);
@@ -369,7 +372,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
             _root.SetAsLastSibling();
             _drawerT = 0;
-            DrawerOpen = true;
+            DrawerOpen = false;
+            _scrollToTop = true;
             Relayout(true);
         }
 
@@ -386,6 +390,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         public void SetSpiritMode(bool spirits)
         {
+            if (SpiritMode != spirits) _scrollToTop = true;
             SpiritMode = spirits;
             Title.text = spirits ? ArrangeMode.SpiritTitle : ArrangeMode.Title;
             if (_tabLabels[0]) _tabLabels[0].text = spirits ? SpiritTabLabel : RelicTabLabel;
@@ -395,7 +400,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>고른 탭을 표시한다(색과 높이). 목록은 부르는 쪽이 <see cref="ShowItems"/>로 바꾼다.</summary>
         public void SetTab(int tab)
         {
-            _tab = tab == 1 ? 1 : 0;
+            int next = tab == 1 ? 1 : 0;
+            if (next != _tab) _scrollToTop = true;
+            _tab = next;
             for (int i = 0; i < _tabs.Length; i++)
             {
                 bool selected = i == _tab;
@@ -413,7 +420,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             }
         }
 
-        /// <summary>서랍의 카드를 새로 짓는다. 카드가 없으면 message(없으면 빈칸)를 가운데에 쓴다.</summary>
+        /// <summary>
+        /// 서랍의 카드를 새로 짓는다. 카드가 없으면 message(없으면 빈칸)를 가운데에 쓴다.
+        /// 탭·모드를 바꾼 뒤나 다시 켠 뒤에는 맨 위부터 보이고, 같은 목록을 새로 그릴 때(도깨비를 세우고 거둘 때 등)는 보던 자리를 지킨다.
+        /// </summary>
         public void ShowItems(IReadOnlyList<Item> items, string message)
         {
             foreach (Button card in _cards)
@@ -435,7 +445,18 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             else if (count > 0)
                 height = CardY + ((count + Columns - 1) / Columns - 1) * RowPitch + CardSize + 40;
             _content.sizeDelta = new Vector2(ListWidth, height);
-            _content.anchoredPosition = Vector2.zero;
+            if (_scrollToTop)
+            {
+                _scroll.StopMovement();
+                _content.anchoredPosition = Vector2.zero;
+                _scrollToTop = false;
+            }
+            else
+            {
+                // 목록이 짧아졌으면 끝을 넘지 않게 당긴다.
+                float max = Mathf.Max(0, height - _list.rect.height);
+                _content.anchoredPosition = new Vector2(0, Mathf.Clamp(_content.anchoredPosition.y, 0, max));
+            }
             Empty.text = count == 0 ? message ?? "" : "";
         }
 

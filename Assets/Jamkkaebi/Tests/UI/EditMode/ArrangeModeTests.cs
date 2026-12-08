@@ -96,7 +96,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.CanMoveCamera, Is.True, "시점 옮기기·확대는 열어 둔다");
             Assert.That(Mode.View.Visible, Is.True);
             Assert.That(Mode.View.Title.text, Is.EqualTo(ArrangeMode.Title));
-            Assert.That(Mode.View.DrawerOpen, Is.True, "서랍을 펼친 채 시작한다");
+            Assert.That(Mode.View.DrawerOpen, Is.False, "서랍은 접힌 채 시작한다(바로 올라오지 않는다)");
+            Assert.That(Mode.View.DrawerProgress, Is.Zero);
             Assert.That(Mode.Tab, Is.EqualTo(ArrangeMode.RelicTab));
             var lines = _housing.GetComponent<ExhibitionGridLines>();
             lines.Refresh();
@@ -290,14 +291,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             Mode.Enter();
             Mode.View.HandleButton.onClick.Invoke();
-            Assert.That(Mode.View.DrawerOpen, Is.False);
+            Assert.That(Mode.View.DrawerOpen, Is.True, "손잡이를 누르면 펼친다");
 
             Mode.View.RelicTabButton.onClick.Invoke();
-            Assert.That(Mode.View.DrawerOpen, Is.True, "고른 탭을 다시 누르면 펼치고 접는다");
+            Assert.That(Mode.View.DrawerOpen, Is.False, "고른 탭을 다시 누르면 펼치고 접는다");
+            Mode.View.RelicTabButton.onClick.Invoke();
+            Assert.That(Mode.View.DrawerOpen, Is.True);
 
             Mode.View.HandleButton.onClick.Invoke();
             Mode.View.BuildingTabButton.onClick.Invoke();
             Assert.That(Mode.View.DrawerOpen, Is.True, "다른 탭을 누르면 펼친다");
+        }
+
+        [Test]
+        public void ReenteringStartsWithTheDrawerFolded()
+        {
+            Mode.Enter();
+            Mode.ToggleDrawer();
+            Mode.View.Tick(1);
+            Assert.That(Mode.View.DrawerProgress, Is.EqualTo(1));
+
+            Mode.Exit();
+            Mode.Enter();
+
+            Assert.That(Mode.View.DrawerOpen, Is.False);
+            Assert.That(Mode.View.DrawerProgress, Is.Zero);
+            Mode.View.Tick(1);
+            Assert.That(Mode.View.DrawerProgress, Is.Zero, "그대로 접혀 있다");
         }
 
         // ---------- 새 물건 ----------
@@ -386,7 +406,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         // ---------- 놓인 물건 ----------
 
         [Test]
-        public void TappingAPlacedBuildingStartsEditingAndOtherTapsWait()
+        public void TappingAPlacedBuildingStartsEditingAndTappingAnotherConfirms()
         {
             int first = PlaceBuilding(1, Vector2Int.zero);
             int second = PlaceBuilding(2, new Vector2Int(4, 4));
@@ -396,8 +416,39 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(Mode.EditingId, Is.EqualTo(first));
             Assert.That(Mode.View.DrawerOpen, Is.False);
 
+            Mode.Tap(PointOf(_housing.PlacedObject(first).transform.position));
+            Assert.That(Mode.EditingId, Is.EqualTo(first), "편집 중인 물건을 다시 누르면 그대로 편집한다");
+
             Mode.Tap(PointOf(_housing.PlacedObject(second).transform.position));
-            Assert.That(Mode.EditingId, Is.EqualTo(first), "편집 중에는 다른 물건을 고르지 않는다");
+            Assert.That(Mode.IsEditing, Is.False, "편집 대상 밖을 누르면 확정으로 본다");
+            Assert.That(Mode.EditingId, Is.Not.EqualTo(second), "다른 물건을 바로 고르지는 않는다");
+        }
+
+        [Test]
+        public void TappingOutsideTheEditedItemConfirmsTheMove()
+        {
+            int id = PlaceBuilding(1, Vector2Int.zero);
+            Mode.Enter();
+            Mode.Edit(id);
+            Mode.MoveTo(new Vector2Int(3, 3));
+
+            Mode.Tap(CellPoint(new Vector2Int(6, 6)));
+
+            Assert.That(Mode.IsEditing, Is.False, "빈 바닥을 누르면 확정한다");
+            Assert.That(_housing.FindBuilding(1).Cell, Is.EqualTo(new Vector2Int(3, 3)), "옮긴 자리로 확정한다");
+        }
+
+        [Test]
+        public void TappingOutsideANewItemPlacesIt()
+        {
+            Mode.Enter();
+            Assert.That(Mode.Choose("RELIC:5"), Is.True);
+            Vector2Int away = Mode.EditCell == Vector2Int.zero ? new Vector2Int(6, 6) : Vector2Int.zero;
+
+            Mode.Tap(CellPoint(away));
+
+            Assert.That(Mode.IsEditing, Is.False);
+            Assert.That(_housing.Layout.Placements, Has.Count.EqualTo(1), "미리 놓은 자리에 놓는다");
         }
 
         [Test]
@@ -617,6 +668,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _housing.SpiritPlaced += _ => placed++;
             _housing.SpiritRecalled += _ => recalled++;
             Mode.EnterSpirits();
+            Mode.ToggleDrawer();
             Assert.That(Mode.View.CardPlaced, Is.EqualTo(new[] { false }));
 
             Mode.View.Cards[0].onClick.Invoke();
@@ -634,6 +686,45 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_housing.Wanderers, Is.Empty);
             Assert.That(recalled, Is.EqualTo(1));
             Assert.That(Mode.View.CardPlaced, Is.EqualTo(new[] { false }));
+        }
+
+        [Test]
+        public void PlacingASpiritKeepsTheDrawerScrolledWhereItWas()
+        {
+            _housing.Inventory.Set(Enumerable.Range(1, 12).Select(Spirit).ToArray());
+            Mode.EnterSpirits();
+            Mode.ToggleDrawer();
+            var content = (RectTransform)Mode.View.Drawer.Find("List/Content");
+            float scrollable = content.sizeDelta.y - ((RectTransform)content.parent).rect.height;
+            Assert.That(scrollable, Is.GreaterThan(200), "넘길 만큼 길다");
+            content.anchoredPosition = new Vector2(0, 200);
+
+            Mode.View.Cards[9].onClick.Invoke();
+
+            Assert.That(Mode.View.CardPlaced[9], Is.True);
+            Assert.That(content.anchoredPosition.y, Is.EqualTo(200), "도깨비를 세워도 맨 위로 올리지 않는다");
+
+            Mode.View.Cards[9].onClick.Invoke();
+            Assert.That(Mode.View.CardPlaced[9], Is.False);
+            Assert.That(content.anchoredPosition.y, Is.EqualTo(200), "거둘 때도 보던 자리를 지킨다");
+
+            Mode.Exit();
+            Mode.EnterSpirits();
+            Assert.That(content.anchoredPosition.y, Is.Zero, "다시 켜면 맨 위부터 보인다");
+        }
+
+        [Test]
+        public void SwitchingTabsShowsTheListFromTheTop()
+        {
+            _housing.Inventory.Set(Enumerable.Range(1, 12).Select(Relic).Append(Building(1)).ToArray());
+            Mode.Enter();
+            Mode.ToggleDrawer();
+            var content = (RectTransform)Mode.View.Drawer.Find("List/Content");
+            Assert.That(content.sizeDelta.y - ((RectTransform)content.parent).rect.height, Is.GreaterThan(200), "넘길 만큼 길다");
+            content.anchoredPosition = new Vector2(0, 200);
+
+            Mode.View.BuildingTabButton.onClick.Invoke();
+            Assert.That(content.anchoredPosition.y, Is.Zero, "다른 탭은 맨 위부터 보인다");
         }
 
         [Test]
