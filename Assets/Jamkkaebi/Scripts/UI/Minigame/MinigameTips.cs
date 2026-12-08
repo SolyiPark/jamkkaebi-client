@@ -89,6 +89,12 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             return false;
         }
 
+        /// <summary>
+        /// 팁 창에 보일 글. 도구 부족 팁은 기다리는 사이 도구를 더 썼을 수 있어, 띄우는 순간의 남은 수(toolsLeft)로 만든다.
+        /// </summary>
+        public static string TextOf(TutorialTip tip, int toolsLeft) =>
+            tip == TutorialTip.MinigameToolsLow ? TutorialText.MinigameToolsLeft(toolsLeft) : TutorialText.Tip(tip);
+
         /// <summary>깨진 타일이 알릴 팁. 내용물이 다 열렸고 플레이어가 연 것(판이 끝난 뒤의 정답 공개가 아님)일 때만이다.</summary>
         public static TutorialTip? TipFor(TileBreakInfo info)
         {

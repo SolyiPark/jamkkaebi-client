@@ -32,7 +32,12 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         public const string MinigameShape = "형상 조각을 찾았어요!\n위에 보이는 형상을 모두 찾으면 정화돼요";
         public const string MinigameHelper = "도움 타일은 한 줄을 한꺼번에 열어 줘요";
         public const string MinigameBonus = "정성 보너스를 찾았어요!\n찾은 만큼 정성을 더 받아요";
-        public const string MinigameToolsLow = "파괴 도구가 3번 남았어요\n다 쓰기 전에 형상을 모두 찾아야 해요";
+        /// <summary>남은 수를 모를 때의 도구 부족 팁. 미니게임은 띄우는 순간의 남은 수로 <see cref="MinigameToolsLeft"/>를 쓴다.</summary>
+        public const string MinigameToolsLow = "파괴 도구가 얼마 남지 않았어요\n다 쓰기 전에 형상을 모두 찾아야 해요";
+
+        /// <summary>파괴 도구가 left번 남았을 때의 도구 부족 팁. 0 이하면 <see cref="MinigameToolsLow"/>.</summary>
+        public static string MinigameToolsLeft(int left) =>
+            left > 0 ? $"파괴 도구가 {left}번 남았어요\n다 쓰기 전에 형상을 모두 찾아야 해요" : MinigameToolsLow;
 
         /// <summary>그 팁의 글.</summary>
         public static string Tip(TutorialTip tip)
