@@ -259,6 +259,7 @@ GameObject:
   - component: {fileID: 1110976197}
   - component: {fileID: 1110976199}
   - component: {fileID: 1110976200}
+  - component: {fileID: 1110976201}
   m_Layer: 10
   m_Name: Collection Root
   m_TagString: Untagged
@@ -311,7 +312,7 @@ MonoBehaviour:
   _catalog: {fileID: 11400000, guid: 22828c1a012011741b19400997c6af8e, type: 2}
   _font: {fileID: 12800000, guid: 8ff598083fa05724cb7948bd3db7f4ac, type: 3}
   _appearance: {fileID: 11400000, guid: 49d8d7188a1f0144cbddcbf62b76986a, type: 2}
-  _view: {fileID: 0}
+  _view: {fileID: 1110976201}
 --- !u!114 &1110976200
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -327,6 +328,19 @@ MonoBehaviour:
   _track: 4
   _fade: 0.6
   _stopOnDisable: 0
+--- !u!114 &1110976201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1110976196}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13ea2e1096ec44460ac06bb83c2aaab2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Collection.CollectionCatalogView
+  _art: {fileID: 11400000, guid: dc65d60cbc6764508ae4e0e4d74a4263, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

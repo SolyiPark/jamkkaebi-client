@@ -1,0 +1,138 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b53c6c66b15ed4f82b55793ff7db4149, type: 3}
+  m_Name: CollectionArt
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Collection.CollectionArt
+  _popup: {fileID: 11400000, guid: 67d6d0268a3084fa0af45deefdeb9f45, type: 2}
+  _back: {fileID: 21300000, guid: 3aa4777afd06448f08a0c2a80cd94946, type: 3}
+  _detailBackOverlay: {fileID: 21300000, guid: 0cba1a448704642388e3f941074bf3e6, type: 3}
+  _sourceChip: {fileID: 21300000, guid: 5afa7627a03ce41068b2a19178501595, type: 3}
+  _panelTitleOutline: {fileID: 2100000, guid: ac98d806e4f214c8bb14a20347384d87, type: 2}
+  _eras:
+  - eraId: samguk
+    chip: {fileID: 21300000, guid: 34ce1fafc94e34a8ea386ae995f33d87, type: 3}
+    relicCard: {fileID: 21300000, guid: 3b76be47d994842a78834229cbbc8744, type: 3}
+    relicCardLarge: {fileID: 21300000, guid: acced8878eb6f4ae09ae09cda8cae6c8, type: 3}
+    buildingCard: {fileID: 21300000, guid: 584b6e0710e094f8aaa1b886f76e5a46, type: 3}
+    buildingCardLocked: {fileID: 21300000, guid: 7861b44a0648a49f7a9eb617d01a4aec, type: 3}
+    detailTint: {r: 0.7490196, g: 0.63529414, b: 0.34117648, a: 1}
+    chipOutline: {fileID: 2100000, guid: cca665763386e4707937b49005c2e451, type: 2}
+    nameOutline: {fileID: 2100000, guid: 9697a27293e684e82a7fc1f4307f293e, type: 2}
+  - eraId: goryeo
+    chip: {fileID: 21300000, guid: 7fe54850ac54c4e26967fc19d33bdfd4, type: 3}
+    relicCard: {fileID: 21300000, guid: 6ac1858c0fd6347e8946354782ae4f19, type: 3}
+    relicCardLarge: {fileID: 21300000, guid: bde6af057556c4aa09d05846b193c28b, type: 3}
+    buildingCard: {fileID: 21300000, guid: 630713e07ca864f25bd9e4dd12d88087, type: 3}
+    buildingCardLocked: {fileID: 21300000, guid: c41b9a11946534b02aade7625409e3bb, type: 3}
+    detailTint: {r: 0.16862746, g: 0.5019608, b: 0.43137255, a: 1}
+    chipOutline: {fileID: 2100000, guid: 9272e46db89ea4d46a5a33f430890abb, type: 2}
+    nameOutline: {fileID: 2100000, guid: 6b4591dc43a1b43f6bbcc9c72387aba8, type: 2}
+  - eraId: joseon
+    chip: {fileID: 21300000, guid: d4f761f6a09ce44a49d6673e3d554990, type: 3}
+    relicCard: {fileID: 21300000, guid: 4b0a25b57f1cb4f9eb8e2379e05bc667, type: 3}
+    relicCardLarge: {fileID: 21300000, guid: 6ce216dbe8e7349ed8bdf1a77ac0944e, type: 3}
+    buildingCard: {fileID: 21300000, guid: 31bb03ce5dc5543ecb3904380e1c2fd7, type: 3}
+    buildingCardLocked: {fileID: 21300000, guid: 2c2d77145b08e4806a6267a44387a3bd, type: 3}
+    detailTint: {r: 0.28235295, g: 0.38039216, b: 0.6039216, a: 1}
+    chipOutline: {fileID: 2100000, guid: 8fcfe951c9d3f4d338a217e1b1c3c2e7, type: 2}
+    nameOutline: {fileID: 2100000, guid: 4065b380c806e400cb1e4d4770590d9a, type: 2}
+  _relics:
+  - relicId: samguk-turtle-water-dropper
+    image: {fileID: 21300000, guid: a8de6e95c8b294fc5a1ca4b2d18bb512, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 45
+      y: 94
+      width: 223
+      height: 181
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: samguk-incense-burner
+    image: {fileID: 21300000, guid: c883da04cae4541b7b9b12d76e4b41ce, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 84
+      y: 33
+      width: 147
+      height: 323
+    detailFront: {fileID: 21300000, guid: 522c6a94022b648fcb9e4f1559513b75, type: 3}
+    detailBack: {fileID: 21300000, guid: cae6ce4767d22448ea5c094437942e9e, type: 3}
+  - relicId: samguk-frog-figurine
+    image: {fileID: 21300000, guid: 593e3f3346064441588005d49b144878, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 24
+      y: 103
+      width: 266
+      height: 184
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: goryeo-pomegranate-water-dropper
+    image: {fileID: 21300000, guid: cd36c3612d66e4f759ed40d0ba909ff9, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 59
+      y: 74
+      width: 195
+      height: 222
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: goryeo-celadon
+    image: {fileID: 21300000, guid: 6c48b30980aca4e8f91a85e7d251f31f, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 68.5
+      y: 46
+      width: 176
+      height: 301
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: goryeo-lacquerware
+    image: {fileID: 21300000, guid: 1e57b3ac1a7424d278d10c0f1a0f8b28, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 42
+      y: 117
+      width: 232
+      height: 160
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: joseon-phoenix-hairpin
+    image: {fileID: 21300000, guid: dfa5c8d4292ff494c998a2ddc27bd3ed, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 18
+      y: 93
+      width: 280
+      height: 197
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: joseon-horse-medallion
+    image: {fileID: 21300000, guid: 1d5fbe6b87244437590e129793a60944, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 53.5
+      y: 87
+      width: 205
+      height: 216
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}
+  - relicId: joseon-cat-sparrow-painting
+    image: {fileID: 21300000, guid: aad496d6fb2d14b41915b0cb36f00b24, type: 3}
+    cardRect:
+      serializedVersion: 2
+      x: 78
+      y: 28
+      width: 157
+      height: 338
+    detailFront: {fileID: 0}
+    detailBack: {fileID: 0}

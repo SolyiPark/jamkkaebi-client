@@ -46,9 +46,9 @@ MonoBehaviour:
   - id: Collection
     title: "\uB3C4\uAC10"
     scenePath: Assets/Jamkkaebi/Scenes/Collection.unity
-    showProfile: 1
-    overlayBars: 0
-    toolbarGradient: 0
+    showProfile: 0
+    overlayBars: 1
+    toolbarGradient: 1
     toolbarBlur: 0
     icon: {fileID: 21300000, guid: 231a8f5e1bd894e729a264b5467a6503, type: 3}
     background: {fileID: 0}

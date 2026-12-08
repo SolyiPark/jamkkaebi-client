@@ -51,6 +51,13 @@ namespace Jamkkaebi.Editor.TextTables
         public static TextTableColumn SingleLineValue(string name, int maxLength) =>
             new TextTableColumn(name, true, false, true, maxLength);
 
+        /// <summary>
+        /// 헤더에 있어야 하지만 값은 비어도 되는 열입니다. 일부 행만 채우는 자료(유물 상세의 명칭·출처 등)에 씁니다.
+        /// singleLine이면 줄바꿈을 거부합니다.
+        /// </summary>
+        public static TextTableColumn OptionalValue(string name, bool singleLine = false) =>
+            new TextTableColumn(name, true, true, singleLine);
+
         /// <summary>없어도 되고 비어도 되는 열입니다. 다른 원본이 기준인 값을 참고로 보여 주는 열에 씁니다.</summary>
         public static TextTableColumn Reference(string name) => new TextTableColumn(name, false, true);
     }

@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Net;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
@@ -97,6 +97,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _view.RelicRequested += ShowRelic;
             _view.VisibilityRequested += ChangeVisibility;
             _view.VisibilityCheckRequested += CheckVisibility;
+            _view.BuildingRequested += OnBuildingRequested;
             _view.Initialize(GetComponent<MirrorSceneRoot>(), _font);
             RenderCurrent(1);
         }
@@ -140,10 +141,10 @@ namespace Jamkkaebi.Scripts.UI.Collection
         /// </summary>
         public void NotifyVisible() => LoadVisibility();
 
-        /// <summary>유물 상세를 보고 있으면 그 도깨비의 숨김 여부를 서버에서 읽게 합니다.</summary>
+        /// <summary>유물 상세를 보고 있으면 그 도깨비의 숨김 여부를 서버에서 읽게 합니다. 숨기기를 보이지 않는 디자인이면 읽지 않습니다.</summary>
         private void LoadVisibility()
         {
-            if (_visibility != null && Page == CollectionPage.Relic && TrySelectedServerRelic(out int relicId)) _visibility.Load(relicId);
+            if (_visibility != null && ShowsVisibility && Page == CollectionPage.Relic && TrySelectedServerRelic(out int relicId)) _visibility.Load(relicId);
         }
 
         /// <summary>지금 보는 유물의 도깨비를 숨기거나 다시 보입니다. 다른 유물의 요청과 잠긴 유물의 요청은 버립니다.</summary>
@@ -162,6 +163,9 @@ namespace Jamkkaebi.Scripts.UI.Collection
             if (_visibility == null || !IsSelectedRelic(relicId) || !TrySelectedServerRelic(out int serverRelicId)) return;
             _visibility.Load(serverRelicId);
         }
+
+        /// <summary>지금 View가 도깨비 숨기기 조작을 보이는지입니다. View가 없으면(초기화 전) 기존 디자인처럼 true로 봅니다.</summary>
+        private bool ShowsVisibility => !_view || _view.ShowsSpiritVisibility;
 
         private bool IsSelectedRelic(string relicId) =>
             Page == CollectionPage.Relic && relicId != null && relicId == SelectedRelicId && Progress.IsRestored(relicId);
@@ -200,7 +204,9 @@ namespace Jamkkaebi.Scripts.UI.Collection
             // 계정·공유 기록을 바꿨는데 지금 보고 있는 유물이 새 기록에서는 잠겼다면 상세를 계속 보여주지 않습니다.
             if (Page == CollectionPage.Relic && !Progress.IsRestored(SelectedRelicId))
             {
-                Page = CollectionPage.Era;
+                // 시대 상세가 없는 디자인은 시대 목록으로 돌아갑니다.
+                Page = HasEraPage ? CollectionPage.Era : CollectionPage.Overview;
+                if (!HasEraPage) SelectedEraId = null;
                 SelectedRelicId = null;
             }
             else if (Page == CollectionPage.Relic) Progress.MarkViewed(SelectedRelicId);
@@ -265,11 +271,53 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _refreshRequested = false;
         }
 
-        /// <summary>유물 상세에서는 소속 시대로, 시대 상세에서는 시대 목록으로 이동합니다.</summary>
+        /// <summary>
+        /// 유물 상세에서는 소속 시대로(시대 상세가 없는 디자인은 시대 목록으로), 시대 상세에서는 시대 목록으로 이동합니다.
+        /// </summary>
         public void GoBack()
         {
-            if (Page == CollectionPage.Relic) ShowEra(SelectedEraId);
-            else if (Page == CollectionPage.Era) ShowOverview();
+            if (Page == CollectionPage.Relic && HasEraPage) ShowEra(SelectedEraId);
+            else if (Page != CollectionPage.Overview) ShowOverview();
+        }
+
+        /// <summary>지금 View가 시대 상세 화면을 두는지입니다. View가 없으면(초기화 전) 기존 디자인처럼 true로 봅니다.</summary>
+        private bool HasEraPage => !_view || _view.HasEraPage;
+
+        /// <summary>
+        /// 작업대의 건물 관리를 여는 창구입니다. 검사가 셸 없이 확인할 때 바꿔 넣으며, null이면 셸(ShellNavigator)을 거칩니다.
+        /// 건물 번호(1부터)를 받아 열었으면 true를 반환합니다.
+        /// </summary>
+        internal Func<int, bool> OpenWorkbenchBuilding { get; set; }
+
+        /// <summary>
+        /// 해금한 시대 건물이면 작업대 탭의 건물 관리(강화 팝업)를 엽니다. 도감에는 건물 상세가 없어 작업대로 보냅니다.
+        /// 잠긴 건물이나 없는 시대의 요청은 버립니다.
+        /// </summary>
+        /// <param name="eraId">View가 보낸 시대 ID입니다.</param>
+        /// <returns>작업대에 열어 달라고 보냈으면 true입니다.</returns>
+        public bool OpenBuilding(string eraId)
+        {
+            int buildingId = BuildingIdOf(_catalog, eraId);
+            if (buildingId <= 0 || Progress == null || !Progress.IsBuildingUnlocked(eraId)) return false;
+            return OpenWorkbenchBuilding != null
+                ? OpenWorkbenchBuilding(buildingId)
+                : ShellNavigator.OpenWorkbenchBuilding(buildingId);
+        }
+
+        /// <summary>View의 건물 카드 입력을 받습니다. 연결 결과는 쓰지 않습니다.</summary>
+        private void OnBuildingRequested(string eraId) => OpenBuilding(eraId);
+
+        /// <summary>
+        /// 시대의 서버 건물 번호입니다. 서버 시드는 시대가 처음 나오는 순서대로 건물 1·2·3을 두므로 카탈로그 시대 순서 + 1입니다
+        /// (작업대도 같은 규칙으로 건물 그림을 찾습니다).
+        /// </summary>
+        /// <returns>없는 시대면 0입니다.</returns>
+        public static int BuildingIdOf(CollectionCatalog catalog, string eraId)
+        {
+            if (!catalog || eraId == null) return 0;
+            for (int i = 0; i < catalog.Eras.Count; i++)
+                if (catalog.Eras[i].Id == eraId) return i + 1;
+            return 0;
         }
 
         /// <summary>화면 종류와 선택 항목을 조합한 스크롤 위치 보관 키입니다.</summary>
@@ -289,7 +337,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             // 원본 기록을 View에 넘기지 않고 지금 보여줄 수치·판정만 복사합니다.
             // Render는 '이 안내지대로 화면을 보여 달라'는 요청이며 복원·해금을 실행하는 명령이 아닙니다.
             SpiritVisibility? visibility = null;
-            if (_visibility != null && Page == CollectionPage.Relic && TrySelectedServerRelic(out int relicId))
+            if (_visibility != null && ShowsVisibility && Page == CollectionPage.Relic && TrySelectedServerRelic(out int relicId))
                 visibility = _visibility.Get(relicId);
             _view.Render(new CollectionViewData(Progress, _appearance, Page, SelectedEraId, SelectedRelicId, visibility), scrollPosition);
         }
@@ -303,6 +351,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
             _view.RelicRequested -= ShowRelic;
             _view.VisibilityRequested -= ChangeVisibility;
             _view.VisibilityCheckRequested -= CheckVisibility;
+            _view.BuildingRequested -= OnBuildingRequested;
         }
     }
 }
