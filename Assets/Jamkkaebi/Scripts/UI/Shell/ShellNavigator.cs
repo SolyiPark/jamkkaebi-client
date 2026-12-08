@@ -68,5 +68,26 @@ namespace Jamkkaebi.Scripts.UI.Shell
             host.SelectTabWhenUnlocked(index);
             return true;
         }
+
+        /// <summary>
+        /// 작업대 탭으로 넘어가 그 건물의 관리(강화 팝업)를 연다. 도감의 건물 카드가 부른다.
+        /// 작업대 탭이 숨겨져 꺼져 있으면 열 건물만 알려 두고, 탭이 켜질 때 작업대 화면이 조회해 그린다.
+        /// </summary>
+        /// <param name="buildingId">서버 건물 번호(1부터, 시대 순서).</param>
+        /// <returns>셸이나 작업대 화면을 찾지 못했으면(탭 씬만 단독으로 연 경우 등) false이며 아무것도 하지 않는다.</returns>
+        public static bool OpenWorkbenchBuilding(int buildingId)
+        {
+            if (buildingId <= 0) return false;
+            var host = Object.FindFirstObjectByType<TabHost>();
+            if (!host || !host.IsReady) return false;
+            int index = host.IndexOf(WorkbenchTabId);
+            var root = host.GetRoot(index);
+            if (!root) return false;
+            var screen = root.GetComponent<WorkbenchScreenController>();
+            if (!screen) return false;
+            screen.OpenBuilding(buildingId);
+            host.SelectTabWhenUnlocked(index);
+            return true;
+        }
     }
 }
