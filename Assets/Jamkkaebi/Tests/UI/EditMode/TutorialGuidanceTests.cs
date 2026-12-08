@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Tutorial;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
@@ -264,6 +265,18 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(a == b, Is.True);
             Assert.That(a.GetHashCode(), Is.EqualTo(b.GetHashCode()));
             Assert.That(a != new TutorialGuidance(TutorialFocus.HomeTab, TutorialText.GoHomeToPlace), Is.True);
+        }
+
+        [Test]
+        public void PurifyCountFollowsTheRelicOnScreen()
+        {
+            // 첫 칸(7)은 아직 정화 전이고 다른 칸(9)은 두 번 정화했다.
+            var phases = new Dictionary<int, int> { [7] = 0, [9] = 2 };
+            Assert.That(TutorialGuide.PurifiedPhases(phases, 0, 7), Is.EqualTo(0), "상세가 없으면 강조하는 첫 칸의 횟수");
+            Assert.That(TutorialGuide.PurifiedPhases(phases, 7, 7), Is.EqualTo(0), "첫 칸 상세는 다른 칸의 횟수를 보이지 않는다");
+            Assert.That(TutorialGuide.PurifiedPhases(phases, 9, 7), Is.EqualTo(2), "다른 칸 상세는 그 유물의 횟수");
+            Assert.That(TutorialGuide.PurifiedPhases(phases, 5, 7), Is.EqualTo(0), "칸에 없는 유물은 0");
+            Assert.That(TutorialGuide.PurifiedPhases(new Dictionary<int, int>(), 0, 0), Is.EqualTo(0));
         }
     }
 }
