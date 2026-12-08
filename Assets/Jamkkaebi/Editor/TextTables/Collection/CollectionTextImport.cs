@@ -28,6 +28,13 @@ namespace Jamkkaebi.Editor.TextTables.Collection
         public const string SpiritNameColumn = "도깨비 기본 이름(참고)";
         public const string RelicDescriptionColumn = "유물 설명";
         public const string ConservationNoteColumn = "복원 기록";
+        public const string FormalNameColumn = "명칭";
+        public const string OriginColumn = "국적/시대";
+        public const string FindSpotColumn = "출토지";
+        public const string MaterialColumn = "재질";
+        public const string SizeColumn = "크기";
+        public const string SourceUrlColumn = "출처 링크";
+        public const string ReferencesColumn = "출처 목록";
 
         /// <summary>
         /// 기간 문구는 시대 카드와 시대 상세의 한 줄 자리(카드 기준 너비 500, 글자 크기 25)에 들어갑니다.
@@ -54,7 +61,15 @@ namespace Jamkkaebi.Editor.TextTables.Collection
                 TextTableColumn.Reference(RelicNameColumn),
                 TextTableColumn.Reference(SpiritNameColumn),
                 TextTableColumn.Value(RelicDescriptionColumn),
-                TextTableColumn.Value(ConservationNoteColumn)
+                TextTableColumn.Value(ConservationNoteColumn),
+                // 상세 카드 뒷면과 출처 표기. 아직 자료가 없는 유물은 비워 두며, 화면은 빈 줄을 숨긴다.
+                TextTableColumn.OptionalValue(FormalNameColumn, true),
+                TextTableColumn.OptionalValue(OriginColumn, true),
+                TextTableColumn.OptionalValue(FindSpotColumn, true),
+                TextTableColumn.OptionalValue(MaterialColumn, true),
+                TextTableColumn.OptionalValue(SizeColumn, true),
+                TextTableColumn.OptionalValue(SourceUrlColumn, true),
+                TextTableColumn.OptionalValue(ReferencesColumn)
             },
             new[] { NoteColumn });
 
@@ -100,6 +115,7 @@ namespace Jamkkaebi.Editor.TextTables.Collection
 
             List<CollectionRelicDefinition> relics = new List<CollectionRelicDefinition>();
             int changedRelics = 0;
+            bool invalid = false;
             foreach (CollectionRelicDefinition relic in structure.Relics)
             {
                 TextTableRow row = relicTable.Rows[relic.Id];
@@ -107,16 +123,28 @@ namespace Jamkkaebi.Editor.TextTables.Collection
                 WarnIfReferenceDiffers(RelicSchema, row, RelicNameColumn, relic.Name, report);
                 WarnIfReferenceDiffers(RelicSchema, row, SpiritNameColumn, relic.SpiritName, report);
 
+                string sourceUrl = row.Get(SourceUrlColumn);
+                if (sourceUrl.Length > 0 && !sourceUrl.StartsWith("https://", StringComparison.Ordinal))
+                {
+                    report.AddError($"{RelicSchema.TableName} {row.SheetRow}행 ({row.Key}): '{SourceUrlColumn}'은(는) https://로 시작해야 합니다.");
+                    invalid = true;
+                    continue;
+                }
+                CollectionRelicFacts facts = new CollectionRelicFacts(row.Get(FormalNameColumn), row.Get(OriginColumn),
+                    row.Get(FindSpotColumn), row.Get(MaterialColumn), row.Get(SizeColumn), sourceUrl,
+                    row.Get(ReferencesColumn));
                 CollectionRelicDefinition old = previous != null ? previous.FindRelic(relic.Id) : null;
                 CollectionRelicDefinition next = new CollectionRelicDefinition(relic.Id, relic.EraId, relic.Name,
                     relic.SpiritName, row.Get(RelicDescriptionColumn), row.Get(ConservationNoteColumn), relic.Accent,
                     old?.Illustration, old?.SpiritIllustration, old?.Thumbnail, old?.LockedIllustration,
-                    old?.BackgroundIllustration);
+                    old?.BackgroundIllustration, facts);
                 if (old == null || !SameText(old, next))
                     changedRelics++;
                 relics.Add(next);
             }
 
+            if (invalid)
+                return null;
             return new CollectionTextImportResult(eras, relics, changedEras, changedRelics);
         }
 
@@ -139,6 +167,7 @@ namespace Jamkkaebi.Editor.TextTables.Collection
         /// <summary>그림을 뺀 유물 값이 같은지 비교합니다.</summary>
         private static bool SameText(CollectionRelicDefinition a, CollectionRelicDefinition b) =>
             a.EraId == b.EraId && a.Name == b.Name && a.SpiritName == b.SpiritName &&
-            a.Description == b.Description && a.ConservationNote == b.ConservationNote && a.Accent == b.Accent;
+            a.Description == b.Description && a.ConservationNote == b.ConservationNote && a.Accent == b.Accent &&
+            a.Facts.SameAs(b.Facts);
     }
 }

@@ -125,6 +125,71 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(reads.Count, Is.EqualTo(2), "유물 상세가 아니면 읽지 않는다");
         }
 
+        /// <summary>
+        /// 시대 상세가 없는 디자인은 유물 상세에서 뒤로 가면 시대 목록으로 돌아가고,
+        /// 숨기기를 보이지 않는 디자인이면 도깨비 숨김 상태를 서버에서 읽지도, 안내지에 싣지도 않는지 확인합니다.
+        /// </summary>
+        [Test]
+        public void ViewWithoutEraPageReturnsToOverviewAndSkipsVisibility()
+        {
+            _view.UsesEraPage = false;
+            _view.UsesVisibility = false;
+            InvokeLifecycle("Awake");
+            var progress = new CollectionProgress(_catalog);
+            progress.RegisterRestorationCompleted("samguk-frog-figurine");
+            _presenter.BindProgress(progress);
+            var reads = new System.Collections.Generic.List<System.Collections.IEnumerator>();
+            var server = new SpiritVisibilityDesk(new Jamkkaebi.Scripts.UI.Common.JamkkaebiApiClient("https://example.invalid", "token",
+                (method, path, body, authenticated, completed) => null), reads.Add);
+            _presenter.BindVisibility(server);
+
+            _view.SelectRelic("samguk-frog-figurine");
+            Assert.That(_view.LastData.Page, Is.EqualTo(CollectionPage.Relic));
+            Assert.That(_view.LastData.SpiritVisibility, Is.Null);
+            _presenter.NotifyVisible();
+            Assert.That(reads, Is.Empty, "숨기기를 보이지 않으면 읽지 않는다");
+
+            _view.Back();
+            Assert.That(_presenter.Page, Is.EqualTo(CollectionPage.Overview));
+            Assert.That(_presenter.SelectedEraId, Is.Null);
+
+            // 보던 유물이 새 기록에서 잠기면 시대 목록으로 돌아간다.
+            _view.SelectRelic("samguk-frog-figurine");
+            _presenter.BindProgress(new CollectionProgress(_catalog));
+            Assert.That(_presenter.Page, Is.EqualTo(CollectionPage.Overview));
+            Assert.That(_presenter.SelectedRelicId, Is.Null);
+        }
+
+        /// <summary>건물 카드 요청은 해금한 시대만, 그 시대의 건물 번호(시대 순서 + 1)로 작업대에 보내는지 확인합니다.</summary>
+        [Test]
+        public void BuildingRequestsOpenTheWorkbenchOnlyForUnlockedBuildings()
+        {
+            InvokeLifecycle("Awake");
+            var opened = new System.Collections.Generic.List<int>();
+            _presenter.OpenWorkbenchBuilding = id =>
+            {
+                opened.Add(id);
+                return true;
+            };
+            var progress = new CollectionProgress(_catalog);
+            foreach (var relic in _catalog.Relics)
+                if (relic.EraId == "goryeo") progress.RegisterRestorationCompleted(relic.Id);
+            progress.RegisterRestorationCompleted("samguk-frog-figurine");
+            _presenter.BindProgress(progress);
+
+            _view.SelectBuilding("samguk");
+            _view.SelectBuilding("unknown");
+            _view.SelectBuilding(null);
+            Assert.That(opened, Is.Empty, "잠긴 건물·없는 시대는 보내지 않는다");
+
+            _view.SelectBuilding("goryeo");
+            Assert.That(opened, Is.EqualTo(new[] { 2 }));
+            Assert.That(_presenter.Page, Is.EqualTo(CollectionPage.Overview), "도감 화면은 그대로 둔다");
+            Assert.That(CollectionPresenter.BuildingIdOf(_catalog, "samguk"), Is.EqualTo(1));
+            Assert.That(CollectionPresenter.BuildingIdOf(_catalog, "joseon"), Is.EqualTo(3));
+            Assert.That(CollectionPresenter.BuildingIdOf(_catalog, "unknown"), Is.Zero);
+        }
+
         /// <summary>디자인에 ScrollRect가 없다는 이유로 기록이나 외형 갱신이 중단되지 않는지 확인합니다.</summary>
         [Test]
         public void ProgressAndAppearanceRefreshWorkWithAViewWithoutScrollRect()

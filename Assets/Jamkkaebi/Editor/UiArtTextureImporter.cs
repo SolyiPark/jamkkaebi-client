@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// 셸(상단 바·하단 탭), 작업대 화면, 홈 화면 아이콘, 공용 팝업 그림을 UI 스프라이트로 가져온다.
+/// 셸(상단 바·하단 탭), 작업대 화면, 홈 화면 아이콘, 공용 팝업, 도감 카드 그림을 UI 스프라이트로 가져온다.
 /// PSD에서 1080×2400 기준 크기 그대로 내보낸 그림이라 줄이지 않고, 밉맵 없이 가장자리를 늘이지 않는다(크게 줄여 그리는 몇 그림만 밉맵을 쓴다).
 /// </summary>
 /// <remarks>
@@ -15,7 +15,7 @@ public sealed class UiArtTextureImporter : AssetPostprocessor
     private static readonly string[] Folders =
     {
         "Assets/Jamkkaebi/Art/Shell/", "Assets/Jamkkaebi/Art/Workbench/", "Assets/Jamkkaebi/Art/Home/",
-        "Assets/Jamkkaebi/Art/Common/Popup/"
+        "Assets/Jamkkaebi/Art/Common/Popup/", "Assets/Jamkkaebi/Art/Collection/"
     };
 
     // 9-slice로 늘이는 그림의 테두리(왼쪽, 아래, 오른쪽, 위). 모서리 장식이 150px 안팎이라 여유를 둔다.

@@ -17,6 +17,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private readonly Dictionary<string, Button> _buttons = new Dictionary<string, Button>();
         public CollectionViewData LastData { get; private set; }
         public int RenderCount { get; private set; }
+        /// <summary>false면 시대 상세가 없는 디자인(새 도감)처럼 행동합니다.</summary>
+        public bool UsesEraPage { get; set; } = true;
+        /// <summary>false면 도깨비 숨기기를 보이지 않는 디자인(새 도감)처럼 행동합니다.</summary>
+        public bool UsesVisibility { get; set; } = true;
+        public override bool HasEraPage => UsesEraPage;
+        public override bool ShowsSpiritVisibility => UsesVisibility;
         public override IReadOnlyDictionary<string, Button> EraButtons => _buttons;
         public override IReadOnlyDictionary<string, Button> RelicButtons => _buttons;
 
@@ -33,5 +39,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void Back() => RequestBack();
         public void ChangeVisibility(string relicId, bool hidden) => RequestVisibility(relicId, hidden);
         public void CheckVisibility(string relicId) => RequestVisibilityCheck(relicId);
+        public void SelectBuilding(string eraId) => RequestBuilding(eraId);
     }
 }

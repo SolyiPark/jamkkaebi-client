@@ -812,6 +812,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (known) RenderBuilding();
             LoadingTicket loading = ReplaceScreenLoading(known ? null : LoadingOverlay.Begin(this));
             int sequence = _viewSequence;
+            LoadHomeBehindPopup(sequence);
             Request<BuildingLevelInfo>((done, fail) => _backend.GetBuilding(buildingId, done, fail),
                 detail =>
                 {
@@ -841,6 +842,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     ShowHome();
                     loading?.Cancel();
                 });
+        }
+
+        /// <summary>
+        /// 홈을 그린 적 없이 강화 팝업을 열면(도감의 건물 카드로 작업대에 처음 들어옴) 팝업 뒤 홈이 비어 방 그림(창문·책상)이 없다.
+        /// 그때는 작업대도 함께 받아 팝업 뒤에 홈을 그린다. 화면은 팝업 그대로 두고, 그사이 다른 화면으로 옮겼으면 그리지 않는다.
+        /// </summary>
+        private void LoadHomeBehindPopup(int sequence)
+        {
+            if (_home.HasData) return;
+            Request<WorkbenchSnapshot>((done, fail) => _backend.GetWorkbench(done, fail),
+                snapshot =>
+                {
+                    _recorder?.SyncSpirits(snapshot.Spirits);
+                    _notices.SyncOwned(snapshot.Buildings);
+                    if (sequence != _viewSequence || CurrentPage != Page.BuildingLevelUp || _home.HasData) return;
+                    _home.Render(_builder.Home(snapshot, BuildingNameOf));
+                    ShowUnsent();
+                },
+                // 받지 못해도 팝업은 그대로 둔다. 팝업을 닫아 홈으로 가면 다시 조회한다.
+                _ => { });
         }
 
         /// <summary>

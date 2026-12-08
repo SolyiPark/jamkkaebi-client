@@ -26,6 +26,17 @@ namespace Jamkkaebi.Scripts.UI.Collection
         public event Action<string, bool> VisibilityRequested;
         /// <summary>유물의 도깨비 숨김 상태를 다시 확인하고 싶다는 알림입니다.</summary>
         public event Action<string> VisibilityCheckRequested;
+        /// <summary>시대 건물 카드를 눌렀다는 알림입니다(시대 ID). 해금 여부 검사와 작업대 연결은 Presenter가 맡습니다.</summary>
+        public event Action<string> BuildingRequested;
+
+        /// <summary>
+        /// 시대 상세 화면을 두는 디자인이면 true입니다. false면 유물 상세에서 뒤로 갈 때 시대 목록으로 바로 돌아갑니다.
+        /// </summary>
+        public virtual bool HasEraPage => true;
+        /// <summary>
+        /// 유물 상세에 도깨비 숨기기 조작을 보이는 디자인이면 true입니다. false면 Presenter가 숨김 상태를 읽거나 싣지 않습니다.
+        /// </summary>
+        public virtual bool ShowsSpiritVisibility => true;
 
         // 아래 UI 참조는 기존 입력·통합 검증 코드가 현재 화면을 확인할 때 사용하는 창구입니다.
         // Presenter가 이 참조를 전달한다고 해서 버튼의 모양·위치까지 Presenter가 만들지는 않습니다.
@@ -77,5 +88,8 @@ namespace Jamkkaebi.Scripts.UI.Collection
         /// <summary>도깨비 숨김 상태를 다시 확인해 달라는 입력을 전달합니다.</summary>
         /// <param name="relicId">유물 종류의 고정 ID입니다.</param>
         protected void RequestVisibilityCheck(string relicId) => VisibilityCheckRequested?.Invoke(relicId);
+        /// <summary>건물 카드 입력을 전달합니다. 실제 해금 여부는 Presenter가 다시 확인합니다.</summary>
+        /// <param name="eraId">건물이 속한 시대의 고정 ID입니다.</param>
+        protected void RequestBuilding(string eraId) => BuildingRequested?.Invoke(eraId);
     }
 }
