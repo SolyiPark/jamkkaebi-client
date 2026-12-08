@@ -49,5 +49,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         /// <summary>작업대 상세의 [유물 정화하기]가 보이고 누를 수 있는지.</summary>
         public bool PurifyReady { get; set; }
+
+        /// <summary>작업대 홈의 목록 시트가 펼쳐져 있거나 움직이는 중인지. 펼치면 패널이 슬롯을 덮는다.</summary>
+        public bool WorkbenchSheetOpen { get; set; }
     }
 }

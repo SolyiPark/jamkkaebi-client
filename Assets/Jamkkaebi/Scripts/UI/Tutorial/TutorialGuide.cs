@@ -439,6 +439,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             scene.WorkbenchBusy = workbench && (workbench.Busy || detailView != null
                 && (detailView.SuccessShowing || detailView.DifficultyPopupShowing || detailView.RenamePopupShowing));
             scene.PurifyReady = IsPressable(PurifyButtonOf(workbench));
+            scene.WorkbenchSheetOpen = workbench && workbench.Home != null && !workbench.Home.Sheet.IsCollapsed;
         }
 
         /// <summary>

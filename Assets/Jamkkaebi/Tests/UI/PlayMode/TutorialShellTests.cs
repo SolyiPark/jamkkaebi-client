@@ -322,6 +322,38 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _guide.Step == TutorialStep.Purify, "작업대를 다시 물어 정화 단계");
         }
 
+        /// <summary>
+        /// 작업대 홈에서 정화할 유물 칸을 가리키다가, 목록 시트를 펼쳐 패널이 칸을 덮으면 안내를 걷어 시트를 접을 수 있게 하고,
+        /// 접으면 다시 칸을 가리키는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ExpandedWorkbenchSheetHidesTheSlotGuidance()
+        {
+            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.GreetingSeen);
+            yield return LoadShell();
+            BoxDesk desk = SharedRecords.Current.Boxes;
+            Assert.That(desk.Open(BoxSource.Free), Is.True, "빈 계정의 무료 상자");
+            yield return WaitFor(() => !desk.Opening && _guide.Step == TutorialStep.Purify, "첫 유물을 얻어 정화 단계");
+            desk.TakeUnseen();
+
+            int index = _host.IndexOf(ShellNavigator.WorkbenchTabId);
+            _host.SelectTab(index);
+            yield return WaitFor(() => _host.ActiveIndex == index && !_host.IsBusy, "작업대 탭으로 전환");
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.WorkbenchSlot && _guide.Spotlight.Hole.HasValue,
+                "정화할 유물 칸 강조");
+
+            var workbench = _host.ActiveRoot.GetComponent<WorkbenchScreenController>();
+            workbench.Home.Sheet.SetExpanded(true, true);
+            yield return null;
+            Assert.That(_guide.Spotlight.IsShowing, Is.False, "펼친 시트가 칸을 덮으면 안내를 걷는다");
+
+            workbench.Home.Sheet.SetExpanded(false, true);
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.WorkbenchSlot && _guide.Spotlight.IsShowing,
+                "접으면 다시 칸을 가리킴");
+        }
+
         /// <summary>이미 끝낸 계정이면 안내를 띄우지 않는다.</summary>
         [UnityTest]
         public IEnumerator FinishedAccountIsNotGuided()
