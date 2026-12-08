@@ -17,7 +17,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
     /// <remarks>
     /// <list type="bullet">
     /// <item>단계는 저장하지 않고 작업대 수·홈에 세운 도깨비 수·계정 기록으로 계산한다(<see cref="TutorialProgress.Decide"/>).
-    /// 작업대 수는 처음과 상자를 열거나 도깨비가 깨어나거나 작업대 화면이 바뀔 때만 다시 묻는다.</item>
+    /// 작업대 수는 처음과 상자를 열거나 도깨비가 깨어나거나 작업대 화면이 바뀔 때만 다시 묻는다.
+    /// 다시 묻기가 실패하면 예전 수를 믿지 않고 버린 뒤, 안내를 걷은 채 <see cref="RetrySeconds"/> 뒤에 다시 묻는다.</item>
     /// <item>매 프레임 화면 상태(<see cref="TutorialScene"/>)를 읽어 가리킬 곳을 정하고(<see cref="TutorialGuidance.For"/>),
     /// 그 자리를 재어 오버레이(<see cref="TutorialSpotlight"/>)를 띄운다. 잴 수 없거나 화면 밖이면 오버레이를 걷는다.</item>
     /// <item>오버레이는 자기 Overlay 캔버스(<see cref="SortingOrder"/>)에 그린다. 셸 위, 로딩 화면·타이틀·종료 묻기 창 아래다.</item>
@@ -265,8 +266,14 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 _firstSlotRelic = snapshot.Slots.Count > 0 ? snapshot.Slots[0].RelicId : 0;
                 _stepDirty = true;
             }
-            else if (!_slotCount.HasValue)
+            else
             {
+                // 바뀌었을 수 있어서 다시 물은 것이다. 예전 수로 안내하면 이미 지난 곳을 가리킬 수 있으니 버리고,
+                // 단계를 모르는 채로 안내를 걷은 뒤 잠시 뒤에 다시 묻는다(Update).
+                _slotCount = null;
+                _spiritCount = null;
+                _step = TutorialStep.Done;
+                _stepDirty = true;
                 _retryAt = Time.unscaledTime + RetrySeconds;
             }
             if (_fetchAgain)
