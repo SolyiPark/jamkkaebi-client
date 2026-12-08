@@ -132,6 +132,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public JamkkaebiApiClient Api { get; private set; }
 
         public bool UsesServer => Api != null;
+
+        /// <summary>
+        /// 모의 모드를 데모 상태 대신 아무것도 없는 새 계정으로 시작했는지(개발용 설정). 서버 모드면 늘 false다.
+        /// 홈은 이때 데모 도깨비를 세워 두지 않는다(튜토리얼이 직접 세우게 안내한다).
+        /// </summary>
+        public bool StartsEmpty => !UsesServer && _mockStartsEmpty;
         public CollectionProgress Collection { get; private set; }
         public CollectionRecorder Recorder { get; private set; }
 

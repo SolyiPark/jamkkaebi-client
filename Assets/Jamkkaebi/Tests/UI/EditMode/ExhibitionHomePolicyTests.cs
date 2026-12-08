@@ -27,5 +27,14 @@ namespace Jamkkaebi.Tests.UI
             }
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(grid); Object.DestroyImmediate(policy); }
         }
+
+        [Test]
+        public void DemoSpiritIsPlacedOnlyForTheDemoMockAccount()
+        {
+            Assert.IsTrue(ExhibitionHousing.PlacesDemoSpirit(usesServer: false, startsEmpty: false), "데모 상태의 모의 모드는 홈이 비지 않게 세운다");
+            Assert.IsFalse(ExhibitionHousing.PlacesDemoSpirit(usesServer: false, startsEmpty: true),
+                "빈 새 계정은 튜토리얼이 직접 세우게 안내하므로 미리 세우지 않는다");
+            Assert.IsFalse(ExhibitionHousing.PlacesDemoSpirit(usesServer: true, startsEmpty: false), "서버 모드는 플레이어가 직접 놓는다");
+        }
     }
 }
