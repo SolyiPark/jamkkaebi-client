@@ -157,7 +157,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             float left = PanelLeft + GrayLineInner, right = PanelLeft + PanelWidth - GrayLineInner, top = panel.yMin + GrayLineInner;
             var parts = new[]
             {
-                (RectTransform)_view.Panel.Find("Intimacy/IntimacyFrame"), (RectTransform)_view.AskStatusButton.transform,
+                (RectTransform)_view.Panel.Find("Content/Intimacy/IntimacyFrame"), (RectTransform)_view.AskStatusButton.transform,
                 (RectTransform)_view.ListenStoryButton.transform, (RectTransform)_view.WorkbenchButton.transform
             };
             foreach (var part in parts)
@@ -171,12 +171,12 @@ namespace Jamkkaebi.Tests.UI.EditMode
             // 게이지 위 글자 줄: 글자 상자는 기준선이 가운데다. 기준선에서 글자 크기만큼 위도 회색선에서 떨어져 있어야 한다.
             foreach (string label in new[] { "IntimacyLabel", "CareLabel" })
             {
-                var text = _view.Panel.Find("Intimacy/" + label).GetComponent<TMPro.TMP_Text>();
+                var text = _view.Panel.Find("Content/Intimacy/" + label).GetComponent<TMPro.TMP_Text>();
                 Assert.That(DesignRect(text.rectTransform).center.y - text.fontSize, Is.GreaterThan(top + 40), label + "이 위 회색선 아래에 있다");
             }
             Rect choices = DesignRect((RectTransform)_view.AskStatusButton.transform);
             Rect workbench = DesignRect((RectTransform)_view.WorkbenchButton.transform);
-            Rect frame = DesignRect((RectTransform)_view.Panel.Find("Intimacy/IntimacyFrame"));
+            Rect frame = DesignRect((RectTransform)_view.Panel.Find("Content/Intimacy/IntimacyFrame"));
             float countdown = DesignRect(_view.CountdownLabel.rectTransform).center.y;
             Assert.That(workbench.yMin, Is.GreaterThan(choices.yMax), "작업대 버튼은 선택지 아래 줄이다");
             Assert.That(choices.yMin, Is.GreaterThan(frame.yMax), "선택지는 게이지 아래 줄이다");
@@ -201,6 +201,34 @@ namespace Jamkkaebi.Tests.UI.EditMode
             float groupTop = DesignRect(_bubble).yMin;
             Assert.That((groupTop + feet) / 2, Is.EqualTo((chip.yMax + 30 + panel.yMin) / 2).Within(5),
                 "말풍선과 도깨비가 칩과 판 사이 가운데에 선다");
+        }
+
+        [Test]
+        public void TabletShrinksThePanelSoTheBubbleStaysBelowTheChip()
+        {
+            ((RectTransform)_canvas.transform).sizeDelta = new Vector2(540, 1200);
+            _view.ShowLine(ShortLine);
+            Assert.That(_view.PanelScale, Is.EqualTo(1), "긴 폰(1080×2400)에서는 판을 줄이지 않는다");
+
+            // 3:4 태블릿: 시안 판 높이 1440.
+            ((RectTransform)_canvas.transform).sizeDelta = new Vector2(768, 1024);
+            _view.ShowLine(ShortLine);
+            float height = _design.rect.height;
+            Assume.That(height, Is.EqualTo(1440).Within(.5f));
+            Assert.That(_view.PanelScale, Is.LessThan(1).And.GreaterThanOrEqualTo(DokkaebiDetailView.MinPanelScale));
+
+            float feet = _view.FeetFromTop * height;
+            float head = feet - DokkaebiDetailView.BodyFraction * height;
+            Rect panel = DesignRect(_view.Panel);
+            Rect chip = DesignRect((RectTransform)_view.ClarityLabel.transform.parent);
+            Assert.That(panel.width, Is.EqualTo(PanelWidth).Within(.5f), "판 너비는 그대로다");
+            Assert.That(feet, Is.LessThan(panel.yMin), "발이 판보다 위에 있다");
+            Assert.That(BubbleBottom, Is.LessThanOrEqualTo(head + .5f), "꼬리 끝은 머리 위에 있다");
+            Assert.That(DesignRect(_bubble).yMin, Is.GreaterThan(chip.yMax), "말풍선이 이름·칩과 겹치지 않는다");
+            Rect workbench = DesignRect((RectTransform)_view.WorkbenchButton.transform);
+            Rect frame = DesignRect((RectTransform)_view.Panel.Find("Content/Intimacy/IntimacyFrame"));
+            Assert.That(frame.yMin, Is.GreaterThan(panel.yMin + GrayLineInner), "게이지는 판 위 회색선 아래에 있다");
+            Assert.That(workbench.yMax, Is.LessThan(panel.yMax - 40), "작업대 버튼은 줄어든 판 안에 있다");
         }
 
         // ---------- 글 ----------
@@ -229,7 +257,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _view.Render(Data(null), Now);
             Assert.That(_view.IntimacyLevelLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown), "모르는 값을 0으로 채우지 않는다");
             Assert.That(_view.IntimacyCountLabel.text, Is.EqualTo(DokkaebiDetailData.Unknown));
-            Assert.That(_view.Panel.Find("Intimacy/IntimacyFill"), Is.Null, "모르면 막대를 채우지 않는다");
+            Assert.That(_view.Panel.Find("Content/Intimacy/IntimacyFill"), Is.Null, "모르면 막대를 채우지 않는다");
             Assert.That(_view.Panel.GetComponentsInChildren<Transform>(true), Has.Exactly(1).Matches<Transform>(t => t.name == "Intimacy"),
                 "다시 그리면 앞의 게이지를 지운다");
         }

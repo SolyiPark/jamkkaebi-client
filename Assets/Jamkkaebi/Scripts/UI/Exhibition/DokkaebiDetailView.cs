@@ -25,6 +25,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>시안 px(너비 1080)로 짓고 캔버스 너비에 맞춰 줄인다. 위쪽은 화면 안전 영역 아래에, 판은 화면 아래에 붙는다.
     /// 판은 화면 아래에서 <see cref="PanelHeight"/>만큼 올라온다. 도깨비가 설 자리(<see cref="FeetFromTop"/>)는 머리 위 말풍선과 몸통을 한 덩이로 보고
     /// 칩과 판 사이 가운데에 둔 자리다. 화면(<see cref="DokkaebiDetailScreen"/>)이 카메라를 그 자리에 맞춘다.</item>
+    /// <item>태블릿처럼 화면이 낮아 칩과 판 사이에 가장 작은 말풍선과 몸통이 들어가지 않으면, 판 너비는 그대로 두고 판 높이와 판 안의 내용을
+    /// 같은 비율(<see cref="PanelScale"/>, 가장 작게 <see cref="MinPanelScale"/>)로 줄여 자리를 낸다. 9:16보다 긴 폰은 줄이지 않는다.</item>
     /// <item>그림 묶음이 없으면(EditMode 테스트) 단색과 TMP 기본 글꼴로 그린다.</item>
     /// </list>
     /// </remarks>
@@ -94,6 +96,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float PanelWidth = 1051;
         /// <summary>판이 화면 아래 안전 영역 위로 보이는 높이(시안 px). 1080×2400 화면에서 판 위 끝이 위에서 1536이다.</summary>
         public const float PanelHeight = 864;
+        /// <summary>화면이 낮을 때 판을 줄이는 가장 작은 배율.</summary>
+        public const float MinPanelScale = .55f;
+        // 도깨비 발과 판 위 끝 사이.
+        private const float FeetClearance = 10;
         // 판의 회색 장식선은 판 안쪽 54~64px, 모서리 매듭은 160px까지다. 내용은 가운데에 좁게 두어 닿지 않게 한다.
         // 판 안의 크기와 세로 자리(판 위 끝 기준)는 2026-12-06 사용자가 캡처로 정해 준 대로다. 가로는 모두 화면 가운데다.
         // 친밀도 게이지: 작업대 정령 상세의 게이지(798×44, 글자 25pt)를 높이·글자만 키워(높이 57, 글자 약 32pt) 너비 755로 그린다.
@@ -130,6 +136,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private readonly Image _chip;
         private readonly RectTransform _bubbleRect;
         private readonly RectTransform _panel;
+        // 판 안의 내용(게이지·선택지·남은 시간·작업대 버튼). 판이 줄 때 위 가운데를 기준으로 함께 준다.
+        private readonly RectTransform _panelContent;
         private readonly RectTransform _choices;
         private readonly RectTransform _workbench;
         private readonly WorkbenchHomeArt _art;
@@ -166,6 +174,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public RectTransform Bubble => _bubbleRect;
         /// <summary>아래 판.</summary>
         public RectTransform Panel => _panel;
+        /// <summary>판 높이와 판 안 내용의 배율. 화면이 낮으면(태블릿) 1보다 작다.</summary>
+        public float PanelScale { get; private set; } = 1;
 
         /// <summary>말풍선이 보이는지. 대사가 없는 반응이면 숨긴다.</summary>
         public bool BubbleVisible => _bubbleRect && _bubbleRect.gameObject.activeSelf;
@@ -240,16 +250,19 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             panel.rectTransform.offsetMin = Vector2.zero;
             panel.rectTransform.offsetMax = Vector2.zero;
             panel.raycastTarget = true;
+            _panelContent = DesignUI.Rect("Content", _panel, 0, 0, PanelWidth, PanelHeight);
+            _panelContent.pivot = new Vector2(.5f, 1);
+            _panelContent.anchoredPosition = new Vector2(PanelWidth / 2, 0);
 
             // 게이지 테두리는 높이를 키우면서 너비를 따로 정하므로 양 끝 반원을 지키는 9-slice 그림을 만든다.
             Sprite frame = _art ? _art.intimacyFrame : null;
             if (frame) _gaugeFrame = WorkbenchDetailView.StretchableGaugeFrame(frame);
 
             // 밝은 판 위라 작업대 책상 위의 어두운 외곽선은 두르지 않는다.
-            CountdownLabel = WorkbenchDetailView.CountdownText("Countdown", _panel, _art, "", DesignWidth / 2 - PanelLeft, 0, 900,
+            CountdownLabel = WorkbenchDetailView.CountdownText("Countdown", _panelContent, _art, "", DesignWidth / 2 - PanelLeft, 0, 900,
                 outline: false);
 
-            _choices = DesignUI.Rect("Choices", _panel, 0, 0, CommonPopup.ButtonWidth * 2 + ChoiceGap, CommonPopup.ButtonHeight);
+            _choices = DesignUI.Rect("Choices", _panelContent, 0, 0, CommonPopup.ButtonWidth * 2 + ChoiceGap, CommonPopup.ButtonHeight);
             _choices.localScale = new Vector3(ChoiceScale, ChoiceScale, 1);
             AskStatusButton = CommonPopup.AddButton(_choices, popup, "Ask Status", "안부 묻기", CommonPopup.TextInk, 0, 0,
                 () => AskStatusClicked?.Invoke());
@@ -420,7 +433,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private Button BuildWorkbenchButton(out RectTransform holder)
         {
             // 정화 버튼 그림을 담는 칸. 가운데를 중심으로 줄이고(강조할 때 커졌다 돌아온다) Layout이 자리를 잡는다.
-            holder = DesignUI.Rect("Workbench", _panel, 0, 0, PurifyWidth, PurifyHeight);
+            holder = DesignUI.Rect("Workbench", _panelContent, 0, 0, PurifyWidth, PurifyHeight);
             holder.pivot = new Vector2(.5f, .5f);
             holder.localScale = new Vector3(WorkbenchScale, WorkbenchScale, 1);
             Image image = DesignUI.Fill("Button", holder, _art ? _art.purifyButton : null, PurifyFallback, 0, 0, PurifyWidth,
@@ -441,7 +454,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private void BuildGauge(DokkaebiDetailData data)
         {
             if (_gauge) DestroyObject(_gauge.gameObject);
-            _gauge = DesignUI.Rect("Intimacy", _panel, 0, 0, PanelWidth, DesignUI.Height);
+            _gauge = DesignUI.Rect("Intimacy", _panelContent, 0, 0, PanelWidth, DesignUI.Height);
             var frame = new Rect((DesignWidth - GaugeWidth) / 2 - PanelLeft, GaugeTop, GaugeWidth, GaugeHeight);
             (TMP_Text level, TMP_Text count) = WorkbenchDetailView.BuildIntimacyGauge(_gauge, _art, data.Intimacy, frame, GaugeScale,
                 _gaugeFrame, DokkaebiDetailData.Unknown);
@@ -526,20 +539,26 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _top = Mathf.Clamp((screenHeight - safe.yMax) / screenHeight * _height, 0, _height * .2f);
             _bottom = Mathf.Clamp(safe.yMin / screenHeight * _height, 0, _height * .2f);
 
-            // 머리띠는 위로, 판은 아래로 밀려 있다가 들어온다.
-            _header.anchoredPosition = new Vector2(0, -_top + (1 - _reveal) * 40);
-            float panelTop = _height - _bottom - PanelHeight;
-            _panel.anchoredPosition = new Vector2(PanelLeft, -(panelTop + (1 - _reveal) * 60));
-            _panel.sizeDelta = new Vector2(PanelWidth, PanelHeight + _bottom + 40);
-            LayoutRows();
-
-            // 도깨비: 머리 위의 가장 작은 말풍선과 몸통을 한 덩이로 보고 칩 아래 무대와 판 사이 가운데에 둔다.
             float stageTop = _top + StageTop;
             float body = BodyFraction * _height;
             float above = BubbleMinHeight + BubbleGap;
+            // 칩 아래 무대에 가장 작은 말풍선과 몸통이 들어가지 않으면(태블릿처럼 낮은 화면) 판을 줄여 자리를 낸다.
+            float room = _height - _bottom - (stageTop + above + body + FeetClearance);
+            PanelScale = Mathf.Clamp(room / PanelHeight, MinPanelScale, 1);
+            float panelHeight = PanelHeight * PanelScale;
+
+            // 머리띠는 위로, 판은 아래로 밀려 있다가 들어온다.
+            _header.anchoredPosition = new Vector2(0, -_top + (1 - _reveal) * 40);
+            float panelTop = _height - _bottom - panelHeight;
+            _panel.anchoredPosition = new Vector2(PanelLeft, -(panelTop + (1 - _reveal) * 60));
+            _panel.sizeDelta = new Vector2(PanelWidth, panelHeight + _bottom + 40);
+            _panelContent.localScale = new Vector3(PanelScale, PanelScale, 1);
+            LayoutRows();
+
+            // 도깨비: 머리 위의 가장 작은 말풍선과 몸통을 한 덩이로 보고 칩 아래 무대와 판 사이 가운데에 둔다.
             float headTop = (stageTop + panelTop - body - above) / 2 + above;
             headTop = Mathf.Max(headTop, stageTop + above);
-            float feet = Mathf.Min(headTop + body, panelTop - 10);
+            float feet = Mathf.Min(headTop + body, panelTop - FeetClearance);
             headTop = feet - body;
             FeetFromTop = Mathf.Clamp01(feet / _height);
 
