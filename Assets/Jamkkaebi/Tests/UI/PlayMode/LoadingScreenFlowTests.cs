@@ -94,6 +94,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             }
             _memoryPath = null;
             LoadingScreen.DialogueLoadingOverride = null;
+            LoadingScreen.DialogueWaitMinimumOverride = null;
             LoadingScreen.SituationOverride = null;
             LoadingScreen.TransportOverride = null;
             LoadingScreen.ModelPathOverride = null;
@@ -193,13 +194,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         /// <summary>
         /// 대사 모델을 올리는 중이면 홈이 준비돼도 터치를 받지 않고 안내 글을 띄운 채 머물다가, 다 올라오면 막대를 채우고 터치를 기다리는지 확인한다.
-        /// 모델은 대역이다. 기기에서 실제로 걸리는 시간과 한도(60초)에 걸리는 경우는 여기서 돌리지 않는다(한도 판정은 EditMode 테스트가 본다).
+        /// 모델은 대역이다. 기기에서 실제로 걸리는 시간과 가장 짧은 대기(30초)는 3초로 줄여 돌리고, 한도(60초)에 걸리는 경우는 여기서 돌리지 않는다(한도 판정은 EditMode 테스트가 본다).
         /// </summary>
         [UnityTest]
         public IEnumerator TitleWaitsForTheDialogueModelBeforeAskingForATouch()
         {
             bool loading = true;
             LoadingScreen.DialogueLoadingOverride = () => loading;
+            LoadingScreen.DialogueWaitMinimumOverride = 3f;
             yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
             var screen = Object.FindFirstObjectByType<LoadingScreen>();
 
@@ -215,6 +217,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(host.BarsHeld, Is.True, "기다리는 동안에도 셸의 바를 숨긴다");
 
             loading = false;
+            yield return null;
+            yield return null;
+            Assert.That(screen.Stage, Is.EqualTo(TitleStage.WaitingForDialogue), "모델이 일찍 올라와도 가장 짧은 대기 시간은 머문다");
 
             yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "모델이 올라온 뒤 터치 기다리기");
             Assert.That(screen.ShownProgress, Is.EqualTo(1f));
