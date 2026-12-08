@@ -190,7 +190,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float BuildingRowStarWidth = 56;
         private const float BuildingRowStarHeight = 54;
         private const float BuildingRowStarPitch = 38.5f;
-        private const float BuildingLockTop = 18;         // 자물쇠(34×45)는 별 무리 가운데
+        private const float BuildingLockTop = 18;         // 자물쇠(34×45)는 줄마다 같은 x, 레벨 2 줄의 별 두 개 가운데
+        private const int BuildingLockLevel = 2;
         private const float BuildingLockWidth = 34;
         private const float BuildingLockHeight = 45;
         private const float BuildingEffectSize = 33.33f;
@@ -1972,7 +1973,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _stampSlot = null;
         }
 
-        /// <summary>강화 팝업의 레벨 한 줄: 왼쪽에 레벨 수만큼의 별, 가운데 효과, 오른쪽 비용. 잠긴 줄은 어둡게 덮고 별 위에 자물쇠를 놓는다.</summary>
+        /// <summary>
+        /// 강화 팝업의 레벨 한 줄: 왼쪽에 레벨 수만큼의 별, 가운데 효과, 오른쪽 비용. 잠긴 줄은 어둡게 덮고 별 위에 자물쇠를 놓는다.
+        /// 자물쇠는 모든 줄에서 레벨 2 줄의 자리(왼쪽 끝 맞춤)에 둔다.
+        /// </summary>
         private void BuildLevelRow(RectTransform panel, BuildingLevelRow row, float top)
         {
             Sprite rowSprite = _art ? _art.levelUpRow : null;
@@ -2006,7 +2010,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image shade = Fill("Shade", rect, rowSprite, shadeColor, 0, 0, BuildingRowWidth, BuildingRowHeight);
             shade.color = shadeColor;
             shade.raycastTarget = false;
-            float starsWidth = BuildingRowStarWidth + BuildingRowStarPitch * (row.Level - 1);
+            // 별 수가 달라도 자물쇠가 한 세로줄에 서도록 레벨 2 줄의 별 무리 가운데에 맞춘다.
+            float starsWidth = BuildingRowStarWidth + BuildingRowStarPitch * (BuildingLockLevel - 1);
             Image lockIcon = Fill("Lock", rect, _art ? _art.levelUpLock : null, Color.white,
                 BuildingRowStarLeft + starsWidth / 2 - BuildingLockWidth / 2, BuildingLockTop, BuildingLockWidth, BuildingLockHeight);
             lockIcon.raycastTarget = false;

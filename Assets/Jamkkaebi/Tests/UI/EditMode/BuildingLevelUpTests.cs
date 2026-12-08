@@ -597,6 +597,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
                     new BuildingLevelRow(3, "선명 상태 유지 기간 ", "+1일", null, level >= 3)
                 }, nextCost, canLevelUp, level < 3 ? level + 1 : (int?)null, canLevelUp ? null : WorkbenchText.NotEnoughJeongseong);
 
+        /// <summary>잠긴 줄의 자물쇠가 별 수와 상관없이 레벨 2 줄의 자리(별 두 개 가운데)에 한 세로줄로 서는지 검사합니다.</summary>
+        [Test]
+        public void DetailView_LevelUpPopup_LinesUpTheLocksOnLevelTwo()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                view.RenderBuilding(PopupData(false, level: 1));
+
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                var two = (RectTransform)FindIn(FindIn(popup, "Level_2"), "Lock");
+                var three = (RectTransform)FindIn(FindIn(popup, "Level_3"), "Lock");
+                var first = (RectTransform)FindIn(FindIn(popup, "Level_2"), "Star_1");
+                var second = (RectTransform)FindIn(FindIn(popup, "Level_2"), "Star_2");
+                Assert.AreEqual(two.anchoredPosition.x, three.anchoredPosition.x, .01f, "줄마다 같은 x");
+                float starsCenter = (first.anchoredPosition.x + second.anchoredPosition.x + second.sizeDelta.x) / 2;
+                Assert.AreEqual(starsCenter, two.anchoredPosition.x + two.sizeDelta.x / 2, .01f, "레벨 2 줄의 별 두 개 가운데");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
+            }
+        }
+
         /// <summary>레벨만큼 큰 별을 밝히고, 레벨 줄마다 별·효과·비용을 그리며, 올리지 않은 줄만 어둡게 잠그는지 검사합니다.</summary>
         [Test]
         public void DetailView_LevelUpPopup_DrawsLevelRows()
