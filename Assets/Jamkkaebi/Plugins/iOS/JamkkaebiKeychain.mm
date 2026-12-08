@@ -22,16 +22,22 @@ static NSMutableDictionary *JamkkaebiKeychainQuery(const char *key)
     return query;
 }
 
-// 값을 넣는다. 같은 열쇠의 앞 값은 지우고 새로 넣는다.
+// 값을 넣는다. 같은 열쇠의 앞 값이 있으면 그 항목을 고쳐 쓰고, 없을 때만 새로 넣는다.
+// 지운 뒤 넣으면 넣기가 실패하거나 그 사이에 앱이 꺼질 때 앞 값까지 잃으므로 지우지 않는다.
 extern "C" int JamkkaebiKeychainSave(const char *key, const unsigned char *bytes, int length)
 {
     if (key == NULL || bytes == NULL || length <= 0) return (int)errSecParam;
 
     NSMutableDictionary *query = JamkkaebiKeychainQuery(key);
-    SecItemDelete((__bridge CFDictionaryRef)query);
+    NSDictionary *changes = @{
+        (__bridge id)kSecValueData: [NSData dataWithBytes:bytes length:(NSUInteger)length],
+        (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    };
 
-    query[(__bridge id)kSecValueData] = [NSData dataWithBytes:bytes length:(NSUInteger)length];
-    query[(__bridge id)kSecAttrAccessible] = (__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
+    OSStatus updated = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)changes);
+    if (updated != errSecItemNotFound) return (int)updated;
+
+    [query addEntriesFromDictionary:changes];
     return (int)SecItemAdd((__bridge CFDictionaryRef)query, NULL);
 }
 
