@@ -311,12 +311,28 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, pill.localScale.x, 1e-4f);
             Assert.IsFalse(gain.gameObject.activeSelf, "끝 모습에서는 사라져 있다");
 
+            // 연출 중에 건너뛰어도 "+N"은 떠오른다.
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, "도깨비의 모습이 나타났어요",
+                gained: 36, jeongseong: (120, 156)));
+            gain = Find("SuccessGain").Find("Gain").GetComponent<TMP_Text>();
+            view.Tick(System.DateTime.UtcNow, .5f);
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            view.Tick(System.DateTime.UtcNow, .3f);
+            Assert.IsTrue(gain.gameObject.activeSelf, "건너뛴 뒤에도 +N이 떠오른다");
+
             view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, jeongseong: (9990, 10026)));
             Assert.IsNull(Find("SuccessGain"), "받은 정성이 없으면 +N도 없다");
             TMP_Text skipped = Find("SuccessJeongseong").Find("Amount").GetComponent<TMP_Text>();
             Assert.AreEqual("9,990", skipped.text);
             view.Buttons["SuccessTap"].onClick.Invoke();
-            Assert.AreEqual("10k", skipped.text, "누르면 끝 값. 프로필 바와 같은 표기");
+            Assert.AreEqual("9,990", skipped.text, "처음 누르기는 세기 시작까지만 건너뛴다");
+            Assert.AreEqual(1, Find("SuccessInfo").GetComponent<CanvasGroup>().alpha, 1e-4f, "글은 다 나타나 있다");
+            Assert.IsFalse(view.SuccessDone);
+            view.Tick(System.DateTime.UtcNow, .45f);
+            Assert.AreNotEqual("9,990", skipped.text, "건너뛰어도 세어 올린다");
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.AreEqual("10k", skipped.text, "세는 중에 누르면 끝 값. 프로필 바와 같은 표기");
+            Assert.IsTrue(view.SuccessDone);
 
             view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form));
             Assert.IsNull(Find("SuccessJeongseong"), "모르면 그리지 않는다");

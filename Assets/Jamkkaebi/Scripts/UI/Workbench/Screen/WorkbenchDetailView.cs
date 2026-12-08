@@ -1441,11 +1441,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return top + height;
         }
 
+        /// <summary>
+        /// 연출 중에 누르면 건너뛰고, 끝 모습에서 누르면 <see cref="SuccessFinished"/>를 알린다.
+        /// 가진 정성을 세어 올리는 연출(알약·"+N")이 있으면 처음 누르기는 그 시작까지만 건너뛰어, 건너뛰어도 받은 정성이 보인다.
+        /// </summary>
         private void OnSuccessTap()
         {
             if (!_successDim) return;
-            if (_successElapsed < _successTotal) SetSuccessTime(_successTotal);
-            else SuccessFinished?.Invoke();
+            if (_successElapsed >= _successTotal)
+            {
+                SuccessFinished?.Invoke();
+                return;
+            }
+            bool counts = _successJeongseong || _successGain;
+            SetSuccessTime(counts && _successElapsed < _successInfoEnd ? _successInfoEnd : _successTotal);
         }
 
         /// <summary>
