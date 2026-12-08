@@ -44,7 +44,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <summary>작업대 화면. 작업대 탭이 아니면 의미가 없다.</summary>
         public WorkbenchScreenController.Page WorkbenchPage { get; set; }
 
-        /// <summary>작업대가 응답을 기다리거나 성공 연출·팝업(난이도 고르기, 이름 바꾸기)을 띄운 중인지.</summary>
+        /// <summary>
+        /// 작업대가 응답을 기다리거나 성공 연출·팝업(난이도 고르기, 이름 바꾸기)을 띄운 중인지, 보내지 못한 정화 결과의
+        /// 다시 보내기·버리기 상자가 떠 있는지. 그 결과를 처리하기 전에는 정화를 시작할 수 없다.
+        /// </summary>
         public bool WorkbenchBusy { get; set; }
 
         /// <summary>작업대 상세의 [유물 정화하기]가 보이고 누를 수 있는지.</summary>
