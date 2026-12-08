@@ -531,6 +531,7 @@ MonoBehaviour:
   _surface: {fileID: 915201509}
   _content: {fileID: 915201508}
   _layers:
+  - {fileID: 1505799779}
   - {fileID: 915201507}
   - {fileID: 915201506}
   - {fileID: 915201505}
@@ -559,7 +560,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionCameraController
   _camera: {fileID: 71618419}
-  _coverArtwork: 0
+  _coverArtwork: 1
   _focusZoom: 1.5
   _transitionSeconds: 0.15
 --- !u!114 &1110976202
@@ -591,6 +592,17 @@ MonoBehaviour:
   _track: 2
   _fade: 0.6
   _stopOnDisable: 0
+--- !u!114 &1505799779 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3880524674270649583, guid: 3ae6bd1418a624142b2a99637016fb6f, type: 3}
+  m_PrefabInstance: {fileID: 915201496}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a65620d8157024f42bc31bf21666e286, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Jamkkaebi.UI::Jamkkaebi.Scripts.UI.Exhibition.ExhibitionLayer
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
