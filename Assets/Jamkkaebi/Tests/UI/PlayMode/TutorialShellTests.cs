@@ -2,6 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
+using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -234,6 +237,61 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(IsMirror(TopHit(CenterOf(button))), Is.True, "정화 버튼도 구멍 안에서 눌린다");
         }
 
+        /// <summary>
+        /// 홈을 촬영 모드로 바꾸면 나가기 X·셔터를 막지 않게 안내를 걷고, 촬영 모드를 나오면 다시 띄우는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ScreenshotModeHidesTheGuidance()
+        {
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.GreetingSeen);
+            yield return LoadShell();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon && _guide.Spotlight.IsShowing, "상자 아이콘 강조");
+
+            _housing.Screenshot.Enter();
+            Assert.That(_housing.Screenshot.IsActive, Is.True, "촬영 모드가 켜져야 한다");
+            yield return null;
+            Assert.That(_guide.Spotlight.IsShowing, Is.False, "촬영 모드 동안은 안내를 걷는다");
+            Assert.That(IsOverlay(TopHit(ScreenCenter)), Is.False, "오버레이가 화면을 막지 않는다");
+
+            _housing.Screenshot.Exit();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon && _guide.Spotlight.IsShowing,
+                "촬영 모드를 나오면 다시 강조");
+        }
+
+        /// <summary>
+        /// 상자를 연 뒤 작업대 다시 묻기가 실패하면 예전 수(빈 작업대)로 상자 아이콘을 계속 가리키지 않고 단계를 모르는 채로
+        /// 안내를 걷었다가, 잠시 뒤 다시 물어 정화 단계로 넘어가는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FailedRefreshDropsTheOldStepAndAsksAgain()
+        {
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.GreetingSeen);
+            yield return LoadShell();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon, "상자 아이콘 강조");
+
+            // 튜토리얼이 묻는 작업대 조회만 실패하게 바꾼다. 상자 창구는 원래 백엔드로 그대로 연다.
+            SharedRecords records = SharedRecords.Current;
+            PropertyInfo property = typeof(SharedRecords).GetProperty(nameof(SharedRecords.Workbench));
+            Assert.That(property, Is.Not.Null);
+            var failing = new SwitchableWorkbench(records.Workbench) { Fail = true };
+            property.SetValue(records, failing);
+
+            BoxDesk desk = records.Boxes;
+            Assert.That(desk.Open(BoxSource.Free), Is.True, "빈 계정의 무료 상자");
+            yield return WaitFor(() => !desk.Opening && failing.Failures > 0, "상자를 연 뒤 실패한 다시 묻기");
+            yield return null;
+            Assert.That(_guide.Step, Is.EqualTo(TutorialStep.Done), "실패하면 예전 수를 버리고 단계를 모르는 채로 둔다");
+            Assert.That(_guide.Record.Has(TutorialMilestone.Finished), Is.False, "모르는 것을 끝낸 것으로 남기지 않는다");
+            Assert.That(_guide.Spotlight.IsShowing, Is.False, "모르는 동안은 안내하지 않는다");
+
+            failing.Fail = false;
+            yield return WaitFor(() => _guide.Step == TutorialStep.Purify, "잠시 뒤 다시 물어 정화 단계");
+        }
+
         /// <summary>이미 끝낸 계정이면 안내를 띄우지 않는다.</summary>
         [UnityTest]
         public IEnumerator FinishedAccountIsNotGuided()
@@ -243,6 +301,51 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             for (int i = 0; i < 30; i++) yield return null;
             Assert.That(_guide.Step, Is.EqualTo(TutorialStep.Done));
             Assert.That(_guide.Spotlight == null || !_guide.Spotlight.IsShowing, Is.True);
+        }
+
+        /// <summary>작업대 조회(<see cref="IWorkbenchBackend.GetWorkbench"/>)만 켜고 끌 수 있게 실패시키고, 나머지는 원래 백엔드에 맡긴다.</summary>
+        private sealed class SwitchableWorkbench : IWorkbenchBackend
+        {
+            private readonly IWorkbenchBackend _inner;
+
+            public SwitchableWorkbench(IWorkbenchBackend inner) => _inner = inner;
+
+            /// <summary>true면 작업대 조회가 실패한다.</summary>
+            public bool Fail { get; set; }
+
+            /// <summary>실패로 돌려준 작업대 조회 수.</summary>
+            public int Failures { get; private set; }
+
+            public IEnumerator GetWorkbench(Action<WorkbenchSnapshot> completed, Action<string> failed)
+            {
+                if (!Fail) return _inner.GetWorkbench(completed, failed);
+                return FailOnce(failed);
+            }
+
+            private IEnumerator FailOnce(Action<string> failed)
+            {
+                yield return null;
+                Failures++;
+                failed("모의 조회 실패");
+            }
+
+            public IEnumerator GetRelicDetail(int relicId, Action<RelicDetail> completed, Action<string> failed) =>
+                _inner.GetRelicDetail(relicId, completed, failed);
+            public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed) =>
+                _inner.GetBoxStatus(completed, failed);
+            public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed, Action<string> failed) =>
+                _inner.OpenBox(source, requestId, completed, failed);
+            public IEnumerator StartPurification(int relicId, MinigameDifficulty? difficulty,
+                Action<PurificationSession> completed, Action<string> failed) =>
+                _inner.StartPurification(relicId, difficulty, completed, failed);
+            public IEnumerator ReportPurification(string sessionToken, PlayReport report, Action<SettlementResult> completed,
+                Action<string> failed) => _inner.ReportPurification(sessionToken, report, completed, failed);
+            public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed) =>
+                _inner.RenameSpirit(relicId, name, completed, failed);
+            public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed) =>
+                _inner.GetBuilding(buildingId, completed, failed);
+            public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+                Action<string> failed) => _inner.LevelUpBuilding(buildingId, targetLevel, completed, failed);
         }
     }
 }
