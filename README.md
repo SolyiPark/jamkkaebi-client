@@ -26,7 +26,7 @@
 
 - 빌드는 `Loading.unity`에서 시작합니다. 로딩 화면이 서버 주소와 로그인 상태를 보고 셸이나 `Login.unity`로 넘깁니다.
 - 로그인은 구글·카카오이며 시스템 브라우저를 다녀와 `jamkkaebi://auth` 주소로 돌아옵니다. 새 계정은 닉네임을 정한 뒤 들어갑니다.
-- access 토큰은 메모리에만 있습니다. Android 기기에서는 refresh 토큰만 Android Keystore로 암호화해 남기고 다음 실행에서 그것으로 로그인을 잇습니다(에디터와 다른 플랫폼은 남기지 않습니다). 토큰을 자산·PlayerPrefs·로그·문서에 적지 않습니다.
+- access 토큰은 메모리에만 있습니다. Android 기기에서는 refresh 토큰만 Android Keystore로 암호화해, iOS 기기에서는 Keychain에 남기고 다음 실행에서 그것으로 로그인을 잇습니다(에디터와 다른 플랫폼은 남기지 않습니다). 토큰을 자산·PlayerPrefs·로그·문서에 적지 않습니다.
 - 에디터 검증용 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로 받습니다. 에디터에서 Inspector 주소와 `JAMKKAEBI_SERVER_URL`이 모두 비어 있을 때만 로컬 검증 서버가 만드는 세션 파일(`UserSettings/ServerContract/workbench-session.json`, 경로는 `JAMKKAEBI_WORKBENCH_CONTRACT`로 바꿀 수 있음)에서 주소와 토큰을 함께 읽습니다. 주소를 따로 주면 이 파일은 읽지 않습니다.
 - 서버 요청이 실패해도 모의 데이터로 바꾸지 않습니다. 사용자가 누른 변경 요청(상자 열기, 정화 시작·결과 보고, 이름·프로필 바꾸기, 숨기기, 친구 요청·삭제·보상·선물 등)은 한 번만 보내고, 실패했을 때 다시 보낼지는 사용자가 고릅니다.
 - 스스로 다시 보내는 것은 둘입니다. access 토큰이 만료돼 거절되면 토큰을 다시 발급받고 그 요청을 한 번 다시 보냅니다. 홈 배치는 사용자가 누르는 요청이 아니라 주기적으로(그리고 앱이 뒤로 내려갈 때) 지금 배치를 통째로 보내는 것이어서, 실패한 뒤에도 다음 차례에 다시 보냅니다.

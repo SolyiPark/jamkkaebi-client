@@ -38,7 +38,8 @@ namespace Jamkkaebi.Scripts.UI.Common
 
         /// <summary>
         /// 로그인 도중의 값(verifier)과 refresh 토큰을 두는 곳. 씬이 바뀌어도 같은 것을 쓴다.
-        /// Android 기기에서는 Keystore로 감싸 기기에 남기고(<see cref="AndroidKeystoreSecretStore"/>), 에디터와 그 밖의 플랫폼에서는 메모리에만 둔다.
+        /// Android 기기에서는 Keystore로 감싸(<see cref="AndroidKeystoreSecretStore"/>), iOS 기기에서는 Keychain에(<see cref="IosKeychainSecretStore"/>) 남기고,
+        /// 에디터와 그 밖의 플랫폼에서는 메모리에만 둔다.
         /// </summary>
         /// <remarks>기기용 구현은 Play에 들어갈 때(<c>ResetOnPlay</c>) 넣는다. 그 전의 값은 메모리 구현이다.</remarks>
         public static ISecretStore Secrets { get; set; } = new MemorySecretStore();
@@ -395,9 +396,19 @@ namespace Jamkkaebi.Scripts.UI.Common
             }
         }
 
-        /// <summary>실행 환경에 맞는 보관소. Android 기기에서는 Keystore로 감싸 남기고, 그 밖에는(에디터 포함) 메모리에만 둔다.</summary>
-        private static ISecretStore CreateSecrets() =>
-            Application.platform == RuntimePlatform.Android ? new AndroidKeystoreSecretStore() : (ISecretStore)new MemorySecretStore();
+        /// <summary>
+        /// 실행 환경에 맞는 보관소. Android 기기에서는 Keystore로 감싸, iOS 기기에서는 Keychain에 남기고,
+        /// 그 밖에는(에디터 포함) 메모리에만 둔다.
+        /// </summary>
+        private static ISecretStore CreateSecrets()
+        {
+            switch (Application.platform)
+            {
+                case RuntimePlatform.Android: return new AndroidKeystoreSecretStore();
+                case RuntimePlatform.IPhonePlayer: return new IosKeychainSecretStore();
+                default: return new MemorySecretStore();
+            }
+        }
 
         /// <summary>
         /// 클라이언트가 맡긴 코루틴(재발급, 로그인 교환)을 씬과 함께 내려가지 않는 곳에서 돌린다.
