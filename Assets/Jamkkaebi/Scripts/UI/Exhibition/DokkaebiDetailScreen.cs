@@ -236,7 +236,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             float zoom = Mathf.Clamp(
                 ExhibitionCameraController.ZoomToFit(aspect, BodyHeight(_target), DokkaebiDetailView.BodyFraction),
                 MinimumFocusZoom, MaximumFocusZoom);
-            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - _view.FeetFromTop));
+            // 도깨비가 그림 가장자리에 있어도 배경 그림 밖의 빈 곳이 드러나지 않게 한다(타이틀 화면과 같다).
+            controller.SetFocus(_target.transform, zoom, new Vector2(.5f, 1 - _view.FeetFromTop), insideArtwork: true);
         }
 
         /// <summary>바닥 접점에서 터치 영역 위쪽 끝까지의 길이. 터치 영역이 없으면 더미 도깨비의 값. 타이틀 화면의 포커스도 쓴다.</summary>

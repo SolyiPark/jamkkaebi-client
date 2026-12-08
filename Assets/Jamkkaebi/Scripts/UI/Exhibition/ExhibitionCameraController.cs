@@ -33,6 +33,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         // 0이면 정책 배율(_focusZoom)을 쓴다. 0보다 크면 그 배율을 상한 없이 쓴다.
         private float _focusZoomOverride;
         private Vector2 _focusAnchor = ViewportCenter;
+        // true면 포커스 중에도 배경 그림 밖이 보이지 않게 카메라 중심을 막는다(타이틀 화면).
+        private bool _focusInsideArtwork;
         private Vector3 _savedPosition;
         private float _savedSize;
         private Vector2 _savedCenter;
@@ -51,7 +53,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>기본 시점이 배경 그림으로 화면을 덮는지(<see cref="CalculateCoverOrthographicSize"/>).</summary>
         public bool CoverArtwork => _coverArtwork;
         public void Configure(Camera camera) => _camera = camera;
-        /// <summary>기본 시점의 맞춤 방식을 바꾼다. 포커스 배율(<see cref="SetFocus(Transform, float, Vector2)"/>)에는 영향이 없다.</summary>
+        /// <summary>기본 시점의 맞춤 방식을 바꾼다. 포커스 배율(<see cref="SetFocus(Transform, float, Vector2, bool)"/>)에는 영향이 없다.</summary>
         public void SetCoverArtwork(bool cover) => _coverArtwork = cover;
         public void SetView(Vector2 center, float zoom) { _center = center; _zoom = Mathf.Clamp(zoom, .75f, 2); }
 
@@ -123,32 +125,42 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         /// <param name="zoom">기본 화면(배율 1) 대비 확대 배율. 0보다 커야 하고 하한 0.75 아래는 0.75로 올립니다.</param>
         /// <param name="viewportAnchor">대상의 바닥 접점이 놓일 화면 위치. 왼쪽 아래가 (0,0), 오른쪽 위가 (1,1)입니다.</param>
+        /// <param name="insideArtwork">
+        /// true면 대상이 그림 가장자리에 가까워도 배경 그림 밖이 보이지 않게 카메라 중심을 막습니다(<see cref="ClampCenter"/>).
+        /// 화면이 그림보다 크면 그림을 덮는 크기까지 더 확대합니다. 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있습니다.
+        /// </param>
         /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우.</exception>
-        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor)
+        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, bool insideArtwork = false)
         {
             if (!(zoom > 0) || float.IsInfinity(zoom)) throw new System.ArgumentOutOfRangeException(nameof(zoom), "배율은 0보다 커야 합니다.");
-            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, _transitionSeconds);
+            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, _transitionSeconds, insideArtwork);
         }
 
         /// <summary>
-        /// <see cref="SetFocus(Transform, float, Vector2)"/>와 같되, 지금 시점에서 포커스 시점으로 옮겨 가는 시간을 정한다.
+        /// <see cref="SetFocus(Transform, float, Vector2, bool)"/>와 같되, 지금 시점에서 포커스 시점으로 옮겨 가는 시간을 정한다.
         /// 타이틀 화면처럼 천천히 다가가는 연출에 쓴다.
         /// </summary>
         /// <param name="transitionSeconds">옮겨 가는 시간(초). 0이면 바로 옮긴다.</param>
+        /// <param name="insideArtwork">
+        /// true면 대상이 그림 가장자리에 가까워도 배경 그림 밖이 보이지 않게 카메라 중심을 막는다(<see cref="ClampCenter"/>).
+        /// 화면이 그림보다 크면 그림을 덮는 크기까지 더 확대한다. 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있다.
+        /// </param>
         /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우, transitionSeconds가 음수이거나 수가 아닌 경우.</exception>
-        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds)
+        public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds, bool insideArtwork = false)
         {
             if (!(zoom > 0) || float.IsInfinity(zoom)) throw new System.ArgumentOutOfRangeException(nameof(zoom), "배율은 0보다 커야 합니다.");
             if (!(transitionSeconds >= 0) || float.IsInfinity(transitionSeconds))
                 throw new System.ArgumentOutOfRangeException(nameof(transitionSeconds), "전환 시간은 0 이상이어야 합니다.");
-            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, transitionSeconds);
+            ApplyFocus(target, Mathf.Max(MinimumZoom, zoom), viewportAnchor, transitionSeconds, insideArtwork);
         }
 
-        private void ApplyFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds = -1)
+        private void ApplyFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds = -1,
+            bool insideArtwork = false)
         {
-            if (_focus == target && Mathf.Approximately(_focusZoomOverride, zoom) && _focusAnchor == viewportAnchor) return;
+            if (_focus == target && Mathf.Approximately(_focusZoomOverride, zoom) && _focusAnchor == viewportAnchor
+                && _focusInsideArtwork == insideArtwork) return;
             BeginTransition(transitionSeconds < 0 ? _transitionSeconds : transitionSeconds);
-            _focus = target; _focusZoomOverride = zoom; _focusAnchor = viewportAnchor;
+            _focus = target; _focusZoomOverride = zoom; _focusAnchor = viewportAnchor; _focusInsideArtwork = insideArtwork;
         }
 
         public void ClearFocus() => ClearFocus(_transitionSeconds);
@@ -211,9 +223,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 size = _focusZoomOverride > 0
                     ? CalculateFocusOrthographicSize(_camera.aspect, _focusZoomOverride)
                     : ViewSize(_camera.aspect, Mathf.Clamp(_zoom * _focusZoom, MinimumZoom, MaximumViewZoom));
+                // 긴 화면에서는 정한 배율로도 화면이 그림보다 클 수 있다. 중심만 막아서는 빈 곳이 보이므로 그림을 덮는 크기까지 줄인다.
+                if (_focusInsideArtwork) size = Mathf.Min(size, CoverOrthographicSize(_camera.aspect));
                 // 대상이 화면 가운데가 아닌 자리에 오도록 카메라 중심을 그만큼 반대로 민다.
                 center = (Vector2)local - new Vector2((_focusAnchor.x - .5f) * 2 * size * _camera.aspect,
                     (_focusAnchor.y - .5f) * 2 * size);
+                // 대상을 따라 움직여도 그림 밖의 빈 배경이 드러나지 않게 한다. 전환 중 보간도 두 끝이 막힌 범위 안이라 밖으로 나가지 않는다.
+                if (_focusInsideArtwork) center = ClampCenter(center, size, _camera.aspect);
             }
             else ClearFocus();
             var position = new Vector3(center.x, center.y, -10);

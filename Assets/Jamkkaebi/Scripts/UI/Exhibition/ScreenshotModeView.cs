@@ -309,6 +309,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _card = card.rectTransform;
             _card.pivot = new Vector2(.5f, .5f);
             _card.anchoredPosition = Vector2.zero;
+            PopIn.Attach(_card);
             _card.sizeDelta = new Vector2(CardWidth, _cardHeight);
 
             const float center = CardWidth / 2;

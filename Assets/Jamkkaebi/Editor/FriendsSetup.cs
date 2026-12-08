@@ -25,7 +25,8 @@ public static class FriendsSetup
         var data = new SerializedObject(rebuilder);
         foreach (string field in new[] { "_root", "_stage", "_surface", "_content", "_catalog", "_material", "_policy", "_cameraController", "_selectionController" })
             if (!data.FindProperty(field).objectReferenceValue) throw new InvalidOperationException("방문 참조 누락: " + field);
-        if (root.GetComponentsInChildren<ExhibitionLayer>(true).Length != 10 ||
+        if (// 1~10번과 흰 바탕(Artwork 00, FriendStageDesignSetup).
+            root.GetComponentsInChildren<ExhibitionLayer>(true).Length != 11 ||
             root.GetComponentsInChildren<ExhibitionIntro>(true).Length != 0 ||
             root.GetComponentsInChildren<ExhibitionHousing>(true).Length != 0)
             throw new InvalidOperationException("방문 배경은 홈의 등장·편집 컴포넌트와 분리되어야 합니다.");

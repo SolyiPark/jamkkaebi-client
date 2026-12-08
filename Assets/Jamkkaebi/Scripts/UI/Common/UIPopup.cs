@@ -73,14 +73,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>시작 크기 → 최대 크기 → 1배 순서로 크기를 바꾼다. 앞 60%는 커지고 뒤 40%는 돌아온다.</summary>
         private IEnumerator PlayPop()
         {
-            const float growPart = 0.6f;
             float elapsed = 0f;
             while (elapsed < _popDuration)
             {
-                float t = elapsed / _popDuration;
-                float scale = t < growPart
-                    ? Mathf.Lerp(_popStartScale, _popPeakScale, EaseOut(t / growPart))
-                    : Mathf.Lerp(_popPeakScale, 1f, Mathf.SmoothStep(0f, 1f, (t - growPart) / (1f - growPart)));
+                // 코드로 짓는 팝업(PopIn)과 같은 곡선을 쓴다
+                float scale = PopIn.ScaleAt(elapsed / _popDuration, _popStartScale, _popPeakScale);
                 _popTarget.localScale = new Vector3(scale, scale, 1f);
 
                 yield return null;   // 다음 프레임까지 기다린다
@@ -90,8 +87,5 @@ namespace Jamkkaebi.Scripts.UI.Common
             _popTarget.localScale = Vector3.one;
             _popRoutine = null;
         }
-
-        // 처음엔 빠르고 끝에서 느려진다
-        private static float EaseOut(float t) => 1f - (1f - t) * (1f - t);
     }
 }

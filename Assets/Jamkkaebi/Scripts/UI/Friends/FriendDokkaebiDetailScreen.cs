@@ -204,7 +204,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 ExhibitionCameraController.ZoomToFit(aspect, _rebuilder.BodyHeightOf(_target, DefaultBodyHeight),
                     DokkaebiDetailView.BodyFraction),
                 MinimumFocusZoom, MaximumFocusZoom);
-            controller.SetFocus(_targetView, zoom, new Vector2(.5f, 1 - _view.FeetFromTop));
+            // 도깨비가 그림 가장자리에 있어도 배경 그림 밖의 빈 곳이 드러나지 않게 한다(내 홈 상세 화면과 같다).
+            controller.SetFocus(_targetView, zoom, new Vector2(.5f, 1 - _view.FeetFromTop), insideArtwork: true);
         }
 
         /// <summary>손님 인사를 청한다. 기다리는 동안에는 부르지 않으므로 앞선 요청을 버릴 일이 없다.</summary>

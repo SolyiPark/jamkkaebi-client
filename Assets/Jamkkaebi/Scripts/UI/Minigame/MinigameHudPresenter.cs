@@ -80,6 +80,10 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         private InfoPanel _infoPanel;
         private ResultPopup _resultPopup;
         private bool _exitRequested;
+        // 미니게임에 처음 들어왔으면 첫 판의 페이즈 연출이 끝난 뒤 도움말을 한 번 띄운다
+        private bool _helpOnStart;
+        // 띄울 때가 됐다. 화면이 꺼져 있으면 다시 켜질 때까지 기다린다(LateUpdate는 켜져 있을 때만 돈다)
+        private bool _helpDue;
         
         /// <summary>작업대에서 연 판을 끝내고 나가려 할 때(결과창의 나가기, 또는 포기). 실행기가 씬을 내린다.</summary>
         public event Action ExitRequested;
@@ -109,6 +113,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (_infoButton != null) _infoButton.onClick.AddListener(OpenInfoPanel);
             if (_infoButton != null) ButtonSound.Attach(_infoButton);
             if (_phaseIntroPanel != null) _phaseIntroPanel.Finished += OnPhaseIntroFinished;
+            _helpOnStart = _uiLoader != null && MinigameHelpIntro.ShouldShow();
         }
 
         private void OpenInfoPanel()
@@ -127,6 +132,10 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         private void OnInfoPanelOpened()
         {
+            // 직접 연 경우도 본 것으로 친다. 이후로는 자동으로 띄우지 않는다
+            _helpOnStart = false;
+            _helpDue = false;
+            MinigameHelpIntro.MarkSeen();
             _isInfoPanelOpen = true;
             RefreshInputBlock();
         }
@@ -141,6 +150,27 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         {
             _isPhaseIntroPlaying = false;
             RefreshInputBlock();
+            ShowHelpOnFirstVisit();
+        }
+
+        /// <summary>
+        /// 미니게임에 처음 들어왔으면 도움말을 띄울 때가 됐다고 표시한다. 페이즈 연출을 가리지 않게 연출이 끝난 뒤(연출이 없으면 판 시작 때) 부른다.
+        /// </summary>
+        /// <remarks>
+        /// 연출은 화면이 꺼져 끊겨도 Finished를 낸다. 그때 바로 열면 보이지 않는 창이 "봤음"으로 남으므로, 실제로 여는 일은
+        /// 화면과 팝업 층이 켜져 있을 때 <see cref="ShowDueHelp"/>가 한다.
+        /// </remarks>
+        private void ShowHelpOnFirstVisit()
+        {
+            if (_helpOnStart) _helpDue = true;
+        }
+
+        /// <summary>띄울 때가 된 도움말을, HUD와 팝업 층이 켜져 있고 연출이 끝났을 때 연다.</summary>
+        private void ShowDueHelp()
+        {
+            if (!_helpDue || _isPhaseIntroPlaying || _uiLoader == null || !_uiLoader.isActiveAndEnabled) return;
+            _helpDue = false;
+            OpenInfoPanel();
         }
 
         private void RefreshInputBlock() => _adapter.IsInputBlocked = _isInfoPanelOpen || _isPhaseIntroPlaying;
@@ -193,6 +223,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         {
             MinigameSession session = _adapter.Session;
             if (session == null) return;
+            ShowDueHelp();
 
             // 패널이 보드 폭에 맞춰 늘거나 줄면 미리보기 칸 크기도 다시 계산한다
             bool previewWidthChanged = _shapePreviewContainer != null
@@ -207,6 +238,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (isNewSession)
             {
                 PlayPhaseIntro();
+                if (_phaseIntroPanel == null) ShowHelpOnFirstVisit();
                 _exitRequested = false;
                 // 새 판은 이전 판의 손상도에서 내려오는 연출 없이 바로 시작 값으로 맞춘다
                 _displayedDamage = session.DamageGauge;

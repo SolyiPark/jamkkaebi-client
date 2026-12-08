@@ -636,6 +636,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (panelSprite) panel.type = Image.Type.Sliced;
             panel.raycastTarget = true;
             _panel = panel.rectTransform;
+            // 창을 켤 때마다 판이 미니게임 팝업과 같은 팝 연출로 나타난다.
+            PopIn.Attach(_panel);
 
 
             float tabsLeft = (PanelWidth - (TabWidth * 2 + TabGap)) / 2;
@@ -946,13 +948,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         private float AccountButtons(RectTransform content, CommonPopupArt popupArt, TMP_FontAsset font, float y)
         {
-            float height = CommonPopup.ButtonHeight + 40;
+            // 다른 줄의 버튼(비우기·복사)과 같은 작은 버튼 크기로, 두 개를 가운데에 나란히 둔다.
+            float buttonWidth = CommonPopup.ButtonWidth * SmallButtonScale;
+            float buttonHeight = CommonPopup.ButtonHeight * SmallButtonScale;
+            float height = buttonHeight + 40;
             RectTransform buttons = DesignUI.Rect("Account Buttons", content, 0, y, BodyWidth, height);
             _accountButtons = buttons.gameObject;
-            float left = (BodyWidth - CommonPopup.ButtonWidth * 2 - WideButtonGap) / 2;
-            NoNavigation(CommonPopup.AddButton(buttons, popupArt, "Sign Out", "로그아웃", CommonPopup.TextInk, left, 20, AskSignOut));
-            NoNavigation(CommonPopup.AddButton(buttons, popupArt, "Withdraw", "탈퇴", CommonPopup.HintInk,
-                left + CommonPopup.ButtonWidth + WideButtonGap, 20, AskWithdraw));
+            float left = (BodyWidth - buttonWidth * 2 - WideButtonGap) / 2;
+            NoNavigation(SmallButton(buttons, popupArt, "Sign Out", "로그아웃", CommonPopup.TextInk, left, 20, AskSignOut));
+            NoNavigation(SmallButton(buttons, popupArt, "Withdraw", "탈퇴", CommonPopup.HintInk,
+                left + buttonWidth + WideButtonGap, 20, AskWithdraw));
 
             RectTransform hint = DesignUI.Rect("Signed Out", content, 0, y, BodyWidth, height);
             _signedOutHint = hint.gameObject;

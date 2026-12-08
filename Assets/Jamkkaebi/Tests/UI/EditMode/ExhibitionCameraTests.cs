@@ -151,6 +151,49 @@ namespace Jamkkaebi.Tests.UI
         }
 
         [Test]
+        public void FocusInsideArtworkNeverShowsBeyondTheArtwork()
+        {
+            var root = new GameObject("Camera root"); var target = new GameObject("Target");
+            try
+            {
+                var camera = root.AddComponent<Camera>(); camera.orthographic = true; camera.aspect = .5f;
+                var controller = root.AddComponent<ExhibitionCameraController>(); controller.Configure(camera);
+                // 그림 오른쪽 위 꼭짓점 가까이 선 대상.
+                target.transform.position = new Vector3(2.1f, 3.8f, 0);
+
+                controller.SetFocus(target.transform, 2, new Vector2(.5f, .3f), 0); controller.Apply();
+                Assert.Greater(camera.transform.localPosition.y + camera.orthographicSize, ExhibitionCameraController.ArtworkHalfHeight,
+                    "막지 않으면 그림 위 바깥이 보인다");
+
+                controller.SetFocus(target.transform, 2, new Vector2(.5f, .3f), 0, insideArtwork: true); controller.Apply();
+                Vector3 center = camera.transform.localPosition; float size = camera.orthographicSize;
+                Assert.LessOrEqual(center.x + size * camera.aspect, ExhibitionCameraController.ArtworkHalfWidth + .0001f);
+                Assert.LessOrEqual(center.y + size, ExhibitionCameraController.ArtworkHalfHeight + .0001f);
+
+                // 가운데의 대상은 막을 일이 없어 정한 자리에 선다.
+                target.transform.position = Vector3.zero; controller.Apply();
+                Assert.AreEqual(.3f, camera.WorldToViewportPoint(target.transform.position).y, .0001f);
+
+                // 상세 화면처럼 전환 시간을 정하지 않는 포커스도 같은 방식으로 막는다.
+                target.transform.position = new Vector3(-2.1f, -3.8f, 0);
+                JsonUtility.FromJsonOverwrite("{\"_transitionSeconds\":0}", controller);
+                controller.SetFocus(target.transform, 3, new Vector2(.5f, .3f), insideArtwork: true); controller.Apply();
+                center = camera.transform.localPosition; size = camera.orthographicSize;
+                Assert.GreaterOrEqual(center.x - size * camera.aspect, -ExhibitionCameraController.ArtworkHalfWidth - .0001f);
+                Assert.GreaterOrEqual(center.y - size, -ExhibitionCameraController.ArtworkHalfHeight - .0001f);
+
+                // 긴 화면(0.375)에서는 최소 포커스 배율로도 화면이 그림보다 크다. 그림을 덮는 크기까지 줄인다.
+                camera.aspect = .375f;
+                target.transform.position = Vector3.zero;
+                controller.SetFocus(target.transform, 1.5f, new Vector2(.5f, .3f), insideArtwork: true); controller.Apply();
+                center = camera.transform.localPosition; size = camera.orthographicSize;
+                Assert.LessOrEqual(Mathf.Abs(center.y) + size, ExhibitionCameraController.ArtworkHalfHeight + .0001f);
+                Assert.LessOrEqual(Mathf.Abs(center.x) + size * camera.aspect, ExhibitionCameraController.ArtworkHalfWidth + .0001f);
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
+        }
+
+        [Test]
         public void AnchoredFocusRejectsANonPositiveZoom()
         {
             var root = new GameObject("Camera root");
