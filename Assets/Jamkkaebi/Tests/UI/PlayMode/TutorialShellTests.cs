@@ -292,6 +292,58 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _guide.Step == TutorialStep.Purify, "잠시 뒤 다시 물어 정화 단계");
         }
 
+        /// <summary>
+        /// 필수 안내 중에 친구 탭을 처음 열면 친구 탭 팁을 구멍 없이 먼저 말하고, 누르면 본 것으로 남긴 뒤
+        /// 필수 안내(홈 탭으로 돌아가기)를 이어 가는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FirstFriendsTabSaysItsTipBeforeTheFlowContinues()
+        {
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.GreetingSeen);
+            yield return LoadShell();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon, "상자 아이콘 강조");
+
+            int friends = _host.IndexOf(TutorialTabs.FriendsTabId);
+            _host.SelectTab(friends);
+            yield return WaitFor(() => _host.ActiveIndex == friends && !_host.IsBusy, "친구 탭으로 전환");
+            yield return WaitFor(() => _guide.ShownTip == TutorialTip.FriendsList && _guide.Spotlight.IsShowing, "친구 탭 팁");
+            Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.FriendsList));
+            Assert.That(_guide.Spotlight.Hole, Is.Null, "가리킬 곳 없이 말한다");
+            Assert.That(IsOverlay(TopHit(ScreenCenter)), Is.True, "말하는 동안은 화면 전체를 오버레이가 받는다");
+
+            yield return Tap(ScreenCenter);
+            Assert.That(record.Has(TutorialTip.FriendsList), Is.True, "누르면 본 것으로 남긴다");
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.HomeTab && _guide.Spotlight.Hole.HasValue,
+                "필수 안내가 이어져 홈 탭을 가리킴");
+            Assert.That(_guide.ShownTip, Is.Null);
+        }
+
+        /// <summary>
+        /// 필수 안내를 마친 계정은 홈에서 프로필 바의 연속 성공 일수를 동그라미로 보이며 한 번 설명하는지 확인한다.
+        /// 동그라미 안도 막아 설명만 하고, 누르면 본 것으로 남기고 걷는다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FinishedAccountHearsAboutTheStreakOnce()
+        {
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.Finished);
+            yield return LoadShell();
+            yield return WaitFor(() => _guide.ShownTip == TutorialTip.SuccessStreak && _guide.Spotlight.IsShowing, "연속 성공 팁");
+            Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.SuccessStreak));
+            Assert.That(_guide.Spotlight.Hole.HasValue, Is.True, "연속 일수를 동그라미로 보인다");
+            var bar = _host.profileBar.GetComponent<ProfileBar>();
+            Assert.That(IsOverlay(TopHit(CenterOf(bar.streak))), Is.True, "동그라미 안도 막아 설명만 한다");
+
+            yield return Tap(ScreenCenter);
+            Assert.That(record.Has(TutorialTip.SuccessStreak), Is.True);
+            yield return null;
+            Assert.That(_guide.Spotlight.IsShowing, Is.False, "필수 안내를 마친 계정이라 더 띄울 것이 없다");
+            Assert.That(_guide.Step, Is.EqualTo(TutorialStep.Done));
+        }
+
         /// <summary>이미 끝낸 계정이면 안내를 띄우지 않는다.</summary>
         [UnityTest]
         public IEnumerator FinishedAccountIsNotGuided()

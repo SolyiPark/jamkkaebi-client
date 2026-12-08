@@ -34,6 +34,16 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         public const string MinigameBonus = "정성 보너스를 찾았어요!\n찾은 만큼 정성을 더 받아요";
         public const string MinigameToolsLow = "파괴 도구가 3번 남았어요\n다 쓰기 전에 형상을 모두 찾아야 해요";
 
+        // 탭 상황 팁
+        public const string SpiritCare = "도깨비의 선명도는 시간이 지나면 흐려져요\n다시 정화하면 선명해지고 정성도 받아요";
+        public const string WorkbenchFull = "작업대 칸이 모두 차면 새 유물을 받을 수 없어요\n유물을 끝까지 정화해 깨우면 칸이 비어요";
+        public const string GachaChoices = "선물 상자를 열거나\n모은 정성으로 상자를 살 수 있어요";
+        public const string HomeArrange = "얻은 유물과 건물을 골라\n홈을 꾸며 보세요";
+        public const string CollectionRelic = "복원한 유물의 이야기를 읽어 보세요\n카드를 누르면 뒷면도 볼 수 있어요";
+        public const string FriendsList = "친구 코드로 친구를 맺고\n친구의 홈에 놀러 가 보세요";
+        public const string FriendVisit = "친구의 홈을 구경하고\n하루에 한 번 방문 보상을 받아 보세요";
+        public const string SuccessStreak = "미니게임을 성공한 날이 이어지면\n연속 일수가 늘어나요";
+
         /// <summary>그 팁의 글.</summary>
         public static string Tip(TutorialTip tip)
         {
@@ -45,6 +55,14 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 case TutorialTip.MinigameHelper: return MinigameHelper;
                 case TutorialTip.MinigameBonus: return MinigameBonus;
                 case TutorialTip.MinigameToolsLow: return MinigameToolsLow;
+                case TutorialTip.SpiritCare: return SpiritCare;
+                case TutorialTip.WorkbenchFull: return WorkbenchFull;
+                case TutorialTip.GachaChoices: return GachaChoices;
+                case TutorialTip.HomeArrange: return HomeArrange;
+                case TutorialTip.CollectionRelic: return CollectionRelic;
+                case TutorialTip.FriendsList: return FriendsList;
+                case TutorialTip.FriendVisit: return FriendVisit;
+                case TutorialTip.SuccessStreak: return SuccessStreak;
                 default: return null;
             }
         }
