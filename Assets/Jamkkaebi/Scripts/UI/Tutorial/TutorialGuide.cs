@@ -400,7 +400,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         /// <summary>
         /// 안내를 띄워도 되는지. 셸이 준비됐고 탭을 바꾸는 중이 아니며, 타이틀 덮개와 로딩 화면이 걷혔고, 홈 등장 연출을 마쳤으며,
-        /// 미니게임처럼 다른 화면이 셸을 덮지 않고, 설정·계정 창이 닫혀 있을 때다.
+        /// 미니게임처럼 다른 화면이 셸을 덮지 않고, 설정·계정 창이 닫혀 있으며, 홈이 촬영 모드가 아닐 때다.
         /// </summary>
         private bool IsReady(ExhibitionHousing housing)
         {
@@ -412,6 +412,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             if (_settings && _settings.IsOpen) return false;
             if (_account && _account.IsOpen) return false;
             if (!housing || (_intro && !_intro.IsComplete)) return false;
+            // 촬영 모드는 홈 입력을 잠그고 나가기 X와 셔터만 남긴다. 오버레이가 그것들을 막지 않게 걷는다.
+            if (housing.Screenshot && housing.Screenshot.IsActive) return false;
             return true;
         }
 

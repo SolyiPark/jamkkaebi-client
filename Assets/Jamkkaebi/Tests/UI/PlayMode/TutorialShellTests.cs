@@ -234,6 +234,29 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(IsMirror(TopHit(CenterOf(button))), Is.True, "정화 버튼도 구멍 안에서 눌린다");
         }
 
+        /// <summary>
+        /// 홈을 촬영 모드로 바꾸면 나가기 X·셔터를 막지 않게 안내를 걷고, 촬영 모드를 나오면 다시 띄우는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ScreenshotModeHidesTheGuidance()
+        {
+            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.GreetingSeen);
+            yield return LoadShell();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon && _guide.Spotlight.IsShowing, "상자 아이콘 강조");
+
+            _housing.Screenshot.Enter();
+            Assert.That(_housing.Screenshot.IsActive, Is.True, "촬영 모드가 켜져야 한다");
+            yield return null;
+            Assert.That(_guide.Spotlight.IsShowing, Is.False, "촬영 모드 동안은 안내를 걷는다");
+            Assert.That(IsOverlay(TopHit(ScreenCenter)), Is.False, "오버레이가 화면을 막지 않는다");
+
+            _housing.Screenshot.Exit();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon && _guide.Spotlight.IsShowing,
+                "촬영 모드를 나오면 다시 강조");
+        }
+
         /// <summary>이미 끝낸 계정이면 안내를 띄우지 않는다.</summary>
         [UnityTest]
         public IEnumerator FinishedAccountIsNotGuided()
