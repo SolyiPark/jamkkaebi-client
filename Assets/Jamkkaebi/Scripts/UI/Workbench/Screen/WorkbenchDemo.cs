@@ -34,6 +34,21 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 new Random(), clock, delaySeconds);
         }
 
+        /// <summary>
+        /// 아무것도 갖지 않은 새 계정으로 시작하는 모의 백엔드. 튜토리얼처럼 첫 접속 흐름을 서버 없이 볼 때 쓴다.
+        /// 정성·선물 상자·무료 상자는 <see cref="CreateBackend"/>와 같다.
+        /// </summary>
+        public static MockWorkbenchBackend CreateEmptyBackend(Func<DateTime> clock, float delaySeconds = 0.3f)
+        {
+            if (clock == null) throw new ArgumentNullException(nameof(clock));
+
+            RelicInventory inventory = new RelicInventory(ClarityPolicy.Default, RelicInventory.DefaultWorkbenchCapacity,
+                Array.Empty<OwnedRelic>());
+            PlayPlanner planner = new PlayPlanner(ClarityPolicy.Default, RestorePolicy.Default, MinigameDifficulty.Normal);
+            return new MockWorkbenchBackend(inventory, planner, WorkbenchRelicSeed.Instance.Count, WorkbenchRelicSeed.Instance,
+                new Random(), clock, delaySeconds);
+        }
+
         private static OwnedRelic Spirit(int relicId, DateTime lastPurifiedAt) =>
             new OwnedRelic(relicId, lastPurifiedAt - TimeSpan.FromDays(1), RelicStatus.Completed, Phase.Guard,
                 lastPurifiedAt, lastPurifiedAt, 0);
