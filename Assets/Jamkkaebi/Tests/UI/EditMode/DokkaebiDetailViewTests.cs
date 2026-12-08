@@ -296,6 +296,71 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(ask.center.x, Is.EqualTo(540).Within(.5f));
         }
 
+        // ---------- 손님으로 볼 때(친구 전시관) ----------
+
+        [Test]
+        public void VisitShowsOnlyTheNameWithoutTheChipOrThePanel()
+        {
+            _view.Render(Data(), Now);
+            float ownerFeet = _view.FeetFromTop;
+
+            _view.RenderVisit("향산이", 0);
+
+            Assert.That(_view.Visiting, Is.True);
+            Assert.That(_view.IsVisible, Is.True);
+            Assert.That(_view.NameLabel.text, Is.EqualTo("향산이"));
+            Assert.That(_view.CloseButton.gameObject.activeInHierarchy, Is.True, "나가는 길은 뒤로 가기다");
+            // 선명도·친밀도·남은 시간은 친구에게 숨기고, 작업대는 내 도깨비만 돌본다. 인사는 도깨비를 눌러 청하므로 판이 없다.
+            Assert.That(_view.ClarityLabel.transform.parent.gameObject.activeSelf, Is.False, "선명도 칩");
+            Assert.That(_view.Panel.gameObject.activeSelf, Is.False, "아래 판");
+            Assert.That(_view.IntimacyLevelLabel.gameObject.activeInHierarchy, Is.False, "친밀도 게이지");
+            Assert.That(_view.CountdownLabel.text, Is.Empty);
+            Assert.That(_view.WorkbenchButton.gameObject.activeInHierarchy, Is.False);
+            Assert.That(_view.AskStatusButton.gameObject.activeInHierarchy, Is.False);
+            Assert.That(_view.ListenStoryButton.gameObject.activeInHierarchy, Is.False);
+            Assert.That(_view.FeetFromTop, Is.GreaterThan(ownerFeet), "판이 있던 자리까지 써서 도깨비가 더 아래에 선다");
+            Assert.That(_view.FeetFromTop, Is.LessThan(1));
+        }
+
+        [Test]
+        public void VisitingSpiritStandsInTheMiddleOfTheStageAndTheScreenBottom()
+        {
+            _view.RenderVisit("향산이", 0);
+            _view.ShowLine("왔구나!");
+
+            // 시안 1080×1920(캔버스 540×960)에서 안전 영역이 화면 전체면: 무대 위 끝 304(칩 아래 274 + 30), 몸통 518.4(27%),
+            // 가장 작은 말풍선과 틈 212. 말풍선과 몸통을 한 덩이로 보고 무대 위 끝과 화면 아래 사이 가운데에 두면 머리 958.8, 발 1477.2다.
+            const float designHeight = DokkaebiDetailView.DesignWidth * ScreenHeight / ScreenWidth;
+            Assert.That(_view.FeetFromTop * designHeight, Is.EqualTo(1477.2f).Within(.5f));
+            Assert.That(BubbleBottom, Is.EqualTo(958.8f - 12).Within(.5f), "말풍선 꼬리 끝은 머리 바로 위다");
+        }
+
+        [Test]
+        public void VisitWithoutANameShowsTheFallbackName()
+        {
+            _view.RenderVisit(" ", -1);
+
+            Assert.That(_view.NameLabel.text, Is.EqualTo(DokkaebiDetailDataBuilder.FallbackName));
+        }
+
+        [Test]
+        public void RenderingAsTheOwnerAgainBringsBackTheOwnerParts()
+        {
+            _view.Render(Data(Clarity.Faded, Now + TimeSpan.FromDays(2)), Now);
+            float ownerFeet = _view.FeetFromTop;
+            _view.RenderVisit("향산이", 0);
+            _view.Render(Data(Clarity.Faded, Now + TimeSpan.FromDays(2)), Now);
+
+            Assert.That(_view.Visiting, Is.False);
+            Assert.That(_view.ClarityLabel.transform.parent.gameObject.activeSelf, Is.True);
+            Assert.That(_view.Panel.gameObject.activeSelf, Is.True);
+            Assert.That(_view.IntimacyLevelLabel.gameObject.activeInHierarchy, Is.True);
+            Assert.That(_view.CountdownLabel.text, Is.Not.Empty);
+            Assert.That(_view.WorkbenchButton.gameObject.activeInHierarchy, Is.True);
+            Assert.That(_view.AskStatusButton.gameObject.activeInHierarchy, Is.True);
+            Assert.That(_view.FeetFromTop, Is.EqualTo(ownerFeet).Within(.0001f), "도깨비는 다시 판 위에 선다");
+        }
+
         /// <summary>
         /// 말풍선(작업대 WorkbenchBubble과 같은 274×156), 판, 게이지 테두리(798×44)·채움(493×39, 양 끝 20), 남은 시간 외곽선만 든 홈 그림 묶음.
         /// </summary>

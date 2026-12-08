@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Newtonsoft.Json.Linq;
@@ -70,7 +71,45 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 throw new FormatException("잘못된 전시 격자입니다.");
             return new ExhibitionSnapshot(FriendsPreviewState.NormalizeCode(code), rows, hasGrid,
                 hasGrid ? (int)payload["grid"]["width"] : 0, hasGrid ? (int)payload["grid"]["height"] : 0,
-                FormatCapturedAt(payload["capturedAt"]), (string)payload["giftState"], (bool)payload["visitRewardAvailable"], warnings);
+                FormatCapturedAt(payload["capturedAt"]), (string)payload["giftState"], (bool)payload["visitRewardAvailable"], warnings,
+                ReadVisitor(payload));
+        }
+
+        /// <summary>
+        /// 손님(나)의 방문 기록(visitorNickname·recentVisitDates·recentVisitDays)을 읽는다. 도깨비의 손님 인사에만 쓰는 값이라
+        /// 없거나 형식이 달라도 전시를 거부하지 않고 그 값만 모르는 값으로 둔다.
+        /// </summary>
+        /// <remarks>
+        /// 방문한 날들 가운데 하나라도 날짜가 아니면 목록 전체를 모르는 값으로 둔다. 일부만 세면 방문 횟수가 줄어 단골을 처음 온 친구로 맞는다.
+        /// 그때 도깨비는 방문한 날 수(recentVisitDays)로 알아본다.
+        /// </remarks>
+        internal static SpiritVisitor ReadVisitor(JObject payload)
+        {
+            JToken nicknameToken = payload["visitorNickname"];
+            string nickname = nicknameToken?.Type == JTokenType.String ? (string)nicknameToken : null;
+            // 내 전시관 응답의 닉네임과 같이 다듬는다. 비었으면 다듬지 않고 모르는 값으로 둔다(다듬으면 '?'가 된다).
+            nickname = string.IsNullOrWhiteSpace(nickname) ? null : DisplayName.Clean(nickname);
+            List<DateTime> dates = null;
+            if (payload["recentVisitDates"] is JArray rows)
+            {
+                dates = new List<DateTime>(rows.Count);
+                foreach (JToken row in rows)
+                {
+                    DateTime? date = ExhibitionServerSnapshot.CalendarDate(row);
+                    if (!date.HasValue) { dates = null; break; }
+                    dates.Add(date.Value);
+                }
+            }
+            JToken daysToken = payload["recentVisitDays"];
+            int? days = null;
+            if (daysToken?.Type == JTokenType.Integer)
+            {
+                long value = (long)daysToken;
+                if (value >= 0 && value <= int.MaxValue) days = (int)value;
+            }
+            return nickname == null && dates == null && days == null
+                ? SpiritVisitor.Unknown
+                : new SpiritVisitor(nickname, dates, days);
         }
         /// <summary>객체별 필수 필드를 검사해 정상 행만 추가하며 최상위 패키지 오류와 구분합니다.</summary>
         private static void ReadRows(JArray source, bool isBuilding, List<SnapshotPlacement> rows, List<string> warnings)

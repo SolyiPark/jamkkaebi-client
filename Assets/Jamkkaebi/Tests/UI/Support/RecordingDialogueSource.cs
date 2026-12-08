@@ -36,8 +36,11 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public List<(int relicId, SpiritDialogueInput input)> Requests { get; } = new List<(int, SpiritDialogueInput)>();
 
-        /// <summary>요청마다 함께 받은 정령의 상태. <see cref="Requests"/>와 같은 순서다.</summary>
+        /// <summary>요청마다 함께 받은 정령의 상태. <see cref="Requests"/>와 같은 순서다. 손님으로 청한 요청은 모르는 상태로 남긴다.</summary>
         public List<SpiritDialogueState> States { get; } = new List<SpiritDialogueState>();
+
+        /// <summary>손님으로 청한 요청(<see cref="RequestVisit"/>)마다 함께 받은 방문 기록. 온 순서다. 그 요청은 <see cref="Requests"/>에도 Visit 입력으로 남는다.</summary>
+        public List<(int relicId, SpiritVisitor visitor)> Visits { get; } = new List<(int, SpiritVisitor)>();
 
         /// <summary>화면이 대사를 띄웠다고 답했는지. 대사를 전달한 순서다.</summary>
         public List<bool> Shown { get; } = new List<bool>();
@@ -133,9 +136,19 @@ namespace Jamkkaebi.Tests.UI.Support
         public bool ModelLoading { get; set; }
 
         public IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
-            Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null)
+            Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null) =>
+            Respond(relicId, input, state, null, completed, thinking);
+
+        public IEnumerator RequestVisit(int relicId, SpiritVisitor visitor, Func<SpiritDialogueLine, bool> completed,
+            Action<string> thinking = null) =>
+            Respond(relicId, SpiritDialogueInput.Visit, SpiritDialogueState.Unknown, visitor, completed, thinking);
+
+        /// <summary>요청을 기록하고 대사를 돌려준다. 실제 구현처럼 코루틴을 처음 돌릴 때 기록한다.</summary>
+        private IEnumerator Respond(int relicId, SpiritDialogueInput input, SpiritDialogueState state, SpiritVisitor visitor,
+            Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
         {
             Requests.Add((relicId, input));
+            if (visitor != null) Visits.Add((relicId, visitor));
             States.Add(state);
             if (thinking != null) _thinking.Add(thinking);
             SpiritDialogueLine line = Reply != null ? Reply(input) : new SpiritDialogueLine(input.ToString());

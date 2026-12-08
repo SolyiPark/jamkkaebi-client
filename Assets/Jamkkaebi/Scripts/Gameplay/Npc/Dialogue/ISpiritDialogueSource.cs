@@ -107,10 +107,26 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </param>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state나 completed가 null인 경우.</exception>
+        /// <exception cref="ArgumentException">input이 손님 관람(<see cref="SpiritDialogueInput.Visit"/>)인 경우. 그것은 <see cref="RequestVisit"/>으로 청한다.</exception>
         IEnumerator Request(int relicId, SpiritDialogueInput input, SpiritDialogueState state,
             Func<SpiritDialogueLine, bool> completed, Action<string> thinking = null);
 
-        /// <summary>그 정령의 진행 중 요청을 버린다. 화면을 닫을 때 부른다. 진행 중 요청이 없으면 아무 일도 하지 않는다.</summary>
+        /// <summary>
+        /// 친구 전시관의 도깨비에게 손님으로서 인사 대사를 요청한다(<see cref="SpiritDialogueInput.Visit"/>). 돌려준 코루틴을 화면이 돌린다.
+        /// 도깨비는 처음 온 친구를 반기고, 최근 30일에 여러 번 온 친구는 알아본다.
+        /// </summary>
+        /// <remarks>
+        /// 친구의 도깨비는 내 도깨비가 아니므로 내 도깨비와의 대화 기억을 읽지도 남기지도 않는다. 선명도도 친구에게 숨기는 정보라 넘기지 않는다.
+        /// 같은 정령의 요청을 하나만 유지하는 것과 completed·thinking의 규칙은 <see cref="Request"/>와 같다.
+        /// </remarks>
+        /// <param name="relicId">친구의 도깨비가 깃든 유물의 relicId. 1부터 시작한다.</param>
+        /// <param name="visitor">구경하는 손님(나)의 방문 기록. 모르면 <see cref="SpiritVisitor.Unknown"/>.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">visitor나 completed가 null인 경우.</exception>
+        IEnumerator RequestVisit(int relicId, SpiritVisitor visitor, Func<SpiritDialogueLine, bool> completed,
+            Action<string> thinking = null);
+
+        /// <summary>그 정령의 진행 중 요청을 버린다. 주인으로 청했든 손님으로 청했든 같다. 화면을 닫을 때 부른다. 진행 중 요청이 없으면 아무 일도 하지 않는다.</summary>
         void Cancel(int relicId);
     }
 }

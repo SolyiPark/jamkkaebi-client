@@ -45,6 +45,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private bool _claimingReward;
         public ExhibitionVisitSession VisitSession => _rebuilder.Session;
         public FriendExhibitionRebuilder Rebuilder => _rebuilder;
+        /// <summary>방문 중 친구의 도깨비를 탭하면 뜨는 상세 화면.</summary>
+        public FriendDokkaebiDetailScreen DokkaebiDetail => _detail;
         public ExhibitionPreviewScenario PreviewScenario { get => _visitScenario; set => _visitScenario = value; }
         private static readonly Color Paper = new Color(.98f, .98f, .96f);
         private MirrorSceneRoot _root;
@@ -55,6 +57,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private RectTransform _content;
         // 결과 알림(공용 토스트 모양). 다시 그려도 지우지 않는다.
         private FriendsToast _toast;
+        // 친구 도깨비 상세 화면과 그 화면을 그리는 층(캔버스 전체). 다시 그려도 지우지 않는다.
+        private FriendDokkaebiDetailScreen _detail;
+        private RectTransform _detailLayer;
         // 방문 화면 ···의 관리 패널. 다시 그리면 함께 지워진다.
         private RectTransform _managePanel;
         // 떠 있는 확인 팝업. 다시 그리면 함께 지워질 수 있어 매 프레임 살아 있는지 본다.
@@ -99,6 +104,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
             _canvas = (RectTransform)canvas.transform;
             UIFactory.Image("Paper", _canvas, Paper, Vector2.zero, Vector2.one);
             _root.uiRaycasters = new[] { canvas.GetComponent<GraphicRaycaster>() };
+            // 방문 중 친구의 도깨비를 탭하면 내 홈처럼 상세 화면을 띄운다. 같은 캔버스에 그려 셸의 입력이 그대로 닿는다.
+            _detailLayer = UIFactory.Rect("Dokkaebi Detail Layer", _canvas, Vector2.zero, Vector2.one);
+            _detail = gameObject.AddComponent<FriendDokkaebiDetailScreen>();
+            _detail.Configure(_rebuilder, _root, _detailLayer, _rebuilder.Catalog ? _rebuilder.Catalog.PedestalArt : null);
+            _detail.OpenChanged += OnDetailOpenChanged;
             // 정성 칩: 서버 모드는 세션 계정의 잔액, 모의 모드는 셸의 모의 작업대 잔액을 그린다.
             ServerSession.AccountChanged += ShowJeongseong;
             // 셸 바가 덮는 높이(노치·하단 탭 줄)가 바뀌면 그만큼 비켜 다시 그린다. 방문 중 탭 줄을 숨기면 아래 여백이 줄어든다.
@@ -368,6 +378,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private void OnDestroy()
         {
             if (_rebuilder) { _rebuilder.Changed -= OnVisitChanged; }
+            if (_detail) _detail.OpenChanged -= OnDetailOpenChanged;
             ServerSession.AccountChanged -= ShowJeongseong;
             if (_root) _root.InsetsChanged -= OnInsetsChanged;
             if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged -= OnMockJeongseong;
@@ -443,6 +454,12 @@ namespace Jamkkaebi.Scripts.UI.Friends
             Render();
         }
 
+        /// <summary>친구 도깨비 상세 화면이 열리면 방문 HUD(제목 줄·안내·보상·선물)를 숨기고, 닫히면 되돌린다.</summary>
+        private void OnDetailOpenChanged(bool open)
+        {
+            if (_column) _column.gameObject.SetActive(!open);
+        }
+
         /// <summary>지금 친구 목록에 있는 사람인지.</summary>
         private bool IsFriend(FriendProfile profile) => profile != null && State.Friends.Any(friend =>
             FriendsPreviewState.NormalizeCode(friend.Code) == FriendsPreviewState.NormalizeCode(profile.Code));
@@ -480,6 +497,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
             {
                 var child = _canvas.GetChild(i).gameObject;
                 if (_toast != null && child == _toast.Layer.gameObject) continue;
+                if (_detailLayer && child == _detailLayer.gameObject) continue;
                 child.SetActive(false); Destroy(child);
             }
             _buttons.Clear(); CodeInput = null; _managePanel = null;
@@ -499,6 +517,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
             if (visiting) BuildVisit();
             else if (Page == "Friends") BuildFriendList();
             else BuildPage();
+            // 도깨비 상세 화면은 방문 HUD 위에 둔다. 열려 있는 동안 HUD는 숨긴다(보상·선물·관리 버튼이 상세 화면 뒤로 비치지 않게).
+            if (_detailLayer) _detailLayer.SetAsLastSibling();
+            if (_detail && _detail.IsOpen) _column.gameObject.SetActive(false);
             // 알림은 목록·방문 화면보다 위에 둔다(확인 팝업은 그 뒤에 열려 알림보다 위다).
             _toast ??= new FriendsToast(_canvas, _art && _art.Popup ? _art.Popup.BodyFont : null);
             _toast.Layer.SetAsLastSibling();

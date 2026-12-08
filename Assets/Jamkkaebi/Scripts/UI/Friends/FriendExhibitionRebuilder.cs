@@ -35,6 +35,11 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private float _nextWalk;
         private int _walkStep;
         private int _requestGeneration;
+        // 상세 화면이 붙잡아 세운 도깨비. 붙잡은 동안은 아무도 새로 걷지 않는다(놓으면 다시 걷는다).
+        private VisitObject _held;
+        // 이번 걸음 동안 제자리에 두는 도깨비. 걷던 중에 붙잡으면 그 걸음이 끝날 때까지 남은 길을 걷지 않는다.
+        // 걸음 중간에 놓아도 남은 길을 한 번에 건너뛰지 않도록 그 걸음이 끝날 때까지 둔다.
+        private VisitObject _stillThisStep;
         private const float WalkDuration = .85f;
         private const float WalkPause = .7f;
         public ExhibitionVisitSession Session { get; } = new ExhibitionVisitSession();
@@ -44,8 +49,20 @@ namespace Jamkkaebi.Scripts.UI.Friends
         public ExhibitionBehaviorPolicy Policy => _policy;
         public bool StageActive => _stage && _stage.activeSelf;
         public IReadOnlyDictionary<VisitObject, GameObject> Views => _views;
+        /// <summary>서버 ID와 방문 표현을 잇는 대응표. 받침대 그림 묶음(배치 모드 그림)도 여기서 꺼낸다.</summary>
+        public ExhibitionVisualCatalog Catalog => _catalog;
+        /// <summary>상세 화면이 붙잡아 세운 도깨비. 없으면 null.</summary>
+        public VisitObject Held => _held;
         public event Action Changed;
+        /// <summary>방문 표현을 탭해 고르거나 고른 것이 풀렸을 때. 풀렸으면 null이다.</summary>
         public event Action<VisitObject> ObjectSelected;
+        /// <summary>붙잡은 도깨비(<see cref="Hold"/>)를 눌렀을 때. 붙잡은 동안 다른 곳을 누르면 오지 않는다. 상세 화면이 손님 인사를 다시 청한다.</summary>
+        public event Action<VisitObject> HeldTapped;
+        /// <summary>
+        /// 방문 표현을 지우기 직전. 방문을 그만두거나 다시 받거나 씬이 내려갈 때 온다. 붙잡은 도깨비를 보던 화면이 이때 닫는다.
+        /// 방문이 잠가 둔 탭 이동을 되돌리기 전에 오므로, 그 화면이 잠금을 되돌린 뒤에 방문이 처음 값으로 되돌린다.
+        /// </summary>
+        public event Action ViewsClearing;
 
         /// <summary>일회성 씬 이관에서 방문 스테이지와 공용 표시 자산을 연결합니다.</summary>
         public void Configure(MirrorSceneRoot root, GameObject stage, ExhibitionSurface surface,
@@ -191,7 +208,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 foreach (var rig in _rigs.Values) rig.SetMoving(false);
                 return;
             }
-            if (!_moving && Time.unscaledTime >= _nextWalk && Session.Scene != null && !Session.Loading)
+            // 붙잡은 도깨비가 있으면 새 걸음을 떼지 않는다. 걸음은 모든 도깨비를 함께 옮기므로, 붙잡은 도깨비만 빼면
+            // 그 도깨비가 실제로 선 자리(걸음 중간)와 칸이 어긋나 다른 도깨비가 그 위로 걸어 들어올 수 있다.
+            if (!_moving && _held == null && Time.unscaledTime >= _nextWalk && Session.Scene != null && !Session.Loading)
             {
                 _starts.Clear();
                 foreach (var pair in _views) _starts.Add(pair.Key, pair.Value.transform.localPosition);
@@ -203,13 +222,64 @@ namespace Jamkkaebi.Scripts.UI.Friends
             float t = Mathf.Clamp01((Time.unscaledTime - _moveStarted) / WalkDuration);
             foreach (var pair in _views)
             {
+                bool still = pair.Key == _stillThisStep;
                 Vector3 destination = _content.InverseTransformPoint(WorldPosition(pair.Key));
-                bool walking = (_starts[pair.Key] - destination).sqrMagnitude > .000001f && t < 1;
-                pair.Value.transform.localPosition = Vector3.Lerp(_starts[pair.Key], destination, t);
+                bool walking = !still && (_starts[pair.Key] - destination).sqrMagnitude > .000001f && t < 1;
+                if (!still) pair.Value.transform.localPosition = Vector3.Lerp(_starts[pair.Key], destination, t);
                 if (_rigs.TryGetValue(pair.Key, out var rig)) rig.SetMoving(walking);
             }
-            if (t >= 1) { _moving = false; _nextWalk = Time.unscaledTime + WalkPause; }
+            if (t >= 1) { _moving = false; _nextWalk = Time.unscaledTime + WalkPause; _stillThisStep = _held; }
         }
+
+        /// <summary>
+        /// 도깨비를 그 자리에 붙잡아 세우고 얼굴이 보이게 돌린다. 상세 화면이 열 때 부른다. 고른 것을 풀고, 놓을 때까지 다른 것을 고르지 못한다.
+        /// 그동안 그 도깨비를 누르면 <see cref="HeldTapped"/>로 알린다. 걷던 중이면 그 자리에서 멈춘다. 놓으면(<see cref="Release"/>) 지금 선 자리에서 다시 걷는다.
+        /// </summary>
+        /// <returns>붙잡았으면 true. 방문 중이 아니거나, 지금 그려진 도깨비가 아니거나, 이미 다른 것을 붙잡고 있으면 false.</returns>
+        public bool Hold(VisitObject target)
+        {
+            if (!_visiting || target == null || !target.Placement.IsSpirit || _held != null || !_views.ContainsKey(target)) return false;
+            _held = target;
+            _stillThisStep = target;
+            // 잠그기 전에 풀어 둔다. 푸는 알림(null)이 붙잡은 화면을 닫는 것으로 읽히지 않게, 화면은 열린 동안의 해제를 무시한다.
+            if (_selectionController) _selectionController.Clear();
+            if (_rigs.TryGetValue(target, out var rig))
+            {
+                rig.SetMoving(false);
+                // 상세 화면은 도깨비를 확대해 말을 건네므로 얼굴이 보이게 돌려 세운다(내 홈과 같다).
+                rig.SetFacing(rig.Facing.TowardViewer());
+            }
+            return true;
+        }
+
+        /// <summary>붙잡은 도깨비를 놓는다. 붙잡은 것이 없으면 아무 일도 하지 않는다.</summary>
+        public void Release()
+        {
+            _held = null;
+            // 걸음 중이 아니면 바로 다음 걸음부터 함께 걷는다. 걸음 중이면 그 걸음이 끝날 때 풀린다.
+            if (!_moving) _stillThisStep = null;
+        }
+
+        /// <summary>방문 표현의 뿌리. 그 표현이 지금 없으면 null.</summary>
+        public Transform ViewOf(VisitObject target) =>
+            target != null && _views.TryGetValue(target, out var view) && view ? view.transform : null;
+
+        /// <summary>
+        /// 도깨비의 바닥 접점에서 터치 영역 위쪽 끝까지의 월드 길이. 상세 화면이 확대 배율을 정한다. 내 홈의 도깨비와 같은 기준이다.
+        /// </summary>
+        /// <param name="fallback">그 표현이 지금 없거나 길이가 거의 0일 때 쓸 값.</param>
+        public float BodyHeightOf(VisitObject target, float fallback)
+        {
+            var view = ViewOf(target);
+            if (!view) return fallback;
+            float height = TouchRect(target.Placement, _catalog).yMax * Mathf.Abs(view.lossyScale.y);
+            return height > .01f ? height : fallback;
+        }
+
+        /// <summary>도깨비의 반응 동작을 재생한다. 리깅한 도깨비이고 애니메이터에 그 트리거가 있을 때만 재생한다.</summary>
+        /// <returns>재생했으면 true.</returns>
+        public bool TryPlayReaction(VisitObject target, string trigger) =>
+            target != null && _rigs.TryGetValue(target, out var rig) && rig && rig.TryTrigger(trigger);
 
         /// <summary>이번 걸음의 출발점에서 목적 칸으로 향하도록 리깅 도깨비를 돌려 세웁니다. 제자리면 방향을 유지합니다.</summary>
         private void FaceDestinations()
@@ -225,23 +295,47 @@ namespace Jamkkaebi.Scripts.UI.Friends
         }
 
         /// <summary>이미 RT 픽셀로 변환된 좌표로 앞쪽 표현물을 선택합니다.</summary>
+        /// <returns>무언가를 골랐거나 붙잡은 도깨비를 눌렀으면 true.</returns>
         public bool SelectAtTexturePoint(Vector2 texturePoint)
         {
-            if (!_visiting || Session.Loading || !_stage.activeSelf || !_selectionController || !_selectionController.CanSelect) return false;
-            var ray = _root.sceneCamera.ScreenPointToRay(texturePoint);
-            var plane = new Plane(_surface.transform.forward, _surface.transform.position);
-            if (!plane.Raycast(ray, out float distance)) { _selectionController.Clear(); return false; }
-            Vector3 point = _content.InverseTransformPoint(ray.GetPoint(distance));
+            if (!_visiting || Session.Loading || !_stage.activeSelf) return false;
+            // 상세 화면이 도깨비를 붙잡고 있는 동안에는 뒤의 전시를 고르지 않는다(내 홈의 상세 화면과 같다). 붙잡은 도깨비를 누른 것만 알린다.
+            if (_held != null)
+            {
+                if (!TryContentPoint(texturePoint, out Vector3 heldPoint) || !Touches(_held, heldPoint)) return false;
+                HeldTapped?.Invoke(_held);
+                return true;
+            }
+            if (!_selectionController || !_selectionController.CanSelect) return false;
+            if (!TryContentPoint(texturePoint, out Vector3 point)) { _selectionController.Clear(); return false; }
             VisitObject selected = null; int best = int.MinValue;
             foreach (var pair in _views)
             {
-                var rect = _relicTouchRects.TryGetValue(pair.Key, out var relicRect) ? relicRect : TouchRect(pair.Key.Placement, _catalog);
-                if (!rect.Contains((Vector2)(point - pair.Value.transform.localPosition))) continue;
+                if (!Touches(pair.Key, point)) continue;
                 int order = ExhibitionDepth.OrderFor(pair.Value.transform.localPosition.y);
                 if (order >= best) { best = order; selected = pair.Key; }
             }
             if (selected == null) { _selectionController.Clear(); return false; }
             return _selectionController.Select(new ExhibitionSelectionTarget(selected.Placement.Key, _views[selected].transform));
+        }
+
+        /// <summary>RT 좌표를 바닥 판 위의 전시 내용 좌표로 바꾼다. 시선이 바닥과 만나지 않으면 false.</summary>
+        private bool TryContentPoint(Vector2 texturePoint, out Vector3 point)
+        {
+            point = default;
+            var ray = _root.sceneCamera.ScreenPointToRay(texturePoint);
+            var plane = new Plane(_surface.transform.forward, _surface.transform.position);
+            if (!plane.Raycast(ray, out float distance)) return false;
+            point = _content.InverseTransformPoint(ray.GetPoint(distance));
+            return true;
+        }
+
+        /// <summary>전시 내용 좌표가 그 표현물의 터치 영역 안인지.</summary>
+        private bool Touches(VisitObject target, Vector3 point)
+        {
+            if (!_views.TryGetValue(target, out var view) || !view) return false;
+            var rect = _relicTouchRects.TryGetValue(target, out var relicRect) ? relicRect : TouchRect(target.Placement, _catalog);
+            return rect.Contains((Vector2)(point - view.transform.localPosition));
         }
 
         private void OnSelectionChanged(ExhibitionSelectionTarget target)
@@ -271,10 +365,19 @@ namespace Jamkkaebi.Scripts.UI.Friends
 
         private void ClearViews()
         {
+            if (_views.Count > 0) ViewsClearing?.Invoke();
+            _held = null; _stillThisStep = null;
             if (_selectionController) _selectionController.Clear();
-            foreach (var view in _views.Values) if (view) { view.SetActive(false); Destroy(view); }
+            foreach (var view in _views.Values) if (view) { view.SetActive(false); Discard(view); }
             _views.Clear(); _starts.Clear(); _rigs.Clear(); _relicTouchRects.Clear(); _moving = false;
             if (_stage) _stage.SetActive(false);
+        }
+
+        // 에디터 테스트에서는 Destroy를 쓸 수 없다.
+        private static void Discard(GameObject obj)
+        {
+            if (Application.isPlaying) Destroy(obj);
+            else DestroyImmediate(obj);
         }
 
         private void OnDestroy()

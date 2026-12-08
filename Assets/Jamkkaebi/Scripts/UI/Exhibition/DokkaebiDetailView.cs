@@ -28,6 +28,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// <item>태블릿처럼 화면이 낮아 칩과 판 사이에 가장 작은 말풍선과 몸통이 들어가지 않으면, 판 너비는 그대로 두고 판 높이와 판 안의 내용을
     /// 같은 비율(<see cref="PanelScale"/>, 가장 작게 <see cref="MinPanelScale"/>)로 줄여 자리를 낸다. 9:16보다 긴 폰은 줄이지 않는다.</item>
     /// <item>그림 묶음이 없으면(EditMode 테스트) 단색과 TMP 기본 글꼴로 그린다.</item>
+    /// <item>친구 전시관의 도깨비는 손님으로 보므로(<see cref="RenderVisit"/>) 선명도 칩과 아래 판을 통째로 숨기고 뒤로 가기·이름·말풍선만 둔다.
+    /// 도깨비는 판이 있던 자리까지 써서 칩 아래 무대와 화면 아래 사이 가운데에 선다. 인사는 화면이 도깨비를 누를 때 청한다.</item>
     /// </list>
     /// </remarks>
     public sealed class DokkaebiDetailView
@@ -172,6 +174,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public Button ListenStoryButton { get; }
         public Button WorkbenchButton { get; }
 
+        /// <summary>친구 전시관의 도깨비를 손님으로 보고 있는지(<see cref="RenderVisit"/>). 주인으로 그리면(<see cref="Render"/>) false다.</summary>
+        public bool Visiting { get; private set; }
+
         /// <summary>말풍선(꼬리 포함). 높이는 시안 px다.</summary>
         public RectTransform Bubble => _bubbleRect;
         /// <summary>아래 판.</summary>
@@ -200,11 +205,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <param name="art">홈 그림 묶음. 배치 모드·작업대·공용 팝업 그림과 글꼴을 가져온다. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
         /// <exception cref="ArgumentNullException">canvas가 null인 경우.</exception>
         public DokkaebiDetailView(RectTransform canvas, HomeHudArt art = null)
+            : this(canvas, art ? art.Arrange : null, art ? art.Popup : null)
+        {
+        }
+
+        /// <summary>홈 그림 묶음이 없는 씬(친구 탭)이 배치 모드 그림과 공용 팝업 그림을 따로 넘겨 짓는다.</summary>
+        /// <param name="canvas">씬의 카메라 캔버스(화면 전체).</param>
+        /// <param name="arrange">배치 모드 그림 묶음. 뒤로 가기·이름 글꼴·작업대 그림을 가져온다. 없으면 단색과 TMP 기본 글꼴로 그린다.</param>
+        /// <param name="popup">공용 팝업 그림 묶음. 선택지 버튼을 그린다. 없으면(선택지를 보이지 않는 손님 화면) 단색으로 그린다.</param>
+        /// <exception cref="ArgumentNullException">canvas가 null인 경우.</exception>
+        public DokkaebiDetailView(RectTransform canvas, ArrangeModeArt arrange, CommonPopupArt popup)
         {
             _canvas = canvas ? canvas : throw new ArgumentNullException(nameof(canvas));
-            _arrange = art ? art.Arrange : null;
+            _arrange = arrange;
             _art = _arrange ? _arrange.Workbench : null;
-            CommonPopupArt popup = art ? art.Popup : null;
             TMP_FontAsset titleFont = _arrange && _arrange.Font ? _arrange.Font : popup ? popup.NameFont : null;
 
             _root = UIFactory.Rect("Dokkaebi Detail", canvas, Vector2.zero, Vector2.one);
@@ -232,7 +246,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
             // 머리띠: 뒤로 가기·이름·선명도 칩. 배경 없이 전시관 위에 뜬다.
             _header = DesignUI.Rect("Header", _design, 0, 0, DesignWidth, HeaderHeight);
-            CloseButton = BuildBack(art);
+            CloseButton = BuildBack();
             NameLabel = DesignUI.Text("Name", _header, titleFont, "", NameSize, Color.white, DesignWidth / 2, NameBaseline, NameWidth);
             NameLabel.richText = false;
             NameLabel.enableAutoSizing = true;
@@ -282,6 +296,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         public void Render(DokkaebiDetailData data, DateTime now)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
+            SetVisiting(false);
             NameLabel.text = data.Name;
             ApplyNameOutline(data.Era);
             ApplyChip(data.Clarity, data.ClarityLabel);
@@ -295,7 +310,39 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             ListenStoryButton.gameObject.SetActive(data.ShowListenStory);
             WorkbenchEmphasized = data.EmphasizeWorkbench;
             if (!WorkbenchEmphasized) _pulseTime = 0;
+            Show();
+        }
 
+        /// <summary>
+        /// 친구 전시관의 도깨비를 손님으로 보는 화면을 그리고 띄운다. 이미 떠 있으면 내용만 바꾼다. 말풍선은 건드리지 않는다.
+        /// 선명도·친밀도·남은 시간은 친구에게 숨기는 정보이고 작업대는 내 도깨비만 돌보므로, 칩과 아래 판을 숨기고 이름과 말풍선만 둔다.
+        /// </summary>
+        /// <param name="name">도깨비 이름(친구가 지어 준 이름). 비었으면 <see cref="DokkaebiDetailDataBuilder.FallbackName"/>.</param>
+        /// <param name="era">이름 외곽선의 시대 번호(<see cref="DokkaebiDetailDataBuilder.EraOf"/>). 모르면 -1.</param>
+        public void RenderVisit(string name, int era)
+        {
+            SetVisiting(true);
+            NameLabel.text = string.IsNullOrWhiteSpace(name) ? DokkaebiDetailDataBuilder.FallbackName : name;
+            ApplyNameOutline(era);
+            _countdownAt = null;
+            CountdownLabel.text = "";
+            AskStatusButton.gameObject.SetActive(false);
+            ListenStoryButton.gameObject.SetActive(false);
+            WorkbenchEmphasized = false;
+            _pulseTime = 0;
+            Show();
+        }
+
+        /// <summary>주인으로 볼 때만 보이는 부분(선명도 칩과 아래 판)을 보이거나 숨긴다.</summary>
+        private void SetVisiting(bool visiting)
+        {
+            Visiting = visiting;
+            _chip.gameObject.SetActive(!visiting);
+            _panel.gameObject.SetActive(!visiting);
+        }
+
+        private void Show()
+        {
             if (!IsVisible)
             {
                 _root.SetAsLastSibling();
@@ -312,7 +359,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>대사를 띄운다. 비었으면 말풍선을 숨긴다.</summary>
         public void ShowLine(string text) => SetBubble(text);
 
-        /// <summary>대사를 요청하는 두 선택지를 누를 수 있게 하거나 잠근다. 닫기와 작업대로는 늘 누를 수 있다.</summary>
+        /// <summary>대사를 요청하는 선택지(안부 묻기·이야기 듣기)를 누를 수 있게 하거나 잠근다. 닫기와 작업대로는 늘 누를 수 있다.</summary>
         public void SetChoicesInteractable(bool interactable)
         {
             CommonPopup.SetButtonEnabled(AskStatusButton, interactable);
@@ -370,7 +417,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         // ---------- 짓기 ----------
 
-        private Button BuildBack(HomeHudArt art)
+        private Button BuildBack()
         {
             Image exit = DesignUI.Fill("Back", _header, null, Color.clear, BackLeft + BackWidth / 2 - BackTouch / 2,
                 BackCenterY - BackTouch / 2, BackTouch, BackTouch);
@@ -545,8 +592,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             float body = BodyFraction * _height;
             // 칩 아래 무대에 가장 작은 말풍선과 몸통이 들어가지 않으면(태블릿처럼 낮은 화면) 판을 줄여 자리를 낸다.
             float room = _height - _bottom - (stageTop + BubbleMinHeight + BubbleGap + body + FeetClearance);
-            // 판을 가장 작게 줄여도 모자라면(짧은 폴더블) 가장 작은 말풍선을 한 줄이 들어가는 높이까지 낮춘다.
-            float shortfall = PanelHeight * MinPanelScale - room;
+            // 판을 가장 작게 줄여도 모자라면(짧은 폴더블) 가장 작은 말풍선을 한 줄이 들어가는 높이까지 낮춘다. 손님 화면에는 판이 없다.
+            float shortfall = (Visiting ? 0 : PanelHeight * MinPanelScale) - room;
             float minBubble = shortfall > 0 ? Mathf.Max(BubbleFloorHeight, BubbleMinHeight - shortfall) : BubbleMinHeight;
             room += BubbleMinHeight - minBubble;
             float above = minBubble + BubbleGap;
@@ -557,11 +604,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             _header.anchoredPosition = new Vector2(0, -_top + (1 - _reveal) * 40);
             float panelTop = _height - _bottom - panelHeight;
             _panel.anchoredPosition = new Vector2(PanelLeft, -(panelTop + (1 - _reveal) * 60));
+            // 손님 화면은 판을 숨기므로 도깨비가 판 자리까지 쓴다(무대 아래 끝은 화면 아래 안전 영역 위).
+            if (Visiting) panelTop = _height - _bottom;
             _panel.sizeDelta = new Vector2(PanelWidth, panelHeight + _bottom + 40);
             _panelContent.localScale = new Vector3(PanelScale, PanelScale, 1);
             LayoutRows();
 
-            // 도깨비: 머리 위의 가장 작은 말풍선과 몸통을 한 덩이로 보고 칩 아래 무대와 판 사이 가운데에 둔다.
+            // 도깨비: 머리 위의 가장 작은 말풍선과 몸통을 한 덩이로 보고 칩 아래 무대와 판(손님 화면은 화면 아래) 사이 가운데에 둔다.
             float headTop = (stageTop + panelTop - body - above) / 2 + above;
             headTop = Mathf.Max(headTop, stageTop + above);
             float feet = Mathf.Min(headTop + body, panelTop - FeetClearance);
