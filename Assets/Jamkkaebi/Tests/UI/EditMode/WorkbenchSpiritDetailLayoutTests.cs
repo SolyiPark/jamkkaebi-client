@@ -201,7 +201,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 RectTransform reward = FindIn(Find(card), "Reward");
                 AssertRect(new Rect(69.5f, 334, 133, 52), reward, card + " 보상 칸");
                 Assert.AreSame(art.levelUpCostPill, reward.GetComponent<Image>().sprite, card + " 강화 비용 칸 그림");
-                Assert.AreEqual(amount, FindIn(reward, "Amount").GetComponent<TMP_Text>().text, card);
+                Assert.AreEqual(amount, System.Text.RegularExpressions.Regex.Replace(FindIn(reward, "Amount").GetComponent<TMP_Text>().text, "<[^>]*>", ""), card);
             }
 
             Image easy = FindIn(Find("DifficultyCard_Easy"), "Reward").GetComponent<Image>();

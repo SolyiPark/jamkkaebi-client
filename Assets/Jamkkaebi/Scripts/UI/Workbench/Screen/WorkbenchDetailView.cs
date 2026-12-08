@@ -198,10 +198,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 최초 정화 상세의 정화 버튼(167, 1685, 747×154) 글자와 그 오른쪽의 받는 정성 칸.
         private const float PurifyCaptionX = 543.2f;      // 글자(칸이 있으면 글자와 칸 덩어리)의 가운데
         private const float PurifyCaptionWidth = 394;     // 글꼴이 없을 때 어림한 "유물 정화하기"(62.5pt)의 너비
-        private const float PurifyCaptionMaxWidth = 520;  // 칸까지 버튼 안에 들어가도록 글자 너비를 이 안으로 줄인다
+        private const float PurifyCaptionMaxWidth = 470;  // 칸까지 버튼 안에 들어가도록 글자 너비를 이 안으로 줄인다
         private const float PurifyCaptionSlack = 4;       // 글자 상자 양옆의 여유
-        private const float PurifyRewardGap = 20;         // 글자 오른쪽 끝과 칸 사이
-        private const float PurifyRewardTop = 1736;       // 칸(52 높이)의 세로 가운데가 버튼 가운데(1762)
+        // 칸은 강화 버튼(113 높이) 안의 비용 칸(133×52)을 정화 버튼 높이(154)에 맞춰 같은 비율로 키운다(181×71).
+        private const float PurifyRewardScale = 154f / BuildingButtonHeight;
+        private const float PurifyRewardGap = 20 * PurifyRewardScale;  // 글자 오른쪽 끝과 칸 사이
+        private const float PurifyButtonMiddle = 1685 + 154 / 2f;      // 칸의 세로 가운데를 버튼 가운데(1762)에 맞춘다
         private const float BuildingButtonGap = 41;       // 마지막 줄 아래에서 버튼 위까지
         private const float BuildingButtonLeft = 219;     // 강화 버튼(546×113, 유물 정화 버튼 그림을 0.731배)
         private const float BuildingButtonWidth = 546;
@@ -482,7 +484,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
 
         /// <summary>
-        /// 최초 정화 상세의 정화 버튼 글자 오른쪽에 받는 정성 "+N" 칸을 둔다. 난이도 선택 카드의 칸과 같은 하트 알약·초록 숫자다.
+        /// 최초 정화 상세의 정화 버튼 글자 오른쪽에 받는 정성 "+N" 칸을 둔다. 난이도 선택 카드의 칸과 같은 하트 알약·초록 숫자이고,
+        /// 크기는 강화 버튼 안의 비용 칸과 같은 비율이 되도록 버튼 높이에 맞춰 키운다.
         /// 글자와 칸을 한 덩어리로 보고 버튼 가운데에 놓는다. 칸은 누르기를 받지 않아 눌러도 버튼이 눌린다.
         /// </summary>
         private void BuildPurifyReward(RectTransform design, TMP_Text caption, int reward)
@@ -490,7 +493,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 글꼴이 없으면(TMP 기본 글꼴도 없는 테스트) 잴 수 없으니 시안의 글자 너비로 어림한다.
             float measured = caption.font ? caption.GetPreferredValues(caption.text, 0, 0).x : PurifyCaptionWidth;
             float textWidth = Mathf.Min(measured, PurifyCaptionMaxWidth);
-            float left = PurifyCaptionX - (textWidth + PurifyRewardGap + BuildingCostWidth) / 2;
+            float width = BuildingCostWidth * PurifyRewardScale;
+            float height = BuildingCostHeight * PurifyRewardScale;
+            float left = PurifyCaptionX - (textWidth + PurifyRewardGap + width) / 2;
             // 글자 상자를 글자 너비로 줄여 왼쪽으로 옮긴다(가운데 정렬이라 상자 가운데가 글자 가운데다).
             // 자동 크기가 반올림 오차로 글자를 줄이지 않게 양옆에 조금 여유를 둔다.
             RectTransform text = caption.rectTransform;
@@ -498,9 +503,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             text.sizeDelta = new Vector2(textWidth + PurifyCaptionSlack * 2, text.sizeDelta.y);
 
             Image pill = Fill("PurifyReward", design, _art ? _art.levelUpCostPill : null, BuildingCostFallback,
-                left + textWidth + PurifyRewardGap, PurifyRewardTop, BuildingCostWidth, BuildingCostHeight);
+                left + textWidth + PurifyRewardGap, PurifyButtonMiddle - height / 2, width, height);
             pill.raycastTarget = false;
-            CostAmount(pill.rectTransform, "+" + reward.ToString("N0"), CardRewardInk);
+            RewardAmount(pill.rectTransform, reward, CardRewardInk, PurifyRewardScale);
         }
 
         /// <summary>상세 책상 윗면 가운데(시안 좌표). 넓은 화면에서 방 그림을 이 점을 중심으로 키운다.</summary>
@@ -1086,7 +1091,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image pill = Fill("Reward", card, _art ? _art.levelUpCostPill : null, BuildingCostFallback,
                 CardWidth / 2 - BuildingCostWidth / 2, CardRewardTop, BuildingCostWidth, BuildingCostHeight);
             pill.raycastTarget = false;
-            CostAmount(pill.rectTransform, "+" + reward.ToString("N0"), enabled ? CardRewardInk : CardRewardDisabledInk);
+            RewardAmount(pill.rectTransform, reward, enabled ? CardRewardInk : CardRewardDisabledInk);
             if (enabled) return;
             if (_art && _art.grayscale && pill.sprite) pill.material = _art.grayscale;
             pill.color *= CardDisabledTint;
@@ -2015,6 +2020,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>비용 칸(하트 오른쪽)에 숫자를 오른쪽 끝에 맞춰 쓴다.</summary>
         /// <param name="scale">비용 칸(133×52)을 키워 그렸으면 그 배율. 숫자 자리와 크기를 함께 키운다.</param>
+        // Pretendard의 "+"는 세로 가운데가 숫자보다 0.075em 낮아(32pt 기준 8.9 대 11.3) 숫자 옆에서 혼자 내려앉아 보인다.
+        private const string RaisedPlus = "<voffset=0.075em>+</voffset>";
+        // Pretendard 숫자의 세로 가운데가 기준선에서 위로 떨어진 거리(글자 크기 배율, 32pt 기준 11.3)
+        private const float DigitMiddle = 11.3f / 32;
+
+        /// <summary>받는 정성 칸의 "+N". "+"만 숫자 가운데 높이로 올린다.</summary>
+        private static string RewardAmount(int reward) => RaisedPlus + reward.ToString("N0");
+
+        /// <summary>
+        /// 받는 정성 칸의 "+N"을 둔다. 칸 그림의 하트가 칸 세로 가운데에 있으므로 숫자 가운데도 칸 가운데에 맞춘다.
+        /// </summary>
+        private TMP_Text RewardAmount(RectTransform pill, int reward, Color color, float scale = 1)
+        {
+            TMP_Text label = CostAmount(pill, RewardAmount(reward), color, scale);
+            float baseline = BuildingCostHeight * scale / 2 + DigitMiddle * label.fontSize;
+            float height = label.rectTransform.sizeDelta.y;
+            label.rectTransform.anchoredPosition = new Vector2(label.rectTransform.anchoredPosition.x, -(baseline - height / 2));
+            return label;
+        }
+
         private TMP_Text CostAmount(RectTransform pill, string amount, Color color, float scale = 1)
         {
             float width = 80 * scale;

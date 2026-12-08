@@ -92,13 +92,22 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreSame(art.levelUpCostPill, pill.GetComponent<Image>().sprite, "난이도 카드와 같은 하트 알약");
             Assert.IsFalse(pill.GetComponent<Image>().raycastTarget, "눌러도 정화 버튼이 눌린다");
             TMP_Text amount = pill.Find("Amount").GetComponent<TMP_Text>();
-            Assert.AreEqual("+5", amount.text);
+            Assert.AreEqual("+5", System.Text.RegularExpressions.Regex.Replace(amount.text, "<[^>]*>", ""));
+            StringAssert.StartsWith("<voffset=", amount.text, "\"+\"만 숫자 가운데 높이로 올린다");
+            // 숫자 가운데(기준선에서 0.353em 위)가 칸 세로 가운데에 온다. 글자 상자 가운데가 기준선이다.
+            RectTransform amountRect = amount.rectTransform;
+            float digitMiddle = -amountRect.anchoredPosition.y + amountRect.sizeDelta.y / 2 - amount.fontSize * 11.3f / 32;
+            Assert.AreEqual(pill.sizeDelta.y / 2, digitMiddle, .05f, "숫자 가운데가 칸 가운데");
             Assert.AreEqual((Color32)new Color32(43, 128, 110, 255), (Color32)amount.color);
 
             Rect caption = DesignRect(Find("PurifyCaption"));
             Rect reward = DesignRect(pill);
-            Assert.AreEqual(1736, reward.y, .05f, "칸의 세로 가운데가 버튼 가운데");
-            Assert.AreEqual(52, reward.height, .05f);
+            // 강화 버튼(113 높이) 안의 비용 칸(133×52)과 같은 비율로 정화 버튼(154 높이)에 맞춘다
+            float scale = 154f / 113f;
+            Assert.AreEqual(133 * scale, reward.width, .05f);
+            Assert.AreEqual(52 * scale, reward.height, .05f);
+            Assert.AreEqual(1762, reward.y + reward.height / 2, .05f, "칸의 세로 가운데가 버튼 가운데");
+            Assert.AreEqual(29.17f * scale, amount.fontSize, .05f, "숫자도 같은 비율로 키운다");
             Assert.Less(caption.x + caption.width, reward.x, "칸은 글자 오른쪽");
             float groupCenter = (caption.x + 4 + reward.x + reward.width) / 2;
             Assert.AreEqual(543.2f, groupCenter, .05f, "글자와 칸 덩어리가 버튼 가운데");
