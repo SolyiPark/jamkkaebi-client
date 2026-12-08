@@ -69,7 +69,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private const float ToastHeight = 96;
         private const float ToastTextSize = 40;
         private const float ToastPadding = 56;
-        private const float FadeLength = .3f;
+        private const float FadeLength = .2f;
         private static readonly Color ToastBack = new Color(0, 0, 0, .8f);
 
         private readonly RectTransform _canvas;
