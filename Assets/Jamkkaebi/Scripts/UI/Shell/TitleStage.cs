@@ -13,6 +13,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         ShowingHome,
         /// <summary>구멍으로 비출 대상에게 다가가는 중.</summary>
         Focusing,
+        /// <summary>홈은 준비됐고, 대사 모델이 다 올라오기를 기다리는 중. 모델을 올리지 않는 기기에서는 거치지 않는다.</summary>
+        WaitingForDialogue,
         /// <summary>로딩을 마치고 "화면을 터치하세요"를 띄워 플레이어가 누르기를 기다리는 중.</summary>
         WaitingForTouch,
         /// <summary>구멍을 키우며 덮개를 걷는 중.</summary>

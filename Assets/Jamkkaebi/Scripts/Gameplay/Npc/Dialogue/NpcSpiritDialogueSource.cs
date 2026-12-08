@@ -59,6 +59,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public void Expect(int relicId, SpiritDialogueState state) => _service.Expect(relicId, state);
 
+        public bool MakesLinesAhead => _service.MakesLinesAhead;
+
+        public bool ModelLoading => _service.ModelLoading;
+
         /// <summary>진행 중인 요청을 모두 버리고 모델을 내린다. 셸이 내려갈 때 부른다.</summary>
         public void Dispose()
         {

@@ -82,6 +82,18 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
         void Expect(int relicId, SpiritDialogueState state);
 
+        /// <summary>
+        /// 대사를 미리 만들어 두는 구현인지. true일 때만 <see cref="Expect"/>가 일을 한다.
+        /// 셸은 이 값이 true일 때만 정령마다 상세를 조회해 <see cref="Expect"/>에 넘길 상태를 채운다. 정리된 뒤에는 false다.
+        /// </summary>
+        bool MakesLinesAhead { get; }
+
+        /// <summary>
+        /// 대사 모델을 올리는 중인지. 타이틀 화면이 이 값이 false가 될 때까지(한도 안에서) 게임에 들이지 않는다.
+        /// 모델이 없거나, 다 올렸거나, 올리지 못했거나, 정리된 뒤에는 false다. 미리 만든 대사가 다 찼는지는 말하지 않는다.
+        /// </summary>
+        bool ModelLoading { get; }
+
         /// <summary>대사를 요청한다. 돌려준 코루틴을 화면이 돌린다.</summary>
         /// <param name="relicId">도깨비가 깃든 유물의 relicId. 1부터 시작한다.</param>
         /// <param name="state">화면이 아는 정령의 상태. 모르면 <see cref="SpiritDialogueState.Unknown"/>.</param>

@@ -306,10 +306,15 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 {
                     Recorder.SyncSpirits(snapshot.Spirits);
                     // 가진 정령을 대사 쪽에 알린다. 대사를 미리 만드는 구현(기기 안의 모델)만 일을 한다.
-                    // 마지막 정화 시각은 이 조회에 없어 모르는 값으로 둔다.
+                    // 마지막 정화 시각은 이 조회에 없어, 정령마다 상세를 조회해 채운 뒤에 알린다(DialogueExpectations).
+                    // 코루틴은 이 셸이 들고 있어 셸이 내려가면(로그아웃, 로그인 만료) 함께 멈춘다.
+                    if (!Dialogue.MakesLinesAhead)
+                    {
+                        DevLog.Write(DevLog.Prefetch, "작업대 조회 응답: 대사를 미리 만들지 않는 구성이라 알리지 않음");
+                        return;
+                    }
                     DevLog.Write(DevLog.Prefetch, $"작업대 조회 응답: 도깨비 {snapshot.Spirits.Count}마리의 대사를 미리 만들어 달라고 함");
-                    foreach (WorkbenchSpirit spirit in snapshot.Spirits)
-                        Dialogue.Expect(spirit.RelicId, new SpiritDialogueState(spirit.Clarity, null, spirit.CareCount));
+                    if (isActiveAndEnabled) StartCoroutine(DialogueExpectations.Run(Workbench, Dialogue, snapshot.Spirits));
                 },
                 error =>
                 {

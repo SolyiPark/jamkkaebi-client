@@ -479,7 +479,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
-            if (_model == null || !_model.Prefetches || _disposed || _personas.Find(relicId) == null) return;
+            if (!MakesLinesAhead || _personas.Find(relicId) == null) return;
 
             // 견본의 시간대·닉네임은 패키지가 채우고, 만든 대사에서는 칸으로 남는다. 선명도처럼 어떤 말을 할지 정하는 값은 지금 값을 쓴다.
             foreach (ReactionRequest template in _builder.PrefetchTemplates(InputFor(relicId, SpiritDialogueInput.Tap, state)))
@@ -518,6 +518,14 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>
         public bool ModelReady => _model != null && _model.Generator.IsReady;
+
+        /// <summary>대사를 미리 만들어 두는지. 미리 만드는 모델이 붙어 있고 정리되지 않았을 때만 true다.</summary>
+        public bool MakesLinesAhead => _model != null && _model.Prefetches && !_disposed;
+
+        /// <summary>
+        /// 모델을 올리는 중인지. 모델이 없거나, 올리기가 끝났거나(성공이든 실패든), 정리된 뒤에는 false다.
+        /// </summary>
+        public bool ModelLoading => _model != null && !_disposed && !ModelLoad.IsCompleted;
 
         /// <summary>
         /// 그 정령의 시스템 프롬프트를 모델에 미리 읽혀 둔다. 도깨비 상세 화면을 열 때 부르고 기다리지 않는다.
