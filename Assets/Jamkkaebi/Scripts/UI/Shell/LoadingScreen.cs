@@ -272,9 +272,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         private static bool DialogueWaitNeeded()
         {
-            if (DialogueLoading()) return true;
-            SharedRecords records = SharedRecords.Current;
-            return records && records.Dialogue != null && records.Dialogue.MakesLinesAhead;
+            return DialogueLoading() || DialogueMakesLinesAhead();
         }
 
         /// <summary>
@@ -430,7 +428,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield return null;
             }
             // 대사 모델을 올리는 중이면 막대를 끝 바로 앞에 세워 두고, 다가가기를 마친 뒤에 마저 기다린다.
-            _targetProgress = Progress(1, true, true, !DialogueLoading());
+            // 대사 준비 단계를 거칠 것이면(모델이 이미 올라와 가장 짧은 대기만 남았어도) 막대를 끝 바로 앞에 세운다.
+            _targetProgress = Progress(1, true, true, !DialogueWaitNeeded());
             Trace(HomeSummary(housing, intro, homeWait));
             // 배치를 막 읽었으면 도깨비가 이 프레임에 놓인다. 한 프레임 기다려 놓인 뒤에 고른다.
             yield return null;

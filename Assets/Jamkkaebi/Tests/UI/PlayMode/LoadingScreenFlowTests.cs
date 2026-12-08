@@ -228,6 +228,32 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
         }
 
+        /// <summary>
+        /// 홈이 준비되기 전에 모델이 이미 올라와 있어도 대사 준비 단계를 거치고, 그동안 막대가 다 차지 않는지 확인한다.
+        /// 가장 짧은 대기(30초)는 2초로 줄여 돌린다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TitleStaysForTheShortestDialogueWaitEvenWhenTheModelIsAlreadyLoaded()
+        {
+            LoadingScreen.DialogueLoadingOverride = () => false;
+            LoadingScreen.DialogueWaitMinimumOverride = 2f;
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForDialogue, "모델이 이미 올라와 있어도 대사 준비 단계를 거치기");
+            Assert.That(screen.Message, Is.EqualTo(LoadingScreen.DialogueMessage));
+            float until = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(screen.Stage, Is.EqualTo(TitleStage.WaitingForDialogue));
+            Assert.That(screen.ShownProgress, Is.LessThan(1f), "가장 짧은 대기를 채우기 전에는 막대가 다 차지 않는다");
+            Assert.That(screen.View.TouchPromptVisible, Is.False);
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "가장 짧은 대기를 채운 뒤 터치 기다리기");
+            Assert.That(screen.ShownProgress, Is.EqualTo(1f));
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+        }
+
         // ---------- 대사 모델을 받을지 묻기 ----------
 
         private ModelDownloadChoice _savedChoice;
