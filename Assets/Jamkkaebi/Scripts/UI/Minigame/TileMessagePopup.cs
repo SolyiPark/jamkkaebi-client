@@ -32,7 +32,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         [SerializeField] private float _startOffset = 40f;
         [Tooltip("사라지는 동안 위로 올라가는 거리(캔버스 단위).")]
         [SerializeField] private float _riseDistance = 90f;
-        [SerializeField] [Min(0.1f)] private float _duration = .6f;
+        [SerializeField] [Min(0.1f)] private float _duration = 1.2f;
         [Tooltip("이 비율까지는 선명하게 보이고, 그 뒤로 서서히 투명해진다.")]
         [SerializeField] [Range(0f, 1f)] private float _holdRatio = 0.5f;
 

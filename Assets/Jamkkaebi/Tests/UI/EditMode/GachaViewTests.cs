@@ -144,7 +144,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(at.y, Is.LessThan(cart.y), "선택지 위에 뜬다");
             Assert.That(at.x, Is.GreaterThan(CommonPopup.Width / 2), "누른 선택지(오른쪽) 쪽");
 
-            _view.Tick(.3f);
+            _view.Tick(.6f);
             Assert.That(TopLeft(reason).y, Is.LessThan(at.y), "떠오른다");
             _view.Tick(1);
             Assert.That(_view.FloatingReason, Is.Null, "시간이 지나면 사라진다");

@@ -55,7 +55,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
         public const string LockedBuildingNotice = "아직 획득하지 않은 건물이에요.";
         // 떠오르는 문구: 작업대 건물 강화의 꺼진 버튼 안내와 같은 알약·시간·높이(WorkbenchDetailView.ShowNotice).
         private const float NoticeHeight = 96, NoticeTextSize = 34, NoticeGap = 12, NoticeRise = 40;
-        private const float NoticeDuration = .6f, NoticeHoldRatio = .5f;
+        private const float NoticeDuration = 1.2f, NoticeHoldRatio = .5f;
         private static readonly Color NoticeInk = new Color32(56, 56, 56, 255); // #383838
 
         // ---------- 홈 시안 수치(시안 y는 프레임 위 끝 기준, 스크롤 내용은 머리 높이를 뺀 값) ----------
