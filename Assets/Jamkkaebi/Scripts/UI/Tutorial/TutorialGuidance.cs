@@ -84,7 +84,11 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                     switch (scene.WorkbenchPage)
                     {
                         case WorkbenchScreenController.Page.Home:
-                            return new TutorialGuidance(TutorialFocus.WorkbenchSlot, TutorialText.ChooseSlot);
+                            // 목록 시트를 펼치면 패널이 슬롯을 덮는다. 그때 슬롯을 가리키면 구멍 안은 패널이, 밖은 오버레이가 받아
+                            // 시트를 접을 수도 없으니, 접을 때까지 아무것도 띄우지 않는다.
+                            return scene.WorkbenchSheetOpen
+                                ? Nothing
+                                : new TutorialGuidance(TutorialFocus.WorkbenchSlot, TutorialText.ChooseSlot);
                         case WorkbenchScreenController.Page.RelicDetail:
                             return scene.PurifyReady
                                 ? new TutorialGuidance(TutorialFocus.PurifyButton, TutorialText.Purify(purifiedPhases))

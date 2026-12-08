@@ -116,6 +116,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             var scene = Scene(TutorialTab.Workbench);
             scene.WorkbenchPage = WorkbenchScreenController.Page.Home;
             Assert.That(FocusOf(TutorialStep.Purify, scene), Is.EqualTo(TutorialFocus.WorkbenchSlot));
+            scene.WorkbenchSheetOpen = true;
+            Assert.That(FocusOf(TutorialStep.Purify, scene), Is.EqualTo(TutorialFocus.None), "펼친 목록 시트가 슬롯을 덮으면 접을 때까지 띄우지 않는다");
         }
 
         [TestCase(0)]
