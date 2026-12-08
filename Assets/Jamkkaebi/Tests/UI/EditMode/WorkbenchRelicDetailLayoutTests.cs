@@ -74,6 +74,51 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual("완료하면 도깨비의 색이 돌아와요", Find("Notice").GetComponent<TMP_Text>().text);
         }
 
+        /// <summary>
+        /// 받는 정성을 알면 정화 버튼 글자 오른쪽에 난이도 카드와 같은 "+N" 칸을 두고, 글자와 칸 덩어리를 버튼 가운데에 놓는지,
+        /// 칸은 누르기를 받지 않는지, 모르면 칸 없이 글자만 가운데인지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderRelic_ShowsTheJeongseongRewardBesideThePurifyCaption()
+        {
+            WorkbenchHomeArt art = Art();
+            art.levelUpCostPill = NewSprite();
+            WorkbenchDetailView view = View(art);
+            view.RenderRelic(new RelicDetailData(2, RevealLevel.Form, "조선, 쪽머리에 내려앉은 봉황", "조선",
+                WorkbenchViewDataBuilder.FirstRouteSteps(Phase.Recall), WorkbenchText.PurifyButton, 5));
+
+            RectTransform pill = Find("PurifyReward");
+            Assert.IsNotNull(pill);
+            Assert.AreSame(art.levelUpCostPill, pill.GetComponent<Image>().sprite, "난이도 카드와 같은 하트 알약");
+            Assert.IsFalse(pill.GetComponent<Image>().raycastTarget, "눌러도 정화 버튼이 눌린다");
+            TMP_Text amount = pill.Find("Amount").GetComponent<TMP_Text>();
+            Assert.AreEqual("+5", System.Text.RegularExpressions.Regex.Replace(amount.text, "<[^>]*>", ""));
+            StringAssert.StartsWith("<voffset=", amount.text, "\"+\"만 숫자 가운데 높이로 올린다");
+            // 숫자 가운데(기준선에서 0.353em 위)가 칸 세로 가운데에 온다. 글자 상자 가운데가 기준선이다.
+            RectTransform amountRect = amount.rectTransform;
+            float digitMiddle = -amountRect.anchoredPosition.y + amountRect.sizeDelta.y / 2 - amount.fontSize * 11.3f / 32;
+            Assert.AreEqual(pill.sizeDelta.y / 2, digitMiddle, .05f, "숫자 가운데가 칸 가운데");
+            Assert.AreEqual((Color32)new Color32(43, 128, 110, 255), (Color32)amount.color);
+
+            Rect caption = DesignRect(Find("PurifyCaption"));
+            Rect reward = DesignRect(pill);
+            // 강화 버튼(113 높이) 안의 비용 칸(133×52)과 같은 비율로 정화 버튼(154 높이)에 맞춘다
+            float scale = 154f / 113f;
+            Assert.AreEqual(133 * scale, reward.width, .05f);
+            Assert.AreEqual(52 * scale, reward.height, .05f);
+            Assert.AreEqual(1762, reward.y + reward.height / 2, .05f, "칸의 세로 가운데가 버튼 가운데");
+            Assert.AreEqual(29.17f * scale, amount.fontSize, .05f, "숫자도 같은 비율로 키운다");
+            Assert.Less(caption.x + caption.width, reward.x, "칸은 글자 오른쪽");
+            float groupCenter = (caption.x + 4 + reward.x + reward.width) / 2;
+            Assert.AreEqual(543.2f, groupCenter, .05f, "글자와 칸 덩어리가 버튼 가운데");
+            Assert.LessOrEqual(reward.x + reward.width, 167 + 747, "칸이 버튼 안에 들어간다");
+
+            view.RenderRelic(Relic(Phase.Recall, RevealLevel.Form));
+            Assert.IsNull(Find("PurifyReward"), "모르면 칸이 없다");
+            Rect alone = DesignRect(Find("PurifyCaption"));
+            Assert.AreEqual(543.2f, alone.x + alone.width / 2, .05f, "글자만 가운데");
+        }
+
         private void AssertText(string name, float size, Color color, float x, float baseline)
         {
             RectTransform rect = Find(name);
@@ -311,12 +356,28 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(1, pill.localScale.x, 1e-4f);
             Assert.IsFalse(gain.gameObject.activeSelf, "끝 모습에서는 사라져 있다");
 
+            // 연출 중에 건너뛰어도 "+N"은 떠오른다.
+            view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, "도깨비의 모습이 나타났어요",
+                gained: 36, jeongseong: (120, 156)));
+            gain = Find("SuccessGain").Find("Gain").GetComponent<TMP_Text>();
+            view.Tick(System.DateTime.UtcNow, .5f);
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            view.Tick(System.DateTime.UtcNow, .3f);
+            Assert.IsTrue(gain.gameObject.activeSelf, "건너뛴 뒤에도 +N이 떠오른다");
+
             view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form, jeongseong: (9990, 10026)));
             Assert.IsNull(Find("SuccessGain"), "받은 정성이 없으면 +N도 없다");
             TMP_Text skipped = Find("SuccessJeongseong").Find("Amount").GetComponent<TMP_Text>();
             Assert.AreEqual("9,990", skipped.text);
             view.Buttons["SuccessTap"].onClick.Invoke();
-            Assert.AreEqual("10k", skipped.text, "누르면 끝 값. 프로필 바와 같은 표기");
+            Assert.AreEqual("9,990", skipped.text, "처음 누르기는 세기 시작까지만 건너뛴다");
+            Assert.AreEqual(1, Find("SuccessInfo").GetComponent<CanvasGroup>().alpha, 1e-4f, "글은 다 나타나 있다");
+            Assert.IsFalse(view.SuccessDone);
+            view.Tick(System.DateTime.UtcNow, .45f);
+            Assert.AreNotEqual("9,990", skipped.text, "건너뛰어도 세어 올린다");
+            view.Buttons["SuccessTap"].onClick.Invoke();
+            Assert.AreEqual("10k", skipped.text, "세는 중에 누르면 끝 값. 프로필 바와 같은 표기");
+            Assert.IsTrue(view.SuccessDone);
 
             view.RenderSuccess(new SuccessShowData(2, DokkaebiLook.Silhouette, DokkaebiLook.Form));
             Assert.IsNull(Find("SuccessJeongseong"), "모르면 그리지 않는다");

@@ -28,6 +28,8 @@ public static class WorkbenchHomeArtSetup
 {
     private const string AssetPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Workbench";
+    // 강화 팝업의 연 줄 체크는 홈 배치 모드의 확인 그림을 함께 쓴다
+    private const string LevelUpDonePath = "Assets/Jamkkaebi/Art/Home/Placement/PlacementIconConfirm.png";
     private const string PortraitFolder = "Assets/Jamkkaebi/Art/Characters/Portraits";
     private const string SealMediumCatalogPath = "Assets/Jamkkaebi/ScriptableObjects/SealMediums/SealMediumCatalog.asset";
     private const string PhaseCatalogPath = "Assets/Jamkkaebi/ScriptableObjects/Phases/PhaseCatalog.asset";
@@ -205,6 +207,8 @@ public static class WorkbenchHomeArtSetup
         art.levelUpCostPill = Load("WorkbenchLevelUpCostPill");
         art.levelUpButtonCost = Load("WorkbenchLevelUpButtonCost");
         art.levelUpLock = Load("WorkbenchLevelUpLock");
+        art.levelUpDone = AssetDatabase.LoadAssetAtPath<Sprite>(LevelUpDonePath);
+        if (!art.levelUpDone) Debug.LogWarning($"[WorkbenchHomeArtSetup] 스프라이트를 찾지 못했습니다: {LevelUpDonePath}");
 
         // 팝업 틀·띠·X·공용 버튼은 어느 화면에서나 쓰는 공용 그림 묶음이다(Art/Common/Popup).
         art.popup = CommonPopupArtSetup.Build();

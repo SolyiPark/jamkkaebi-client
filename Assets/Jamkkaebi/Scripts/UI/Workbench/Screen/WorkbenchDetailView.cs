@@ -154,16 +154,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 저장 버튼이 차례로 있다. 닫기는 X뿐이다.
         private const string RenamePopupName = "RenamePopup";
 
-        // ---------- 건물 획득 알림 팝업(틀 984×640, 틀 왼쪽 위 원점) ----------
-        // 제목 띠 아래에 건물 이름, 안내 두 줄, 확인 버튼이 차례로 있다. 버튼과 글자는 이름 바꾸기 팝업과 같은 것을 쓴다.
-        private const string NoticePopupName = "BuildingNoticePopup";
-        private const float NoticePopupHeight = 640;
-        private const float NoticeNameBaseline = 270;
-        private const float NoticeNameSize = 56;
-        private const float NoticeLineBaseline = 350;
-        private const float NoticeLineGap = 50;
-        private const float NoticeLineSize = CommonPopup.MessageHintSize;
-        private const float NoticeButtonTop = 466;
         // 건물 강화 팝업(시안 WorkbenchTowerDetail_integrated.psd). 틀 왼쪽 위 기준 좌표(시안의 틀은 x 48·y 621에서 시작).
         // 위에서부터 건물 그림, 큰 별(레벨), 이름 띠, 레벨 줄(효과·비용, 잠긴 줄은 어둡게), 강화 버튼(비용 칸), 상태 줄.
         private const string BuildingPopupName = "BuildingPopup";
@@ -190,19 +180,33 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private const float BuildingRowStarWidth = 56;
         private const float BuildingRowStarHeight = 54;
         private const float BuildingRowStarPitch = 38.5f;
-        private const float BuildingLockTop = 18;         // 자물쇠(34×45)는 별 무리 가운데
+        // 줄 오른쪽 끝의 상태 아이콘: 잠긴 줄은 자물쇠(34×45), 연 줄은 체크(64×64 그림, 보이는 부분 약 45×35).
+        // 별 왼쪽 여백(43)만큼 줄 오른쪽 끝에서 들어온 자리에 두고, 둘 다 같은 점을 가운데로 줄 세로 가운데에 놓는다.
+        private const float BuildingStateRight = 851;
+        private const float BuildingLockTop = 18;
+        private const float BuildingDoneSize = 64;
+        private static readonly Color BuildingDoneFallback = new Color32(76, 175, 80, 255);
         private const float BuildingLockWidth = 34;
         private const float BuildingLockHeight = 45;
         private const float BuildingEffectSize = 33.33f;
         private const float BuildingEffectBaseline = 52;
         private const float BuildingEffectWidth = 540;
-        private const float BuildingCostLeft = 735;       // 줄 안의 비용 칸(133×52)
-        private const float BuildingCostTop = 16;
+        // 비용 칸(133×52). 2026-12-08부터 레벨 줄에는 두지 않고(해금 때 받는 정성으로 읽힐 수 있어) 강화 버튼에만 둔다.
         private const float BuildingCostWidth = 133;
         private const float BuildingCostHeight = 52;
         private const float BuildingCostSize = 29.17f;
         private const float BuildingCostBaseline = 38;    // 비용 칸 위에서
         private const float BuildingCostRight = 118;      // 비용 칸 왼쪽에서 숫자 오른쪽 끝까지
+
+        // 최초 정화 상세의 정화 버튼(167, 1685, 747×154) 글자와 그 오른쪽의 받는 정성 칸.
+        private const float PurifyCaptionX = 543.2f;      // 글자(칸이 있으면 글자와 칸 덩어리)의 가운데
+        private const float PurifyCaptionWidth = 394;     // 글꼴이 없을 때 어림한 "유물 정화하기"(62.5pt)의 너비
+        private const float PurifyCaptionMaxWidth = 470;  // 칸까지 버튼 안에 들어가도록 글자 너비를 이 안으로 줄인다
+        private const float PurifyCaptionSlack = 4;       // 글자 상자 양옆의 여유
+        // 칸은 강화 버튼(113 높이) 안의 비용 칸(133×52)을 정화 버튼 높이(154)에 맞춰 같은 비율로 키운다(181×71).
+        private const float PurifyRewardScale = 154f / BuildingButtonHeight;
+        private const float PurifyRewardGap = 20 * PurifyRewardScale;  // 글자 오른쪽 끝과 칸 사이
+        private const float PurifyButtonMiddle = 1685 + 154 / 2f;      // 칸의 세로 가운데를 버튼 가운데(1762)에 맞춘다
         private const float BuildingButtonGap = 41;       // 마지막 줄 아래에서 버튼 위까지
         private const float BuildingButtonLeft = 219;     // 강화 버튼(546×113, 유물 정화 버튼 그림을 0.731배)
         private const float BuildingButtonWidth = 546;
@@ -363,6 +367,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private (int From, int To) _successJeongseongRange;
         private TMP_Text _successHint;
         private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
+        private BuildingAwardReveal _buildingAward; // 새 건물 획득 연출. 떠 있지 않으면 null
         // 도장 연출: 매듭 줄 층, 확대·이동하는 줄 묶음, 도장 차례, 매듭 줄이 사라지는 시각(도깨비가 나타나기 시작하는 시각)
         private CanvasGroup _knotLayer;
         private RectTransform _knotRig;
@@ -392,7 +397,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public event Action BackClicked;
         public event Action PurifyClicked;
 
-        /// <summary>건물 획득 알림의 확인(또는 X)을 눌렀다.</summary>
+        /// <summary>새 건물 획득 연출이 끝 모습일 때 화면을 눌렀다(연출 중에 누르면 끝 모습으로 건너뛸 뿐이다).</summary>
         public event Action NoticeConfirmed;
 
         /// <summary>건물 강화 팝업의 "강화하기"를 눌렀다.</summary>
@@ -468,16 +473,42 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             WorkbenchHomeView.Press(purify, () => PurifyClicked?.Invoke());
             Register("Purify", purify.GetComponent<Button>());
             TMP_Text caption = DesignText("PurifyCaption", design, _art ? _art.titleFont : null, data.PurifyButton, 62.5f, Color.white,
-                543.2f, 1780.5f, 700);
+                PurifyCaptionX, 1780.5f, 700);
             caption.enableAutoSizing = true;
             caption.fontSizeMin = 40;
             caption.fontSizeMax = 62.5f;
             if (_art && _art.purifyOutline) caption.fontSharedMaterial = _art.purifyOutline;
+            if (data.Jeongseong is int reward) BuildPurifyReward(design, caption, reward);
 
             BuildBackButton(design);
             BuildRelicStatus(design, 2004);
             PlaceCard();
             End();
+        }
+
+        /// <summary>
+        /// 최초 정화 상세의 정화 버튼 글자 오른쪽에 받는 정성 "+N" 칸을 둔다. 난이도 선택 카드의 칸과 같은 하트 알약·초록 숫자이고,
+        /// 크기는 강화 버튼 안의 비용 칸과 같은 비율이 되도록 버튼 높이에 맞춰 키운다.
+        /// 글자와 칸을 한 덩어리로 보고 버튼 가운데에 놓는다. 칸은 누르기를 받지 않아 눌러도 버튼이 눌린다.
+        /// </summary>
+        private void BuildPurifyReward(RectTransform design, TMP_Text caption, int reward)
+        {
+            // 글꼴이 없으면(TMP 기본 글꼴도 없는 테스트) 잴 수 없으니 시안의 글자 너비로 어림한다.
+            float measured = caption.font ? caption.GetPreferredValues(caption.text, 0, 0).x : PurifyCaptionWidth;
+            float textWidth = Mathf.Min(measured, PurifyCaptionMaxWidth);
+            float width = BuildingCostWidth * PurifyRewardScale;
+            float height = BuildingCostHeight * PurifyRewardScale;
+            float left = PurifyCaptionX - (textWidth + PurifyRewardGap + width) / 2;
+            // 글자 상자를 글자 너비로 줄여 왼쪽으로 옮긴다(가운데 정렬이라 상자 가운데가 글자 가운데다).
+            // 자동 크기가 반올림 오차로 글자를 줄이지 않게 양옆에 조금 여유를 둔다.
+            RectTransform text = caption.rectTransform;
+            text.anchoredPosition = new Vector2(left - PurifyCaptionSlack, text.anchoredPosition.y);
+            text.sizeDelta = new Vector2(textWidth + PurifyCaptionSlack * 2, text.sizeDelta.y);
+
+            Image pill = Fill("PurifyReward", design, _art ? _art.levelUpCostPill : null, BuildingCostFallback,
+                left + textWidth + PurifyRewardGap, PurifyButtonMiddle - height / 2, width, height);
+            pill.raycastTarget = false;
+            RewardAmount(pill.rectTransform, reward, CardRewardInk, PurifyRewardScale);
         }
 
         /// <summary>상세 책상 윗면 가운데(시안 좌표). 넓은 화면에서 방 그림을 이 점을 중심으로 키운다.</summary>
@@ -756,6 +787,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             AnimateNotice(deltaTime);
             AnimateLevelUp(deltaTime);
+            _buildingAward?.Advance(deltaTime);
             if (_successDim)
             {
                 _successHintTime += deltaTime;
@@ -1062,7 +1094,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Image pill = Fill("Reward", card, _art ? _art.levelUpCostPill : null, BuildingCostFallback,
                 CardWidth / 2 - BuildingCostWidth / 2, CardRewardTop, BuildingCostWidth, BuildingCostHeight);
             pill.raycastTarget = false;
-            CostAmount(pill.rectTransform, "+" + reward.ToString("N0"), enabled ? CardRewardInk : CardRewardDisabledInk);
+            RewardAmount(pill.rectTransform, reward, enabled ? CardRewardInk : CardRewardDisabledInk);
             if (enabled) return;
             if (_art && _art.grayscale && pill.sprite) pill.material = _art.grayscale;
             pill.color *= CardDisabledTint;
@@ -1441,11 +1473,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             return top + height;
         }
 
+        /// <summary>
+        /// 연출 중에 누르면 건너뛰고, 끝 모습에서 누르면 <see cref="SuccessFinished"/>를 알린다.
+        /// 가진 정성을 세어 올리는 연출(알약·"+N")이 있으면 처음 누르기는 그 시작까지만 건너뛰어, 건너뛰어도 받은 정성이 보인다.
+        /// </summary>
         private void OnSuccessTap()
         {
             if (!_successDim) return;
-            if (_successElapsed < _successTotal) SetSuccessTime(_successTotal);
-            else SuccessFinished?.Invoke();
+            if (_successElapsed >= _successTotal)
+            {
+                SuccessFinished?.Invoke();
+                return;
+            }
+            bool counts = _successJeongseong || _successGain;
+            SetSuccessTime(counts && _successElapsed < _successInfoEnd ? _successInfoEnd : _successTotal);
         }
 
         /// <summary>
@@ -1720,34 +1761,38 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
 
         /// <summary>
-        /// 건물 획득 알림. 범용 팝업에 건물 이름과 안내 두 줄, 확인(공용 버튼)을 놓는다. 확인이 <see cref="NoticeConfirmed"/>를 알리고(같은 일이라 X는 두지 않는다),
-        /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다. 바깥을 눌러서는 닫히지 않는다(알림을 놓치지 않게).
+        /// 새 건물 획득 연출(<see cref="BuildingAwardReveal"/>). 작업대 방을 어둡게 가리고 뽑기의 흰 방사형 빛 속에서 건물 그림이 튀어나온 뒤
+        /// 첫 별이 찍히고 제목·이름·안내 두 줄이 떠오른다. 움직임은 <see cref="Tick"/>이 진행한다.
+        /// 연출 중에 화면을 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 <see cref="NoticeConfirmed"/>를 알린다.
+        /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다.
         /// </summary>
-        public void RenderBuildingNotice(BuildingNoticeData data)
+        /// <param name="illustration">건물 그림. 없으면 그림 없이 빛과 별만 보인다.</param>
+        public void RenderBuildingNotice(BuildingNoticeData data, Sprite illustration = null)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
-            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, NoticePopupName, data.Title, NoticePopupHeight,
-                () => NoticeConfirmed?.Invoke(), closeOnDim: false);
-            RectTransform panel = popup.Panel;
-            // '확인'이 X와 같은 일을 하므로 X는 두지 않는다.
-            popup.CloseButton.gameObject.SetActive(false);
+            // 정화 성공 연출처럼 작업대 방을 그리고 그 위를 어둡게 가린다.
+            BuildRoom(BuildDesign());
+            Image dim = UIFactory.Image("NoticeDim", _fullRoot, Color.black, Vector2.zero, Vector2.one);
+            dim.raycastTarget = false;
+            _buildingAward = new BuildingAwardReveal(dim, DesignLayer("NoticeStage"), _art, data, illustration,
+                BuildingLevelCosts.MaxLevel);
 
-            TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
-                CommonPopup.Width / 2, NoticeNameBaseline, CommonPopup.Width - 2 * RenameSideMargin);
-            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
-            name.richText = false;
-            for (int i = 0; i < data.Lines.Count; i++)
-            {
-                TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
-                    RenameHintInk, CommonPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
-                    CommonPopup.Width - 2 * RenameSideMargin);
-                // 공용 팝업 문장형 본문의 작은 안내와 같은 보통 굵기다(CommonPopup.MessageHintSize).
-            }
-            CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
-                (CommonPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
+            // 화면 어디를 눌러도 받는 투명한 판. 정화 성공 연출의 누르기와 같다.
+            Image tap = UIFactory.Image("NoticeTap", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
+            tap.raycastTarget = true;
+            Register("NoticeTap", WorkbenchUI.Button(tap, OnBuildingNoticeTap));
             End();
+        }
+
+        /// <summary>새 건물 획득 연출이 끝 모습까지 갔는지. 이때 화면을 누르면 <see cref="NoticeConfirmed"/>를 알린다.</summary>
+        public bool BuildingNoticeDone => _buildingAward != null && _buildingAward.Done;
+
+        private void OnBuildingNoticeTap()
+        {
+            if (_buildingAward == null) return;
+            if (_buildingAward.Done) NoticeConfirmed?.Invoke();
+            else _buildingAward.Skip();
         }
 
         /// <summary>
@@ -1932,7 +1977,11 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _stampSlot = null;
         }
 
-        /// <summary>강화 팝업의 레벨 한 줄: 왼쪽에 레벨 수만큼의 별, 가운데 효과, 오른쪽 비용. 잠긴 줄은 어둡게 덮고 별 위에 자물쇠를 놓는다.</summary>
+        /// <summary>
+        /// 강화 팝업의 레벨 한 줄: 왼쪽에 레벨 수만큼의 별, 가운데 효과, 오른쪽 끝에 상태 아이콘(연 줄은 체크, 잠긴 줄은 자물쇠). 잠긴 줄은 어둡게 덮는다.
+        /// 비용은 줄에 쓰지 않는다. 해금하면 받는 정성으로 잘못 읽힐 수 있어 다음 레벨 비용만 강화 버튼에 보인다.
+        /// 자물쇠는 모든 줄에서 레벨 2 줄의 자리(왼쪽 끝 맞춤)에 둔다.
+        /// </summary>
         private void BuildLevelRow(RectTransform panel, BuildingLevelRow row, float top)
         {
             Sprite rowSprite = _art ? _art.levelUpRow : null;
@@ -1954,26 +2003,49 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             DesignText("Effect", rect, _art ? _art.bubbleFont : null, text, BuildingEffectSize, TextInk,
                 CommonPopup.Width / 2 - BuildingRowLeft, BuildingEffectBaseline, BuildingEffectWidth);
 
-            Image cost = Fill("Cost", rect, _art ? _art.levelUpCostPill : null, BuildingCostFallback, BuildingCostLeft,
-                BuildingCostTop, BuildingCostWidth, BuildingCostHeight);
-            cost.raycastTarget = false;
-            CostAmount(cost.rectTransform, row.Cost.HasValue ? row.Cost.Value.ToString("N0") : WorkbenchText.UnknownCost, TextInk);
-
-            if (row.Unlocked) return;
+            float stateCenter = BuildingStateRight - BuildingLockWidth / 2;
+            if (row.Unlocked)
+            {
+                // 연 줄은 비용 칸 자리였던 오른쪽 끝에 체크를 둔다(2026-12-08)
+                Image done = Fill("Done", rect, _art ? _art.levelUpDone : null, BuildingDoneFallback,
+                    stateCenter - BuildingDoneSize / 2, (BuildingRowHeight - BuildingDoneSize) / 2, BuildingDoneSize, BuildingDoneSize);
+                done.raycastTarget = false;
+                return;
+            }
             float multiply = QualitySettings.activeColorSpace == ColorSpace.Linear
                 ? Mathf.GammaToLinearSpace(BuildingLockedMultiply) : BuildingLockedMultiply;
             var shadeColor = new Color(0, 0, 0, 1 - multiply);
             Image shade = Fill("Shade", rect, rowSprite, shadeColor, 0, 0, BuildingRowWidth, BuildingRowHeight);
             shade.color = shadeColor;
             shade.raycastTarget = false;
-            float starsWidth = BuildingRowStarWidth + BuildingRowStarPitch * (row.Level - 1);
+            // 자물쇠는 체크와 같은 오른쪽 끝 자리에 둔다(2026-12-08, 예전에는 별 위)
             Image lockIcon = Fill("Lock", rect, _art ? _art.levelUpLock : null, Color.white,
-                BuildingRowStarLeft + starsWidth / 2 - BuildingLockWidth / 2, BuildingLockTop, BuildingLockWidth, BuildingLockHeight);
+                stateCenter - BuildingLockWidth / 2, BuildingLockTop, BuildingLockWidth, BuildingLockHeight);
             lockIcon.raycastTarget = false;
         }
 
         /// <summary>비용 칸(하트 오른쪽)에 숫자를 오른쪽 끝에 맞춰 쓴다.</summary>
         /// <param name="scale">비용 칸(133×52)을 키워 그렸으면 그 배율. 숫자 자리와 크기를 함께 키운다.</param>
+        // Pretendard의 "+"는 세로 가운데가 숫자보다 0.075em 낮아(32pt 기준 8.9 대 11.3) 숫자 옆에서 혼자 내려앉아 보인다.
+        private const string RaisedPlus = "<voffset=0.075em>+</voffset>";
+        // Pretendard 숫자의 세로 가운데가 기준선에서 위로 떨어진 거리(글자 크기 배율, 32pt 기준 11.3)
+        private const float DigitMiddle = 11.3f / 32;
+
+        /// <summary>받는 정성 칸의 "+N". "+"만 숫자 가운데 높이로 올린다.</summary>
+        private static string RewardAmount(int reward) => RaisedPlus + reward.ToString("N0");
+
+        /// <summary>
+        /// 받는 정성 칸의 "+N"을 둔다. 칸 그림의 하트가 칸 세로 가운데에 있으므로 숫자 가운데도 칸 가운데에 맞춘다.
+        /// </summary>
+        private TMP_Text RewardAmount(RectTransform pill, int reward, Color color, float scale = 1)
+        {
+            TMP_Text label = CostAmount(pill, RewardAmount(reward), color, scale);
+            float baseline = BuildingCostHeight * scale / 2 + DigitMiddle * label.fontSize;
+            float height = label.rectTransform.sizeDelta.y;
+            label.rectTransform.anchoredPosition = new Vector2(label.rectTransform.anchoredPosition.x, -(baseline - height / 2));
+            return label;
+        }
+
         private TMP_Text CostAmount(RectTransform pill, string amount, Color color, float scale = 1)
         {
             float width = 80 * scale;
@@ -2052,6 +2124,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 else UnityEngine.Object.DestroyImmediate(_successBlend);
             }
             _successBlend = null;
+            _buildingAward = null;
             _successHintTime = 0;
             _successElapsed = 0;
             _successTotal = 0;

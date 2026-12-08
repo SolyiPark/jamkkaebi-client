@@ -766,7 +766,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             ReplaceScreenLoading(null);
             _afterNotice = after;
             SetPage(Page.BuildingNotice);
-            _detail.RenderBuildingNotice(_builder.BuildingNotice(_notices.Next, BuildingNameOf(_notices.Next.BuildingId)));
+            int buildingId = _notices.Next.BuildingId;
+            _detail.RenderBuildingNotice(_builder.BuildingNotice(_notices.Next, BuildingNameOf(buildingId)),
+                BuildingIllustrationOf(buildingId));
         }
 
         private void ConfirmBuildingNotice()

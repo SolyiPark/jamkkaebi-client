@@ -261,9 +261,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Phase current = detail.NextPlay.Phase;
             RevealLevel reveal = RevealLevelExtensions.From(detail.Status, current);
             _catalog.TryFind(detail.RelicId, out WorkbenchRelicInfo info);
+            // 최초 정화는 난이도를 고르지 않는다. 계획의 난이도가 하나면 그 난이도로 성공했을 때 받는 정성을 버튼에 보인다
+            // (서버가 미리 알려 주지 않아 난이도 선택 카드와 같은 기획값 표를 쓴다).
+            IReadOnlyList<MinigameDifficulty> allowed = detail.NextPlay.AllowedDifficulties;
+            int? jeongseong = allowed.Count == 1 ? DifficultyClearRewards.JeongseongOf(allowed[0]) : null;
 
             return new RelicDetailData(detail.RelicId, reveal, TitleOf(info, reveal),
-                info?.EraName ?? WorkbenchText.UnknownEra, FirstRouteSteps(current), WorkbenchText.PurifyButton);
+                info?.EraName ?? WorkbenchText.UnknownEra, FirstRouteSteps(current), WorkbenchText.PurifyButton, jeongseong);
         }
 
         /// <summary>최초 정화를 마친 정령의 상세.</summary>

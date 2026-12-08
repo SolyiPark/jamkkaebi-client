@@ -85,11 +85,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private const float LabelSize = 40;
         // 토스트: 틀 아래에 띄우는 검은 캡슐(촬영 모드 토스트와 같은 모양).
         private const float ToastGap = 40;
-        private const float ToastHeight = 96;
-        private const float ToastTextSize = 40;
-        private const float ToastPadding = 56;
-        private const float ToastSeconds = 2.5f;
-        private const float ToastFade = .3f;
         private const float ButtonGap = 40;
         private const float MessageTop = 200;
         private const float GridTop = 280;
@@ -107,7 +102,6 @@ namespace Jamkkaebi.Scripts.UI.Shell
         // 고를 그림 칸: 지금 쓰는 그림은 '하겠다는' 초록을 옅게 깔고, 나머지는 흰 칸이다.
         private static readonly Color Cell = Color.white;
         private static readonly Color CurrentCell = new Color32(206, 232, 225, 255);
-        private static readonly Color ToastBack = new Color(0, 0, 0, .8f);
 
         /// <summary>검증용. 기기의 클립보드에 넣는 대신 이것을 부른다.</summary>
         internal static Action<string> CopyOverride { get; set; }
@@ -126,10 +120,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private TMP_Text _friendCode;
         private GameObject _bestStreakRow;
         private TMP_Text _bestStreak;
-        private RectTransform _toast;
-        private CanvasGroup _toastGroup;
-        private TMP_Text _toastText;
-        private float _toastLeft;
+        private PanelToast _toast;
         private GameObject _copy;
         private GameObject _rename;
         private GameObject _changeAvatar;
@@ -270,7 +261,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 프로필 바가 없는 화면으로 바뀌면(탭 전환, 화면 전체를 쓰는 콘텐츠) 창도 닫는다.
             // 바꾸는 요청의 답을 기다리는 중이면 끝까지 둔다(Close가 막는다).
             if (IsOpen && _bar && !_bar.isActiveAndEnabled) Close();
-            TickToast(Time.unscaledDeltaTime);
+            _toast?.Tick(Time.unscaledDeltaTime);
         }
 
         /// <summary>창을 연다. 이미 떠 있거나 지금 열면 안 되는 화면이면 아무 일도 하지 않는다.</summary>
@@ -287,7 +278,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _root.SetActive(true);
             SoundManager.Play(SoundEffect.PopupOpen);
             Notice = string.Empty;
-            HideToast();
+            _toast?.Hide();
             _flow.ClearFailures();
             Show(AccountPanelStep.Info);
         }
@@ -389,7 +380,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!IsOpen || Step != from) return;
             Step = AccountPanelStep.Info;
             Notice = notice;
-            ShowToast(notice);
+            _toast?.Show(notice);
             Render();
         }
 
@@ -421,7 +412,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (CopyOverride != null) CopyOverride(Shown.FriendCode);
             else GUIUtility.systemCopyBuffer = Shown.FriendCode;
             Notice = CopiedNotice;
-            ShowToast(CopiedNotice);
+            _toast?.Show(CopiedNotice);
             Render();
         }
 
@@ -446,7 +437,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (step != AccountPanelStep.Info)
             {
                 Notice = string.Empty;
-                HideToast();
+                _toast?.Hide();
             }
             Render();
         }
@@ -488,7 +479,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             float height = info ? RowTop + RowHeight * (Shown.BestStreakDays.HasValue ? 2 : 1) + InfoBottom
                 : editing ? EditHeight : ChooseHeight;
             _popup.Panel.sizeDelta = new Vector2(CommonPopup.Width, height);
-            _toast.anchoredPosition = new Vector2(0, -(height / 2 + ToastGap));
+            _toast.Rect.anchoredPosition = new Vector2(0, -(height / 2 + ToastGap));
             float buttonTop = height - ButtonFromBottom;
             // 작게 줄인 취소는 큰 버튼과 세로 가운데가 같도록 내린다.
             float backTop = editing ? buttonTop : buttonTop + (CommonPopup.ButtonHeight - SmallButtonHeight) / 2;
@@ -721,70 +712,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _save = CommonPopup.AddButton(panel, art, "Save Nickname", "저장", CommonPopup.ConfirmInk, 0, 0, SaveNickname);
             _back = CommonPopup.AddButton(panel, art, "Cancel Edit", "취소", CommonPopup.HintInk, 0, 0, CancelEdit);
             ButtonSound.Attach(_back, SoundEffect.UiBack);
-            BuildToast(body);
+            // 틀 아래의 토스트. 자리는 틀 높이에 맞춰 Render가 옮긴다.
+            _toast = new PanelToast(_popup.Root, body);
             return true;
         }
 
-        /// <summary>틀 아래의 토스트. 누르기를 받지 않고, 자리는 틀 높이에 맞춰 <see cref="Render"/>가 옮긴다.</summary>
-        private void BuildToast(TMP_FontAsset font)
-        {
-            Image toast = UIFactory.Image("Toast", _popup.Root, ToastBack, new Vector2(.5f, .5f), new Vector2(.5f, .5f));
-            toast.raycastTarget = false;
-            if (WorkbenchUI.PillSprite)
-            {
-                toast.sprite = WorkbenchUI.PillSprite;
-                toast.type = Image.Type.Sliced;
-                toast.pixelsPerUnitMultiplier = WorkbenchUI.PillRadius / (ToastHeight / 2);
-            }
-            toast.color = ToastBack;
-            _toast = toast.rectTransform;
-            _toast.pivot = new Vector2(.5f, 1);
-            _toast.sizeDelta = new Vector2(ToastPadding * 2, ToastHeight);
-            _toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
-            _toastGroup.blocksRaycasts = false;
-            _toastText = DesignUI.Text("Text", _toast, font, string.Empty, ToastTextSize, Color.white, 0, 0, 800);
-            _toastText.fontWeight = FontWeight.SemiBold;
-            _toastText.alignment = TextAlignmentOptions.Center;
-            _toastText.richText = false;
-            var text = (RectTransform)_toastText.transform;
-            text.anchorMin = Vector2.zero;
-            text.anchorMax = Vector2.one;
-            text.offsetMin = text.offsetMax = Vector2.zero;
-            _toast.gameObject.SetActive(false);
-        }
-
-        /// <summary>안내 한 줄을 토스트로 잠깐 띄운다. 글자 너비에 맞춰 캡슐을 늘린다.</summary>
-        private void ShowToast(string text)
-        {
-            if (!_toast || string.IsNullOrEmpty(text)) return;
-            // 꺼진 글자는 너비를 재지 못하므로 먼저 켠다.
-            _toast.gameObject.SetActive(true);
-            _toastText.text = text;
-            // 글꼴이 없으면(TMP 기본 글꼴도 없는 테스트) 잴 수 없으니 글자 수로 어림한다.
-            float width = _toastText.font ? _toastText.GetPreferredValues(text, 0, 0).x : text.Length * ToastTextSize;
-            _toast.sizeDelta = new Vector2(Mathf.Min(DesignUI.Width - 96, width + ToastPadding * 2), ToastHeight);
-            _toastLeft = ToastSeconds;
-            _toastGroup.alpha = 1;
-            _toast.SetAsLastSibling();
-        }
-
-        private void HideToast()
-        {
-            _toastLeft = 0;
-            if (_toast) _toast.gameObject.SetActive(false);
-        }
-
-        /// <summary>토스트의 남은 시간을 줄이고, 끝나 갈 때 흐리게 해 걷는다.</summary>
-        private void TickToast(float delta)
-        {
-            if (!_toast || !_toast.gameObject.activeSelf) return;
-            _toastLeft -= delta;
-            _toastGroup.alpha = Mathf.Clamp01(_toastLeft / ToastFade);
-            if (_toastLeft <= 0) HideToast();
-        }
-
         /// <summary>검증용. 떠 있는 토스트의 글자. 없으면 null.</summary>
-        internal string ToastTextForTests => _toast && _toast.gameObject.activeSelf ? _toastText.text : null;
+        internal string ToastTextForTests => _toast?.ShownText;
 
         /// <summary>그림 칸을 담는 세로로 넘기는 칸. 빈 곳을 끌어도 넘어가도록 투명한 바탕이 누르기를 받는다.</summary>
         private static RectTransform Scroll(RectTransform parent)

@@ -219,6 +219,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             CollectionAssert.AreEqual(new[] { PhaseStepState.Done, PhaseStepState.Current, PhaseStepState.Locked },
                 data.Steps.Select(s => s.State));
             Assert.AreEqual(WorkbenchText.PurifyButton, data.PurifyButton);
+            Assert.AreEqual(DifficultyClearRewards.JeongseongOf(MinigameDifficulty.Normal), data.Jeongseong,
+                "난이도가 하나뿐인 최초 정화는 그 난이도로 받는 정성을 버튼에 보인다");
         }
 
         /// <summary>기억 회복을 마치면 상세 제목(도깨비 이름 칸)이 "실제 이름의 도깨비"로 바뀌는지 검사합니다.</summary>

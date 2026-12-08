@@ -201,8 +201,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public Sprite levelUpCostPill;
         [Tooltip("강화 버튼 안의 비용 칸(진한 녹색 알약과 정성 하트, 133×52). 숫자는 화면이 쓴다.")]
         public Sprite levelUpButtonCost;
-        [Tooltip("잠긴 레벨 줄의 별 위에 놓는 흰 자물쇠(34×45).")]
+        [Tooltip("잠긴 레벨 줄의 오른쪽 끝에 놓는 흰 자물쇠(34×45).")]
         public Sprite levelUpLock;
+        [Tooltip("연 레벨 줄의 오른쪽 끝에 놓는 초록 체크(홈 배치 모드의 확인 그림, 96×96을 64×64로).")]
+        public Sprite levelUpDone;
 
         [Header("팝업(난이도 선택·이름 바꾸기·건물 알림·건물 강화)")]
         [Tooltip("공용 팝업의 틀·제목 띠·X·공용 버튼 그림과 글꼴(Configuration/CommonPopupArt). 홈의 상자 팝업과 같은 자산이다.")]

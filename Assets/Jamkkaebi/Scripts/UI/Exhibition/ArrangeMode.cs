@@ -19,6 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     /// 탭 이동과 셸의 바를 숨긴다. 시점 옮기기·확대는 열어 두고(<see cref="ExhibitionHousing.SetCameraOpenWhileLocked"/>) 격자선을 계속 보인다.
     /// 배치는 잠금과 무관한 하우징의 배치 모드 경로(<see cref="ExhibitionHousing.ArrangeMove"/> 등)로만 고친다.</item>
     /// <item>놓인 건물·유물을 누르면 편집을 시작한다. 편집하는 동안 다른 물건은 누를 수 없고, 동그란 메뉴의 확정·취소로 끝낸다.
+    /// 편집 대상 밖(빈 바닥·다른 물건·상판 밖)을 누르면 확정으로 본다.
     /// 편집 대상을 끌면 칸 단위로 옮기고(잡은 자리를 지킨다), 다른 곳을 끌면 시점을 옮긴다.</item>
     /// <item>확정하기 전에는 그림과 바닥 표시만 움직이고 격자 모델은 그대로다. 바닥 표시는 놓을 수 있으면 파랑, 겹치거나 도깨비가 서 있으면 빨강이다.
     /// 놓을 수 없는 자리에서는 확정이 흐려진다.</item>
@@ -303,10 +304,18 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             return true;
         }
 
-        /// <summary>전시관을 눌렀다(끌지 않음). 편집 중이 아니면 그 자리의 건물·유물 편집을 시작한다.</summary>
+        /// <summary>
+        /// 전시관을 눌렀다(끌지 않음). 편집 중이 아니면 그 자리의 건물·유물 편집을 시작한다.
+        /// 편집 중에 편집 대상 밖을 누르면 확정으로 본다(놓을 수 없는 자리면 <see cref="Confirm"/>이 안내를 띄우고 편집을 이어 간다).
+        /// </summary>
         public void Tap(Vector2 texturePoint)
         {
-            if (!IsActive || _editing || SpiritMode) return;
+            if (!IsActive || SpiritMode) return;
+            if (_editing)
+            {
+                if (!OnEditTarget(texturePoint, out _, out _)) Confirm();
+                return;
+            }
             int id = _housing.ArrangeableAt(texturePoint);
             if (id != 0) Edit(id);
         }
@@ -318,14 +327,20 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             _dragging = false;
             if (!IsActive || !_editing) return false;
-            bool onCell = _housing.Surface.TryGetCell(_housing.SceneCamera, texturePoint, out var cell);
-            bool onFootprint = onCell && cell.x >= _cell.x && cell.y >= _cell.y && cell.x < _cell.x + _size.x && cell.y < _cell.y + _size.y;
-            if (!onFootprint && !_housing.HitsObject(_object, texturePoint)) return false;
+            if (!OnEditTarget(texturePoint, out bool onCell, out Vector2Int cell)) return false;
             _dragging = true;
             // 잡은 칸과 기준 칸의 차이를 지켜 옮긴다. 상판 밖(그림의 위쪽)을 잡았으면 처음 상판에 닿을 때 잡는다.
             _grabbed = onCell;
             _grab = onCell ? cell - _cell : Vector2Int.zero;
             return true;
+        }
+
+        /// <summary>누른 곳이 편집 대상의 바닥 표시나 그림 위인지. onCell·cell은 누른 곳이 상판 위일 때 그 칸이다.</summary>
+        private bool OnEditTarget(Vector2 texturePoint, out bool onCell, out Vector2Int cell)
+        {
+            onCell = _housing.Surface.TryGetCell(_housing.SceneCamera, texturePoint, out cell);
+            bool onFootprint = onCell && cell.x >= _cell.x && cell.y >= _cell.y && cell.x < _cell.x + _size.x && cell.y < _cell.y + _size.y;
+            return onFootprint || _housing.HitsObject(_object, texturePoint);
         }
 
         /// <summary>끌고 있는 편집 대상을 손가락 아래 칸으로 옮긴다. 격자 밖으로는 나가지 않는다.</summary>

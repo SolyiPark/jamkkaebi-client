@@ -12,7 +12,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string UnknownEra = "시대 미상";
         public const string UnknownBuilding = "건물";
         public const string BuildingAwardedTitle = "새 건물을 얻었어요";
-        public const string NoticeConfirm = "확인";
         public const string ChooseRelic = "복원을 진행할 유물을 선택하세요.";
         public const string RegisterNewRelic = "전시관의 상자를 열어 미확인 유물을 얻으세요.";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";
@@ -66,9 +65,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>강화 비용만큼 정성이 없을 때. 꺼진 강화 버튼을 누르면 띄운다.</summary>
         public const string NotEnoughJeongseong = "정성이 부족해요";
-
-        /// <summary>강화 팝업의 비용 칸에서 비용을 모를 때.</summary>
-        public const string UnknownCost = "-";
 
         /// <summary>
         /// 강화 팝업의 레벨 줄 문구(<see cref="BuildingLevelEffects"/>). 앞은 보통 글자, 뒤(Emphasis)는 강조 색으로 쓴다.

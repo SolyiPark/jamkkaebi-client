@@ -597,6 +597,40 @@ namespace Jamkkaebi.Tests.UI.EditMode
                     new BuildingLevelRow(3, "선명 상태 유지 기간 ", "+1일", null, level >= 3)
                 }, nextCost, canLevelUp, level < 3 ? level + 1 : (int?)null, canLevelUp ? null : WorkbenchText.NotEnoughJeongseong);
 
+        /// <summary>연 줄은 체크, 잠긴 줄은 자물쇠를 줄 오른쪽 끝에 두고, 효과 문구는 예전처럼 팝업 가운데에 두는지 검사합니다.</summary>
+        [Test]
+        public void DetailView_LevelUpPopup_PutsTheLevelStateIconAtTheRightEnd()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                view.RenderBuilding(PopupData(false, level: 1));
+
+                Transform popup = FindIn(canvas.transform, "BuildingPopup");
+                // 연 줄(레벨 1)은 체크, 잠긴 줄(레벨 2·3)은 자물쇠를 줄 오른쪽 끝의 같은 자리에 둔다
+                for (int level = 1; level <= 3; level++)
+                {
+                    var row = (RectTransform)FindIn(popup, "Level_" + level);
+                    var icon = (RectTransform)FindIn(row, level == 1 ? "Done" : "Lock");
+                    Assert.IsNotNull(icon, $"레벨 {level} 줄의 상태 아이콘");
+                    Assert.IsNull(FindIn(row, level == 1 ? "Lock" : "Done"), $"레벨 {level} 줄에는 다른 아이콘이 없다");
+                    Assert.AreEqual(851 - 17, icon.anchoredPosition.x + icon.sizeDelta.x / 2, .01f, $"레벨 {level} 줄의 오른쪽 끝");
+                    Assert.AreEqual(row.sizeDelta.y / 2, -icon.anchoredPosition.y + icon.sizeDelta.y / 2, .01f, $"레벨 {level} 줄의 세로 가운데");
+                }
+
+                TMP_Text effect = FindIn(FindIn(popup, "Level_1"), "Effect").GetComponent<TMP_Text>();
+                RectTransform effectRect = effect.rectTransform;
+                Assert.AreEqual(Jamkkaebi.Scripts.UI.Common.CommonPopup.Width / 2f - 51, effectRect.anchoredPosition.x + effectRect.sizeDelta.x / 2, .01f, "효과 문구는 팝업 가운데(예전 자리)");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+                Object.DestroyImmediate(font);
+            }
+        }
+
         /// <summary>레벨만큼 큰 별을 밝히고, 레벨 줄마다 별·효과·비용을 그리며, 올리지 않은 줄만 어둡게 잠그는지 검사합니다.</summary>
         [Test]
         public void DetailView_LevelUpPopup_DrawsLevelRows()
@@ -624,9 +658,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 TMP_Text effect = FindIn(FindIn(popup, "Level_2"), "Effect").GetComponent<TMP_Text>();
                 StringAssert.StartsWith("돋보기 사용 횟수 ", effect.text);
                 StringAssert.Contains("+1회", effect.text);
-                CollectionAssert.AreEqual(new[] { "0", "50", WorkbenchText.UnknownCost },
-                    Enumerable.Range(1, 3).Select(level =>
-                        FindIn(FindIn(FindIn(popup, "Level_" + level), "Cost"), "Amount").GetComponent<TMP_Text>().text));
+                for (int level = 1; level <= 3; level++)
+                    Assert.IsNull(FindIn(FindIn(popup, "Level_" + level), "Cost"), "줄에는 비용을 쓰지 않는다(해금 때 받는 정성으로 읽히지 않게)");
 
                 Transform button = FindIn(popup, "LevelUp");
                 Assert.AreEqual(WorkbenchText.LevelUpButton, FindIn(button, "Caption").GetComponent<TMP_Text>().text);
