@@ -30,6 +30,18 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(TutorialTarget.OnScreen(rect, Screen), Is.EqualTo(rect));
         }
 
+        [Test]
+        public void InsideKeepsOnlyCentersWithinTheArea()
+        {
+            // 셸 바(아래 300, 위 200)를 뺀 홈 화면.
+            var safe = new Rect(0, 300, 1080, 1420);
+            var underTheTabBar = new Rect(400, 100, 160, 160);
+            var inTheMiddle = new Rect(400, 900, 160, 160);
+            Assert.That(TutorialTarget.Inside(underTheTabBar, safe), Is.Null, "탭 줄 아래 도깨비는 가리키지 않는다");
+            Assert.That(TutorialTarget.Inside(inTheMiddle, safe), Is.EqualTo(inTheMiddle));
+            Assert.That(TutorialTarget.Inside(null, safe), Is.Null);
+        }
+
         [TestCase(1200, 500)]
         [TestCase(-300, 500)]
         [TestCase(400, 2100)]

@@ -222,7 +222,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
                 _tipPopup.Opened += OnTipOpened;
                 _tipPopup.Closed += OnTipClosed;
             }
-            if (_tips.TryTake(out TutorialTip tip)) _tipPopup.Show(TutorialText.Tip(tip));
+            if (_tips.TryTake(out TutorialTip tip)) _tipPopup.Show(MinigameTips.TextOf(tip, session.RemainingDestructiveToolUses));
         }
 
         private void OnTipOpened()

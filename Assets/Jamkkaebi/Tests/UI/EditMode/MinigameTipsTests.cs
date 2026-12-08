@@ -140,9 +140,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void ToolsLowTextMatchesTheThreshold()
+        public void ToolsLowTextUsesTheCountWhenShown()
         {
-            Assert.That(TutorialText.MinigameToolsLow, Does.Contain($"{MinigameTips.ToolsLowThreshold}번"));
+            // 문턱에서 예약했어도 띄우기 전에 도구를 더 썼으면 그때 남은 수를 보인다.
+            Assert.That(MinigameTips.TextOf(TutorialTip.MinigameToolsLow, MinigameTips.ToolsLowThreshold),
+                Does.Contain($"{MinigameTips.ToolsLowThreshold}번 남았어요"));
+            Assert.That(MinigameTips.TextOf(TutorialTip.MinigameToolsLow, 2), Does.Contain("2번 남았어요"));
+            Assert.That(MinigameTips.TextOf(TutorialTip.MinigameToolsLow, 0), Is.EqualTo(TutorialText.MinigameToolsLow));
+        }
+
+        [Test]
+        public void OtherTipsUseTheirFixedText()
+        {
+            Assert.That(MinigameTips.TextOf(TutorialTip.MinigameScout, 2), Is.EqualTo(TutorialText.MinigameScout));
         }
 
         [Test]
