@@ -614,8 +614,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>
         public bool ModelReady => _model != null && _model.Generator.IsReady;
 
-        /// <summary>대사를 미리 만들어 두는지. 미리 만드는 모델이 붙어 있고 정리되지 않았을 때만 true다.</summary>
-        public bool MakesLinesAhead => _model != null && _model.Prefetches && !_disposed;
+        /// <summary>
+        /// 대사를 미리 만들어 두는지. 미리 만드는 모델이 붙어 있고 정리되지 않았을 때만 true다.
+        /// 모델을 올리지 못했으면(올리기가 끝났는데 준비되지 않음) 만들 수 없으므로 false다. 올리는 중에는 true다.
+        /// 로딩 화면은 이 값이 꺼지면 대사를 더 기다리지 않는다.
+        /// </summary>
+        public bool MakesLinesAhead => _model != null && _model.Prefetches && !_disposed && !ModelLoadFailed;
+
+        // 올리기를 시작했고 끝났는데 모델이 준비되지 않았는지.
+        private bool ModelLoadFailed => _modelLoad != null && _modelLoad.IsCompleted && !ModelReady;
 
         /// <summary>
         /// 모델을 올리는 중인지. 모델이 없거나, 올리기가 끝났거나(성공이든 실패든), 정리된 뒤에는 false다.

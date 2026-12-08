@@ -96,6 +96,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _memoryPath = null;
             LoadingScreen.DialogueLoadingOverride = null;
             LoadingScreen.LinesSourceOverride = null;
+            LoadingScreen.SpiritsExpectedOverride = null;
             LoadingScreen.SituationOverride = null;
             LoadingScreen.TransportOverride = null;
             LoadingScreen.ModelPathOverride = null;
@@ -221,6 +222,33 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "모델이 올라온 뒤 터치 기다리기");
             Assert.That(screen.ShownProgress, Is.EqualTo(1f));
             Assert.That(screen.View.TouchPromptVisible, Is.True);
+            yield return TapToStart(screen);
+            yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
+        }
+
+        /// <summary>
+        /// 도깨비를 다 알리기를 기다리는 사이 모델을 올리지 못하면(미리 만들 수 없게 되면) 한도까지 기다리지 않고 들여보낸다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TitleStopsWaitingForLinesWhenTheModelFailsBeforeSpiritsAreExpected()
+        {
+            var lines = new RecordingDialogueSource { MakesLinesAhead = true };
+            LoadingScreen.LinesSourceOverride = () => lines;
+            LoadingScreen.SpiritsExpectedOverride = () => false;
+            yield return SceneManager.LoadSceneAsync(LoadingScene, LoadSceneMode.Single);
+            var screen = Object.FindFirstObjectByType<LoadingScreen>();
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForDialogue, "미리 만든 대사 기다리기");
+            float until = Time.realtimeSinceStartup + .5f;
+            while (Time.realtimeSinceStartup < until) yield return null;
+            Assert.That(screen.Stage, Is.EqualTo(TitleStage.WaitingForDialogue), "도깨비를 다 알리기 전에는 머문다");
+
+            lines.MakesLinesAhead = false;
+            float failedAt = Time.realtimeSinceStartup;
+
+            yield return WaitFor(() => screen.Stage == TitleStage.WaitingForTouch, "모델 실패 뒤 터치 기다리기");
+            Assert.That(Time.realtimeSinceStartup - failedAt, Is.LessThan(5f), "한도(30초)까지 기다리지 않는다");
+            Assert.That(lines.LineWaits, Is.Empty, "미리 만들 수 없으면 대사 쪽에 기다리기를 청하지 않는다");
             yield return TapToStart(screen);
             yield return WaitFor(() => !screen, "타이틀을 걷고 셸로 넘어가기");
         }

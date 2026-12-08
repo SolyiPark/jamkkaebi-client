@@ -177,6 +177,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// </summary>
         internal static Func<ISpiritDialogueSource> LinesSourceOverride { get; set; }
 
+        /// <summary>검증용. 셸 대신 이것으로 가진 도깨비를 다 알렸는지 정한다. 비우면 <see cref="LinesSourceOverride"/>를 쓸 때 다 알린 것으로 본다.</summary>
+        internal static Func<bool> SpiritsExpectedOverride { get; set; }
+
         /// <summary>검증용. 비출 대상을 고르는 수(0 이상 개수 미만). 비우면 무작위다.</summary>
         internal static Func<int, int> FocusPickOverride { get; set; }
 
@@ -288,6 +291,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// <summary>셸이 가진 도깨비를 대사 쪽에 다 알렸는지. 셸이 없으면 더 알릴 것이 없으니 true다.</summary>
         private static bool SpiritsExpected()
         {
+            if (SpiritsExpectedOverride != null) return SpiritsExpectedOverride();
             if (LinesSourceOverride != null) return true;
             SharedRecords records = SharedRecords.Current;
             return !records || records.SpiritsExpected;
@@ -510,7 +514,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
             float started = Time.unscaledTime;
             Trace("미리 만든 대사가 상황마다 하나씩 차기를 기다림");
             // 다 알리기 전에 세면 셀 것이 없어 바로 끝난다. 알리기(도깨비마다 상세 조회)를 먼저 기다린다.
-            while (!SpiritsExpected() && Time.unscaledTime - started < LinesWaitTimeout) yield return null;
+            // 그사이 모델을 올리지 못했으면(MakesLinesAhead가 꺼짐) 만들 대사가 없으니 더 기다리지 않는다.
+            while (!SpiritsExpected() && dialogue.MakesLinesAhead && Time.unscaledTime - started < LinesWaitTimeout)
+                yield return null;
+            if (!dialogue.MakesLinesAhead)
+            {
+                Trace($"대사를 미리 만들 수 없게 됨(모델을 올리지 못함). {Time.unscaledTime - started:0.0}초 만에 들여보냄");
+                yield break;
+            }
             float left = Mathf.Max(0, LinesWaitTimeout - (Time.unscaledTime - started));
             string result = null;
             yield return dialogue.WaitForLines(TimeSpan.FromSeconds(left), fraction => _targetProgress = LinesProgress(fraction),
