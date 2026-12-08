@@ -370,6 +370,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         private static string NoticeName(WorkbenchScreenController workbench) =>
             workbench.GetComponentsInChildren<TMP_Text>(true).First(text => text.name == "Building Name").text;
 
+        /// <summary>새 건물 획득 연출을 닫는다. 연출 중에 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 닫힌다.</summary>
+        private static void ConfirmNotice(WorkbenchScreenController workbench)
+        {
+            if (!workbench.Detail.BuildingNoticeDone) workbench.Detail.Buttons["NoticeTap"].onClick.Invoke();
+            workbench.Detail.Buttons["NoticeTap"].onClick.Invoke();
+        }
+
         [UnityTest]
         public IEnumerator SettlementThatAwardsABuilding_ShowsTheNoticeAfterTheResultIsConfirmed_AndOnlyOnce()
         {
@@ -389,7 +396,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             for (int i = 0; i < 5; i++) yield return null;
             Assert.That(host.ActiveIndex, Is.EqualTo(index));
 
-            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            ConfirmNotice(workbench);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
                 && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
 
@@ -426,7 +433,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "넘어온 건물 획득 알림");
             Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
-            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            ConfirmNotice(workbench);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home, "알림 뒤의 홈");
             int asked = _sent.Count(path => path == "/api/workbench");
             workbench.ShowHome();
@@ -458,7 +465,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice), "조회를 기다리지 않는다");
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "계정 확인 뒤의 알림");
             Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
-            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            ConfirmNotice(workbench);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Home, "알림 뒤의 홈");
 
             // 상세를 보는 중에 계정이 확인되면 그 자리에서 알리고 보던 상세로 돌아온다.
@@ -471,7 +478,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             notices.ClaimFor(owner);
             Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.BuildingNotice));
             Assert.That(NoticeName(workbench), Is.EqualTo("수덕사"));
-            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            ConfirmNotice(workbench);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
                 && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
 
@@ -488,7 +495,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => host.ActiveIndex == workbenchTab && !host.IsBusy
                 && workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "돌아온 뒤의 알림");
             Assert.That(NoticeName(workbench), Is.EqualTo("황룡사"));
-            workbench.Detail.Buttons["NoticeConfirm"].onClick.Invoke();
+            ConfirmNotice(workbench);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
                 && workbench.Detail.Buttons.ContainsKey("Purify"), "돌아온 뒤 알림을 본 다음의 유물 상세");
             Assert.That(_exceptions, Is.Empty);

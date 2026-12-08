@@ -12,7 +12,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public const string UnknownEra = "시대 미상";
         public const string UnknownBuilding = "건물";
         public const string BuildingAwardedTitle = "새 건물을 얻었어요";
-        public const string NoticeConfirm = "확인";
         public const string ChooseRelic = "복원을 진행할 유물을 선택하세요.";
         public const string RegisterNewRelic = "전시관의 상자를 열어 미확인 유물을 얻으세요.";
         public const string WorkbenchFull = "작업대가 가득 찼어요. 진행 중인 유물을 먼저 정화하세요.";

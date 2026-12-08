@@ -154,16 +154,6 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         // 제목 띠(150) 아래에 안내 한 줄, 흰 이름 띠 입력칸, 이유 줄, 저장 버튼이 차례로 있다. 닫기는 X뿐이다.
         private const string RenamePopupName = "RenamePopup";
 
-        // ---------- 건물 획득 알림 팝업(틀 984×640, 틀 왼쪽 위 원점) ----------
-        // 제목 띠 아래에 건물 이름, 안내 두 줄, 확인 버튼이 차례로 있다. 버튼과 글자는 이름 바꾸기 팝업과 같은 것을 쓴다.
-        private const string NoticePopupName = "BuildingNoticePopup";
-        private const float NoticePopupHeight = 640;
-        private const float NoticeNameBaseline = 270;
-        private const float NoticeNameSize = 56;
-        private const float NoticeLineBaseline = 350;
-        private const float NoticeLineGap = 50;
-        private const float NoticeLineSize = CommonPopup.MessageHintSize;
-        private const float NoticeButtonTop = 466;
         // 건물 강화 팝업(시안 WorkbenchTowerDetail_integrated.psd). 틀 왼쪽 위 기준 좌표(시안의 틀은 x 48·y 621에서 시작).
         // 위에서부터 건물 그림, 큰 별(레벨), 이름 띠, 레벨 줄(효과·비용, 잠긴 줄은 어둡게), 강화 버튼(비용 칸), 상태 줄.
         private const string BuildingPopupName = "BuildingPopup";
@@ -372,6 +362,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private (int From, int To) _successJeongseongRange;
         private TMP_Text _successHint;
         private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
+        private BuildingAwardReveal _buildingAward; // 새 건물 획득 연출. 떠 있지 않으면 null
         // 도장 연출: 매듭 줄 층, 확대·이동하는 줄 묶음, 도장 차례, 매듭 줄이 사라지는 시각(도깨비가 나타나기 시작하는 시각)
         private CanvasGroup _knotLayer;
         private RectTransform _knotRig;
@@ -401,7 +392,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         public event Action BackClicked;
         public event Action PurifyClicked;
 
-        /// <summary>건물 획득 알림의 확인(또는 X)을 눌렀다.</summary>
+        /// <summary>새 건물 획득 연출이 끝 모습일 때 화면을 눌렀다(연출 중에 누르면 끝 모습으로 건너뛸 뿐이다).</summary>
         public event Action NoticeConfirmed;
 
         /// <summary>건물 강화 팝업의 "강화하기"를 눌렀다.</summary>
@@ -788,6 +779,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             AnimateNotice(deltaTime);
             AnimateLevelUp(deltaTime);
+            _buildingAward?.Advance(deltaTime);
             if (_successDim)
             {
                 _successHintTime += deltaTime;
@@ -1761,34 +1753,36 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private static float KnotCenter(int index) => StepCenters[Mathf.Clamp(index, 0, StepCenters.Length - 1)];
 
         /// <summary>
-        /// 건물 획득 알림. 범용 팝업에 건물 이름과 안내 두 줄, 확인(공용 버튼)을 놓는다. 확인이 <see cref="NoticeConfirmed"/>를 알리고(같은 일이라 X는 두지 않는다),
-        /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다. 바깥을 눌러서는 닫히지 않는다(알림을 놓치지 않게).
+        /// 새 건물 획득 연출(<see cref="BuildingAwardReveal"/>). 화면을 어둡게 가리고 뽑기의 흰 방사형 빛 속에서 건물 그림이 튀어나온 뒤
+        /// 첫 별이 찍히고 제목·이름·안내 두 줄이 떠오른다. 움직임은 <see cref="Tick"/>이 진행한다.
+        /// 연출 중에 화면을 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 <see cref="NoticeConfirmed"/>를 알린다.
+        /// 컨트롤러가 다음 알림이나 원래 가려던 화면으로 넘긴다.
         /// </summary>
-        public void RenderBuildingNotice(BuildingNoticeData data)
+        /// <param name="illustration">건물 그림. 없으면 그림 없이 빛과 별만 보인다.</param>
+        public void RenderBuildingNotice(BuildingNoticeData data, Sprite illustration = null)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             Begin();
-            UIFactory.Image("Backdrop", _root, WorkbenchUI.Backdrop, Vector2.zero, Vector2.one);
-            CommonPopup popup = CommonPopup.Open(_fullRoot, PopupArt, NoticePopupName, data.Title, NoticePopupHeight,
-                () => NoticeConfirmed?.Invoke(), closeOnDim: false);
-            RectTransform panel = popup.Panel;
-            // '확인'이 X와 같은 일을 하므로 X는 두지 않는다.
-            popup.CloseButton.gameObject.SetActive(false);
+            Image dim = UIFactory.Image("NoticeDim", _fullRoot, Color.black, Vector2.zero, Vector2.one);
+            dim.raycastTarget = false;
+            _buildingAward = new BuildingAwardReveal(dim, DesignLayer("NoticeStage"), _art, data, illustration,
+                BuildingLevelCosts.MaxLevel);
 
-            TMP_Text name = DesignText("Building Name", panel, _art ? _art.titleFont : null, data.Name, NoticeNameSize, TextInk,
-                CommonPopup.Width / 2, NoticeNameBaseline, CommonPopup.Width - 2 * RenameSideMargin);
-            // 서버가 준 이름이다. 꺾쇠가 들어 있어도 서식으로 해석하지 않는다.
-            name.richText = false;
-            for (int i = 0; i < data.Lines.Count; i++)
-            {
-                TMP_Text line = DesignText("Line_" + i, panel, _art ? _art.bodyFont : null, data.Lines[i], NoticeLineSize,
-                    RenameHintInk, CommonPopup.Width / 2, NoticeLineBaseline + i * NoticeLineGap,
-                    CommonPopup.Width - 2 * RenameSideMargin);
-                // 공용 팝업 문장형 본문의 작은 안내와 같은 보통 굵기다(CommonPopup.MessageHintSize).
-            }
-            CommonButton(panel, "NoticeConfirm", WorkbenchText.NoticeConfirm, RenameSaveInk,
-                (CommonPopup.Width - RenameButtonWidth) / 2, NoticeButtonTop, () => NoticeConfirmed?.Invoke());
+            // 화면 어디를 눌러도 받는 투명한 판. 정화 성공 연출의 누르기와 같다.
+            Image tap = UIFactory.Image("NoticeTap", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
+            tap.raycastTarget = true;
+            Register("NoticeTap", WorkbenchUI.Button(tap, OnBuildingNoticeTap));
             End();
+        }
+
+        /// <summary>새 건물 획득 연출이 끝 모습까지 갔는지. 이때 화면을 누르면 <see cref="NoticeConfirmed"/>를 알린다.</summary>
+        public bool BuildingNoticeDone => _buildingAward != null && _buildingAward.Done;
+
+        private void OnBuildingNoticeTap()
+        {
+            if (_buildingAward == null) return;
+            if (_buildingAward.Done) NoticeConfirmed?.Invoke();
+            else _buildingAward.Skip();
         }
 
         /// <summary>
@@ -2097,6 +2091,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 else UnityEngine.Object.DestroyImmediate(_successBlend);
             }
             _successBlend = null;
+            _buildingAward = null;
             _successHintTime = 0;
             _successElapsed = 0;
             _successTotal = 0;

@@ -479,7 +479,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
-        public void NoticeViewShowsTheNameAsPlainTextAndRaisesConfirm()
+        public void NoticeViewShowsTheNameAsPlainText_AndTheFirstTapOnlySkips()
         {
             var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
             Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
@@ -491,20 +491,35 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
                 view.RenderBuildingNotice(new BuildingNoticeData(2, "새 건물을 얻었어요", "<b>수덕사</b>", new[] { "첫 줄", "둘째 줄" }));
 
-                TMP_Text name = canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Building Name");
+                TMP_Text name = Text(canvas, "Building Name");
                 Assert.That(name.text, Is.EqualTo("<b>수덕사</b>"));
                 Assert.That(name.richText, Is.False);
-                Assert.That(canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Line_0").text, Is.EqualTo("첫 줄"));
-                Assert.That(canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Line_1").text, Is.EqualTo("둘째 줄"));
-                Transform frame = canvas.GetComponentsInChildren<Transform>(true).Single(t => t.name == "BuildingNoticePopup").Find("Frame");
-                Assert.That(frame.Find("Title").GetComponent<TMP_Text>().text, Is.EqualTo("새 건물을 얻었어요"));
+                Assert.That(Text(canvas, "Line_0").text, Is.EqualTo("첫 줄"));
+                Assert.That(Text(canvas, "Line_1").text, Is.EqualTo("둘째 줄"));
+                Assert.That(Text(canvas, "NoticeTitle").text, Is.EqualTo("새 건물을 얻었어요"));
+                Assert.That(canvas.GetComponentsInChildren<Transform>(true).Any(t => t.name == "BuildingNoticePopup"), Is.False,
+                    "팝업이 아니라 화면 전체 연출이다");
 
-                // 바깥을 눌러서는 닫히지 않는다. '확인'이 X와 같은 일이라 X는 두지 않는다.
-                frame.parent.Find("Dim").GetComponent<Button>().onClick.Invoke();
+                // 처음에는 어둠도 글도 없다.
+                Image dim = Child<Image>(canvas, "NoticeDim");
+                CanvasGroup title = Child<CanvasGroup>(canvas, "Title Group");
+                Assert.That(dim.color.a, Is.EqualTo(0));
+                Assert.That(title.alpha, Is.EqualTo(0));
+
+                // 연출 중에 누르면 끝 모습으로 건너뛸 뿐 닫히지 않는다.
+                Assert.That(view.BuildingNoticeDone, Is.False);
+                view.Buttons["NoticeTap"].onClick.Invoke();
                 Assert.That(confirmed, Is.EqualTo(0));
-                Assert.That(frame.Find("Close").gameObject.activeSelf, Is.False, "확인과 같은 일을 하는 X는 두지 않는다");
-                Assert.That(view.Buttons.ContainsKey("NoticeClose"), Is.False);
-                view.Buttons["NoticeConfirm"].onClick.Invoke();
+                Assert.That(view.BuildingNoticeDone, Is.True);
+                Assert.That(dim.color.a, Is.EqualTo(.72f).Within(1e-4f), "정화 성공 연출과 같은 어둠");
+                Assert.That(title.alpha, Is.EqualTo(1));
+                Assert.That(Child<CanvasGroup>(canvas, "Lines").alpha, Is.EqualTo(1));
+                Image stamp = Child<Image>(canvas, "Stamp Star");
+                Assert.That(stamp.color.a, Is.EqualTo(1));
+                Assert.That(stamp.rectTransform.localScale.x, Is.EqualTo(1).Within(1e-4f));
+
+                // 끝 모습에서 누르면 닫는다.
+                view.Buttons["NoticeTap"].onClick.Invoke();
                 Assert.That(confirmed, Is.EqualTo(1));
                 Assert.That(view.Buttons.ContainsKey("SuccessTap"), Is.False, "성공 화면의 누르기와 다른 버튼이다");
                 Assert.Throws<ArgumentNullException>(() => view.RenderBuildingNotice(null));
@@ -514,6 +529,71 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 UnityEngine.Object.DestroyImmediate(canvas);
                 UnityEngine.Object.DestroyImmediate(font);
             }
+        }
+
+        [Test]
+        public void NoticeRevealPopsTheBuildingThenStampsTheFirstOfThreeStars()
+        {
+            var canvas = new GameObject("Test Canvas", typeof(RectTransform), typeof(Canvas));
+            Font font = Font.CreateDynamicFontFromOSFont("Arial", 16);
+            var texture = new Texture2D(4, 4);
+            Sprite illustration = Sprite.Create(texture, new Rect(0, 0, 4, 4), new Vector2(.5f, .5f));
+            try
+            {
+                var view = new WorkbenchDetailView((RectTransform)canvas.transform, font);
+                int confirmed = 0;
+                view.NoticeConfirmed += () => confirmed++;
+                view.RenderBuildingNotice(new BuildingNoticeData(3, "새 건물을 얻었어요", "경복궁", new[] { "첫 줄", "둘째 줄" }), illustration);
+
+                Image picture = Child<Image>(canvas, "Building Picture");
+                Image stamp = Child<Image>(canvas, "Stamp Star");
+                Transform slots = Child<Transform>(canvas, "Star Slots");
+                Assert.That(picture.sprite, Is.SameAs(illustration));
+                Assert.That(slots.childCount, Is.EqualTo(BuildingLevelCosts.MaxLevel), "건물 강화 팝업처럼 최대 레벨만큼 별 자리");
+                Assert.That(picture.color.a, Is.EqualTo(0), "건물은 빛이 퍼진 뒤에 나온다");
+
+                // 0.6초: 건물은 튀어나오는 중이고 별은 아직 찍히지 않았다.
+                view.Tick(Now, .6f);
+                Assert.That(picture.color.a, Is.GreaterThan(0));
+                Assert.That(stamp.color.a, Is.EqualTo(0));
+
+                // 1.2초: 첫 별이 크게 떠서 내려오는 중이다.
+                view.Tick(Now, .6f);
+                Assert.That(stamp.color.a, Is.InRange(.01f, .99f));
+                Assert.That(stamp.rectTransform.localScale.x, Is.GreaterThan(1));
+                Assert.That(view.BuildingNoticeDone, Is.False);
+
+                // 끝까지 가면 건물과 별이 제자리·제 크기다. 이때 누르면 바로 닫는다.
+                view.Tick(Now, 2f);
+                Assert.That(view.BuildingNoticeDone, Is.True);
+                Assert.That(picture.color.a, Is.EqualTo(1));
+                Assert.That(picture.rectTransform.localScale.x, Is.EqualTo(1).Within(1e-4f));
+                Assert.That(stamp.rectTransform.localScale.x, Is.EqualTo(1).Within(1e-4f));
+                Vector3 slot = Center((RectTransform)slots.GetChild(0));
+                Assert.That(Vector3.Distance(Center(stamp.rectTransform), slot), Is.LessThan(1e-3f), "첫 별 자리에 찍힌다");
+                view.Buttons["NoticeTap"].onClick.Invoke();
+                Assert.That(confirmed, Is.EqualTo(1));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(canvas);
+                UnityEngine.Object.DestroyImmediate(font);
+                UnityEngine.Object.DestroyImmediate(illustration);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
+        private static TMP_Text Text(GameObject root, string name) =>
+            root.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == name);
+
+        private static T Child<T>(GameObject root, string name) where T : Component =>
+            root.GetComponentsInChildren<T>(true).Single(c => c.name == name);
+
+        private static Vector3 Center(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return (corners[0] + corners[2]) / 2;
         }
     }
 }
