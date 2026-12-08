@@ -119,6 +119,7 @@ SoundManager.StopLoop(loop);
 | `PurifyDone` | 정화 성공 화면이 뜰 때 | `WorkbenchScreenController`. 최초 정화를 마쳐 도감에 처음 오를 때도 같다 |
 | `BuildingUpgrade` | 건물 강화 연출이 시작될 때 | `WorkbenchDetailView.PlayLevelUp`. 별이 내려오기 시작할 때(0.1초 뒤) `PurifyStamp`도 함께 낸다 |
 | `PurifyStamp` | 정화 성공 연출에서 매듭에 도장이 찍힐 때(찍힐 때마다), 건물 강화의 별이 찍힐 때 | `WorkbenchDetailView.PlayStampSound`·`AnimateLevelUp`. 소리의 쿵이 내려찍는 시간(0.25초) 뒤에 가장 크므로 도장이 내려오기 시작할 때 튼다. 눌러서 끝 모습으로 건너뛰면 내지 않는다 |
+| `CollectionCardFlip` | 도감 유물 상세의 카드를 눌러 뒤집을 때 | `CollectionCatalogView`의 카드 버튼(`ButtonSound`로 `UiTap` 대신). 소리가 0.14초쯤 가장 커서 카드가 다 접혀 면이 바뀌는 순간(0.12초)과 맞는다 |
 | `GachaStart`, `GachaReveal` | 상자가 열리기 시작할 때, 결과가 드러날 때 | `GachaReveal`의 단계(Opening·Result) |
 | `GachaShake` | 누르기를 기다리는 닫힌 상자가 크게 덜컹이기 시작할 때(등장 뒤 0.45초부터 2.6초마다) | `GachaReveal.Tick`(`RattleStarts`). 덜컹임 0.5초와 소리 길이가 같아 시작에 맞춘다 |
 | `JeongseongGain` | 정성 "+N"이 떠오를 때 | `JeongseongGainFloat.Apply`(작업대 정화 성공, 뽑기 결과) |

@@ -153,6 +153,13 @@ MonoBehaviour:
     _volume: 1
     _pitchJitter: 0
     _minInterval: 0.05
+  - _name: CollectionCardFlip
+    _id: 46
+    _clips:
+    - {fileID: 8300000, guid: 41bdc4c9f7da04378bac85fc700a72f4, type: 3}
+    _volume: 1
+    _pitchJitter: 0
+    _minInterval: 0.05
   - _name: GachaReveal
     _id: 60
     _clips:

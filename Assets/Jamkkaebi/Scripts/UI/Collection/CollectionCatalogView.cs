@@ -490,6 +490,8 @@ namespace Jamkkaebi.Scripts.UI.Collection
 
             CardButton = DesignUI.Button(hit, Flip);
             CardButton.transition = Selectable.Transition.None;
+            // 누르는 순간 낸다. 소리가 0.14초쯤 가장 커져 카드가 다 접혀 면이 바뀌는 순간(FlipSeconds)과 맞는다.
+            ButtonSound.Attach(CardButton, SoundEffect.CollectionCardFlip);
             HintText = Label("Hint", body, BodyFont, FrontHint, 30, Color.white, HintCenterX, HintCenterY, DesignUI.Width,
                 TextAlignmentOptions.Center);
             ShowSide(relic.Id == _backRelicId);

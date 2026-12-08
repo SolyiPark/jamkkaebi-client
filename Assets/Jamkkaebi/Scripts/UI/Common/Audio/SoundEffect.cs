@@ -59,6 +59,8 @@ namespace Jamkkaebi.Scripts.UI.Common.Audio
         BuildingUpgrade = 43,
         /// <summary>정화 성공 연출에서 매듭에 도장이 내려찍히기 시작했다(<see cref="Jamkkaebi.Scripts.UI.Workbench.WorkbenchDetailView"/>).</summary>
         PurifyStamp = 45,
+        /// <summary>도감 유물 상세의 카드를 눌러 뒤집었다(<see cref="Jamkkaebi.Scripts.UI.Collection.CollectionCatalogView"/>).</summary>
+        CollectionCardFlip = 46,
 
         // 뽑기·보상
         /// <summary>뽑기 결과가 드러났다.</summary>

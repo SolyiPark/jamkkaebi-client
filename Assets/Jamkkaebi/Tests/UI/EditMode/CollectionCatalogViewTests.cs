@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Collection;
+using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
 using TMPro;
@@ -227,6 +228,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             Assert.That(_view.BackButton, Is.Not.Null);
             Assert.That(_view.CardButton, Is.Not.Null);
+            Assert.That(_view.CardButton.GetComponent<ButtonSound>().Sound, Is.EqualTo(SoundEffect.CollectionCardFlip),
+                "카드는 버튼 소리 대신 뒤집는 소리를 낸다");
             Assert.That(_view.IsShowingBack, Is.False);
             Assert.That(_view.HintText.text, Is.EqualTo(CollectionCatalogView.FrontHint));
 
