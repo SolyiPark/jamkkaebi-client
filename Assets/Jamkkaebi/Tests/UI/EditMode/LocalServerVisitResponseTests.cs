@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using Jamkkaebi.Scripts.UI.Common;
@@ -42,6 +43,19 @@ namespace Jamkkaebi.Tests.UI
             var scene = new ExhibitionVisitScene(snapshot);
             Assert.AreEqual(3, scene.Objects.Count);
             Assert.AreEqual(0, scene.Warnings.Count);
+        }
+
+        /// <summary>
+        /// 서버는 열람한 손님(나)의 닉네임과 최근 30일 방문 기록을 함께 줍니다. 친구의 도깨비가 처음 온 친구인지 알아보는 데 씁니다.
+        /// </summary>
+        [Test]
+        public void VisitSnapshotCarriesTheVisitorsRecord()
+        {
+            var visitor = ServerExhibitionBackend.ParseSnapshot(Data("visit_a")).Visitor;
+
+            Assert.AreEqual("개발잠깨비", visitor.Nickname);
+            CollectionAssert.AreEqual(new[] { new DateTime(2026, 11, 20) }, visitor.VisitDates);
+            Assert.AreEqual(1, visitor.RecentVisitDays);
         }
     }
 }

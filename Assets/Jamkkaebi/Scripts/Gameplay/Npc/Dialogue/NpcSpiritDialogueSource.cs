@@ -89,16 +89,35 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
             if (completed == null) throw new ArgumentNullException(nameof(completed));
+            if (input == SpiritDialogueInput.Visit)
+                throw new ArgumentException("손님 관람은 RequestVisit으로 청합니다.", nameof(input));
 
             // 같은 정령의 앞선 요청을 먼저 마무리한다. 그 요청이 고른 이야기를 되돌린 뒤에 새 요청이 이야기를 고르게 한다.
             // 요청 관리자에는 취소를 알리지 않는다. 그 취소는 화면을 열며 시작한 미리 읽기까지 멈추는데,
             // 첫 대사 요청은 그 미리 읽기에 이어서 읽어야 빨라진다. 앞선 요청은 새 요청이 오면 요청 관리자가 스스로 버린다.
             DropPending(relicId);
+            return Send(_service.Begin(relicId, input, state), completed, thinking);
+        }
 
-            var pending = new Pending(_service.Begin(relicId, input, state));
-            _pending[relicId] = pending;
-            pending.Response = _service.RequestAsync(pending.Turn, pending.Cancellation.Token, pending);
-            return Wait(pending, state, completed, thinking);
+        public IEnumerator RequestVisit(int relicId, SpiritVisitor visitor, Func<SpiritDialogueLine, bool> completed,
+            Action<string> thinking = null)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (visitor == null) throw new ArgumentNullException(nameof(visitor));
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+
+            // 주인으로 청한 요청과 같은 자리를 쓴다. 손님 관람은 이야기를 고르지 않지만, 같은 정령의 요청은 하나만 둔다.
+            DropPending(relicId);
+            return Send(_service.BeginVisit(relicId, visitor), completed, thinking);
+        }
+
+        /// <summary>만든 요청을 진행 중으로 두고 요청 관리자에 보낸다. 돌려준 코루틴이 응답을 기다려 화면에 알린다.</summary>
+        private IEnumerator Send(NpcDialogueTurn turn, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
+        {
+            var pending = new Pending(turn);
+            _pending[turn.RelicId] = pending;
+            pending.Response = _service.RequestAsync(turn, pending.Cancellation.Token, pending);
+            return Wait(pending, completed, thinking);
         }
 
         public void Cancel(int relicId)
@@ -117,7 +136,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             pending.Cancellation.Cancel();
         }
 
-        private IEnumerator Wait(Pending pending, SpiritDialogueState state, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
+        private IEnumerator Wait(Pending pending, Func<SpiritDialogueLine, bool> completed, Action<string> thinking)
         {
             while (!pending.Response.IsCompleted)
             {

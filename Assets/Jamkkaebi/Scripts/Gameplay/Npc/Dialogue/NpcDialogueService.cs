@@ -243,6 +243,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <summary>요청 하나를 만든다. 만든 요청은 띄웠든 버렸든 <see cref="Finish"/>로 꼭 한 번 마무리한다.</summary>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        /// <exception cref="ArgumentException">input이 손님 관람인 경우. 그것은 <see cref="BeginVisit"/>으로 만든다.</exception>
         public NpcDialogueTurn Begin(int relicId, SpiritDialogueInput input, SpiritDialogueState state)
         {
             NpcContextInput contextInput = InputFor(relicId, input, state);
@@ -253,13 +254,29 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             return new NpcDialogueTurn(relicId, input, contextInput.Today, _builder.Build(contextInput), naming, !_clock.Synced);
         }
 
-        /// <summary>패키지의 컨텍스트 구성기에 넘길 입력. 날짜·시각은 한국 시간으로 채운다.</summary>
+        /// <summary>
+        /// 친구 전시관의 도깨비에게 손님으로서 청하는 인사 요청 하나를 만든다. <see cref="Finish"/>로 꼭 한 번 마무리하는 것은 같다.
+        /// 손님 관람은 대화 기억을 꺼내지도 남기지도 않으므로, 마무리해도 내 도깨비와의 기억은 바뀌지 않는다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">visitor가 null인 경우.</exception>
+        public NpcDialogueTurn BeginVisit(int relicId, SpiritVisitor visitor)
+        {
+            NpcContextInput contextInput = VisitInputFor(relicId, visitor);
+            return new NpcDialogueTurn(relicId, SpiritDialogueInput.Visit, contextInput.Today, _builder.Build(contextInput),
+                null, !_clock.Synced);
+        }
+
+        /// <summary>패키지의 컨텍스트 구성기에 넘길 주인 장면의 입력. 날짜·시각은 한국 시간으로 채운다.</summary>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        /// <exception cref="ArgumentException">input이 손님 관람인 경우. 그것은 <see cref="VisitInputFor"/>로 만든다.</exception>
         public NpcContextInput InputFor(int relicId, SpiritDialogueInput input, SpiritDialogueState state)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
+            if (input == SpiritDialogueInput.Visit)
+                throw new ArgumentException("손님 관람은 주인 장면의 입력이 아닙니다. VisitInputFor로 만듭니다.", nameof(input));
 
             // 며칠 전의 기억인지는 서버 날짜로 센다. 기기 날짜로 남겨 둔 기억이 있으면 세기 전에 고쳐 적는다.
             RedateDeviceMemories();
@@ -293,6 +310,34 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 PreviousSpiritName = naming?.PreviousName,
                 DefaultSpiritName = naming?.DefaultName,
                 SpiritNameReset = naming != null && naming.Reset
+            };
+        }
+
+        /// <summary>
+        /// 패키지의 컨텍스트 구성기에 넘길 손님 장면(손님 관람)의 입력. 날짜·시각은 한국 시간으로 채운다.
+        /// 친구의 도깨비이므로 선명도·관리 기록·대화 기억은 넘기지 않고, 손님의 닉네임과 방문 기록만 넘긴다.
+        /// </summary>
+        /// <remarks>
+        /// 닉네임을 모르면 게임 시계의 닉네임(나)으로 채운다. 손님이 곧 나이기 때문이다.
+        /// 방문한 날들을 모르면 방문한 날 수를 넘기고, 둘 다 모르면 생성기는 처음 온 친구로 본다.
+        /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">visitor가 null인 경우.</exception>
+        public NpcContextInput VisitInputFor(int relicId, SpiritVisitor visitor)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (visitor == null) throw new ArgumentNullException(nameof(visitor));
+            return new NpcContextInput
+            {
+                RelicId = relicId,
+                Mode = InteractionMode.Visitor,
+                Input = NpcInputs.Visit,
+                // 방문 기록의 "N일 전"은 서버가 준 한국 달력 날짜와 오늘의 차이로 센다.
+                Today = _clock.Today,
+                Now = _clock.Now,
+                Nickname = visitor.Nickname ?? _clock.Nickname,
+                VisitDates = visitor.VisitDates != null ? new List<DateTime>(visitor.VisitDates) : null,
+                RecentVisitDays = visitor.RecentVisitDays
             };
         }
 
@@ -624,7 +669,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         /// <summary>
         /// 생성기의 행동 ID를 몸짓으로 바꾼다. 대응은 패키지의 actions.json을 따른다.
-        /// 걷기(Walking)는 손님 관람의 몸짓이라 상세 화면에서는 나오지 않고, 나오면 서 있는 것으로 다룬다.
+        /// 걷기(Walking)는 손님 관람(돌아다니며 인사, 알아보기)의 몸짓이다. 친구 도깨비의 상세 화면은 도깨비를 붙잡아 두고
+        /// 보여 주므로 걷게 하지 않고 서 있는 것으로 다룬다.
         /// </summary>
         public SpiritDialogueAction ActionOf(string actionId)
         {
@@ -649,6 +695,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 case SpiritDialogueInput.ListenStory: return NpcInputs.ListenStory;
                 case SpiritDialogueInput.Awaken: return NpcInputs.Awaken;
                 case SpiritDialogueInput.Name: return NpcInputs.Name;
+                case SpiritDialogueInput.Visit: return NpcInputs.Visit;
                 default: throw new ArgumentException($"입력 {input}은(는) 정의되지 않았습니다.", nameof(input));
             }
         }

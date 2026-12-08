@@ -182,6 +182,50 @@ namespace Jamkkaebi.Tests.UI
         }
 
         /// <summary>서버의 최소 정상 전시 응답을 검사마다 독립적으로 만듭니다.</summary>
+        /// <summary>손님(나)의 방문 기록이 없는 응답(옛 서버)도 전시를 그대로 읽고, 방문 기록은 모르는 값으로 둡니다.</summary>
+        [Test]
+        public void SnapshotWithoutTheVisitorsRecordKeepsTheExhibitionAndAnUnknownVisitor()
+        {
+            var snapshot = ServerExhibitionBackend.ParseSnapshot(SnapshotPayload());
+
+            Assert.AreEqual(2, snapshot.Placements.Count);
+            Assert.AreSame(Jamkkaebi.Scripts.Gameplay.Npc.Dialogue.SpiritVisitor.Unknown, snapshot.Visitor);
+        }
+
+        /// <summary>
+        /// 방문 기록은 도깨비의 손님 인사에만 쓰므로 형식이 달라도 전시를 거부하지 않습니다. 날짜가 하나라도 잘못되면 방문한 날들 전체를
+        /// 모르는 값으로 두어 방문 횟수를 줄여 세지 않고, 방문한 날 수는 0 이상의 정수만, 닉네임은 비지 않은 문자열만 읽습니다.
+        /// </summary>
+        [TestCase("['2026-12-08', '2026-12-01']", "2", "'도토리'", 2, 2, "도토리")]
+        [TestCase("['2026-12-08', '어제']", "2", "'도토리'", -1, 2, "도토리")]
+        [TestCase("['2026-12-08', 20261201]", "2", "'도토리'", -1, 2, "도토리")]
+        [TestCase("'2026-12-08'", "2", "'도토리'", -1, 2, "도토리")]
+        [TestCase("[]", "0", "'도토리'", 0, 0, "도토리")]
+        [TestCase("null", "-1", "'  '", -1, -1, null)]
+        [TestCase("null", "'2'", "7", -1, -1, null)]
+        [TestCase("null", "2.5", "null", -1, -1, null)]
+        [TestCase("null", "3000000000", "'<b>도토리</b>'", -1, -1, "b도토리/b")]
+        [TestCase("null", "9223372036854775808", "null", -1, -1, null)]
+        [TestCase("null", "-3", "null", -1, -1, null)]
+        public void SnapshotReadsTheVisitorsRecordLeniently(string datesJson, string daysJson, string nicknameJson,
+            int expectedDates, int expectedDays, string expectedNickname)
+        {
+            var payload = SnapshotPayload();
+            payload["recentVisitDates"] = JToken.Parse(datesJson);
+            payload["recentVisitDays"] = JToken.Parse(daysJson);
+            payload["visitorNickname"] = JToken.Parse(nicknameJson);
+
+            var snapshot = ServerExhibitionBackend.ParseSnapshot(payload);
+
+            Assert.AreEqual(2, snapshot.Placements.Count, "방문 기록이 잘못돼도 전시는 그대로다");
+            Assert.AreEqual(0, snapshot.ParseWarnings.Count);
+            var visitor = snapshot.Visitor;
+            if (expectedDates < 0) Assert.IsNull(visitor.VisitDates);
+            else Assert.AreEqual(expectedDates, visitor.VisitDates.Count);
+            Assert.AreEqual(expectedDays < 0 ? (int?)null : expectedDays, visitor.RecentVisitDays);
+            Assert.AreEqual(expectedNickname, visitor.Nickname);
+        }
+
         private static JObject SnapshotPayload() => JObject.Parse(@"{
             'owner': {'friendCode': 'H2RX9KTA'},
             'spirits': [{'relicId': 8, 'spiritName': '말발굽', 'position': {'x': 2, 'y': 4}, 'awakeningStage': 'AWAKENED'}],

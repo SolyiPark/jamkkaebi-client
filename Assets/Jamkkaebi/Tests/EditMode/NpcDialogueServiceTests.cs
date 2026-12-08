@@ -118,6 +118,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.ListenStory), Is.EqualTo("listen_story"));
             Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.Awaken), Is.EqualTo("awaken"));
             Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.Name), Is.EqualTo("name"));
+            Assert.That(NpcDialogueService.InputName(SpiritDialogueInput.Visit), Is.EqualTo("visit"));
             Assert.That(NpcDialogueService.ClarityName(Clarity.Clear), Is.EqualTo("CLEAR"));
             Assert.That(NpcDialogueService.ClarityName(Clarity.Faded), Is.EqualTo("FADED"));
             Assert.That(NpcDialogueService.ClarityName(Clarity.Resealed), Is.EqualTo("RESEALED"));
@@ -402,6 +403,143 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(told, Is.EquivalentTo(stories));
         }
 
+        // ---------- 손님 관람(친구 전시관의 도깨비) ----------
+
+        /// <summary>손님으로 인사를 청하고 코루틴을 끝까지 돌린 뒤 화면이 받은 대사를 돌려준다. 받지 못했으면 null.</summary>
+        private SpiritDialogueLine Visit(int relicId, SpiritVisitor visitor, bool show = true)
+        {
+            SpiritDialogueLine received = null;
+            IEnumerator routine = _source.RequestVisit(relicId, visitor, line => { received = line; return show; });
+            Assert.That(routine.MoveNext(), Is.False, "규칙 기반 기본 대사는 프레임을 넘기지 않고 그 자리에서 온다");
+            return received;
+        }
+
+        [Test]
+        public void VisitInputIsTheGuestSceneWithOnlyTheVisitorsRecord()
+        {
+            _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 21, 34, 10), "달토끼");
+            var visitor = new SpiritVisitor("손님", new[] { new DateTime(2026, 11, 30, 9, 0, 0), new DateTime(2026, 11, 27) }, 5);
+
+            NpcContextInput input = _service.VisitInputFor(StoryRelic, visitor);
+
+            Assert.That(input.RelicId, Is.EqualTo(StoryRelic));
+            Assert.That(input.Mode, Is.EqualTo(InteractionMode.Visitor));
+            Assert.That(input.Input, Is.EqualTo(NpcInputs.Visit));
+            Assert.That(input.Today, Is.EqualTo(new DateTime(2026, 11, 30)));
+            Assert.That(input.Now, Is.EqualTo(new DateTime(2026, 11, 30, 21, 34, 10)));
+            Assert.That(input.Nickname, Is.EqualTo("손님"), "응답이 준 손님의 닉네임이 먼저다");
+            Assert.That(input.VisitDates, Is.EqualTo(new[] { new DateTime(2026, 11, 30), new DateTime(2026, 11, 27) }),
+                "방문한 날은 날짜만 넘긴다");
+            Assert.That(input.RecentVisitDays, Is.EqualTo(5));
+            // 친구의 도깨비이므로 주인 장면의 값과 내 도깨비와의 기억은 넘기지 않는다.
+            Assert.That(input.Clarity, Is.Null);
+            Assert.That(input.LastPurifiedAt, Is.Null);
+            Assert.That(input.CareCount, Is.Null);
+            Assert.That(input.Memory, Is.Null.Or.Empty);
+            Assert.That(input.SpiritName, Is.Null);
+        }
+
+        [Test]
+        public void VisitorWithoutANicknameIsCalledByTheGameClocksNickname()
+        {
+            Assert.That(_service.VisitInputFor(StoryRelic, SpiritVisitor.Unknown).Nickname, Is.Null,
+                "서버 시각을 받기 전이면 닉네임이 없다. 패키지가 '발굴자'로 부른다");
+
+            _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 21, 0, 0), "달토끼");
+            NpcContextInput input = _service.VisitInputFor(StoryRelic, SpiritVisitor.Unknown);
+
+            Assert.That(input.Nickname, Is.EqualTo("달토끼"), "손님은 곧 나다");
+            Assert.That(input.VisitDates, Is.Null);
+            Assert.That(input.RecentVisitDays, Is.Null);
+        }
+
+        [Test]
+        public void FirstVisitIsGreetedAndARegularVisitorIsRecognized()
+        {
+            _clock.Sync(new DateTime(2026, 11, 30), new DateTime(2026, 11, 30, 21, 0, 0), "달토끼");
+            List<string> greet = _lines.Find(StoryRelic).FindLines(NpcActions.WanderGreet, "");
+            List<string> recall = _lines.Find(StoryRelic).FindLines(NpcActions.WanderRecall, "");
+            Assume.That(greet, Is.Not.Null.And.Not.Empty, "처음 온 친구 인사 묶음");
+            Assume.That(recall, Is.Not.Null.And.Not.Empty, "단골 알아보기 묶음");
+
+            SpiritDialogueLine first = Visit(StoryRelic, new SpiritVisitor(null, new[] { new DateTime(2026, 11, 30) }, null));
+            SpiritDialogueLine again = Visit(StoryRelic,
+                new SpiritVisitor(null, new[] { new DateTime(2026, 11, 30), new DateTime(2026, 11, 25) }, null));
+            SpiritDialogueLine counted = Visit(StoryRelic, new SpiritVisitor(null, null, 3));
+            SpiritDialogueLine unknown = Visit(StoryRelic, SpiritVisitor.Unknown);
+
+            Assert.That(greet, Does.Contain(first.Text), "오늘 처음 온 친구는 반긴다");
+            Assert.That(recall, Does.Contain(again.Text), "최근 30일에 두 번 온 친구는 알아본다");
+            Assert.That(recall, Does.Contain(counted.Text), "방문한 날들을 모르면 방문한 날 수로 알아본다");
+            Assert.That(greet, Does.Contain(unknown.Text), "방문 기록을 모르면 처음 온 친구로 맞는다");
+            Assert.That(first.Action, Is.EqualTo(SpiritDialogueAction.Idle), "걷기 몸짓은 상세 화면에서 서 있는 것으로 다룬다");
+            Assert.That(first.AsksForCare, Is.False, "손님에게는 정화를 부탁하지 않는다");
+        }
+
+        [Test]
+        public void VisitLeavesTheOwnersMemoryAndStoriesAlone()
+        {
+            List<string> stories = _lines.Find(StoryRelic).stories;
+            string first = Ask(StoryRelic, SpiritDialogueInput.ListenStory).Text;
+
+            Visit(StoryRelic, new SpiritVisitor(null, new[] { new DateTime(2026, 11, 29) }, null));
+            Visit(StoryRelic, SpiritVisitor.Unknown, show: false);
+
+            Assert.That(_service.Memory.RecordsOf(StoryRelic), Has.Count.EqualTo(1), "손님 인사는 내 도깨비와의 기억에 남기지 않는다");
+            var told = new List<string> { first };
+            for (int i = 1; i < stories.Count; i++) told.Add(Ask(StoryRelic, SpiritDialogueInput.ListenStory).Text);
+            Assert.That(told, Is.EquivalentTo(stories), "손님 인사가 끼어도 이야기 순서는 그대로다");
+        }
+
+        [Test]
+        public void NewerVisitSupersedesTheOlderRequestOfTheSameSpirit()
+        {
+            var delivered = new List<string>();
+            IEnumerator older = _source.RequestVisit(StoryRelic, SpiritVisitor.Unknown, _ => { delivered.Add("앞"); return true; });
+            IEnumerator newer = _source.RequestVisit(StoryRelic, SpiritVisitor.Unknown, _ => { delivered.Add("뒤"); return true; });
+
+            Assert.That(newer.MoveNext(), Is.False);
+            Assert.That(older.MoveNext(), Is.False);
+
+            Assert.That(delivered, Is.EqualTo(new[] { "뒤" }), "밀려난 요청은 화면에 알리지 않는다");
+        }
+
+        [Test]
+        public void CancelledVisitIsNeverDelivered()
+        {
+            int delivered = 0;
+            IEnumerator cancelled = _source.RequestVisit(StoryRelic, SpiritVisitor.Unknown, _ => { delivered++; return true; });
+
+            _source.Cancel(StoryRelic);
+
+            Assert.That(cancelled.MoveNext(), Is.False);
+            Assert.That(delivered, Is.Zero, "주인으로 청했든 손님으로 청했든 같은 취소로 버린다");
+        }
+
+        [Test]
+        public void VisitIsRequestedOnlyAsAGuest()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                _source.Request(StoryRelic, SpiritDialogueInput.Visit, SpiritDialogueState.Unknown, _ => true));
+            Assert.Throws<ArgumentException>(() =>
+                _service.InputFor(StoryRelic, SpiritDialogueInput.Visit, SpiritDialogueState.Unknown));
+            Assert.Throws<ArgumentException>(() =>
+                new SilentSpiritDialogueSource().Request(StoryRelic, SpiritDialogueInput.Visit, SpiritDialogueState.Unknown, _ => true));
+        }
+
+        [Test]
+        public void VisitorKeepsOnlyCalendarDatesAndDropsABlankNickname()
+        {
+            var visitor = new SpiritVisitor("  ", new[] { new DateTime(2026, 11, 30, 23, 59, 0) }, null);
+
+            Assert.That(visitor.Nickname, Is.Null);
+            Assert.That(visitor.VisitDates, Is.EqualTo(new[] { new DateTime(2026, 11, 30) }));
+            Assert.That(SpiritVisitor.Unknown.Nickname, Is.Null);
+            Assert.That(SpiritVisitor.Unknown.VisitDates, Is.Null);
+            Assert.That(SpiritVisitor.Unknown.RecentVisitDays, Is.Null);
+            Assert.Throws<ArgumentOutOfRangeException>(() => new SpiritVisitor(null, null, -1));
+        }
+
         // ---------- 인자 검사와 빈 구현 ----------
 
         [Test]
@@ -412,6 +550,10 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.Throws<ArgumentNullException>(() => _source.Request(StoryRelic, SpiritDialogueInput.Tap, null, _ => true));
             Assert.Throws<ArgumentNullException>(() =>
                 _source.Request(StoryRelic, SpiritDialogueInput.Tap, SpiritDialogueState.Unknown, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _source.RequestVisit(0, SpiritVisitor.Unknown, _ => true));
+            Assert.Throws<ArgumentNullException>(() => _source.RequestVisit(StoryRelic, null, _ => true));
+            Assert.Throws<ArgumentNullException>(() => _source.RequestVisit(StoryRelic, SpiritVisitor.Unknown, null));
+            Assert.Throws<ArgumentNullException>(() => _service.VisitInputFor(StoryRelic, null));
             Assert.Throws<ArgumentNullException>(() => new NpcSpiritDialogueSource(null));
             Assert.Throws<ArgumentNullException>(() => new NpcDialogueService(_personas, _lines, _actions, null));
             Assert.Throws<ArgumentNullException>(() => SpiritDialogueSources.CreateNpc(null));
@@ -447,6 +589,13 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(routine.MoveNext(), Is.False);
             Assert.That(silent.HasStories(StoryRelic), Is.False);
             Assert.Throws<ArgumentOutOfRangeException>(() => silent.Request(0, SpiritDialogueInput.Tap, SpiritDialogueState.Unknown, _ => true));
+
+            SpiritDialogueLine greeted = null;
+            IEnumerator visit = silent.RequestVisit(StoryRelic, SpiritVisitor.Unknown, line => { greeted = line; return true; });
+            Assert.That(greeted, Is.Not.Null, "손님 인사도 그 자리에서 답한다");
+            Assert.That(greeted.IsSilent, Is.True);
+            Assert.That(visit.MoveNext(), Is.False);
+            Assert.Throws<ArgumentNullException>(() => silent.RequestVisit(StoryRelic, null, _ => true));
         }
     }
 }

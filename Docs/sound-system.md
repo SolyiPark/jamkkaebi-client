@@ -126,7 +126,7 @@ SoundManager.StopLoop(loop);
 | `HousingPickUp` | 배치 모드에서 이미 놓인 건물·유물을 격자 위에서 눌러 집을 때 | `ArrangeMode.Edit`. 배치 모드의 버튼(서랍 카드·확인·회수·회전)은 모두 버튼 소리(`UiTap`)이고, 취소·나가기는 `UiBack`이다 |
 | `HousingPlace`, `HousingRotate` | (지금은 부르는 곳 없음) | 2026-12-08 배치 모드 버튼을 버튼 소리로 바꾸며 뺐다. 이름과 파일은 남아 있다 |
 | `CollectionRegister` | (지금은 부르는 곳 없음) | 새로 등록된 것이 있을 때 도감에 들어가면 띄울 팝업(계획)에서 낸다. 2026-12-08 작업대 정화 완료에서 뺐다 |
-| `DokkaebiTap`, `DokkaebiTalk` | 도깨비를 눌러 상세가 열릴 때, 선택지 버튼(상태 묻기·이야기 듣기)을 눌러 대사가 바뀔 때 | `DokkaebiDetailScreen`. 열 때의 첫 대사와 말없음은 말소리가 없다 |
+| `DokkaebiTap`, `DokkaebiTalk` | 도깨비를 눌러 상세가 열릴 때, 선택지 버튼(상태 묻기·이야기 듣기)을 눌러 대사가 바뀔 때. 친구 전시관에서는 열린 도깨비를 다시 눌러 인사가 바뀔 때 | `DokkaebiDetailScreen`, `FriendDokkaebiDetailScreen`. 열 때의 첫 대사와 말없음은 말소리가 없고, 누름 소리는 열 때만 낸다 |
 | `DokkaebiSad` | 흐려지거나 재봉인된 도깨비가 관리(정화)를 부탁하는 대사를 할 때(시무룩 동작과 함께) | `DokkaebiDetailScreen.LineSound`. `AsksForCare` 대사는 열 때의 첫 대사여도 내고, 그 대사에서는 `DokkaebiTalk` 대신 이 소리만 낸다 |
 | `DokkaebiDrag` | 전시관에서 도깨비를 집어 든 동안(버둥거림) 되풀이 | `DokkaebiWanderer.SetPaused`가 `SoundManager.StartLoop`으로 시작하고(막 집어 들 때 `DokkaebiTap`도 그 도깨비 피치로 한 번 낸다), 내려놓거나 꺼지거나 지워지면 `StopLoop`으로 멈춘다 |
 | `ScreenshotShutter` | 셔터를 누를 때 | 스크린샷 모드 셔터 버튼 |
