@@ -499,7 +499,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (_model == null) return "모델 없음(기본 대사만)";
             bool ready = ModelReady;
-            if (!_model.Prefetches) return ready ? "모델 준비됨 · 미리 만들지 않는 모델" : "모델 올리는 중";
+            // 올리기가 끝났는데 준비되지 않았으면 올리지 못한 것이다. 올리는 중과 가른다.
+            string modelStatus = ready ? "모델 준비됨" : ModelLoad.IsCompleted ? "모델을 올리지 못함(기본 대사만)" : "모델 올리는 중";
+            if (!_model.Prefetches) return ready ? modelStatus + " · 미리 만들지 않는 모델" : modelStatus;
 
             int stored = _disposed ? 0 : _manager.Cache.TotalCount;
             if (stored != _reportedLines)
@@ -511,7 +513,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                 _reportedLines = stored;
                 _reportedAt = now;
             }
-            return (ready ? "모델 준비됨" : "모델 올리는 중") + $" · 보관한 대사 {stored}개 · 요청한 상황 {_expectedSituations}개";
+            return modelStatus + $" · 보관한 대사 {stored}개 · 요청한 상황 {_expectedSituations}개";
         }
 
         /// <summary>모델이 올라와 대사를 만들 수 있는지. 모델이 없으면 false.</summary>

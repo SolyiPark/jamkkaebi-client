@@ -252,11 +252,16 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
             // 추가 파일은 셸로 들어갈 때만 다룬다. 로그인으로 넘기면 로그인 뒤 이 씬이 다시 떠서 그때 한 번 묻는다
             // (여기서도 물으면 "나중에"를 골라도 한 실행에서 두 번 묻게 된다).
-            if (NextScenePath == LoginScenePath) yield return GoToLogin();
+            // 개발용 로그 창이 있으면 어느 씬이든 읽기 전에 먼저 한 번 그리게 한다(DevLogOverlay.WarmUp 참고). 없으면 기다리지 않는다.
+            if (NextScenePath == LoginScenePath)
+            {
+                yield return DevLogOverlay.WarmUp();
+                yield return GoToLogin();
+            }
             else
             {
+                // 모델 파일 판정과 물음은 예전처럼 이 프레임에 한다. 그 뒤에 로그 창을 기다린다.
                 HandleModel();
-                // 개발용 로그 창이 있으면 셸 씬을 읽기 전에 먼저 한 번 그리게 한다(DevLogOverlay.WarmUp 참고). 없으면 기다리지 않는다.
                 yield return DevLogOverlay.WarmUp();
                 yield return EnterShell();
             }

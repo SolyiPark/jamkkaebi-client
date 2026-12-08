@@ -27,6 +27,16 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public static Func<string> Status { get; set; }
 
+        // 도메인을 다시 읽지 않고 Play에 들어가면 static이 앞 Play의 값으로 남는다. Play마다 기록과 파일을 새로 시작하게 한다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            AvailableOverride = null;
+            Status = null;
+            DevLog.Mirror = null;
+            DevLog.Stop();
+        }
+
         /// <summary>기록을 시작하고 로그 창을 만든다. 쓸 수 없는 빌드거나 Play 중이 아니면 아무 일도 하지 않는다.</summary>
         public static void Begin()
         {

@@ -40,6 +40,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>최근 기록을 접었는지.</summary>
         public bool Collapsed { get; set; }
 
+        // 도메인을 다시 읽지 않고 Play에 들어가도 앞 Play의 로그 창을 가리키지 않게 한다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _instance = null;
+
         /// <summary>로그 창이 없으면 만든다. 씬이 바뀌어도 남는다.</summary>
         public static void Ensure()
         {
@@ -71,9 +75,9 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// 로그 창이 한 번 그려질 때까지 기다린다. 로그 창이 없으면 바로 끝난다.
         /// </summary>
         /// <remarks>
-        /// 로딩 화면은 셸 씬을 뒤에서 읽으며 켜기를 미뤄 둔다(allowSceneActivation = false). 그동안 화면 스레드가 자산을 바로 읽으면
-        /// 읽기가 끝나기를 서로 기다려 멈춘다. IMGUI는 처음 그릴 때 기본 스킨을 그렇게 읽으므로, 씬을 읽기 전에 먼저 한 번 그려 둔다
-        /// (2026-12-09 기기에서 "셸 씬 읽기 시작" 뒤 검은 화면으로 멈춤).
+        /// 로딩 화면은 다음 씬을 뒤에서 읽으며 켜기를 미뤄 둔다(allowSceneActivation = false). 그동안 화면 스레드가 자산을 바로 읽으면
+        /// 읽기가 끝나기를 서로 기다려 멈출 수 있다. IMGUI는 처음 그릴 때 기본 스킨을 그렇게 읽으므로, 씬을 읽기 전에 먼저 한 번 그려 둔다.
+        /// 예방 조치다: 2026-12-09 기기의 검은 화면은 빌드 부산물이 원인이었고, 이 겹침으로 멈춘 것을 본 적은 없다.
         /// </remarks>
         public static IEnumerator WarmUp()
         {
