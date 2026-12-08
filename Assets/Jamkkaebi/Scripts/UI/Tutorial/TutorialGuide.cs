@@ -19,7 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
     /// <item>단계는 저장하지 않고 작업대 수·홈에 세운 도깨비 수·계정 기록으로 계산한다(<see cref="TutorialProgress.Decide"/>).
     /// 작업대 수는 처음과 상자를 열거나 도깨비가 깨어나거나 작업대 화면이 바뀔 때만 다시 묻는다.</item>
     /// <item>매 프레임 화면 상태(<see cref="TutorialScene"/>)를 읽어 가리킬 곳을 정하고(<see cref="TutorialGuidance.For"/>),
-    /// 그 자리를 재어 오버레이(<see cref="TutorialSpotlight"/>)를 띄운다. 잴 수 없으면 오버레이를 걷는다.</item>
+    /// 그 자리를 재어 오버레이(<see cref="TutorialSpotlight"/>)를 띄운다. 잴 수 없거나 화면 밖이면 오버레이를 걷는다.</item>
     /// <item>오버레이는 자기 Overlay 캔버스(<see cref="SortingOrder"/>)에 그린다. 셸 위, 로딩 화면·타이틀·종료 묻기 창 아래다.</item>
     /// <item>끝냈거나 이미 진행한 계정이면 아무것도 묻지 않고 쉰다. 계정이 바뀌면 그 계정으로 처음부터 다시 본다.</item>
     /// </list>
@@ -492,8 +492,13 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             Mathf.Abs(a.xMin - b.xMin) <= MoveTolerance && Mathf.Abs(a.yMin - b.yMin) <= MoveTolerance &&
             Mathf.Abs(a.xMax - b.xMax) <= MoveTolerance && Mathf.Abs(a.yMax - b.yMax) <= MoveTolerance;
 
-        /// <summary>가리킬 곳의 화면 사각형. 지금 잴 수 없으면 null.</summary>
-        private Rect? Resolve(TutorialFocus focus, ExhibitionHousing housing)
+        /// <summary>
+        /// 가리킬 곳의 화면 사각형. 지금 잴 수 없거나 가운데가 화면 밖이면 null이다.
+        /// 오버레이는 구멍 밖 누르기를 막으므로, 보이지 않는 곳을 가리키면 화면 전체가 막힌다.
+        /// </summary>
+        private Rect? Resolve(TutorialFocus focus, ExhibitionHousing housing) => TutorialTarget.OnScreen(Measure(focus, housing));
+
+        private Rect? Measure(TutorialFocus focus, ExhibitionHousing housing)
         {
             switch (focus)
             {
@@ -566,13 +571,15 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             return null;
         }
 
+        /// <summary>화면 안에 보이는 첫 도깨비. 홈을 확대했거나 걸어 나가 모두 화면 밖이면 null.</summary>
         private static Rect? PlacedSpiritRect(ExhibitionHousing housing)
         {
             if (!housing) return null;
             foreach (DokkaebiWanderer wanderer in housing.Wanderers)
             {
                 if (!wanderer || !TitleFocus.TryBounds(wanderer.transform, out Bounds bounds)) continue;
-                return TutorialTarget.ScreenRectOf(bounds, housing.SceneCamera);
+                Rect? rect = TutorialTarget.OnScreen(TutorialTarget.ScreenRectOf(bounds, housing.SceneCamera));
+                if (rect.HasValue) return rect;
             }
             return null;
         }
