@@ -112,7 +112,6 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_view.RelicButtons.Keys, Is.EquivalentTo(_catalog.Relics.Select(relic => relic.Id)));
             Assert.That(_view.BuildingButtons.Keys, Is.EquivalentTo(_catalog.Eras.Select(era => era.Id)));
             Button turtle = _view.RelicButtons[TurtleId];
-            Assert.That(turtle.interactable, Is.False);
             Assert.That(NameOf(turtle), Is.EqualTo(CollectionCatalogView.LockedName));
             Assert.That(turtle.transform.Find("Image").GetComponent<Image>().color, Is.EqualTo(Color.black));
             Assert.That(turtle.transform.Find("Frame").GetComponent<Image>().color,
@@ -123,12 +122,20 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(incense.transform.Find("Image").GetComponent<Image>().color, Is.EqualTo(Color.white));
             Assert.That(incense.transform.Find("Frame").GetComponent<Image>().color, Is.EqualTo(Color.white));
             Button samguk = _view.BuildingButtons["samguk"];
-            Assert.That(samguk.interactable, Is.False);
             Assert.That(NameOf(samguk), Is.EqualTo(CollectionCatalogView.LockedName));
             Assert.That(samguk.transform.Find("Frame").GetComponent<Image>().sprite,
                 Is.EqualTo(_view.Art.FindEra("samguk").buildingCardLocked), "건물은 검은 실루엣 그림");
             Assert.That(samguk.transform.Find("Frame").GetComponent<Image>().color,
                 Is.EqualTo(CollectionCatalogView.LockedCardTint), "잠긴 건물 카드도 배경이 어둡다");
+
+            var buildings = new List<string>();
+            _view.BuildingRequested += buildings.Add;
+            turtle.onClick.Invoke();
+            Assert.That(_view.NoticeText, Is.EqualTo(CollectionCatalogView.LockedRelicNotice), "잠긴 유물은 안내만 띄운다");
+            samguk.onClick.Invoke();
+            Assert.That(_view.NoticeText, Is.EqualTo(CollectionCatalogView.LockedBuildingNotice), "잠긴 건물도 안내만 띄운다");
+            Assert.That(requested, Is.Empty, "잠긴 유물은 상세를 요청하지 않는다");
+            Assert.That(buildings, Is.Empty, "잠긴 건물은 건물 관리를 요청하지 않는다");
 
             incense.onClick.Invoke();
             Assert.That(requested, Is.EqualTo(new[] { IncenseId }));

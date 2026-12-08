@@ -5,6 +5,7 @@ using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,7 +20,7 @@ namespace Jamkkaebi.Scripts.UI.Collection
     /// <list type="bullet">
     /// <item>좌표는 시안(너비 1080) px이며 가운데 1080 띠(<see cref="DesignUI.Column"/>)에 그립니다.</item>
     /// <item>도감 탭은 셸 바 아래까지 그립니다(overlayBars). 위는 노치만큼 비키고, 내용 끝에는 하단 탭 줄 높이만큼 여백을 둡니다.</item>
-    /// <item>잠긴 유물·건물은 틀은 그대로 두고 그림을 검은 실루엣으로, 이름을 "???"로 그리며 누를 수 없습니다.</item>
+    /// <item>잠긴 유물·건물은 틀은 그대로 두고 그림을 검은 실루엣으로, 이름을 "???"로 그립니다. 누르면 카드 위에 아직 획득하지 않았다는 문구가 떠올랐다 사라집니다(작업대 건물 강화의 꺼진 버튼 안내와 같은 모양).</item>
     /// <item>건물 카드는 상세가 없어 누르면 작업대의 건물 관리를 열어 달라고 요청합니다(<see cref="CollectionView.BuildingRequested"/>).</item>
     /// <item>도깨비 숨기기와 획득일은 그리지 않습니다.</item>
     /// </list>
@@ -48,6 +49,14 @@ namespace Jamkkaebi.Scripts.UI.Collection
         public const string BackHint = "카드를 터치하면 앞면을 볼 수 있어요";
         /// <summary>잠긴 유물·건물의 이름 자리입니다.</summary>
         public const string LockedName = "???";
+        /// <summary>잠긴 유물 카드를 누르면 카드 위에 띄우는 문구입니다.</summary>
+        public const string LockedRelicNotice = "아직 획득하지 않은 유물이에요.";
+        /// <summary>잠긴 건물 카드를 누르면 카드 위에 띄우는 문구입니다.</summary>
+        public const string LockedBuildingNotice = "아직 획득하지 않은 건물이에요.";
+        // 떠오르는 문구: 작업대 건물 강화의 꺼진 버튼 안내와 같은 알약·시간·높이(WorkbenchDetailView.ShowNotice).
+        private const float NoticeHeight = 96, NoticeTextSize = 34, NoticeGap = 12, NoticeRise = 40;
+        private const float NoticeDuration = 1.2f, NoticeHoldRatio = .5f;
+        private static readonly Color NoticeInk = new Color32(56, 56, 56, 255); // #383838
 
         // ---------- 홈 시안 수치(시안 y는 프레임 위 끝 기준, 스크롤 내용은 머리 높이를 뺀 값) ----------
         private const float IntroTop = 261, IntroLine = 42, IntroWidth = 648;
@@ -95,6 +104,11 @@ namespace Jamkkaebi.Scripts.UI.Collection
         private Coroutine _flip;
         // 뒤집어 둔 유물. 같은 유물을 다시 그리면(기록 갱신) 보던 면을 지킨다.
         private string _backRelicId;
+        // 잠긴 카드를 눌렀을 때 카드 위에 떠오르는 문구. 다시 그리면 카드와 함께 사라진다.
+        private RectTransform _notice;
+        private CanvasGroup _noticeGroup;
+        private Vector2 _noticeStart;
+        private float _noticeElapsed;
 
         public override IReadOnlyDictionary<string, Button> EraButtons => _eraButtons;
         public override IReadOnlyDictionary<string, Button> RelicButtons => _relicButtons;
@@ -113,6 +127,9 @@ namespace Jamkkaebi.Scripts.UI.Collection
         public bool IsShowingBack => _back && _back.activeSelf;
         /// <summary>그림 묶음입니다. 없으면 색과 TMP 기본 글꼴로 그립니다(EditMode 검사).</summary>
         public CollectionArt Art => _art;
+
+        /// <summary>떠 있는 문구입니다. 없으면 null입니다(검사용).</summary>
+        internal string NoticeText => _notice ? _notice.GetComponentInChildren<TMP_Text>(true).text : null;
 
         /// <summary>출처 버튼이 주소를 여는 방법입니다. 검사가 바꿔 넣으며, null이면 <see cref="Application.OpenURL"/>입니다.</summary>
         internal Action<string> OpenUrl { get; set; }
@@ -148,6 +165,79 @@ namespace Jamkkaebi.Scripts.UI.Collection
                 root.InsetsChanged += OnInsetsChanged;
             }
             MirrorSceneRoot.SetLayer(_canvas, gameObject.layer);
+        }
+
+        private void Update() => AnimateNotice(Time.unscaledDeltaTime);
+
+        /// <summary>
+        /// 잠긴 카드를 눌렀다. 카드 위 가운데에 반투명 흰 알약 문구를 띄운다. 떠오르며 사라지고, 다시 누르면 앞의 것을 지우고 새로 띄운다.
+        /// 스크롤 내용에 붙여 카드와 함께 움직인다.
+        /// </summary>
+        private void ShowLockedNotice(RectTransform card, string message)
+        {
+            if (!card || !card.parent) return;
+            RemoveNotice();
+            var parent = (RectTransform)card.parent;
+            Image box = DesignUI.Fill("Locked Notice", parent, WorkbenchUI.PillSprite, Color.white, 0, 0, 10, NoticeHeight);
+            box.color = new Color(1, 1, 1, .85f);
+            if (WorkbenchUI.PillSprite)
+            {
+                box.type = Image.Type.Sliced;
+                // 알약 그림의 둥근 테두리를 높이의 절반까지 키워 양 끝이 반원인 캡슐로 만든다.
+                box.pixelsPerUnitMultiplier = WorkbenchUI.PillSprite.border.x / (NoticeHeight / 2);
+            }
+            box.raycastTarget = false;
+            _notice = box.rectTransform;
+
+            RectTransform textRect = UIFactory.Rect("Text", _notice, Vector2.zero, Vector2.one);
+            var text = textRect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (BodyFont) text.font = BodyFont;
+            text.text = message;
+            text.fontSize = NoticeTextSize;
+            text.fontWeight = FontWeight.Bold;
+            text.color = NoticeInk;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+
+            // 글자 너비에 맞추고, 1080 띠 밖으로 나가지 않게 가운데를 옮긴다. 카드 윗변에서 조금 띄운 곳이 아래 끝이다.
+            float width = Mathf.Clamp(text.GetPreferredValues(message).x + 80, 300, DesignUI.Width - 40);
+            float cardCenter = card.anchoredPosition.x + card.rect.width / 2;
+            float center = Mathf.Clamp(cardCenter, 20 + width / 2, DesignUI.Width - 20 - width / 2);
+            _notice.pivot = new Vector2(.5f, 0);
+            _notice.sizeDelta = new Vector2(width, NoticeHeight);
+            _noticeStart = new Vector2(center, card.anchoredPosition.y + NoticeGap);
+            _notice.anchoredPosition = _noticeStart;
+            _notice.SetAsLastSibling();
+
+            _noticeGroup = _notice.gameObject.AddComponent<CanvasGroup>();
+            _noticeGroup.blocksRaycasts = false;
+            _noticeElapsed = 0;
+            MirrorSceneRoot.SetLayer(_notice, gameObject.layer);
+        }
+
+        /// <summary>떠오르는 문구: 처음에 빠르게 떠오르다 느려지고, 시간의 절반이 지나면 서서히 투명해진다.</summary>
+        private void AnimateNotice(float deltaTime)
+        {
+            if (!_notice) return;
+            _noticeElapsed += Mathf.Max(0, deltaTime);
+            float t = _noticeElapsed / NoticeDuration;
+            if (t >= 1)
+            {
+                RemoveNotice();
+                return;
+            }
+            float eased = 1 - (1 - t) * (1 - t);
+            _notice.anchoredPosition = _noticeStart + new Vector2(0, NoticeRise * eased);
+            _noticeGroup.alpha = t < NoticeHoldRatio ? 1 : 1 - (t - NoticeHoldRatio) / (1 - NoticeHoldRatio);
+        }
+
+        private void RemoveNotice()
+        {
+            if (!_notice) return;
+            _notice.gameObject.SetActive(false);
+            Release(_notice.gameObject);
+            _notice = null;
         }
 
         /// <summary>지난 페이지를 지우고 홈이나 유물 상세를 새로 짓습니다. 시대 상세(Era)는 홈으로 그립니다.</summary>
@@ -290,8 +380,9 @@ namespace Jamkkaebi.Scripts.UI.Collection
             FitCardName(name, 1);
             if (look != null && look.nameOutline) name.fontSharedMaterial = look.nameOutline;
 
-            Button button = DesignUI.Button(hit, () => RequestRelic(relic.Id));
-            if (!restored) LockButton(button);
+            Button button = restored
+                ? DesignUI.Button(hit, () => RequestRelic(relic.Id))
+                : LockedButton(hit, card, LockedRelicNotice);
             _relicButtons[relic.Id] = button;
         }
 
@@ -315,18 +406,19 @@ namespace Jamkkaebi.Scripts.UI.Collection
             SetTracking(name, NameTracking);
             if (look != null && look.nameOutline) name.fontSharedMaterial = look.nameOutline;
 
-            Button button = DesignUI.Button(hit, () => RequestBuilding(era.Id));
-            if (!unlocked) LockButton(button);
+            Button button = unlocked
+                ? DesignUI.Button(hit, () => RequestBuilding(era.Id))
+                : LockedButton(hit, card, LockedBuildingNotice);
             _buildingButtons[era.Id] = button;
             return top + BuildingHeight;
         }
 
-        /// <summary>잠긴 카드: 누를 수 없고, 틀 색을 흐리지 않는다(꺼진 색 대신 전환 없음).</summary>
-        private static void LockButton(Button button)
+        /// <summary>잠긴 카드: 상세·건물 관리를 열지 않고 카드 위에 아직 획득하지 않았다는 문구만 띄운다. 누를 때 틀 색은 바뀌지 않는다.</summary>
+        private Button LockedButton(Image hit, RectTransform card, string notice)
         {
+            Button button = DesignUI.Button(hit, () => ShowLockedNotice(card, notice));
             button.transition = Selectable.Transition.None;
-            button.interactable = false;
-            button.targetGraphic.raycastTarget = false;
+            return button;
         }
 
         // ---------- 유물 상세 ----------
