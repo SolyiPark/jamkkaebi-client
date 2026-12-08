@@ -291,6 +291,22 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void SourcesWhoseModelFailedToLoadNoLongerMakeLinesAhead()
+        {
+            _backend.LoadGate = new TaskCompletionSource<bool>();
+            NpcDialogueModel model = NpcDialogueModel.FromBackend(_backend, _personas, _actions, _forbidden,
+                TimeSpan.FromSeconds(30), "테스트 모델", true);
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
+            Assume.That(_service.MakesLinesAhead, Is.True);
+
+            _backend.LoadGate.SetException(new InvalidOperationException("모델 파일을 읽지 못함"));
+            Assert.That(_service.ModelLoad.Wait(WaitMs), Is.True, "올리기 실패는 예외로 새지 않는다");
+
+            Assert.That(_service.ModelLoading, Is.False);
+            Assert.That(_service.MakesLinesAhead, Is.False, "올리지 못한 모델로는 미리 만들 수 없다. 타이틀 화면도 더 머물지 않는다");
+        }
+
+        [Test]
         public void DisposingWhileTheModelLoadsStopsTheWait()
         {
             _backend.LoadGate = new TaskCompletionSource<bool>();
