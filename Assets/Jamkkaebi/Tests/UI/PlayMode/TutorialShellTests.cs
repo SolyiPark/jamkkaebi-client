@@ -177,7 +177,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_guide.Spotlight.Hole, Is.Null, "첫 인사는 구멍이 없다");
             Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.Greeting));
             Assert.That(_guide.Record.Has(TutorialMilestone.Began), Is.True, "빈 계정은 튜토리얼을 시작한다");
-            Assert.That(IsOverlay(TopHit(ScreenCenter)), Is.True, "말하는 동안은 화면 전체를 오버레이가 받는다");
+            // 오버레이 캔버스는 처음 띄운 다음 프레임에 자리가 잡혀 그때부터 누르기를 받는다(처음 도는 테스트에서 드러난다).
+            yield return WaitFor(() => IsOverlay(TopHit(ScreenCenter)), "말하는 동안은 화면 전체를 오버레이가 받는다");
 
             yield return Tap(ScreenCenter);
             Assert.That(_guide.Record.Has(TutorialMilestone.GreetingSeen), Is.True, "누르면 첫 인사를 본 것으로 남긴다");
@@ -188,6 +189,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.OpenBox));
 
             Vector2 icon = CenterOf(_housing.Gacha.View.IconButton);
+            yield return WaitFor(() => !IsOverlay(TopHit(icon)), "구멍 자리가 잡힘");
             GameObject inside = TopHit(icon);
             Assert.That(IsOverlay(inside), Is.False, "구멍 안은 오버레이가 막지 않는다");
             Assert.That(IsMirror(inside), Is.True, "구멍 안을 누르면 셸의 입력 표면(탭 씬으로 넘기는 곳)에 닿는다");
@@ -210,8 +212,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             GachaView view = _housing.Gacha.View;
             yield return Press(CenterOf(view.IconButton));
             yield return WaitFor(() => _housing.Gacha.IsOpen, "상자 열기");
-            yield return null;
-            Assert.That(_guide.Spotlight.IsShowing, Is.False, "상자 연출 중에는 오버레이를 걷는다");
+            yield return WaitFor(() => !_guide.Spotlight.IsShowing, "상자 연출 중에는 오버레이를 걷는다");
 
             GachaReveal reveal = view.Reveal;
             yield return WaitFor(() => reveal.Visible, "연출");
