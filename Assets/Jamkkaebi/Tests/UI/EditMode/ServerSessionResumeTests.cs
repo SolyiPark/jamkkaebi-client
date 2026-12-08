@@ -14,7 +14,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
     /// </summary>
     /// <remarks>
     /// 보관소는 메모리 구현이고 전송은 바꿔 끼운 것입니다. 토큰은 테스트가 지어낸 것입니다.
-    /// Android Keystore 구현(<see cref="AndroidKeystoreSecretStore"/>)과 앱을 실제로 껐다 켜는 것은 기기에서만 확인할 수 있어 여기서 보지 않습니다.
+    /// Android Keystore 구현(<see cref="AndroidKeystoreSecretStore"/>), iOS Keychain 구현(<see cref="IosKeychainSecretStore"/>)과 앱을 실제로 껐다 켜는 것은 기기에서만 확인할 수 있어 여기서 보지 않습니다.
     /// </remarks>
     public sealed class ServerSessionResumeTests
     {
