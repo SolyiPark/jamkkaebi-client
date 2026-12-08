@@ -292,6 +292,36 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _guide.Step == TutorialStep.Purify, "잠시 뒤 다시 물어 정화 단계");
         }
 
+        /// <summary>
+        /// 서버는 상자를 열었지만 응답을 받지 못해 열기가 실패로 끝나도(결과 모름), 작업대를 다시 물어 유물을 얻은 것을 알고
+        /// 상자 아이콘에 머물지 않고 정화 단계로 넘어가는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator LostBoxResponseStillMovesOnToPurify()
+        {
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
+            record.Mark(TutorialMilestone.Began);
+            record.Mark(TutorialMilestone.GreetingSeen);
+            yield return LoadShell();
+            yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon, "상자 아이콘 강조");
+
+            // 열기 응답만 잃어버리는 창구로 바꾼다. 튜토리얼은 셸의 창구가 바뀌면 새 창구를 듣는다.
+            SharedRecords records = SharedRecords.Current;
+            var lossy = new SwitchableWorkbench(records.Boxes.Backend) { LoseOpenResponse = true };
+            var desk = new BoxDesk(lossy, routine => records.StartCoroutine(routine));
+            PropertyInfo boxes = typeof(SharedRecords).GetProperty(nameof(SharedRecords.Boxes));
+            Assert.That(boxes, Is.Not.Null);
+            boxes.SetValue(records, desk);
+            yield return null;
+
+            string failure = null;
+            desk.Failed += error => failure = error;
+            Assert.That(desk.Open(BoxSource.Free), Is.True, "빈 계정의 무료 상자");
+            yield return WaitFor(() => failure != null, "응답을 받지 못한 열기");
+            Assert.That(lossy.OpenedOnServer, Is.True, "모의 서버는 상자를 열었다");
+            yield return WaitFor(() => _guide.Step == TutorialStep.Purify, "작업대를 다시 물어 정화 단계");
+        }
+
         /// <summary>이미 끝낸 계정이면 안내를 띄우지 않는다.</summary>
         [UnityTest]
         public IEnumerator FinishedAccountIsNotGuided()
@@ -316,6 +346,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             /// <summary>실패로 돌려준 작업대 조회 수.</summary>
             public int Failures { get; private set; }
 
+            /// <summary>true면 상자는 원래 백엔드로 열되, 응답을 잃어버린 것처럼 실패로 돌려준다.</summary>
+            public bool LoseOpenResponse { get; set; }
+
+            /// <summary>응답을 잃어버린 열기에서 원래 백엔드가 실제로 열었는지.</summary>
+            public bool OpenedOnServer { get; private set; }
+
             public IEnumerator GetWorkbench(Action<WorkbenchSnapshot> completed, Action<string> failed)
             {
                 if (!Fail) return _inner.GetWorkbench(completed, failed);
@@ -334,7 +370,14 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed) =>
                 _inner.GetBoxStatus(completed, failed);
             public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed, Action<string> failed) =>
-                _inner.OpenBox(source, requestId, completed, failed);
+                LoseOpenResponse ? OpenAndLose(source, requestId, failed) : _inner.OpenBox(source, requestId, completed, failed);
+
+            private IEnumerator OpenAndLose(BoxSource source, string requestId, Action<string> failed)
+            {
+                string error = null;
+                yield return _inner.OpenBox(source, requestId, outcome => OpenedOnServer = outcome != null, e => error = e);
+                failed(error ?? "응답을 받지 못했어요");
+            }
             public IEnumerator StartPurification(int relicId, MinigameDifficulty? difficulty,
                 Action<PurificationSession> completed, Action<string> failed) =>
                 _inner.StartPurification(relicId, difficulty, completed, failed);

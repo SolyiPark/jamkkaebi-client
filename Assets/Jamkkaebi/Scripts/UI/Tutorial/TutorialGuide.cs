@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
@@ -57,7 +58,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         // 작업대 수. 모르면 null.
         private int? _slotCount;
         private int? _spiritCount;
-        private int _phases;
+        // 작업대 칸 유물별 지금 페이즈(정화를 마친 횟수)
+        private readonly Dictionary<int, int> _phases = new Dictionary<int, int>();
         private int _firstSlotRelic;
         private bool _fetching;
         private bool _fetchAgain;
@@ -149,7 +151,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             }
 
             ReadScene(housing);
-            Show(TutorialGuidance.For(_step, _scene, _phases), housing);
+            Show(TutorialGuidance.For(_step, _scene, PurifiedPhases(_phases, ShownRelic(), _firstSlotRelic)), housing);
         }
 
         // ───── 계정 ─────
@@ -177,7 +179,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             _record = records && owner != null ? new TutorialRecord(TutorialAccount.StoreFor(records), owner) : null;
             _slotCount = null;
             _spiritCount = null;
-            _phases = 0;
+            _phases.Clear();
             _firstSlotRelic = 0;
             _placed = null;
             _fetching = false;
@@ -239,9 +241,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             {
                 _slotCount = snapshot.Slots.Count;
                 _spiritCount = snapshot.Spirits.Count;
-                _phases = 0;
-                foreach (WorkbenchSlot slot in snapshot.Slots)
-                    if ((int)slot.CurrentPhase > _phases) _phases = (int)slot.CurrentPhase;
+                _phases.Clear();
+                foreach (WorkbenchSlot slot in snapshot.Slots) _phases[slot.RelicId] = (int)slot.CurrentPhase;
                 _firstSlotRelic = snapshot.Slots.Count > 0 ? snapshot.Slots[0].RelicId : 0;
                 _stepDirty = true;
             }
@@ -262,14 +263,42 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             }
         }
 
+        /// <summary>작업대 상세가 보이는 유물. 상세가 아니면 0.</summary>
+        private int ShownRelic()
+        {
+            WorkbenchScreenController workbench = Workbench();
+            return workbench && workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail ? workbench.RelicId : 0;
+        }
+
+        /// <summary>
+        /// 안내 글에 보일 정화 횟수. 작업대 상세가 보이면 그 유물의 페이즈이고(칸에 없으면 0), 아니면 강조하는 첫 칸 유물의 페이즈다.
+        /// 칸이 여럿이어도 가리키는 유물과 다른 칸의 횟수를 보이지 않는다.
+        /// </summary>
+        /// <param name="phases">작업대 칸 유물별 페이즈.</param>
+        /// <param name="shownRelic">작업대 상세가 보이는 유물. 없으면 0.</param>
+        /// <param name="firstSlotRelic">강조하는 첫 칸 유물. 없으면 0.</param>
+        internal static int PurifiedPhases(IReadOnlyDictionary<int, int> phases, int shownRelic, int firstSlotRelic)
+        {
+            int relic = shownRelic > 0 ? shownRelic : firstSlotRelic;
+            return phases.TryGetValue(relic, out int done) ? done : 0;
+        }
+
         private void SyncSubscriptions(ExhibitionHousing housing)
         {
             BoxDesk boxes = _records ? _records.Boxes : null;
             if (boxes != _boxes)
             {
-                if (_boxes != null) _boxes.Opened -= OnBoxOpened;
+                if (_boxes != null)
+                {
+                    _boxes.Opened -= OnBoxOpened;
+                    _boxes.Failed -= OnBoxFailed;
+                }
                 _boxes = boxes;
-                if (_boxes != null) _boxes.Opened += OnBoxOpened;
+                if (_boxes != null)
+                {
+                    _boxes.Opened += OnBoxOpened;
+                    _boxes.Failed += OnBoxFailed;
+                }
             }
             CollectionProgress collection = _records ? _records.Collection : null;
             if (collection != _collection)
@@ -289,7 +318,11 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         private void Unsubscribe()
         {
-            if (_boxes != null) _boxes.Opened -= OnBoxOpened;
+            if (_boxes != null)
+            {
+                _boxes.Opened -= OnBoxOpened;
+                _boxes.Failed -= OnBoxFailed;
+            }
             if (_collection != null) _collection.Changed -= OnCollectionChanged;
             if (_detailView != null) _detailView.AskStatusClicked -= OnAskStatus;
             _boxes = null;
@@ -298,6 +331,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         }
 
         private void OnBoxOpened(BoxOpenOutcome _) => Fetch();
+
+        /// <summary>열기 응답을 받지 못했어도 서버는 이미 열었을 수 있다. 작업대를 다시 물어 실제로 얻었는지 본다.</summary>
+        private void OnBoxFailed(string _) => Fetch();
 
         private void OnCollectionChanged() => Fetch();
 
@@ -559,14 +595,19 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             return null;
         }
 
-        /// <summary>화면 안에 보이는 첫 도깨비. 홈을 확대했거나 걸어 나가 모두 화면 밖이면 null.</summary>
+        /// <summary>
+        /// 셸 바(위 프로필 바·아래 탭 줄) 밖의 홈 화면에 보이는 첫 도깨비. 홈을 확대했거나 걸어 나가 바 아래나 화면 밖에만 있으면 null.
+        /// 바 아래를 누르면 셸 바가 받아 도깨비에 닿지 않는다.
+        /// </summary>
         private static Rect? PlacedSpiritRect(ExhibitionHousing housing)
         {
-            if (!housing) return null;
+            if (!housing || !housing.SafeArea) return null;
+            Rect? safe = TutorialTarget.ScreenRectOf(housing.SafeArea);
+            if (!safe.HasValue) return null;
             foreach (DokkaebiWanderer wanderer in housing.Wanderers)
             {
                 if (!wanderer || !TitleFocus.TryBounds(wanderer.transform, out Bounds bounds)) continue;
-                Rect? rect = TutorialTarget.OnScreen(TutorialTarget.ScreenRectOf(bounds, housing.SceneCamera));
+                Rect? rect = TutorialTarget.Inside(TutorialTarget.ScreenRectOf(bounds, housing.SceneCamera), safe.Value);
                 if (rect.HasValue) return rect;
             }
             return null;
