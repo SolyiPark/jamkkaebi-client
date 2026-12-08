@@ -181,6 +181,14 @@ namespace Jamkkaebi.Tests.UI
                 center = camera.transform.localPosition; size = camera.orthographicSize;
                 Assert.GreaterOrEqual(center.x - size * camera.aspect, -ExhibitionCameraController.ArtworkHalfWidth - .0001f);
                 Assert.GreaterOrEqual(center.y - size, -ExhibitionCameraController.ArtworkHalfHeight - .0001f);
+
+                // 긴 화면(0.375)에서는 최소 포커스 배율로도 화면이 그림보다 크다. 그림을 덮는 크기까지 줄인다.
+                camera.aspect = .375f;
+                target.transform.position = Vector3.zero;
+                controller.SetFocus(target.transform, 1.5f, new Vector2(.5f, .3f), insideArtwork: true); controller.Apply();
+                center = camera.transform.localPosition; size = camera.orthographicSize;
+                Assert.LessOrEqual(Mathf.Abs(center.y) + size, ExhibitionCameraController.ArtworkHalfHeight + .0001f);
+                Assert.LessOrEqual(Mathf.Abs(center.x) + size * camera.aspect, ExhibitionCameraController.ArtworkHalfWidth + .0001f);
             }
             finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
         }

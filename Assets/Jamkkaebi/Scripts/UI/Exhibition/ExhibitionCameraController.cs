@@ -127,7 +127,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <param name="viewportAnchor">대상의 바닥 접점이 놓일 화면 위치. 왼쪽 아래가 (0,0), 오른쪽 위가 (1,1)입니다.</param>
         /// <param name="insideArtwork">
         /// true면 대상이 그림 가장자리에 가까워도 배경 그림 밖이 보이지 않게 카메라 중심을 막습니다(<see cref="ClampCenter"/>).
-        /// 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있습니다.
+        /// 화면이 그림보다 크면 그림을 덮는 크기까지 더 확대합니다. 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있습니다.
         /// </param>
         /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우.</exception>
         public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, bool insideArtwork = false)
@@ -143,7 +143,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <param name="transitionSeconds">옮겨 가는 시간(초). 0이면 바로 옮긴다.</param>
         /// <param name="insideArtwork">
         /// true면 대상이 그림 가장자리에 가까워도 배경 그림 밖이 보이지 않게 카메라 중심을 막는다(<see cref="ClampCenter"/>).
-        /// 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있다.
+        /// 화면이 그림보다 크면 그림을 덮는 크기까지 더 확대한다. 이때 대상은 viewportAnchor에서 조금 비켜 보일 수 있다.
         /// </param>
         /// <exception cref="System.ArgumentOutOfRangeException">zoom이 0 이하이거나 수가 아닌 경우, transitionSeconds가 음수이거나 수가 아닌 경우.</exception>
         public void SetFocus(Transform target, float zoom, Vector2 viewportAnchor, float transitionSeconds, bool insideArtwork = false)
@@ -223,6 +223,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 size = _focusZoomOverride > 0
                     ? CalculateFocusOrthographicSize(_camera.aspect, _focusZoomOverride)
                     : ViewSize(_camera.aspect, Mathf.Clamp(_zoom * _focusZoom, MinimumZoom, MaximumViewZoom));
+                // 긴 화면에서는 정한 배율로도 화면이 그림보다 클 수 있다. 중심만 막아서는 빈 곳이 보이므로 그림을 덮는 크기까지 줄인다.
+                if (_focusInsideArtwork) size = Mathf.Min(size, CoverOrthographicSize(_camera.aspect));
                 // 대상이 화면 가운데가 아닌 자리에 오도록 카메라 중심을 그만큼 반대로 민다.
                 center = (Vector2)local - new Vector2((_focusAnchor.x - .5f) * 2 * size * _camera.aspect,
                     (_focusAnchor.y - .5f) * 2 * size);
