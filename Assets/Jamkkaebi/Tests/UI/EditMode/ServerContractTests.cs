@@ -205,6 +205,8 @@ namespace Jamkkaebi.Tests.UI
         [TestCase("null", "'2'", "7", -1, -1, null)]
         [TestCase("null", "2.5", "null", -1, -1, null)]
         [TestCase("null", "3000000000", "'<b>도토리</b>'", -1, -1, "b도토리/b")]
+        [TestCase("null", "9223372036854775808", "null", -1, -1, null)]
+        [TestCase("null", "-3", "null", -1, -1, null)]
         public void SnapshotReadsTheVisitorsRecordLeniently(string datesJson, string daysJson, string nicknameJson,
             int expectedDates, int expectedDays, string expectedNickname)
         {

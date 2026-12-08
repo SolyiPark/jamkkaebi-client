@@ -102,11 +102,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
             }
             JToken daysToken = payload["recentVisitDays"];
             int? days = null;
-            if (daysToken?.Type == JTokenType.Integer)
-            {
-                long value = (long)daysToken;
-                if (value >= 0 && value <= int.MaxValue) days = (int)value;
-            }
+            // long 범위를 넘는 정수도 Integer로 오므로 형변환하지 않고 글자로 읽는다. 음수·범위 밖은 모르는 값으로 둔다.
+            if (daysToken is JValue { Type: JTokenType.Integer } daysValue &&
+                int.TryParse(daysValue.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out int value))
+                days = value;
             return nickname == null && dates == null && days == null
                 ? SpiritVisitor.Unknown
                 : new SpiritVisitor(nickname, dates, days);

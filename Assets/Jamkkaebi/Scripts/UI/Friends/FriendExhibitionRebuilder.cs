@@ -37,9 +37,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private int _requestGeneration;
         // 상세 화면이 붙잡아 세운 도깨비. 붙잡은 동안은 아무도 새로 걷지 않는다(놓으면 다시 걷는다).
         private VisitObject _held;
-        // 이번 걸음 동안 제자리에 두는 도깨비. 걷던 중에 붙잡으면 그 걸음이 끝날 때까지 남은 길을 걷지 않는다.
+        // 이번 걸음 동안 제자리에 두는 도깨비들. 걷던 중에 붙잡으면 그 걸음이 끝날 때까지 남은 길을 걷지 않는다.
         // 걸음 중간에 놓아도 남은 길을 한 번에 건너뛰지 않도록 그 걸음이 끝날 때까지 둔다.
-        private VisitObject _stillThisStep;
+        // 같은 걸음에서 놓고 다른 도깨비를 붙잡을 수 있으므로 여럿을 둔다.
+        private readonly HashSet<VisitObject> _stillThisStep = new HashSet<VisitObject>();
         private const float WalkDuration = .85f;
         private const float WalkPause = .7f;
         public ExhibitionVisitSession Session { get; } = new ExhibitionVisitSession();
@@ -222,13 +223,18 @@ namespace Jamkkaebi.Scripts.UI.Friends
             float t = Mathf.Clamp01((Time.unscaledTime - _moveStarted) / WalkDuration);
             foreach (var pair in _views)
             {
-                bool still = pair.Key == _stillThisStep;
+                bool still = _stillThisStep.Contains(pair.Key);
                 Vector3 destination = _content.InverseTransformPoint(WorldPosition(pair.Key));
                 bool walking = !still && (_starts[pair.Key] - destination).sqrMagnitude > .000001f && t < 1;
                 if (!still) pair.Value.transform.localPosition = Vector3.Lerp(_starts[pair.Key], destination, t);
                 if (_rigs.TryGetValue(pair.Key, out var rig)) rig.SetMoving(walking);
             }
-            if (t >= 1) { _moving = false; _nextWalk = Time.unscaledTime + WalkPause; _stillThisStep = _held; }
+            if (t >= 1)
+            {
+                _moving = false; _nextWalk = Time.unscaledTime + WalkPause;
+                _stillThisStep.Clear();
+                if (_held != null) _stillThisStep.Add(_held);
+            }
         }
 
         /// <summary>
@@ -240,7 +246,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             if (!_visiting || target == null || !target.Placement.IsSpirit || _held != null || !_views.ContainsKey(target)) return false;
             _held = target;
-            _stillThisStep = target;
+            _stillThisStep.Add(target);
             // 잠그기 전에 풀어 둔다. 푸는 알림(null)이 붙잡은 화면을 닫는 것으로 읽히지 않게, 화면은 열린 동안의 해제를 무시한다.
             if (_selectionController) _selectionController.Clear();
             if (_rigs.TryGetValue(target, out var rig))
@@ -257,7 +263,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         {
             _held = null;
             // 걸음 중이 아니면 바로 다음 걸음부터 함께 걷는다. 걸음 중이면 그 걸음이 끝날 때 풀린다.
-            if (!_moving) _stillThisStep = null;
+            if (!_moving) _stillThisStep.Clear();
         }
 
         /// <summary>방문 표현의 뿌리. 그 표현이 지금 없으면 null.</summary>
@@ -366,7 +372,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private void ClearViews()
         {
             if (_views.Count > 0) ViewsClearing?.Invoke();
-            _held = null; _stillThisStep = null;
+            _held = null; _stillThisStep.Clear();
             if (_selectionController) _selectionController.Clear();
             foreach (var view in _views.Values) if (view) { view.SetActive(false); Discard(view); }
             _views.Clear(); _starts.Clear(); _rigs.Clear(); _relicTouchRects.Clear(); _moving = false;

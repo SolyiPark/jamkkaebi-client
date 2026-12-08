@@ -354,6 +354,28 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(view.localPosition, Is.EqualTo(halfway));
         }
 
+        [Test]
+        public void SpiritReleasedMidStepStaysPutWhenAnotherIsHeldInTheSameStep()
+        {
+            Visit();
+            VisitObject first = ObjectAt(SpiritCell);
+            VisitObject second = ObjectAt(OtherSpiritCell);
+            Transform firstView = _rebuilder.Views[first].transform;
+            Vector3 start = firstView.localPosition;
+
+            StepWalking(.2f);
+            Vector3 stopped = firstView.localPosition;
+            Assume.That(stopped, Is.Not.EqualTo(start), "걸음 중간이다");
+
+            // 같은 걸음 안에서 앞의 도깨비를 닫고 다른 도깨비를 연다.
+            Assert.That(_screen.Open(first), Is.True);
+            _view.CloseButton.onClick.Invoke();
+            Assert.That(_screen.Open(second), Is.True);
+            StepWalking(.6f);
+
+            Assert.That(firstView.localPosition, Is.EqualTo(stopped), "앞서 멈춘 도깨비도 그 걸음이 끝날 때까지 그 자리에 둔다");
+        }
+
         /// <summary>전시를 그 자리에서 돌려주는 대역. 코루틴이 이어 돌지 않는 편집 모드에서도 첫 구간에서 끝난다.</summary>
         private sealed class ImmediateBackend : IExhibitionBackend
         {
