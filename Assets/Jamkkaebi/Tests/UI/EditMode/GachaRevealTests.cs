@@ -154,6 +154,38 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(Shown(_reveal.Hint), Is.False, "결과에서는 안내를 거둔다");
         }
 
+        /// <summary>상자가 벌어지는 순간에만 한 번 강하게 떨고, 설정의 진동을 끄면 떨지 않는지 검사합니다.</summary>
+        [Test]
+        public void OpeningTheBoxVibratesOnce()
+        {
+            var settings = new GameSettings(new MemoryPreferenceStore());
+            GameSettings.UseForTests(settings);
+            var patterns = new List<HapticPattern>();
+            Haptics.VibrateOverride = patterns.Add;
+            try
+            {
+                _reveal.Begin(Duplicate);
+                Run(.2f);
+                Assert.That(patterns, Is.Empty, "기다리는 동안은 떨지 않는다");
+                _reveal.TapButton.onClick.Invoke();
+                Assert.That(patterns, Is.EqualTo(new[] { HapticPattern.Heavy }), "벌어지는 순간 쿵");
+                _reveal.TapButton.onClick.Invoke();
+                Assert.That(patterns, Has.Count.EqualTo(1), "결과로 넘어갈 때는 떨지 않는다");
+
+                _reveal.Hide();
+                settings.SetVibration(false);
+                _reveal.Begin(Duplicate);
+                _reveal.TapButton.onClick.Invoke();
+                Assert.That(_reveal.Current, Is.EqualTo(GachaReveal.Stage.Opening));
+                Assert.That(patterns, Has.Count.EqualTo(1), "진동을 끄면 떨지 않는다");
+            }
+            finally
+            {
+                Haptics.VibrateOverride = null;
+                GameSettings.UseForTests(null);
+            }
+        }
+
         /// <summary>
         /// 이미 가진 도깨비의 결과 화면이 제목·시대·이름·가진 정성·안내를 쓰고, 등장이 끝나야 닫기가 눌리며,
         /// 누르면 정성 세기까지 남은 등장을 끝내는지 검사합니다.

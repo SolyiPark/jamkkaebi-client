@@ -464,6 +464,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Current = stage;
             _time = 0;
             if (stage == Stage.Opening) SoundManager.Play(SoundEffect.GachaStart);
+            // 상자가 벌어지는 순간 쿵 한 번 떤다(설정의 진동이 꺼져 있으면 떨지 않는다).
+            if (stage == Stage.Opening) Haptics.Play(HapticPattern.Heavy);
             if (stage == Stage.Result) SoundManager.Play(SoundEffect.GachaReveal);
             if (stage == Stage.Result && Data != null) Show(Data);
             if (stage == Stage.Result && !_resultBurst)
