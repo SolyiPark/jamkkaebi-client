@@ -139,7 +139,6 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
                     : string.Empty;
                 Debug.Log($"도깨비 {pending.Turn.RelicId}의 대사를 모델 대신 기본 대사로 답했습니다. {response.Note}{attempt}");
             }
-            LogOrigin(pending, response);
             bool shown = false;
             try
             {
@@ -147,6 +146,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             }
             finally
             {
+                // 화면이 받았는지 안 뒤에 남긴다. 버린 응답이 띄운 대사처럼 보이지 않게 가른다.
+                LogOrigin(pending, response, shown);
                 Settle(pending, shown ? response : null);
             }
         }
@@ -155,9 +156,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 디버그 기록에 이 대사가 어느 길로 나왔는지, 말을 건 뒤 얼마 만에 나왔는지를 남긴다. 기록이 꺼져 있으면 아무 일도 하지 않는다.
         /// 모델로 만들 입력인데 기본 대사가 나왔으면 요청의 상황 문장도 남겨, 미리 만든 견본의 상황 문장과 견줄 수 있게 한다.
         /// </summary>
-        private void LogOrigin(Pending pending, NpcResponse response)
+        private void LogOrigin(Pending pending, NpcResponse response, bool shown)
         {
             if (!DevLog.Enabled) return;
+            if (!shown)
+            {
+                // 띄우지 않은 응답은 대사 갈래에 넣지 않는다. 로그 창의 "최근 대사"는 화면에 뜬 것만 가리킨다.
+                DevLog.Write(DevLog.Prefetch, $"도깨비 {pending.Turn.RelicId} {pending.Turn.Input}의 응답을 화면이 받지 않아 띄우지 않음");
+                return;
+            }
             SpiritDialogueOrigin origin = SpiritDialogueOrigins.Of(response);
             NpcDialogueTurn turn = pending.Turn;
             string line = $"도깨비 {turn.RelicId} {turn.Input} → {SpiritDialogueOrigins.Label(origin)} · " +

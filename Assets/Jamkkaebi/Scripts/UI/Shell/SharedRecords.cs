@@ -391,7 +391,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 // 설정에서 AI 대화를 껐으면 스위치가 꺼진 것과 같다(다음에 앱을 켤 때부터 적용된다).
                 string linesPath = DialogueLinesPath();
                 // 개발용. 설정에서 비우기를 눌러 두었으면 대사 생성기가 파일을 읽기 전에 지운다.
-                if (DevMode.Available && Application.isPlaying && PrefetchedLinesReset.Apply(DialogueDirectory(), linesPath))
+                // 폴더는 대사 파일이 있는 곳을 쓴다. 검증용 경로로 바꿨으면 실제 저장 폴더의 요청 표시와 자료를 건드리지 않는다.
+                if (DevMode.Available && Application.isPlaying && linesPath != null
+                    && PrefetchedLinesReset.Apply(Path.GetDirectoryName(linesPath), linesPath))
                     DevLog.Write(DevLog.Prefetch, "미리 만든 대사와 모델의 기억을 비움(설정에서 요청)");
                 var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled && GameSettings.Current.AiDialogue, linesPath);
                 return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(Api), device);

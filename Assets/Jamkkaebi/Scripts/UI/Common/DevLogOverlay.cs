@@ -21,7 +21,10 @@ namespace Jamkkaebi.Scripts.UI.Common
     /// </remarks>
     public sealed class DevLogOverlay : MonoBehaviour
     {
-        /// <summary>펼쳤을 때 보이는 최근 기록 줄 수.</summary>
+        /// <summary>
+        /// 펼쳤을 때 본문에 넣는 최근 기록 줄 수의 한도. 본문은 화면 높이의 30%라 이 가운데 들어가는 만큼만 최근 것부터 보인다.
+        /// 넘친 앞쪽 줄은 화면에서 넘겨 볼 수 없다. 기록 파일에서 본다.
+        /// </summary>
         public const int VisibleEntries = 40;
 
         // 상태 한 줄을 다시 묻는 간격(초). 물을 때 보관한 대사 수의 변화가 기록에 남으므로 너무 길면 시간이 뭉툭해진다.

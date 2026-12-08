@@ -46,6 +46,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Diagnostics
 
         private static readonly object Gate = new object();
         private static readonly List<DevLogEntry> Entries = new List<DevLogEntry>();
+        // 갈래마다 가장 최근 줄. 메모리의 줄이 밀려 나가도 남는다.
+        private static readonly Dictionary<string, DevLogEntry> LastByCategory = new Dictionary<string, DevLogEntry>();
         private static readonly Stopwatch Clock = new Stopwatch();
         private static string _filePath;
 
@@ -94,6 +96,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Diagnostics
                 Enabled = false;
                 Clock.Reset();
                 Entries.Clear();
+                LastByCategory.Clear();
                 _filePath = null;
                 Version++;
             }
@@ -114,6 +117,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Diagnostics
                 var entry = new DevLogEntry(Clock.Elapsed.TotalSeconds, category, message);
                 Entries.Add(entry);
                 if (Entries.Count > Capacity) Entries.RemoveAt(0);
+                LastByCategory[category] = entry;
                 Version++;
                 line = entry.ToString();
                 Append(line);
@@ -127,16 +131,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Diagnostics
             lock (Gate) return Entries.ToArray();
         }
 
-        /// <summary>그 갈래의 가장 최근 줄. 없으면 null.</summary>
+        /// <summary>그 갈래의 가장 최근 줄. 없으면 null. 메모리의 줄(<see cref="Capacity"/>)에서 밀려 나간 뒤에도 돌려준다.</summary>
         public static DevLogEntry Last(string category)
         {
-            lock (Gate)
-            {
-                for (int i = Entries.Count - 1; i >= 0; i--)
-                    if (Entries[i].Category == category)
-                        return Entries[i];
-                return null;
-            }
+            if (category == null) return null;
+            lock (Gate) return LastByCategory.TryGetValue(category, out DevLogEntry entry) ? entry : null;
         }
 
         // 새 파일을 정하고 오래된 파일을 지운다. 하지 못하면 null을 돌려주어 파일 없이 기록한다.

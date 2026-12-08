@@ -41,6 +41,21 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void Last_SurvivesAfterTheEntryLeavesTheBuffer()
+        {
+            DevLog.Start(null, new DateTime(2026, 12, 9, 10, 0, 0));
+            DevLog.Write(DevLog.Dialogue, "띄운 대사");
+            for (int i = 0; i < DevLog.Capacity + 5; i++) DevLog.Write(DevLog.Prefetch, "비축 " + i);
+
+            Assert.That(DevLog.Snapshot().Count, Is.EqualTo(DevLog.Capacity));
+            Assert.That(DevLog.Snapshot()[0].Category, Is.EqualTo(DevLog.Prefetch), "대사 줄은 밀려 나갔다");
+            Assert.That(DevLog.Last(DevLog.Dialogue).Message, Is.EqualTo("띄운 대사"));
+
+            DevLog.Stop();
+            Assert.That(DevLog.Last(DevLog.Dialogue), Is.Null, "끄면 함께 비운다");
+        }
+
+        [Test]
         public void Write_AfterStart_KeepsEntriesInOrderAndMirrorsThem()
         {
             var mirrored = new List<string>();
