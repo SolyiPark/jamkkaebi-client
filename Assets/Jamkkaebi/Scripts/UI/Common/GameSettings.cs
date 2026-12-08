@@ -37,6 +37,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         internal const string PowerSaveKey = Prefix + "powerSave";
         internal const string AiDialogueKey = Prefix + "aiDialogue";
         internal const string ModelWifiOnlyKey = Prefix + "modelWifiOnly";
+        internal const string DebugOverlayKey = Prefix + "debugOverlay";
 
         private static GameSettings _current;
         private readonly IPreferenceStore _store;
@@ -99,6 +100,11 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// <summary>대사 모델을 Wi-Fi에서만 받을지. 켜져 있으면 모바일 데이터로는 받지 않고 묻지도 않는다.</summary>
         public bool ModelWifiOnly { get; private set; }
 
+        /// <summary>
+        /// 개발용. 디버그 기록을 화면에 띄울지. 개발 빌드(<see cref="DevMode.Available"/>)에서만 읽고, 설치 뒤 첫 로딩부터 보이도록 기본은 켬이다.
+        /// </summary>
+        public bool DebugOverlay { get; private set; }
+
         /// <summary>지금 값의 목표 프레임.</summary>
         public int TargetFrameRate => PowerSave ? PowerSaveFrameRate : NormalFrameRate;
 
@@ -116,6 +122,7 @@ namespace Jamkkaebi.Scripts.UI.Common
             PowerSave = ReadFlag(PowerSaveKey, false);
             AiDialogue = ReadFlag(AiDialogueKey, true);
             ModelWifiOnly = ReadFlag(ModelWifiOnlyKey, true);
+            DebugOverlay = ReadFlag(DebugOverlayKey, true);
         }
 
         public void SetMasterVolume(float volume)
@@ -186,6 +193,13 @@ namespace Jamkkaebi.Scripts.UI.Common
             if (ModelWifiOnly == on) return;
             ModelWifiOnly = on;
             WriteFlag(ModelWifiOnlyKey, on);
+        }
+
+        public void SetDebugOverlay(bool on)
+        {
+            if (DebugOverlay == on) return;
+            DebugOverlay = on;
+            WriteFlag(DebugOverlayKey, on);
         }
 
         /// <summary>음량과 목표 프레임을 지금 값으로 적용한다. 셸이 뜰 때 한 번 부르고, 값이 바뀔 때마다 스스로 부른다.</summary>

@@ -44,6 +44,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(settings.PowerSave, Is.False);
             Assert.That(settings.AiDialogue, Is.True);
             Assert.That(settings.ModelWifiOnly, Is.True, "1.5GB를 모바일 데이터로 받지 않는 것이 기본이다");
+            Assert.That(settings.DebugOverlay, Is.True, "개발 빌드는 설치 뒤 첫 로딩부터 기록을 화면에 띄운다");
             Assert.That(settings.TargetFrameRate, Is.EqualTo(GameSettings.NormalFrameRate));
             Assert.Throws<System.ArgumentNullException>(() => new GameSettings(null));
         }

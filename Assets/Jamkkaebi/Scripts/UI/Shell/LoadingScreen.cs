@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using Jamkkaebi.Scripts.Gameplay.Diagnostics;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Common.Audio;
@@ -220,10 +221,19 @@ namespace Jamkkaebi.Scripts.UI.Shell
         public static bool HomeReady(bool introComplete, bool hasServerSync, bool loaded, bool failed, float waited) =>
             introComplete && (!hasServerSync || loaded || failed || waited >= HomeDataTimeout);
 
-        private void Awake() => Build();
+        private void Awake()
+        {
+            // 개발 빌드에서는 가장 먼저 디버그 기록을 시작해 로딩의 처음부터 남긴다.
+            DevMode.Begin();
+            Build();
+        }
+
+        // 디버그 기록에 로딩의 한 단계를 남긴다. 기록이 꺼져 있으면 아무 일도 하지 않는다.
+        private static void Trace(string message) => DevLog.Write(DevLog.Loading, message);
 
         private IEnumerator Start()
         {
+            Trace("로딩 화면 시작");
             // 대표곡은 타이틀에서 틀어 로그인·홈까지 끊지 않고 잇는다(같은 곡을 다시 부르면 처음부터 틀지 않는다).
             // 그래서 여기서는 StopMusic을 부르지 않는다.
             SoundManager.PlayMusic(MusicTrack.MainTheme);
@@ -235,15 +245,24 @@ namespace Jamkkaebi.Scripts.UI.Shell
             {
                 // 토큰이 없다. 기기에 남긴 로그인이 있으면 그것으로 이어 보고, 그 결과로 다시 정한다.
                 yield return ResumeSession();
+                Trace($"남긴 로그인으로 이어 봄: {Resumed}");
                 NextScenePath = DecideNextScene(_serverBaseUrl);
             }
+            Trace(NextScenePath == LoginScenePath ? "다음 씬: 로그인" : "다음 씬: 셸");
 
             // 추가 파일은 셸로 들어갈 때만 다룬다. 로그인으로 넘기면 로그인 뒤 이 씬이 다시 떠서 그때 한 번 묻는다
             // (여기서도 물으면 "나중에"를 골라도 한 실행에서 두 번 묻게 된다).
-            if (NextScenePath == LoginScenePath) yield return GoToLogin();
+            // 개발용 로그 창이 있으면 어느 씬이든 읽기 전에 먼저 한 번 그리게 한다(DevLogOverlay.WarmUp 참고). 없으면 기다리지 않는다.
+            if (NextScenePath == LoginScenePath)
+            {
+                yield return DevLogOverlay.WarmUp();
+                yield return GoToLogin();
+            }
             else
             {
+                // 모델 파일 판정과 물음은 예전처럼 이 프레임에 한다. 그 뒤에 로그 창을 기다린다.
                 HandleModel();
+                yield return DevLogOverlay.WarmUp();
                 yield return EnterShell();
             }
         }
@@ -281,6 +300,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private IEnumerator EnterShell()
         {
             Stage = TitleStage.LoadingShell;
+            Trace("셸 씬 읽기 시작");
             AsyncOperation load = SceneManager.LoadSceneAsync(ShellScenePath, LoadSceneMode.Additive);
             if (load == null)
             {
@@ -302,6 +322,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             Scene shell = SceneManager.GetSceneByPath(ShellScenePath);
             if (shell.IsValid()) SceneManager.SetActiveScene(shell);
             _targetProgress = Progress(1, false, false);
+            Trace("셸 씬 켜짐. 탭 준비를 기다림");
 
             TabHost host = FindHost(shell);
             if (host) host.HoldBars(true);
@@ -315,6 +336,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!host || !host.IsReady)
             {
                 Debug.LogError("타이틀 화면이 셸의 준비를 기다리지 못했습니다. 덮개를 걷어 셸의 안내를 보입니다.", this);
+                Trace($"탭 준비를 기다리지 못함({waited:0.0}초). 덮개를 걷음");
                 // 걷으면 이 씬과 함께 물음 창도 사라진다. 떠 있으면 답을 받은 뒤에 걷는다.
                 if (Asking)
                 {
@@ -325,6 +347,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield break;
             }
             _targetProgress = Progress(1, true, false);
+            Trace($"탭 준비됨({waited:0.0}초 기다림). 홈 등장 연출과 서버 배치를 기다림");
 
             // 셸이 시작 탭을 보이며 홈 등장 연출이 시작됐다. 바탕을 걷어 그 연출이 구멍 너머로 보이게 한다.
             Stage = TitleStage.ShowingHome;
@@ -340,6 +363,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 yield return null;
             }
             _targetProgress = 1;
+            Trace(HomeSummary(housing, intro, homeWait));
             // 배치를 막 읽었으면 도깨비가 이 프레임에 놓인다. 한 프레임 기다려 놓인 뒤에 고른다.
             yield return null;
 
@@ -356,9 +380,23 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _tapped = false;
             _view.ShowTouchPrompt();
             Stage = TitleStage.WaitingForTouch;
+            // 여기까지가 게임에 들어갈 수 있게 되기까지의 시간이다. 대사 모델과 미리 만든 대사는 기다리지 않았다.
+            Trace($"\"화면을 터치하세요\" 표시. 이때의 대사 상태: {DevMode.Status?.Invoke() ?? "모름"}");
             while (!_tapped) yield return null;
+            Trace($"화면을 누름. 이때의 대사 상태: {DevMode.Status?.Invoke() ?? "모름"}");
 
             yield return Reveal(camera, host);
+        }
+
+        // 홈이 준비됐다고 본 까닭을 디버그 기록용 한 줄로 만든다.
+        private static string HomeSummary(ExhibitionHousing housing, ExhibitionIntro intro, float waited)
+        {
+            if (!housing) return "홈 화면을 찾지 못해 기다리지 않음";
+            string sync = housing.ServerSync == null ? "서버 배치 없음(모의 모드)"
+                : SyncLoaded(housing) ? "서버 배치 읽음"
+                : SyncFailed(housing) ? "서버 배치 읽기 실패"
+                : "서버 배치를 기다리다 시간 초과";
+            return $"홈 준비됨({waited:0.0}초 기다림): 등장 연출 {(intro ? "끝남" : "없음")}, {sync}";
         }
 
         private static bool SyncLoaded(ExhibitionHousing housing) => housing.ServerSync && housing.ServerSync.Loaded;
@@ -429,6 +467,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             _view.BlocksInput = false;
             Stage = TitleStage.Done;
+            Trace("덮개를 걷음. 게임 시작");
             // 이 씬을 내리면 이 화면도 함께 사라진다. 셸은 활성 씬으로 남는다.
             if (gameObject.scene.isLoaded && SceneManager.sceneCount > 1) SceneManager.UnloadSceneAsync(gameObject.scene);
         }
@@ -500,6 +539,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
         private void HandleModel(ModelDownloadSituation situation)
         {
             ModelStep = ModelDownloadOffer.Decide(situation);
+            Trace($"대사 모델 파일: 기기 판정 {situation.Verdict}, 할 일 {ModelStep}");
             switch (ModelStep)
             {
                 case ModelDownloadStep.Ask:

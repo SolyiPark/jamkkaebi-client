@@ -1,10 +1,13 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Jamkkaebi.Npc;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Diagnostics;
+using Debug = UnityEngine.Debug;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
@@ -143,9 +146,39 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             }
             finally
             {
+                // 화면이 받았는지 안 뒤에 남긴다. 버린 응답이 띄운 대사처럼 보이지 않게 가른다.
+                LogOrigin(pending, response, shown);
                 Settle(pending, shown ? response : null);
             }
         }
+
+        /// <summary>
+        /// 디버그 기록에 이 대사가 어느 길로 나왔는지, 말을 건 뒤 얼마 만에 나왔는지를 남긴다. 기록이 꺼져 있으면 아무 일도 하지 않는다.
+        /// 모델로 만들 입력인데 기본 대사가 나왔으면 요청의 상황 문장도 남겨, 미리 만든 견본의 상황 문장과 견줄 수 있게 한다.
+        /// </summary>
+        private void LogOrigin(Pending pending, NpcResponse response, bool shown)
+        {
+            if (!DevLog.Enabled) return;
+            if (!shown)
+            {
+                // 띄우지 않은 응답은 대사 갈래에 넣지 않는다. 로그 창의 "최근 대사"는 화면에 뜬 것만 가리킨다.
+                DevLog.Write(DevLog.Prefetch, $"도깨비 {pending.Turn.RelicId} {pending.Turn.Input}의 응답을 화면이 받지 않아 띄우지 않음");
+                return;
+            }
+            SpiritDialogueOrigin origin = SpiritDialogueOrigins.Of(response);
+            NpcDialogueTurn turn = pending.Turn;
+            string line = $"도깨비 {turn.RelicId} {turn.Input} → {SpiritDialogueOrigins.Label(origin)} · " +
+                          $"{pending.Elapsed.TotalSeconds:0.00}초";
+            if (!string.IsNullOrEmpty(response?.Note)) line += $" | {response.Note}";
+            if (response?.SlmAttempt != null && response.SlmAttempt.FailReason != FailReason.None)
+                line += $" ({response.SlmAttempt.FailReason}: {response.SlmAttempt.FailDetail})";
+            if (origin == SpiritDialogueOrigin.Default && UsesModel(turn.Input))
+                line += $" | 상황: {turn.Context.Request.Situation}";
+            DevLog.Write(DevLog.Dialogue, line);
+        }
+
+        /// <summary>모델과 미리 만든 대사의 지금 상태 한 줄. 달라진 것은 디버그 기록에 남긴다. 디버그 화면이 주기적으로 부른다.</summary>
+        public string ReportProgress() => _service.ReportProgress();
 
         /// <summary>모델이 올라와 있고 그 입력의 대사를 모델로 만드는지. 이야기와 처음 깨어남은 모델을 부르지 않는다.</summary>
         private bool UsesModel(SpiritDialogueInput input) =>
@@ -164,6 +197,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         private sealed class Pending : IProgress<string>
         {
             private string _thinking;
+            private readonly Stopwatch _clock = Stopwatch.StartNew();
+
+            /// <summary>요청을 만든 뒤 흐른 시간.</summary>
+            public TimeSpan Elapsed => _clock.Elapsed;
 
             public NpcDialogueTurn Turn { get; }
             public CancellationTokenSource Cancellation { get; } = new CancellationTokenSource();
