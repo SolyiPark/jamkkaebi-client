@@ -277,6 +277,17 @@ namespace Jamkkaebi.Scripts.UI.Shell
             return records && records.Dialogue != null && records.Dialogue.MakesLinesAhead;
         }
 
+        /// <summary>
+        /// 지금도 셸의 대사 쪽이 대사를 미리 만들 수 있는지. 모델을 올리지 못했거나 셸이 내려갔으면 아니다.
+        /// 검증용 대역(<see cref="DialogueLoadingOverride"/>)을 쓰면 미리 만드는 기기로 본다.
+        /// </summary>
+        private static bool DialogueMakesLinesAhead()
+        {
+            if (DialogueLoadingOverride != null) return true;
+            SharedRecords records = SharedRecords.Current;
+            return records && records.Dialogue != null && records.Dialogue.MakesLinesAhead;
+        }
+
         private void Awake()
         {
             // 개발 빌드에서는 가장 먼저 디버그 기록을 시작해 로딩의 처음부터 남긴다.
@@ -466,7 +477,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _view.Message.text = DialogueMessage;
             Trace("대사 모델이 올라오기를 기다림");
             float waited = 0;
-            while (!DialogueReady(DialogueLoading(), waited, minimum))
+            // 모델을 올리지 못했으면 미리 만들 대사가 없다. 가장 짧은 대기를 채우지 않고 들여보낸다.
+            while (!DialogueReady(DialogueLoading(), waited, DialogueMakesLinesAhead() ? minimum : 0))
             {
                 waited += Time.unscaledDeltaTime;
                 yield return null;
