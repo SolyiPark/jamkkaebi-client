@@ -580,14 +580,19 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             return null;
         }
 
-        /// <summary>화면 안에 보이는 첫 도깨비. 홈을 확대했거나 걸어 나가 모두 화면 밖이면 null.</summary>
+        /// <summary>
+        /// 셸 바(위 프로필 바·아래 탭 줄) 밖의 홈 화면에 보이는 첫 도깨비. 홈을 확대했거나 걸어 나가 바 아래나 화면 밖에만 있으면 null.
+        /// 바 아래를 누르면 셸 바가 받아 도깨비에 닿지 않는다.
+        /// </summary>
         private static Rect? PlacedSpiritRect(ExhibitionHousing housing)
         {
-            if (!housing) return null;
+            if (!housing || !housing.SafeArea) return null;
+            Rect? safe = TutorialTarget.ScreenRectOf(housing.SafeArea);
+            if (!safe.HasValue) return null;
             foreach (DokkaebiWanderer wanderer in housing.Wanderers)
             {
                 if (!wanderer || !TitleFocus.TryBounds(wanderer.transform, out Bounds bounds)) continue;
-                Rect? rect = TutorialTarget.OnScreen(TutorialTarget.ScreenRectOf(bounds, housing.SceneCamera));
+                Rect? rect = TutorialTarget.Inside(TutorialTarget.ScreenRectOf(bounds, housing.SceneCamera), safe.Value);
                 if (rect.HasValue) return rect;
             }
             return null;
