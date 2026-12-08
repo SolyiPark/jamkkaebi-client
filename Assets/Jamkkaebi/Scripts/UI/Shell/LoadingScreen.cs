@@ -506,7 +506,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (!target.IsValid || !camera.SceneCamera) return false;
             if (!_view.MeasureHole(host.DisplayRect, out float centerX, out float bottom, out float height)) return false;
             TitleFocus.Frame(target, camera.SceneCamera.aspect, centerX, bottom, height, out float zoom, out Vector2 anchor);
-            camera.SetFocus(target.Transform, zoom, anchor, FocusSeconds);
+            camera.SetFocus(target.Transform, zoom, anchor, FocusSeconds, insideArtwork: true);
             FocusTarget = target.Transform;
             return true;
         }

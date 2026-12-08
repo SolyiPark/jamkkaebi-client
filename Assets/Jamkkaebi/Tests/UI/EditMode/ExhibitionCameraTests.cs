@@ -151,6 +151,33 @@ namespace Jamkkaebi.Tests.UI
         }
 
         [Test]
+        public void FocusInsideArtworkNeverShowsBeyondTheArtwork()
+        {
+            var root = new GameObject("Camera root"); var target = new GameObject("Target");
+            try
+            {
+                var camera = root.AddComponent<Camera>(); camera.orthographic = true; camera.aspect = .5f;
+                var controller = root.AddComponent<ExhibitionCameraController>(); controller.Configure(camera);
+                // 그림 오른쪽 위 꼭짓점 가까이 선 대상.
+                target.transform.position = new Vector3(2.1f, 3.8f, 0);
+
+                controller.SetFocus(target.transform, 2, new Vector2(.5f, .3f), 0); controller.Apply();
+                Assert.Greater(camera.transform.localPosition.y + camera.orthographicSize, ExhibitionCameraController.ArtworkHalfHeight,
+                    "막지 않으면 그림 위 바깥이 보인다");
+
+                controller.SetFocus(target.transform, 2, new Vector2(.5f, .3f), 0, insideArtwork: true); controller.Apply();
+                Vector3 center = camera.transform.localPosition; float size = camera.orthographicSize;
+                Assert.LessOrEqual(center.x + size * camera.aspect, ExhibitionCameraController.ArtworkHalfWidth + .0001f);
+                Assert.LessOrEqual(center.y + size, ExhibitionCameraController.ArtworkHalfHeight + .0001f);
+
+                // 가운데의 대상은 막을 일이 없어 정한 자리에 선다.
+                target.transform.position = Vector3.zero; controller.Apply();
+                Assert.AreEqual(.3f, camera.WorldToViewportPoint(target.transform.position).y, .0001f);
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(target); }
+        }
+
+        [Test]
         public void AnchoredFocusRejectsANonPositiveZoom()
         {
             var root = new GameObject("Camera root");
