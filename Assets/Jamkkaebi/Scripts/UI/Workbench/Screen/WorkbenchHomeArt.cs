@@ -206,6 +206,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         [Tooltip("연 레벨 줄의 오른쪽 끝에 놓는 초록 체크(홈 배치 모드의 확인 그림, 96×96을 64×64로).")]
         public Sprite levelUpDone;
 
+        [Header("연속 기록 연출")]
+        [Tooltip("그날 처음 성공해 연속 일수가 늘 때 가운데에 띄우는 도깨비불(상단 바 연속 아이콘의 원본, 219×321).")]
+        public Sprite streakFlame;
+
         [Header("팝업(난이도 선택·이름 바꾸기·건물 알림·건물 강화)")]
         [Tooltip("공용 팝업의 틀·제목 띠·X·공용 버튼 그림과 글꼴(Configuration/CommonPopupArt). 홈의 상자 팝업과 같은 자산이다.")]
         public CommonPopupArt popup;

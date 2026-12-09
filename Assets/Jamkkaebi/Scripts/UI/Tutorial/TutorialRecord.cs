@@ -1,4 +1,5 @@
 using System;
+using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.UI.Common;
 
 namespace Jamkkaebi.Scripts.UI.Tutorial
@@ -63,6 +64,25 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             if (Has(tip)) return;
             _store.SetInt(KeyOf(tip), 1);
             _store.Save();
+        }
+
+        /// <summary>튜토리얼 중 최초 정화 그 페이즈를 실패한 횟수(<see cref="TutorialMercy"/>가 센다).</summary>
+        public int FailuresOf(Phase phase) => _store.GetInt(KeyOf(phase), 0);
+
+        /// <summary>그 페이즈를 한 번 더 실패했다고 남긴다.</summary>
+        public void AddFailure(Phase phase)
+        {
+            _store.SetInt(KeyOf(phase), FailuresOf(phase) + 1);
+            _store.Save();
+        }
+
+        /// <summary>그 페이즈 실패 횟수의 저장 키. 기록·팁과 겹치지 않게 "Failures."를 붙인다.</summary>
+        /// <exception cref="ArgumentException">정의되지 않은 페이즈인 경우.</exception>
+        public string KeyOf(Phase phase)
+        {
+            if (!Enum.IsDefined(typeof(Phase), phase))
+                throw new ArgumentException($"페이즈 {phase}는 정의되지 않았습니다.", nameof(phase));
+            return KeyPrefix + _owner + ".Failures." + phase;
         }
 
         /// <summary>그 팁의 저장 키. 기록과 겹치지 않게 "Tip."을 붙인다.</summary>

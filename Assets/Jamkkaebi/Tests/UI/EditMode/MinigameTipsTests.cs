@@ -150,6 +150,18 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void BonusTipLeavesOutTheJeongseongExplanationOnceSeen()
+        {
+            var tips = new MinigameTips(_record);
+            Assert.That(tips.TextFor(TutorialTip.MinigameBonus, 5), Is.EqualTo(TutorialText.MinigameBonus));
+            Assert.That(TutorialText.MinigameBonus, Does.Contain(TutorialText.JeongseongCurrency));
+            _record.Mark(TutorialTip.Jeongseong);
+            Assert.That(tips.TextFor(TutorialTip.MinigameBonus, 5), Is.EqualTo(TutorialText.MinigameBonusFound),
+                "성공 화면에서 정성 설명을 봤으면 찾았다는 말만");
+            Assert.That(new MinigameTips(null).TextFor(TutorialTip.MinigameBonus, 5), Is.EqualTo(TutorialText.MinigameBonus));
+        }
+
+        [Test]
         public void OtherTipsUseTheirFixedText()
         {
             Assert.That(MinigameTips.TextOf(TutorialTip.MinigameScout, 2), Is.EqualTo(TutorialText.MinigameScout));

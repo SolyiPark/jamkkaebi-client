@@ -426,6 +426,25 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         }
     }
 
+    /// <summary>그날 처음 정화에 성공해 늘어난 연속 일수. 성공 화면을 닫은 뒤의 연출이 From에서 To로 올린다.</summary>
+    public sealed class StreakShowData
+    {
+        /// <summary>늘기 전 일수. 끊겼다가 다시 시작하면 0.</summary>
+        public int From { get; }
+
+        /// <summary>늘어난 일수. From보다 크다.</summary>
+        public int To { get; }
+
+        /// <exception cref="ArgumentOutOfRangeException">From이 음수이거나 To가 From보다 크지 않은 경우.</exception>
+        public StreakShowData(int from, int to)
+        {
+            if (from < 0) throw new ArgumentOutOfRangeException(nameof(from));
+            if (to <= from) throw new ArgumentOutOfRangeException(nameof(to));
+            From = from;
+            To = to;
+        }
+    }
+
     public sealed class SettlementData
     {
         public int RelicId { get; }

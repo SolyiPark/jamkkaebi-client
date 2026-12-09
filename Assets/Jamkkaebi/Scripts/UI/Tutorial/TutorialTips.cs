@@ -11,6 +11,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
     /// <item>팁은 그 화면을 처음 볼 때의 짧은 설명이라 필수 안내보다 먼저 띄운다. 읽고 누르면 필수 안내가 이어진다.</item>
     /// <item>유물·건물 배치와 연속 성공 일수는 첫 도깨비까지의 흐름과 상관없어, 필수 안내를 마친 뒤에만 띄운다.</item>
     /// <item>본 팁은 건너뛴다. 한 화면에 여러 팁이 맞으면 아래 순서로 하나씩 띄운다.</item>
+    /// <item>
+    /// 정성 설명은 미니게임의 정성 보너스 팁에 붙어 있다. 그 팁을 못 본 채 정화에 성공하면, 성공 화면이 가진 정성을 다 세어 올린 뒤
+    /// 정성 알약을 가리키며 따로 띄운다. 성공 화면은 작업대가 바쁜 때지만 이 팁만은 띄운다.
+    /// </item>
     /// </list>
     /// </remarks>
     public static class TutorialTips
@@ -29,6 +33,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             switch (scene.Tab)
             {
                 case TutorialTab.Workbench:
+                    if (scene.SuccessJeongseongShown)
+                        return seen(TutorialTip.MinigameBonus) ? null : Unseen(TutorialTip.Jeongseong, seen);
                     if (scene.WorkbenchBusy) return null;
                     if (scene.WorkbenchPage == WorkbenchScreenController.Page.SpiritDetail && scene.SpiritPageReady)
                         return Unseen(TutorialTip.SpiritCare, seen);

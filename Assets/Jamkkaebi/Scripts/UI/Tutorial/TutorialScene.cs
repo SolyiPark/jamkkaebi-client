@@ -81,5 +81,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         /// <summary>프로필 바의 연속 성공 일수가 화면에 보이는지.</summary>
         public bool StreakVisible { get; set; }
+
+        /// <summary>작업대 정화 성공 화면이 가진 정성 알약을 그렸고, 세어 올리기까지 끝 모습에 이르렀는지.</summary>
+        public bool SuccessJeongseongShown { get; set; }
     }
 }

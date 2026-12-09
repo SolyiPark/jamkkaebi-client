@@ -180,7 +180,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 빈 새 계정이면 첫 도깨비를 홈에 세우기까지 튜토리얼이 이끈다. 말풍선은 세종학당체, 넘어가기 안내는 팝업 본문 글꼴이다.
             gameObject.AddComponent<TutorialGuide>().Initialize(this,
                 settingsArt && settingsArt.Portraits ? settingsArt.Portraits.bubbleFont : null,
-                settingsArt && settingsArt.Popup ? settingsArt.Popup.BodyFont : null);
+                settingsArt && settingsArt.Popup ? settingsArt.Popup.BodyFont : null,
+                settingsArt && settingsArt.Popup ? settingsArt.Popup.JeongseongIcon : null);
             BuildToolbar();
             BuildToolbarBlur();
             IsBusy = true;

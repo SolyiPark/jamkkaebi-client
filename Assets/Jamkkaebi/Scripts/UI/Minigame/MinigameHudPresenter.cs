@@ -87,6 +87,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         // 팝업은 처음 쓸 때 UILoader에서 받아 와 계속 쓴다
         private InfoPanel _infoPanel;
         private ResultPopup _resultPopup;
+        private string _mercyMessage; // 튜토리얼 봐주기로 넘긴 판이면 결과 창 대신 띄울 글
+        private bool _mercyShown;     // 봐주기 글을 띄웠는지. 닫으면 나간다.
         private bool _exitRequested;
         // 미니게임에 처음 들어왔으면 첫 판의 페이즈 연출이 끝난 뒤 도움말을 한 번 띄운다
         private bool _helpOnStart;
@@ -210,20 +212,31 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (!_tips.HasPending || _isTipOpen || _isInfoPanelOpen || _isPhaseIntroPlaying || _helpDue) return;
             if (session.State != SessionState.InProgress || Time.unscaledTime < _tipDueAt) return;
             if (_uiLoader == null || !_uiLoader.isActiveAndEnabled) return;
-            if (_tipPopup == null)
+            if (!EnsureTipPopup())
             {
-                _tipPopup = _uiLoader.Get<MinigameTipPopup>();
-                if (_tipPopup == null)
-                {
-                    // 프리팹이 등록되지 않은 씬이면 팁을 그만 받는다(매 프레임 오류를 남기지 않게)
-                    _tips = new MinigameTips(null);
-                    return;
-                }
-                _tipPopup.Opened += OnTipOpened;
-                _tipPopup.Closed += OnTipClosed;
+                // 프리팹이 등록되지 않은 씬이면 팁을 그만 받는다(매 프레임 오류를 남기지 않게)
+                _tips = new MinigameTips(null);
+                return;
             }
-            if (_tips.TryTake(out TutorialTip tip)) _tipPopup.Show(MinigameTips.TextOf(tip, session.RemainingDestructiveToolUses));
+            if (_tips.TryTake(out TutorialTip tip)) _tipPopup.Show(_tips.TextFor(tip, session.RemainingDestructiveToolUses));
         }
+
+        /// <summary>팁 창을 꺼내 둔다. 이 씬에 팁 창 프리팹이 없으면 false.</summary>
+        private bool EnsureTipPopup()
+        {
+            if (_tipPopup != null) return true;
+            if (_uiLoader == null) return false;
+            _tipPopup = _uiLoader.Get<MinigameTipPopup>();
+            if (_tipPopup == null) return false;
+            _tipPopup.Opened += OnTipOpened;
+            _tipPopup.Closed += OnTipClosed;
+            return true;
+        }
+
+        /// <summary>
+        /// 이 판을 튜토리얼 봐주기로 성공으로 넘겼다(작업대가 보고를 바꾼다). 판이 끝나면 결과 창 대신 이 글을 팁 창으로 띄우고, 닫으면 나간다.
+        /// </summary>
+        public void Forgive(string message) => _mercyMessage = message;
 
         private void OnTipOpened()
         {
@@ -234,6 +247,11 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         private void OnTipClosed()
         {
             _isTipOpen = false;
+            if (_mercyShown)
+            {
+                RequestExit();
+                return;
+            }
             _tipDueAt = Time.unscaledTime + _tipGap;
             RefreshInputBlock();
         }
@@ -322,6 +340,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
                 PlayPhaseIntro();
                 if (_phaseIntroPanel == null) ShowHelpOnFirstVisit();
                 _exitRequested = false;
+                _mercyMessage = null;
+                _mercyShown = false;
                 // 새 판은 이전 판의 손상도에서 내려오는 연출 없이 바로 시작 값으로 맞춘다
                 _displayedDamage = session.DamageGauge;
                 _tips.Clear();
@@ -447,7 +467,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         {
             if (_damageGaugeRider == null) return;
 
-            Sprite portrait = _adapter.CurrentRelic != null ? _adapter.CurrentRelic.SpiritPortrait : null;
+            // 최초 정화는 깨어날 때 처음 보여 줄 도깨비의 모습이 미리 드러나지 않게 게이지 위에 도깨비를 두지 않는다.
+            Sprite portrait = _adapter.CurrentRelic != null && !_adapter.HidesSpirit ? _adapter.CurrentRelic.SpiritPortrait : null;
             _damageGaugeRider.gameObject.SetActive(portrait != null);
             if (portrait == null) return;
 
@@ -552,7 +573,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
             // 판이 끝나도 정답 공개 연출이 끝날 때까지는 결과 창을 띄우지 않는다
             bool ended = session.State != SessionState.InProgress && _adapter.IsResultReady;
-            bool shown = _resultPopup != null && _resultPopup.IsOpen;
+            bool shown = (_resultPopup != null && _resultPopup.IsOpen) || _mercyShown;
             if (ended == shown) return;   // 매 프레임 불리므로, 상태가 바뀐 순간에만 열고 닫는다
 
             if (ended) ShowResult(session);
@@ -561,6 +582,11 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         private void ShowResult(MinigameSession session)
         {
+            if (_mercyMessage != null)
+            {
+                ShowMercy();
+                return;
+            }
             if (_resultPopup == null)
             {
                 _resultPopup = _uiLoader.Get<ResultPopup>();
@@ -577,6 +603,18 @@ namespace Jamkkaebi.Scripts.UI.Minigame
                 report.BonusJeongseong, !external && _adapter.HasNextPhase, !external, report.Perfect);
             _resultPopup.Bind(data);
             _resultPopup.Open();
+        }
+
+        /// <summary>봐주기 글을 팁 창으로 띄운다. 팁 창이 없는 씬이면 바로 나간다(작업대가 성공 화면을 보인다).</summary>
+        private void ShowMercy()
+        {
+            _mercyShown = true;
+            if (!EnsureTipPopup())
+            {
+                RequestExit();
+                return;
+            }
+            _tipPopup.Show(_mercyMessage);
         }
 
         private static Vector2Int GetBoundingCells(PolyominoShape shape)

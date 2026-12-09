@@ -45,6 +45,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         private TabHost _host;
         private TMP_FontAsset _messageFont;
         private TMP_FontAsset _hintFont;
+        private Sprite _jeongseongIcon; // 말풍선 글 안의 정성 아이콘. 없으면 아이콘 자리를 빼고 말한다.
         private GameObject _canvasObject;
         private TutorialSpotlight _spotlight;
         private LoadingScreen _title;
@@ -112,12 +113,13 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <param name="host">셸.</param>
         /// <param name="messageFont">말풍선 글꼴(세종학당체). 없으면 TMP 기본 글꼴.</param>
         /// <param name="hintFont">넘어가기 안내 글꼴(Pretendard). 없으면 TMP 기본 글꼴.</param>
-        public void Initialize(TabHost host, TMP_FontAsset messageFont, TMP_FontAsset hintFont)
+        public void Initialize(TabHost host, TMP_FontAsset messageFont, TMP_FontAsset hintFont, Sprite jeongseongIcon = null)
         {
             if (_host) return;
             _host = host;
             _messageFont = messageFont;
             _hintFont = hintFont;
+            _jeongseongIcon = jeongseongIcon;
             _title = FindAnyObjectByType<LoadingScreen>();
             _settings = GetComponent<SettingsPanel>();
             _account = GetComponent<AccountPanel>();
@@ -520,6 +522,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                                     && !(friends.DokkaebiDetail && friends.DokkaebiDetail.IsOpen);
             ProfileBar bar = ProfileBarOf();
             scene.StreakVisible = bar && bar.streak && bar.streak.gameObject.activeInHierarchy;
+            scene.SuccessJeongseongShown = workbench && workbench.CurrentPage == WorkbenchScreenController.Page.Result
+                                           && detailView != null && detailView.SuccessDone && detailView.SuccessJeongseongPill;
         }
 
         /// <summary>
@@ -591,7 +595,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             if (guidance == _shown && _spotlight.IsShowing && _shownRect.HasValue && Near(_shownRect.Value, rect.Value)) return;
             _shown = guidance;
             _shownRect = rect;
-            _spotlight.Point(rect.Value, guidance.Message);
+            _spotlight.Point(rect.Value, guidance.Message, IsShaped(guidance.Focus));
         }
 
         private void Hide()
@@ -612,7 +616,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             _shown = TutorialGuidance.Nothing;
             _shownRect = rect;
             _shownTip = tip;
-            _spotlight.Say(TutorialText.Tip(tip), rect, () => OnTipSaid(tip));
+            // 정성 설명은 정화 성공 연출 위에 뜬다. 뒤의 밝은 글자가 겹쳐 보이지 않게 짙게 덮고, 정성 알약은 그 모양대로 밝힌다.
+            bool onSuccess = tip == TutorialTip.Jeongseong;
+            _spotlight.Say(TutorialText.Tip(tip), rect, () => OnTipSaid(tip), shaped: onSuccess, deep: onSuccess);
         }
 
         private void OnTipSaid(TutorialTip tip)
@@ -630,6 +636,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 case TutorialTip.SuccessStreak:
                     ProfileBar bar = ProfileBarOf();
                     return bar && bar.streak ? TutorialTarget.ScreenRectOf(bar.streak.rectTransform) : null;
+                case TutorialTip.Jeongseong:
+                    WorkbenchScreenController workbench = Workbench();
+                    RectTransform pill = workbench && workbench.Detail != null ? workbench.Detail.SuccessJeongseongPill : null;
+                    return pill ? TutorialTarget.ScreenRectOf(pill) : null;
                 case TutorialTip.FriendVisit:
                     FriendsPresenter friends = Friends();
                     // 누르기를 바라는 안내가 아니라 설명이므로, 오늘 보상을 받아 버튼이 꺼져 있어도 보이면 가리킨다.
@@ -652,7 +662,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = SortingOrder;
             DesignUI.FitDesign(_canvasObject.GetComponent<CanvasScaler>());
-            _spotlight = new TutorialSpotlight((RectTransform)_canvasObject.transform, _messageFont, _hintFont);
+            _spotlight = new TutorialSpotlight((RectTransform)_canvasObject.transform, _messageFont, _hintFont, _jeongseongIcon);
         }
 
         private static bool Near(Rect a, Rect b) =>
@@ -708,6 +718,14 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         private static Rect? RectOf(Component target) =>
             target ? TutorialTarget.ScreenRectOf((RectTransform)target.transform) : null;
+
+        /// <summary>
+        /// 동그라미 대신 그 버튼 크기·모양대로(모서리가 둥근 네모) 밝힐 곳인지. 하단 탭 버튼과 [안부 묻기] 버튼이다.
+        /// 가로로 아주 긴 버튼(<see cref="TutorialSpotlightLayout.IsWide"/>)은 따로 정하지 않아도 그 모양대로 밝힌다.
+        /// </summary>
+        private static bool IsShaped(TutorialFocus focus) =>
+            focus == TutorialFocus.HomeTab || focus == TutorialFocus.WorkbenchTab || focus == TutorialFocus.CollectionTab
+            || focus == TutorialFocus.AskStatus;
 
         private Rect? TabRect(string tabId)
         {
