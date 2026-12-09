@@ -196,7 +196,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         private void Decide()
         {
-            if (_record == null || !_slotCount.HasValue || !_spiritCount.HasValue || !_placed.HasValue) return;
+            if (_record == null || !_slotCount.HasValue || !_spiritCount.HasValue) return;
+            // 빈 계정이면 홈 배치를 기다리지 않고 시작을 남긴다. 그 사이 상자를 열어도 안내를 건너뛰지 않는다.
+            if (TutorialProgress.BeginsNow(_record, _slotCount.Value, _spiritCount.Value)) _record.Mark(TutorialMilestone.Began);
+            if (!_placed.HasValue) return;
             _stepDirty = false;
             _step = TutorialProgress.Decide(_record, _slotCount.Value, _spiritCount.Value, _placed.Value);
             if (_step == TutorialStep.Done)
