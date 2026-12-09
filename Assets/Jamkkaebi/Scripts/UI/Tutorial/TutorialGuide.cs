@@ -293,6 +293,26 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         }
 
         /// <summary>
+        /// 작업대 홈이 지금 그린 목록에서 칸이 모두 찼는지. 상자 쪽 상태(<see cref="BoxStatus.WorkbenchFull"/>)는 최종 정화로 칸이 비어도
+        /// 바뀌지 않아 쓰지 않는다. 목록을 아직 그리지 않았으면(불러오는 중) false다.
+        /// </summary>
+        internal static bool WorkbenchShowsFull(WorkbenchHomeView home) => home != null && home.ShowsFull;
+
+        /// <summary>
+        /// 상자 팝업이 고를 수 있는 선택지 창을 보이는지. 상자 상태를 묻는 동안의 대기 창도 같은 제목이지만 선택지가 없고,
+        /// 상자를 연 뒤의 결과 연출도 선택지 창이 아니다.
+        /// </summary>
+        internal static bool GachaChoicesShown(GachaView view)
+        {
+            if (view == null || !view.WindowVisible || (view.Reveal != null && view.Reveal.Visible)) return false;
+            if (!view.TitleLabel || view.TitleLabel.text != GachaDataBuilder.Title) return false;
+            foreach (Button option in view.OptionButtons)
+                if (option)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
         /// 작업대 홈에 보내지 못한 정화 결과의 다시 보내기·버리기 상자가 떠 있는지. 그 결과를 처리하기 전에는 정화를 시작할 수 없고,
         /// 안내 오버레이가 그 상자를 막으면 진행할 길이 없다.
         /// </summary>
@@ -477,17 +497,13 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             // 탭 상황 팁
             scene.SpiritPageReady = workbench && workbench.CurrentPage == WorkbenchScreenController.Page.SpiritDetail
                                     && detailView != null && detailView.Buttons.ContainsKey("Rename");
-            BoxStatus boxStatus = _records && _records.Boxes != null ? _records.Boxes.Status : null;
-            scene.WorkbenchFull = boxStatus != null && boxStatus.WorkbenchFull;
-            GachaView gachaView = gacha ? gacha.View : null;
-            scene.GachaChoicesOpen = scene.GachaOpen && gachaView != null && gachaView.WindowVisible
-                                     && !(gachaView.Reveal != null && gachaView.Reveal.Visible)
-                                     && gachaView.TitleLabel && gachaView.TitleLabel.text == GachaDataBuilder.Title;
+            scene.WorkbenchFull = WorkbenchShowsFull(workbench ? workbench.Home : null);
+            scene.GachaChoicesOpen = scene.GachaOpen && GachaChoicesShown(gacha ? gacha.View : null);
             CollectionPresenter collection = CollectionScreen();
             scene.CollectionRelicOpen = collection && collection.Page == CollectionPage.Relic;
             FriendsPresenter friends = Friends();
             scene.FriendsListOpen = friends && friends.Page == "Friends" && !friends.ServerBusy;
-            scene.FriendVisitOpen = friends && friends.Page == "Visit" && friends.VisitSession != null
+            scene.FriendVisitOpen = friends && friends.Page == "Visit" && !friends.ServerBusy && friends.VisitSession != null
                                     && friends.VisitSession.Scene != null && !friends.VisitSession.Loading;
             ProfileBar bar = ProfileBarOf();
             scene.StreakVisible = bar && bar.streak && bar.streak.gameObject.activeInHierarchy;

@@ -61,10 +61,10 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <summary>작업대의 깨어난 도깨비 상세를 다 그렸는지(받는 중이 아님).</summary>
         public bool SpiritPageReady { get; set; }
 
-        /// <summary>상자 창구가 마지막으로 받은 상태가 작업대가 가득 찼다고 하는지.</summary>
+        /// <summary>작업대 홈이 지금 그린 목록에서 칸이 모두 찼는지(새 유물을 받을 수 없음).</summary>
         public bool WorkbenchFull { get; set; }
 
-        /// <summary>홈 상자 창이 고르기 창(선물 열기·상자 구매)을 보이는지. 상자 여는 연출 중이면 아니다.</summary>
+        /// <summary>홈 상자 창이 고르기 창(선물 열기·상자 구매)을 선택지와 함께 보이는지. 상자 상태를 묻는 대기 창이나 상자 여는 연출 중이면 아니다.</summary>
         public bool GachaChoicesOpen { get; set; }
 
         /// <summary>도감이 복원한 유물 상세를 보이는지.</summary>
@@ -73,7 +73,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <summary>친구 탭이 친구 목록을 다 받아 보이는지.</summary>
         public bool FriendsListOpen { get; set; }
 
-        /// <summary>친구의 홈을 다 받아 방문 화면을 보이는지.</summary>
+        /// <summary>친구의 홈을 다 받아 방문 화면을 보이고, 친구 탭이 다른 요청을 기다리지 않는지.</summary>
         public bool FriendVisitOpen { get; set; }
 
         /// <summary>프로필 바의 연속 성공 일수가 화면에 보이는지.</summary>
