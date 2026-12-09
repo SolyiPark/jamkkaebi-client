@@ -32,8 +32,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
             _canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             _canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             _content = DesignUI.Rect("Content", (RectTransform)_canvas.transform, 0, 0, DesignUI.Width, 400);
-            _spiritCircle = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(.5f, .5f));
-            _defaultCircle = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(.5f, .5f));
+            _spiritCircle = WhiteSprite();
+            _defaultCircle = WhiteSprite();
+        }
+
+        /// <summary>공용 흰 텍스처 전체를 쓰는 그림. 텍스처 크기를 가정하지 않도록 실제 크기로 자른다.</summary>
+        private static Sprite WhiteSprite()
+        {
+            Texture2D texture = Texture2D.whiteTexture;
+            return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f));
         }
 
         [TearDown]
