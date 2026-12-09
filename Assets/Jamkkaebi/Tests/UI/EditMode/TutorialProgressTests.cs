@@ -34,6 +34,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void OnlyAnUntouchedEmptyAccountBeginsBeforeTheHomeLoads()
+        {
+            Assert.That(TutorialProgress.BeginsNow(_record, 0, 0), Is.True, "빈 계정은 홈 배치를 받기 전에 시작을 남긴다");
+            Assert.That(TutorialProgress.BeginsNow(_record, 1, 0), Is.False, "이미 유물이 있으면 시작하지 않는다");
+            Assert.That(TutorialProgress.BeginsNow(_record, 0, 1), Is.False, "이미 도깨비가 있으면 시작하지 않는다");
+
+            _record.Mark(TutorialMilestone.Began);
+            Assert.That(TutorialProgress.BeginsNow(_record, 0, 0), Is.False, "이미 시작한 계정");
+            Assert.That(TutorialProgress.Decide(_record, 1, 0, 0), Is.Not.EqualTo(TutorialStep.Done),
+                "시작을 남긴 뒤 홈 배치를 기다리는 사이 상자를 열어도 안내를 건너뛰지 않는다");
+
+            var finished = new TutorialRecord(_store, "account-b");
+            finished.Mark(TutorialMilestone.Finished);
+            Assert.That(TutorialProgress.BeginsNow(finished, 0, 0), Is.False, "끝낸 계정");
+        }
+
+        [Test]
         public void BeganAccountKeepsGoingAfterItGetsARelic()
         {
             _record.Mark(TutorialMilestone.Began);

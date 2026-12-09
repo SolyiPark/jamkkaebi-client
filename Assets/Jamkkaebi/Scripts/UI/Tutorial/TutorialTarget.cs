@@ -53,6 +53,24 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         }
 
         /// <summary>
+        /// 화면 안에서 누를 수 있는 사각형만 남긴다. 가운데가 화면 밖이면(홈을 확대해 밀려났거나 도깨비가 걸어 나감) null.
+        /// </summary>
+        /// <param name="rect">화면 픽셀 사각형. null이면 null.</param>
+        public static Rect? OnScreen(Rect? rect) => OnScreen(rect, new Vector2(Screen.width, Screen.height));
+
+        /// <summary><see cref="OnScreen(Rect?)"/>를 주어진 화면 크기(픽셀)로 잰다.</summary>
+        internal static Rect? OnScreen(Rect? rect, Vector2 screenSize) => Inside(rect, new Rect(Vector2.zero, screenSize));
+
+        /// <summary>가운데가 area(화면 픽셀) 안에 드는 사각형만 남긴다. 아니면 null.</summary>
+        /// <param name="rect">화면 픽셀 사각형. null이면 null.</param>
+        /// <param name="area">누를 수 있는 곳(셸 바를 뺀 홈 화면 등).</param>
+        public static Rect? Inside(Rect? rect, Rect area)
+        {
+            if (!rect.HasValue) return null;
+            return area.Contains(rect.Value.center) ? rect : null;
+        }
+
+        /// <summary>
         /// 카메라가 그린 점(텍스처에 그리면 텍스처 픽셀)들을 감싸는 화면 사각형. camera가 null이면 점이 이미 화면 픽셀이다(Overlay 캔버스).
         /// </summary>
         private static Rect? FromWorld(Vector3[] corners, Camera camera)

@@ -137,7 +137,10 @@ namespace Jamkkaebi.Scripts.UI.Shell
         /// 모의 모드를 데모 상태 대신 아무것도 없는 새 계정으로 시작했는지(개발용 설정). 서버 모드면 늘 false다.
         /// 홈은 이때 데모 도깨비를 세워 두지 않는다(튜토리얼이 직접 세우게 안내한다).
         /// </summary>
-        public bool StartsEmpty => !UsesServer && _mockStartsEmpty;
+        public bool StartsEmpty => !UsesServer && MockStartsEmpty;
+
+        /// <summary>모의 모드를 빈 새 계정으로 시작할지. 검증용 덮어쓰기가 있으면 그것을, 없으면 씬의 설정을 따른다.</summary>
+        private bool MockStartsEmpty => MockStartsEmptyOverride ?? _mockStartsEmpty;
         public CollectionProgress Collection { get; private set; }
         public CollectionRecorder Recorder { get; private set; }
 
@@ -154,6 +157,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
 
         /// <summary>검증용. 기기 시계(UTC) 대신 이것을 쓴다. 셸이 뜨기 전에 넣는다.</summary>
         internal static Func<DateTime> ClockOverride { get; set; }
+
+        /// <summary>검증용. 씬의 설정 대신 모의 모드를 빈 새 계정으로 시작할지 정한다. null이면 씬의 설정을 따른다. 셸이 뜨기 전에 넣는다.</summary>
+        internal static bool? MockStartsEmptyOverride { get; set; }
 
         private void Awake()
         {
@@ -184,7 +190,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             // 응답의 서버 시각이 언제 것인지 가리도록, 요청을 실제로 내보낼 때마다 게임 시계의 표시를 붙인다.
             if (Api != null) Api.MarkSend = GameClock.MarkRequest;
             Workbench = Api != null ? CreateServerWorkbench()
-                : _mockStartsEmpty ? WorkbenchDemo.CreateEmptyBackend(Clock) : WorkbenchDemo.CreateBackend(Clock);
+                : MockStartsEmpty ? WorkbenchDemo.CreateEmptyBackend(Clock) : WorkbenchDemo.CreateBackend(Clock);
             Boxes = new BoxDesk(Workbench, routine => StartCoroutine(routine));
             // 건물 알림의 기억은 앞 셸에서 넘어온다. 모의 모드는 백엔드가 새로 만들어져 앞의 것이 뜻이 없으니 비운다.
             // 서버 모드는 같은 계정이면 그대로 잇는다(보지 못한 알림도, 가진 건물의 기준도). 로그인해 들어왔으면 계정을 이미 알고 있어,
