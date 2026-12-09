@@ -367,7 +367,34 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 NumberWidth);
             Material outline = NumberOutline(art ? art.successTitleOutline : null);
             if (outline) text.fontSharedMaterial = outline;
+            PivotOnGlyphs(text);
             return text;
+        }
+
+        /// <summary>
+        /// 글자가 커졌다 돌아올 때 글자 가운데를 축으로 삼도록 사각형의 축을 보이는 글자의 가운데로 옮긴다. 자리는 그대로다.
+        /// 사각형 축은 왼쪽 위라 그대로 키우면 글자가 오른쪽 아래로 밀리고, 사각형 가운데도 글자 가운데가 아니다(기준선이 가운데에 놓인다).
+        /// </summary>
+        internal static void PivotOnGlyphs(TMP_Text text)
+        {
+            text.ForceMeshUpdate();
+            TMP_TextInfo info = text.textInfo;
+            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            for (int i = 0; i < info.characterCount; i++)
+            {
+                TMP_CharacterInfo c = info.characterInfo[i];
+                if (!c.isVisible) continue;
+                // 꼭짓점은 SDF 여백만큼 글자보다 크지만 위아래·좌우로 같은 만큼이라 가운데는 같다.
+                minX = Mathf.Min(minX, c.bottomLeft.x);
+                minY = Mathf.Min(minY, c.bottomLeft.y);
+                maxX = Mathf.Max(maxX, c.topRight.x);
+                maxY = Mathf.Max(maxY, c.topRight.y);
+            }
+            if (minX > maxX) return;
+            RectTransform rect = text.rectTransform;
+            Rect area = rect.rect;
+            var center = new Vector2((minX + maxX) / 2, (minY + maxY) / 2);
+            WorkbenchUI.MovePivot(rect, new Vector2((center.x - area.xMin) / area.width, (center.y - area.yMin) / area.height));
         }
 
         /// <summary>(x, y) 가운데에 놓고 가운데를 축으로 둔 정사각형 그림.</summary>
