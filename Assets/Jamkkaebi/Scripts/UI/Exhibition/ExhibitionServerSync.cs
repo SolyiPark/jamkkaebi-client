@@ -54,6 +54,10 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _pedestalsKnown;
         private int _generation;
         private bool _busy;
+
+        /// <summary>서버에 배치를 묻거나 보내는 요청이 나가 있는지. 배치 서랍을 열 때의 보유 목록 조회도 포함한다.</summary>
+        public bool Busy => _busy;
+
         // 시계가 묵은 응답으로 보고 받지 않았다. 다음 Update에서 시각을 새로 묻는다.
         private bool _clockMissed;
         // 시각을 새로 묻는 조회가 나가 있다. 그 사이 꺼지면 응답을 버리게 되므로 다시 물어야 한다.

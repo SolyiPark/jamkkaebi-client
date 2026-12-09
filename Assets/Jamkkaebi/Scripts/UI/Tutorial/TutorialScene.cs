@@ -67,13 +67,16 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <summary>홈 상자 창이 고르기 창(선물 열기·상자 구매)을 선택지와 함께 보이는지. 상자 상태를 묻는 대기 창이나 상자 여는 연출 중이면 아니다.</summary>
         public bool GachaChoicesOpen { get; set; }
 
+        /// <summary>배치 모드 서랍이 유물·보유 목록을 다시 받는 중인지.</summary>
+        public bool ArrangeLoading { get; set; }
+
         /// <summary>도감이 복원한 유물 상세를 보이는지.</summary>
         public bool CollectionRelicOpen { get; set; }
 
-        /// <summary>친구 탭이 친구 목록을 다 받아 보이는지.</summary>
+        /// <summary>친구 탭이 친구 목록을 받는 데 성공해 보이는지. 조회에 실패해 안내만 보이면 아니다.</summary>
         public bool FriendsListOpen { get; set; }
 
-        /// <summary>친구의 홈을 다 받아 방문 화면을 보이고, 친구 탭이 다른 요청을 기다리지 않는지.</summary>
+        /// <summary>친구의 홈을 다 받아 방문 화면을 보이고, 친구 탭이 다른 요청을 기다리지 않으며, 친구 도깨비 상세가 닫혀 있는지.</summary>
         public bool FriendVisitOpen { get; set; }
 
         /// <summary>프로필 바의 연속 성공 일수가 화면에 보이는지.</summary>

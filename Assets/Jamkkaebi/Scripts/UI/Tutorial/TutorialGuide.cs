@@ -500,13 +500,21 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             scene.SpiritPageReady = workbench && workbench.CurrentPage == WorkbenchScreenController.Page.SpiritDetail
                                     && detailView != null && detailView.Buttons.ContainsKey("Rename");
             scene.WorkbenchFull = WorkbenchShowsFull(workbench ? workbench.Home : null);
-            scene.GachaChoicesOpen = scene.GachaOpen && GachaChoicesShown(gacha ? gacha.View : null);
+            // 받아 둔 상자 상태가 있으면 상자 창은 선택지를 먼저 그리고 상태를 다시 묻는다. 그 응답을 받은 뒤에 설명한다.
+            BoxDesk desk = _records ? _records.Boxes : null;
+            scene.GachaChoicesOpen = scene.GachaOpen && !(desk != null && desk.LoadingStatus)
+                                     && GachaChoicesShown(gacha ? gacha.View : null);
+            // 배치 모드는 들어갈 때마다 서랍의 유물·보유 목록을 다시 받는다.
+            scene.ArrangeLoading = scene.ArrangeActive && housing
+                                   && ((housing.Inventory && housing.Inventory.Loading) || (housing.ServerSync && housing.ServerSync.Busy));
             CollectionPresenter collection = CollectionScreen();
             scene.CollectionRelicOpen = collection && collection.Page == CollectionPage.Relic;
             FriendsPresenter friends = Friends();
-            scene.FriendsListOpen = friends && friends.Page == "Friends" && !friends.ServerBusy;
+            scene.FriendsListOpen = friends && friends.Page == "Friends" && !friends.ServerBusy && friends.ListReady;
+            // 친구 도깨비 상세는 방문 화면과 보상 버튼을 가리므로, 닫힐 때까지 방문 팁을 미룬다.
             scene.FriendVisitOpen = friends && friends.Page == "Visit" && !friends.ServerBusy && friends.VisitSession != null
-                                    && friends.VisitSession.Scene != null && !friends.VisitSession.Loading;
+                                    && friends.VisitSession.Scene != null && !friends.VisitSession.Loading
+                                    && !(friends.DokkaebiDetail && friends.DokkaebiDetail.IsOpen);
             ProfileBar bar = ProfileBarOf();
             scene.StreakVisible = bar && bar.streak && bar.streak.gameObject.activeInHierarchy;
         }
@@ -621,8 +629,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                     return bar && bar.streak ? TutorialTarget.ScreenRectOf(bar.streak.rectTransform) : null;
                 case TutorialTip.FriendVisit:
                     FriendsPresenter friends = Friends();
-                    return friends && friends.Buttons != null && friends.Buttons.TryGetValue("VisitReward", out Button reward)
-                           && IsPressable(reward)
+                    // 누르기를 바라는 안내가 아니라 설명이므로, 오늘 보상을 받아 버튼이 꺼져 있어도 보이면 가리킨다.
+                    return friends && friends.Buttons != null && friends.Buttons.TryGetValue("VisitReward", out Button reward) && reward
                         ? RectOf(reward)
                         : null;
                 default:

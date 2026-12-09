@@ -66,6 +66,9 @@ namespace Jamkkaebi.Tests.UI.EditMode
             arrange.ArrangeActive = true;
             Assert.That(Next(arrange, flowFinished: false), Is.Null);
             Assert.That(Next(arrange, flowFinished: true), Is.EqualTo(TutorialTip.HomeArrange));
+            arrange.ArrangeLoading = true;
+            Assert.That(Next(arrange, flowFinished: true), Is.Null, "서랍이 목록을 다시 받는 동안은 기다린다");
+            arrange.ArrangeLoading = false;
             arrange.ArrangeSpiritMode = true;
             Assert.That(Next(arrange, flowFinished: true), Is.Null, "도깨비 배치는 필수 안내가 이끈다");
 

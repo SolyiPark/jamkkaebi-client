@@ -38,7 +38,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 case TutorialTab.Home:
                     if (scene.GachaChoicesOpen) return Unseen(TutorialTip.GachaChoices, seen);
                     if (!flowFinished) return null;
-                    if (scene.ArrangeActive && !scene.ArrangeSpiritMode) return Unseen(TutorialTip.HomeArrange, seen);
+                    // 배치 서랍이 목록을 다시 받는 동안은 비었거나 지난 서랍이라 기다린다.
+                    if (scene.ArrangeActive && !scene.ArrangeSpiritMode)
+                        return scene.ArrangeLoading ? null : Unseen(TutorialTip.HomeArrange, seen);
                     bool calm = !scene.GachaOpen && !scene.ArrangeActive && !scene.SpiritDetailOpen;
                     return calm && scene.StreakVisible ? Unseen(TutorialTip.SuccessStreak, seen) : null;
                 case TutorialTab.Collection:
