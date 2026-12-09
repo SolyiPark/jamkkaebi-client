@@ -185,7 +185,7 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
-        public void ModelThatIsTooSlowGivesWayToADefaultLine()
+        public void ModelThatIsTooSlowGivesWayToAForgotLine()
         {
             _backend.Gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             Start(TimeSpan.FromMilliseconds(150));
@@ -199,14 +199,15 @@ namespace Jamkkaebi.Tests.EditMode
 
             Assert.That(Finish(routine), Is.True, "한도를 넘기면 모델을 더 기다리지 않는다");
             Assert.That(received, Is.Not.Null);
-            Assert.That(_lines.Find(PersonaRelic).FindLines(NpcActions.Greet, ""), Does.Contain(received.Text));
+            // 모델을 부른 뒤의 실패라 기본 대사 대신 까먹은 말을 띄운다 (npc 0.7.0 ForgetOnFailure 기본값)
+            Assert.That(NpcRequestManager.ForgotLines, Does.Contain(received.Text));
             Assert.That(thinking, Is.EqualTo(new[] { "음..." }), "기다리는 동안에는 생각 중 글이 떠 있었다");
         }
 
         [Test]
         public void ModelOutputThatFailsTheChecksIsNotShown()
         {
-            // 금칙어(밀어내기)가 든 대사. 다시 만들어도 같은 답이라 기본 대사로 넘어간다.
+            // 금칙어(밀어내기)가 든 대사. 출력 검사에 걸려 까먹은 말로 넘어간다.
             _backend.Reply = Out(NpcActions.Greet, "저리 가, 귀찮아.");
             Start();
             SpiritDialogueLine received = null;
@@ -218,7 +219,7 @@ namespace Jamkkaebi.Tests.EditMode
 
             Assert.That(Finish(routine), Is.True);
             Assert.That(received.Text, Does.Not.Contain("저리 가"));
-            Assert.That(_lines.Find(PersonaRelic).FindLines(NpcActions.Greet, ""), Does.Contain(received.Text));
+            Assert.That(NpcRequestManager.ForgotLines, Does.Contain(received.Text));
             Assert.That(_backend.Calls, Is.GreaterThan(0), "모델은 불렀다");
         }
 
