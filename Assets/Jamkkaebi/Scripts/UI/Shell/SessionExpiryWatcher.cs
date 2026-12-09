@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Jamkkaebi.Scripts.UI.Common;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -73,6 +74,18 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             if (!Returning || _reloaded) return;
             _reloaded = true;
+            StartCoroutine(Reload());
+        }
+
+        /// <summary>
+        /// 대사를 멈추고 기기 안 모델이 다 내려가길 기다린 뒤 로딩 씬을 다시 부른다. 대사를 만드는 중에 셸과 함께 모델을 지우면
+        /// 앱이 꺼질 수 있다(<see cref="NpcModelHost"/>). 붙은 모델이 없으면 기다리지 않고 바로 부른다.
+        /// </summary>
+        private IEnumerator Reload()
+        {
+            if (SharedRecords.Current) SharedRecords.Current.ReleaseDialogue();
+            float since = Time.realtimeSinceStartup;
+            while (NpcModelHost.StillUnloading(since)) yield return null;
             if (ReloadOverride != null) ReloadOverride();
             else SceneManager.LoadScene(SettingsPanel.LoadingScenePath, LoadSceneMode.Single);
         }

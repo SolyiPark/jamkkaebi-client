@@ -387,6 +387,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             _profile.SetProfile(AccountProfile.WithJeongseong(_profileDefaults, amount));
         }
 
+        /// <summary>
+        /// 진행 중인 대사 요청을 버리고 붙어 있는 모델을 내린다. 셸을 내리기 전에(로그아웃·로그인 만료로 로딩 씬을 다시 부를 때) 부른다.
+        /// 모델은 하던 생성이 끝난 뒤 지워진다(<see cref="NpcModelHost"/>). 두 번 불러도 되고, 셸이 내려갈 때 다시 불린다.
+        /// </summary>
+        public void ReleaseDialogue() => (Dialogue as IDisposable)?.Dispose();
+
         private void OnDestroy()
         {
             if (_mockWorkbench != null) _mockWorkbench.JeongseongChanged -= ShowMockJeongseong;
@@ -397,7 +403,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             _viewedReporter?.Dispose();
             // 진행 중인 대사 요청을 버리고, 붙어 있는 모델이 있으면 내린다.
-            (Dialogue as IDisposable)?.Dispose();
+            ReleaseDialogue();
         }
 
         /// <summary>
@@ -425,7 +431,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
         {
             try
             {
-                // 모델 오브젝트는 앱이 켜져 있는 동안 남는 이 셸 오브젝트에 붙는다.
+                // 기기 안 모델 오브젝트는 씬이 바뀌어도 남는 앱 공용 오브젝트(NpcModelHost)에 붙는다. 이 셸 오브젝트에 붙이면
+                // 로그아웃으로 셸이 내려갈 때 대사를 만드는 중에 함께 지워져 앱이 꺼질 수 있다. 모델을 쓰지 않으면 셸에 둔다.
                 // 설정에서 AI 대화를 껐으면 스위치가 꺼진 것과 같다(다음에 앱을 켤 때부터 적용된다).
                 string linesPath = DialogueLinesPath();
                 // 개발용. 설정에서 비우기를 눌러 두었으면 대사 생성기가 파일을 읽기 전에 지운다.
@@ -433,7 +440,9 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 if (DevMode.Available && Application.isPlaying && linesPath != null
                     && PrefetchedLinesReset.Apply(Path.GetDirectoryName(linesPath), linesPath))
                     DevLog.Write(DevLog.Prefetch, "미리 만든 대사와 모델의 기억을 비움(설정에서 요청)");
-                var device = new NpcDeviceSetup(gameObject, _deviceSlmEnabled && GameSettings.Current.AiDialogue, linesPath);
+                bool deviceModel = _deviceSlmEnabled && GameSettings.Current.AiDialogue;
+                GameObject modelHost = deviceModel && Application.isPlaying ? NpcModelHost.Ensure() : gameObject;
+                var device = new NpcDeviceSetup(modelHost, deviceModel, linesPath);
                 return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(Api), device);
             }
             catch (Exception error) when (error is InvalidOperationException || error is ArgumentException)

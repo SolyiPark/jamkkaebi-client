@@ -366,6 +366,12 @@ namespace Jamkkaebi.Scripts.UI.Shell
             if (result != null && !result.Success)
                 Debug.LogWarning($"[Settings] 서버에 로그아웃을 알리지 못했습니다({result.Code}). 기기의 토큰은 지웠습니다.");
 
+            // 씬을 다시 부르기 전에 대사를 멈추고 기기 안 모델이 다 내려가길 기다린다. 대사를 만드는 중에 셸과 함께 모델을 지우면
+            // 앱이 꺼질 수 있다(NpcModelHost). 그동안 "로그아웃하는 중이에요…" 창을 그대로 둔다.
+            if (SharedRecords.Current) SharedRecords.Current.ReleaseDialogue();
+            float since = Time.realtimeSinceStartup;
+            while (NpcModelHost.StillUnloading(since)) yield return null;
+
             CloseDialog();
             _root.SetActive(false);
             if (ReloadOverride != null) ReloadOverride();
