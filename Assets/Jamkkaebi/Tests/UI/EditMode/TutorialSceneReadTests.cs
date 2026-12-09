@@ -1,3 +1,7 @@
+using System;
+using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Tutorial;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
@@ -11,6 +15,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
     /// </summary>
     public sealed class TutorialSceneReadTests
     {
+        private static readonly DateTime Now = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Utc);
+
         private GameObject _canvas;
 
         [SetUp]
@@ -52,6 +58,42 @@ namespace Jamkkaebi.Tests.UI.EditMode
 
             view.Render(Home(canRegister: true));
             Assert.That(TutorialGuide.HoldsUnsent(view), Is.False, "결과를 처리해 다시 그린 홈");
+        }
+
+        [Test]
+        public void WorkbenchFullFollowsTheDrawnHome()
+        {
+            var view = new WorkbenchHomeView(Root);
+            Assert.That(TutorialGuide.WorkbenchShowsFull(null), Is.False);
+            Assert.That(TutorialGuide.WorkbenchShowsFull(view), Is.False, "아직 그리지 않은 홈");
+
+            view.Render(Home(canRegister: false));
+            Assert.That(TutorialGuide.WorkbenchShowsFull(view), Is.True, "빈칸이 없는 홈");
+
+            view.Render(Home(canRegister: true));
+            Assert.That(TutorialGuide.WorkbenchShowsFull(view), Is.False, "최종 정화로 칸이 빈 홈");
+
+            view.Render(Home(canRegister: false));
+            view.RenderMessage(null);
+            Assert.That(TutorialGuide.WorkbenchShowsFull(view), Is.False, "다시 불러오는 중에는 옛 목록을 믿지 않는다");
+        }
+
+        [Test]
+        public void GachaChoicesNeedRealOptions()
+        {
+            RectTransform slot = UIFactory.Rect("Gacha Slot", Root, Vector2.one, Vector2.one);
+            slot.sizeDelta = new Vector2(GachaView.IconWidth, GachaView.IconHeight) / 2;
+            var view = new GachaView(Root, null, slot);
+            Assert.That(TutorialGuide.GachaChoicesShown(null), Is.False);
+            Assert.That(TutorialGuide.GachaChoicesShown(view), Is.False, "닫힌 창");
+
+            view.Render(GachaDataBuilder.Checking());
+            Assert.That(view.WindowVisible, Is.True);
+            Assert.That(TutorialGuide.GachaChoicesShown(view), Is.False, "상자 상태를 묻는 대기 창은 같은 제목이어도 선택지가 없다");
+
+            var status = new BoxStatus(false, Now.AddHours(5), true, 50, 0, 3, false, null);
+            view.Render(GachaDataBuilder.List(status, false, false, false, BoxSource.Free, Now));
+            Assert.That(TutorialGuide.GachaChoicesShown(view), Is.True, "조회를 마친 선택지 창");
         }
     }
 }

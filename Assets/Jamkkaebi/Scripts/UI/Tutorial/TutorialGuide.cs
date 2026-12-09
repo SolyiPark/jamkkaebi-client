@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Collection;
+using Jamkkaebi.Scripts.UI.Collection;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Friends;
 using Jamkkaebi.Scripts.UI.Shell;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
@@ -23,7 +25,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
     /// <item>매 프레임 화면 상태(<see cref="TutorialScene"/>)를 읽어 가리킬 곳을 정하고(<see cref="TutorialGuidance.For"/>),
     /// 그 자리를 재어 오버레이(<see cref="TutorialSpotlight"/>)를 띄운다. 잴 수 없거나 화면 밖이면 오버레이를 걷는다.</item>
     /// <item>오버레이는 자기 Overlay 캔버스(<see cref="SortingOrder"/>)에 그린다. 셸 위, 로딩 화면·타이틀·종료 묻기 창 아래다.</item>
-    /// <item>끝냈거나 이미 진행한 계정이면 아무것도 묻지 않고 쉰다. 계정이 바뀌면 그 계정으로 처음부터 다시 본다.</item>
+    /// <item>끝냈거나 이미 진행한 계정이면 작업대를 묻지 않는다. 계정이 바뀌면 그 계정으로 처음부터 다시 본다.</item>
+    /// <item>튜토리얼을 시작한 계정(<see cref="TutorialAccount.ShowsTips"/>)에는 필수 안내를 마친 뒤에도, 화면을 처음 볼 때
+    /// 탭 상황 팁(<see cref="TutorialTips"/>)을 한 번씩 말한다. 팁은 필수 안내보다 먼저 띄우고, 누르면 본 것으로 남긴다.</item>
     /// <item>기록을 둘 곳과 계정 열쇠는 <see cref="TutorialAccount"/>가 정한다.</item>
     /// </list>
     /// </remarks>
@@ -77,6 +81,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         private ExhibitionHousing _housing;
         private ExhibitionIntro _intro;
         private WorkbenchScreenController _workbench;
+        private CollectionPresenter _collectionScreen;
+        private FriendsPresenter _friends;
+        private ProfileBar _profileBar;
         private RectTransform _slotTarget;
 
         private TutorialStep _step = TutorialStep.Done;
@@ -84,12 +91,16 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         private bool _finished;
         private TutorialGuidance _shown;
         private Rect? _shownRect;
+        private TutorialTip? _shownTip;
 
         /// <summary>지금 단계. 아직 모르거나 끝났으면 <see cref="TutorialStep.Done"/>.</summary>
         public TutorialStep Step => _step;
 
-        /// <summary>지금 띄운 안내. 걷었으면 <see cref="TutorialGuidance.Nothing"/>.</summary>
+        /// <summary>지금 띄운 안내. 걷었거나 팁을 말하는 중이면 <see cref="TutorialGuidance.Nothing"/>.</summary>
         public TutorialGuidance Shown => _shown;
+
+        /// <summary>지금 말하는 탭 상황 팁. 없으면 null.</summary>
+        public TutorialTip? ShownTip => _shownTip;
 
         /// <summary>오버레이. 테스트가 구멍 자리와 글을 본다.</summary>
         public TutorialSpotlight Spotlight => _spotlight;
@@ -126,13 +137,32 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         {
             if (!_host) return;
             SyncAccount();
-            if (_record == null || _finished)
+            if (_record == null || (_finished && !TutorialAccount.ShowsTips(_record)))
             {
                 Hide();
                 return;
             }
 
             ExhibitionHousing housing = Housing();
+            if (!_finished) Follow(housing);
+
+            ReadScene(housing);
+            TutorialTip? tip = TutorialAccount.ShowsTips(_record) ? TutorialTips.Next(_scene, _finished, _record.Has) : null;
+            if (tip.HasValue)
+            {
+                ShowTip(tip.Value);
+                return;
+            }
+            bool flowDone = _finished || _step == TutorialStep.Done;
+            Show(flowDone
+                    ? TutorialGuidance.Nothing
+                    : TutorialGuidance.For(_step, _scene, PurifiedPhases(_phases, ShownRelic(), _firstSlotRelic)),
+                housing);
+        }
+
+        /// <summary>필수 안내를 마치지 않은 계정의 작업대 수·세운 도깨비 수를 따라가며 단계를 다시 정한다.</summary>
+        private void Follow(ExhibitionHousing housing)
+        {
             SyncSubscriptions(housing);
             WatchWorkbenchPage();
             if (!_slotCount.HasValue && !_fetching && Time.unscaledTime >= _retryAt) Fetch();
@@ -144,14 +174,6 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 _stepDirty = true;
             }
             if (_stepDirty) Decide();
-            if (_finished || _step == TutorialStep.Done)
-            {
-                Hide();
-                return;
-            }
-
-            ReadScene(housing);
-            Show(TutorialGuidance.For(_step, _scene, PurifiedPhases(_phases, ShownRelic(), _firstSlotRelic)), housing);
         }
 
         // ───── 계정 ─────
@@ -271,6 +293,26 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         {
             WorkbenchScreenController workbench = Workbench();
             return workbench && workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail ? workbench.RelicId : 0;
+        }
+
+        /// <summary>
+        /// 작업대 홈이 지금 그린 목록에서 칸이 모두 찼는지. 상자 쪽 상태(<see cref="BoxStatus.WorkbenchFull"/>)는 최종 정화로 칸이 비어도
+        /// 바뀌지 않아 쓰지 않는다. 목록을 아직 그리지 않았으면(불러오는 중) false다.
+        /// </summary>
+        internal static bool WorkbenchShowsFull(WorkbenchHomeView home) => home != null && home.ShowsFull;
+
+        /// <summary>
+        /// 상자 팝업이 고를 수 있는 선택지 창을 보이는지. 상자 상태를 묻는 동안의 대기 창도 같은 제목이지만 선택지가 없고,
+        /// 상자를 연 뒤의 결과 연출도 선택지 창이 아니다.
+        /// </summary>
+        internal static bool GachaChoicesShown(GachaView view)
+        {
+            if (view == null || !view.WindowVisible || (view.Reveal != null && view.Reveal.Visible)) return false;
+            if (!view.TitleLabel || view.TitleLabel.text != GachaDataBuilder.Title) return false;
+            foreach (Button option in view.OptionButtons)
+                if (option)
+                    return true;
+            return false;
         }
 
         /// <summary>
@@ -399,6 +441,32 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             return _workbench;
         }
 
+        private CollectionPresenter CollectionScreen()
+        {
+            if (!_collectionScreen)
+            {
+                MirrorSceneRoot root = _host.GetRoot(_host.IndexOf(TutorialTabs.CollectionTabId));
+                _collectionScreen = root ? root.GetComponent<CollectionPresenter>() : null;
+            }
+            return _collectionScreen;
+        }
+
+        private FriendsPresenter Friends()
+        {
+            if (!_friends)
+            {
+                MirrorSceneRoot root = _host.GetRoot(_host.IndexOf(TutorialTabs.FriendsTabId));
+                _friends = root ? root.GetComponent<FriendsPresenter>() : null;
+            }
+            return _friends;
+        }
+
+        private ProfileBar ProfileBarOf()
+        {
+            if (!_profileBar && _host.profileBar) _profileBar = _host.profileBar.GetComponent<ProfileBar>();
+            return _profileBar;
+        }
+
         private void ReadScene(ExhibitionHousing housing)
         {
             TutorialScene scene = _scene;
@@ -430,6 +498,28 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 && (detailView.SuccessShowing || detailView.DifficultyPopupShowing || detailView.RenamePopupShowing));
             scene.PurifyReady = IsPressable(PurifyButtonOf(workbench));
             scene.WorkbenchSheetOpen = workbench && workbench.Home != null && !workbench.Home.Sheet.IsCollapsed;
+
+            // 탭 상황 팁
+            scene.SpiritPageReady = workbench && workbench.CurrentPage == WorkbenchScreenController.Page.SpiritDetail
+                                    && detailView != null && detailView.Buttons.ContainsKey("Rename");
+            scene.WorkbenchFull = WorkbenchShowsFull(workbench ? workbench.Home : null);
+            // 받아 둔 상자 상태가 있으면 상자 창은 선택지를 먼저 그리고 상태를 다시 묻는다. 그 응답을 받은 뒤에 설명한다.
+            BoxDesk desk = _records ? _records.Boxes : null;
+            scene.GachaChoicesOpen = scene.GachaOpen && !(desk != null && desk.LoadingStatus)
+                                     && GachaChoicesShown(gacha ? gacha.View : null);
+            // 배치 모드는 들어갈 때마다 서랍의 유물·보유 목록을 다시 받는다.
+            scene.ArrangeLoading = scene.ArrangeActive && housing
+                                   && ((housing.Inventory && housing.Inventory.Loading) || (housing.ServerSync && housing.ServerSync.Busy));
+            CollectionPresenter collection = CollectionScreen();
+            scene.CollectionRelicOpen = collection && collection.Page == CollectionPage.Relic;
+            FriendsPresenter friends = Friends();
+            scene.FriendsListOpen = friends && friends.Page == "Friends" && !friends.ServerBusy && friends.ListReady;
+            // 친구 도깨비 상세는 방문 화면과 보상 버튼을 가리므로, 닫힐 때까지 방문 팁을 미룬다.
+            scene.FriendVisitOpen = friends && friends.Page == "Visit" && !friends.ServerBusy && friends.VisitSession != null
+                                    && friends.VisitSession.Scene != null && !friends.VisitSession.Loading
+                                    && !(friends.DokkaebiDetail && friends.DokkaebiDetail.IsOpen);
+            ProfileBar bar = ProfileBarOf();
+            scene.StreakVisible = bar && bar.streak && bar.streak.gameObject.activeInHierarchy;
         }
 
         /// <summary>
@@ -481,6 +571,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 return;
             }
             EnsureSpotlight();
+            _shownTip = null;
             if (guidance.IsSay)
             {
                 if (guidance == _shown && _spotlight.IsShowing) return;
@@ -508,6 +599,46 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             if (_spotlight != null && _spotlight.IsShowing) _spotlight.Hide();
             _shown = TutorialGuidance.Nothing;
             _shownRect = null;
+            _shownTip = null;
+        }
+
+        /// <summary>탭 상황 팁을 말한다. 가리킬 곳이 있으면 동그라미로 보이지만 누르기는 막고, 화면 어디든 누르면 본 것으로 남긴다.</summary>
+        private void ShowTip(TutorialTip tip)
+        {
+            EnsureSpotlight();
+            Rect? rect = TutorialTarget.OnScreen(TipTarget(tip));
+            bool sameSpot = rect.HasValue == _shownRect.HasValue && (!rect.HasValue || Near(rect.Value, _shownRect.Value));
+            if (_shownTip == tip && _spotlight.IsShowing && sameSpot) return;
+            _shown = TutorialGuidance.Nothing;
+            _shownRect = rect;
+            _shownTip = tip;
+            _spotlight.Say(TutorialText.Tip(tip), rect, () => OnTipSaid(tip));
+        }
+
+        private void OnTipSaid(TutorialTip tip)
+        {
+            _record?.Mark(tip);
+            _shownTip = null;
+            _shownRect = null;
+        }
+
+        /// <summary>팁이 가리킬 곳. 없으면 null(구멍 없이 말한다).</summary>
+        private Rect? TipTarget(TutorialTip tip)
+        {
+            switch (tip)
+            {
+                case TutorialTip.SuccessStreak:
+                    ProfileBar bar = ProfileBarOf();
+                    return bar && bar.streak ? TutorialTarget.ScreenRectOf(bar.streak.rectTransform) : null;
+                case TutorialTip.FriendVisit:
+                    FriendsPresenter friends = Friends();
+                    // 누르기를 바라는 안내가 아니라 설명이므로, 오늘 보상을 받아 버튼이 꺼져 있어도 보이면 가리킨다.
+                    return friends && friends.Buttons != null && friends.Buttons.TryGetValue("VisitReward", out Button reward) && reward
+                        ? RectOf(reward)
+                        : null;
+                default:
+                    return null;
+            }
         }
 
         private void EnsureSpotlight()

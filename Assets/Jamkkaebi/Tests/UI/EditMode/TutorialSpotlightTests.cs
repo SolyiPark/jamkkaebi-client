@@ -201,6 +201,42 @@ namespace Jamkkaebi.Tests.UI.EditMode
             spotlight.Destroy();
         }
 
+        [Test]
+        public void SayAtASpotShowsTheCircleButContinuesOnAnyTap()
+        {
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HintFontPath));
+            int tapped = 0;
+            var target = new Rect(60, 2200, 200, 80);
+
+            spotlight.Say("미니게임을 성공한 날이 이어지면\n연속 일수가 늘어나요", target, () => tapped++);
+
+            Assert.That(spotlight.Hole.HasValue, Is.True, "가리킬 곳을 동그라미로 보인다");
+            Rect hole = spotlight.Hole.Value;
+            Assert.That(hole.Contains(spotlight.ToLocal(target).center), Is.True);
+            Assert.That(spotlight.Root.GetComponentsInChildren<Image>(true).First(i => i.name == "Cutout").gameObject.activeSelf,
+                Is.True);
+            Rect bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Assert.That(bubble.Overlaps(hole), Is.False, "말풍선이 동그라미를 가리지 않는다");
+            Assert.That(Hint(spotlight).gameObject.activeInHierarchy, Is.True, "말하는 것이라 넘어가기 안내가 붙는다");
+
+            // 구멍 안도 누를 수 없고, 화면 어디를 눌러도 넘어간다.
+            Assert.That(spotlight.Root.GetComponentsInChildren<Image>(true).Where(i => i.name.StartsWith("Block "))
+                .All(b => !b.gameObject.activeInHierarchy), Is.True, "구멍 밖만 막는 막은 쓰지 않는다");
+            Button catcher = spotlight.Root.GetComponentsInChildren<Button>(true).Single();
+            Assert.That(catcher.gameObject.activeInHierarchy, Is.True);
+            Assert.That(catcher.GetComponent<RectTransform>().anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(catcher.GetComponent<RectTransform>().anchorMax, Is.EqualTo(Vector2.one), "화면 전체를 받는다");
+            catcher.onClick.Invoke();
+            Assert.That(tapped, Is.EqualTo(1));
+
+            // 이어서 구멍 없이 말하면 동그라미를 걷는다.
+            spotlight.Say("다음", null, () => { });
+            Assert.That(spotlight.Hole.HasValue, Is.False);
+            spotlight.Destroy();
+        }
+
         private static TMP_Text Hint(TutorialSpotlight spotlight) =>
             spotlight.Root.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Hint");
 
