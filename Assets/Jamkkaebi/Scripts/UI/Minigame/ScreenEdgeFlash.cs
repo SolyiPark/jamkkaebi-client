@@ -16,8 +16,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
     /// </remarks>
     public class ScreenEdgeFlash : MonoBehaviour
     {
-        // 텍스처 가장자리 띠의 폭(텍셀). 가운데 2텍셀은 완전히 투명하다
-        private const int BorderTexels = 64;
+        // 텍스처 가장자리 띠의 폭(텍셀). 가운데 2텍셀은 완전히 투명하다. 작업대의 연속 기록 연출도 같은 띠를 쓴다
+        internal const int BorderTexels = 64;
 
         [SerializeField] private MinigameSessionAdapter _adapter;
 
@@ -125,8 +125,9 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         /// <summary>
         /// 가장자리는 불투명한 흰색이고 안쪽으로 갈수록 투명해지는 텍스처를 만든다. 색은 Image 색을 곱해 정한다.
+        /// 9-slice 테두리는 사방 <see cref="BorderTexels"/>다. 만든 쪽이 텍스처를 지운다.
         /// </summary>
-        private static Texture2D CreateEdgeTexture()
+        internal static Texture2D CreateEdgeTexture()
         {
             int size = BorderTexels * 2 + 2;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)

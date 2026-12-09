@@ -45,7 +45,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             BuildingNotice = 6,
 
             /// <summary>건물 강화 팝업. 홈 위에 뜬다.</summary>
-            BuildingLevelUp = 7
+            BuildingLevelUp = 7,
+
+            /// <summary>그날 처음 성공해 연속 일수가 늘었을 때의 연출. 정화 성공 화면을 닫은 뒤, 건물 획득 알림보다 먼저 뜬다.</summary>
+            StreakUp = 8
         }
 
         private MirrorSceneRoot _root;
@@ -89,6 +92,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private int? _jeongseongBefore;        // 시작한 판의 정화 전 가진 정성(성공 화면이 세어 올릴 처음 값). 모르면 null.
         private BuildingAwardNotices _notices; // 새로 받은 건물을 알릴 차례. 셸이 있으면 셸의 것이라 이 화면보다 오래 산다.
         private Action _afterNotice;           // 알림을 다 본 뒤에 갈 화면
+        private StreakShowData _streakShow;    // 성공 화면을 닫은 뒤 보일 연속 기록 연출. 그날 첫 성공이 아니거나 모르면 null.
+        private Action _afterStreak;           // 연속 기록 연출을 닫은 뒤에 갈 화면
         private int _buildingId;               // 강화 팝업에서 보고 있는 건물
         private BuildingLevelInfo _building;      // 강화 팝업이 보여 주는 값. 강화 응답을 여기에 반영해 다시 그린다.
         private LoadingTicket _screenLoading;  // 홈·상세·건물 팝업을 받는 동안 띄운 로딩. 다른 화면을 새로 받기 시작하면 앞의 것은 바로 끝낸다.
@@ -158,6 +163,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _detail.PurifyClicked += OnPurifyClicked;
             _detail.SuccessFinished += ReturnFromResult;
             _detail.NoticeConfirmed += ConfirmBuildingNotice;
+            _detail.StreakConfirmed += ConfirmStreak;
             _detail.LevelUpClicked += LevelUpBuilding;
             _detail.RetryClicked += RetryReport;
             _detail.DifficultySelected += SelectDifficulty;
@@ -276,6 +282,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 _detail.PurifyClicked -= OnPurifyClicked;
                 _detail.SuccessFinished -= ReturnFromResult;
                 _detail.NoticeConfirmed -= ConfirmBuildingNotice;
+                _detail.StreakConfirmed -= ConfirmStreak;
                 _detail.LevelUpClicked -= LevelUpBuilding;
                 _detail.RetryClicked -= RetryReport;
                 _detail.DifficultySelected -= SelectDifficulty;
@@ -573,6 +580,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             object owner = UnsentOwner();
             if (owner != null)
                 UnsentReports.Hold(new UnsentReport(owner, _session, report, careBefore, jeongseongBefore));
+            // 정산 응답이 세션의 연속 기록을 바꾼다(서버 계정만). 보내기 전 값과 견주어 그날 첫 성공인지 본다.
+            AccountIdentity accountBefore = ServerSession.Account;
             loading ??= LoadingOverlay.Begin(this);
             Request<SettlementResult>((done, fail) => _backend.ReportPurification(token, report, done, fail),
                 settlement =>
@@ -595,6 +604,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     // 실패는 결과 화면 없이 바로 상세로 돌아가 화면 가운데에 짧은 문장을 잠깐 띄운다. 상세도 같은 로딩으로 이어 받는다.
                     SuccessShowData show = WorkbenchViewDataBuilder.SuccessShow(relicId, route, lookBefore, settlement,
                         jeongseongBefore);
+                    _streakShow = show != null ? StreakShowAfter(accountBefore) : null;
                     if (show != null)
                     {
                         ShowWhenLoaded(loading, sequence, () =>
@@ -743,9 +753,26 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <param name="loading">결과를 보내며 띄운 로딩 화면. 있으면 끝내지 않고 이어서 다음 화면을 받는다.</param>
         private void ReturnFromResult(LoadingTicket loading)
         {
-            // 성공 화면을 닫거나 실패하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
             SettlementData settlement = _settlement;
             _settlement = null;
+            // 그날 처음 성공해 연속 일수가 늘었으면 성공 화면을 닫은 뒤 먼저 보이고, 닫으면 원래 가려던 곳으로 간다.
+            StreakShowData streak = _streakShow;
+            _streakShow = null;
+            if (streak != null)
+            {
+                if (loading != null) ShowWhenLoaded(loading, _viewSequence, () => ShowStreak(streak, () => LeaveResult(settlement, null)));
+                else ShowStreak(streak, () => LeaveResult(settlement, null));
+                return;
+            }
+            LeaveResult(settlement, loading);
+        }
+
+        /// <summary>결과(성공 화면·실패·연속 기록 연출)를 떠난다.</summary>
+        /// <param name="settlement">본 결과. 없으면 홈으로 간다.</param>
+        /// <param name="loading">결과를 보내며 띄운 로딩 화면. 있으면 끝내지 않고 이어서 다음 화면을 받는다.</param>
+        private void LeaveResult(SettlementData settlement, LoadingTicket loading)
+        {
+            // 성공 화면을 닫거나 실패하면 그 유물의 상세로 돌아간다. 최초 정화를 마쳤으면 정령 상세가 열린다.
             Action next = settlement == null ? (Action)ShowHome : () => OpenDetail(settlement.RelicId);
             // 이 판으로 건물을 받았으면 결과를 확인한 뒤에 따로 알린다.
             if (_notices.HasPending)
@@ -756,6 +783,51 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             else if (settlement != null) OpenDetail(settlement.RelicId, loading);
             else if (loading != null) ShowWhenLoaded(loading, _viewSequence, ShowHome);
             else ShowHome();
+        }
+
+        // ---------- 연속 기록 ----------
+
+        /// <summary>
+        /// 보고를 보내기 전 계정의 연속 기록과 지금 세션의 기록을 견주어, 그날 처음 성공해 늘었으면 연출 값을 돌려준다.
+        /// 정산 응답의 기록은 응답을 받은 자리에서 세션에 먼저 들어간다. 그사이 계정이 바뀌었거나 기록을 모르면 null이다.
+        /// </summary>
+        private static StreakShowData StreakShowAfter(AccountIdentity before)
+        {
+            AccountIdentity now = ServerSession.Account;
+            if (before == null || now == null || !string.Equals(before.FriendCode, now.FriendCode, StringComparison.Ordinal))
+                return null;
+            return WorkbenchViewDataBuilder.StreakShow(before.SuccessStreak, now.SuccessStreak);
+        }
+
+        /// <summary>연속 기록 연출을 보인다. 닫으면 <paramref name="after"/>로 넘어간다.</summary>
+        private void ShowStreak(StreakShowData data, Action after)
+        {
+            ReplaceScreenLoading(null);
+            _afterStreak = after;
+            SetPage(Page.StreakUp);
+            _detail.RenderStreak(data);
+        }
+
+        private void ConfirmStreak()
+        {
+            if (CurrentPage != Page.StreakUp) return;
+            Action after = _afterStreak;
+            _afterStreak = null;
+            if (after != null) after();
+            else ShowHome();
+        }
+
+        /// <summary>
+        /// 에디터 Play 중 인스펙터의 메뉴로 연속 기록 연출을 미리 본다. 서버 계정이 아니어도(모의 모드) 지금 일수에서 하루 늘려 보이고, 닫으면 홈으로 간다.
+        /// 홈·상세를 보고 있을 때만 띄운다.
+        /// </summary>
+        [ContextMenu("연속 기록 연출 미리 보기")]
+        private void PreviewStreak()
+        {
+            if (!Application.isPlaying || !_initialized || Busy) return;
+            if (CurrentPage != Page.Home && CurrentPage != Page.RelicDetail && CurrentPage != Page.SpiritDetail) return;
+            int to = (ServerSession.Account?.SuccessStreak?.Days ?? 0) + 1;
+            ShowStreak(new StreakShowData(to - 1, to), ShowHome);
         }
 
         // ---------- 건물 획득 알림 ----------
@@ -1027,10 +1099,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (_pageLayer) _pageLayer.gameObject.SetActive(page != Page.Home);
                 if (_pageBackdrop) _pageBackdrop.gameObject.SetActive(page != Page.BuildingLevelUp);
             }
-            // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다). 건물 획득 알림도 확인할 때까지 잡아 둔다.
+            // 정화 중·결과·재전송 화면에서는 탭을 넘기지 못하게 한다(보고 전에 떠나면 판이 남는다). 건물 획득 알림과 연속 기록 연출도 확인할 때까지 잡아 둔다.
             if (_root)
                 _root.SetNavigationLocked(page == Page.Playing || page == Page.Result || page == Page.ReportRetry
-                    || page == Page.BuildingNotice);
+                    || page == Page.BuildingNotice || page == Page.StreakUp);
         }
 
         /// <summary>

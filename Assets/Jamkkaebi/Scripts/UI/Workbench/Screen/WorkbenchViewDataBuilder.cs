@@ -4,6 +4,7 @@ using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.Gameplay.Relic;
+using Jamkkaebi.Scripts.UI.Common;
 
 namespace Jamkkaebi.Scripts.UI.Workbench
 {
@@ -185,6 +186,23 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Clarity.Resealed => DokkaebiLook.Resealed,
             _ => DokkaebiLook.Color
         };
+
+        /// <summary>
+        /// 이 정산으로 그날 처음 성공해 연속 일수가 늘었으면 그 연출의 값. 아니면 null.
+        /// </summary>
+        /// <remarks>
+        /// 서버가 알려 준 정산 뒤의 기록(<paramref name="after"/>)이 오늘 성공했고, 정산 전에는 오늘 성공하지 않았거나 일수가 달랐으면 늘었다고 본다.
+        /// 그날 첫 성공은 어제까지 이어진 일수(끊겼으면 0)에 하루를 더하므로 늘기 전 일수는 정산 뒤 일수보다 하루 적다.
+        /// 정산 전 기록을 모르면(프로필을 받지 못함·모의 모드) 그날 처음인지 알 수 없어 보이지 않는다.
+        /// </remarks>
+        /// <param name="before">보고를 보낼 때 세션이 알던 기록.</param>
+        /// <param name="after">정산 응답을 받은 뒤 세션이 아는 기록.</param>
+        public static StreakShowData StreakShow(SuccessStreak before, SuccessStreak after)
+        {
+            if (before == null || after == null || !after.SucceededToday || after.Days < 1) return null;
+            if (before.SucceededToday && before.Days == after.Days) return null;
+            return new StreakShowData(after.Days - 1, after.Days);
+        }
 
         /// <summary>
         /// 성공 화면(결과 패널 대신). 최초 정화는 오른 공개 단계(<see cref="SettlementResult.Revealed"/>),

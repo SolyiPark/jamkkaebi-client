@@ -46,6 +46,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>성공 연출이 끝 모습까지 간 뒤 같은 자리에 깜빡이는 안내. 이제 누르면 넘어가지 않고 화면을 닫는다.</summary>
         public const string TapHint = "화면을 터치하세요";
 
+        /// <summary>그날 처음 성공해 연속 일수가 늘었을 때 숫자 아래에 띄우는 문장(임시).</summary>
+        public const string StreakCaption = "연속 정화 기록이 올랐어요!";
+
         /// <summary>정화에 실패해 상세로 돌아왔을 때 화면 가운데에 잠깐 띄우는 문장.</summary>
         public const string PurifyFailed = "정화에 실패했어요. 다시 도전해 보세요";
 
