@@ -3,7 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
+using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
 using Jamkkaebi.Scripts.UI.Minigame;
@@ -92,11 +95,13 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         /// <summary>
-        /// 튜토리얼을 시작한 계정이 첫 판에서 정찰하면 정찰 팁이 뜨고 보드 입력을 막으며, 화면을 누르면 닫히고 막음을 푸는지,
-        /// 본 팁은 다시 뜨지 않는지 확인한다.
+        /// 빈 새 계정 모의 모드로 셸을 열고 튜토리얼을 시작한 계정으로 무료 상자의 유물을 처음 정화해, 페이즈 연출이 끝난 미니게임 판까지 간다.
         /// </summary>
-        [UnityTest]
-        public IEnumerator FirstScoutShowsItsTipOnce()
+        /// <param name="entered">들어간 판의 어댑터와 계정의 튜토리얼 기록을 받는다.</param>
+        /// <param name="prepare">셸을 열기 전에 기록을 더 손볼 일. 없으면 null.</param>
+        /// <param name="purifyPressed">정화 버튼을 누른 실제 시각(초)을 받는다. 없으면 null.</param>
+        private IEnumerator EnterFirstMinigame(Action<MinigameSessionAdapter, TutorialRecord> entered,
+            Action<TutorialRecord> prepare = null, Action<float> purifyPressed = null)
         {
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_SERVER_URL")))
                 Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
@@ -113,6 +118,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             var help = new MemoryPreferenceStore();
             MinigameHelpIntro.MarkSeen(help);
             MinigameHelpIntro.StoreOverride = help;
+            prepare?.Invoke(record);
 
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
             var host = Object.FindFirstObjectByType<TabHost>();
@@ -132,6 +138,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             workbench.OpenDetail(outcome.RelicId);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
                 && workbench.Detail.Buttons.ContainsKey("Purify"), "유물 상세");
+            purifyPressed?.Invoke(Time.realtimeSinceStartup);
             workbench.Detail.Buttons["Purify"].onClick.Invoke();
             MinigameSessionAdapter adapter = null;
             yield return WaitFor(() => (adapter = Object.FindFirstObjectByType<MinigameSessionAdapter>()) != null
@@ -140,6 +147,21 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 그 전에 정찰을 알리면 대기열과 함께 지워지므로, 연출이 시작해 보드를 막았다가 끝나 풀릴 때까지 기다린다.
             yield return WaitFor(() => adapter.IsInputBlocked, "페이즈 연출 시작");
             yield return WaitFor(() => !adapter.IsInputBlocked, "페이즈 연출이 끝나 보드를 누를 수 있음");
+
+            entered(adapter, record);
+        }
+
+        /// <summary>
+        /// 튜토리얼을 시작한 계정이 첫 판에서 정찰하면 정찰 팁이 뜨고 보드 입력을 막으며, 화면을 누르면 닫히고 막음을 푸는지,
+        /// 본 팁은 다시 뜨지 않는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FirstScoutShowsItsTipOnce()
+        {
+            MinigameSessionAdapter adapter = null;
+            TutorialRecord record = null;
+            yield return EnterFirstMinigame((a, r) => { adapter = a; record = r; });
+            if (adapter == null) yield break;
 
             RaiseScout(adapter);
             MinigameTipPopup popup = null;
@@ -163,6 +185,115 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             RaiseScout(adapter);
             yield return new WaitForSecondsRealtime(1.5f);
             Assert.That(popup.IsOpen, Is.False, "본 팁은 다시 뜨지 않는다");
+        }
+
+        /// <summary>
+        /// 튜토리얼 중 같은 페이즈의 두 번째 실패를 끝까지 돌려, 결과 창 대신 봐주기 글이 뜨고, 닫으면 판을 연 뒤
+        /// <see cref="MinigameLauncher.ForgivenMinSeconds"/>가 지나서야 원래 도구 수·손상도를 가진 성공 보고가 한 번 가는지 확인한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SecondFailureIsForgivenAndReportedAfterTheMinimumTime()
+        {
+            MinigameSessionAdapter adapter = null;
+            TutorialRecord record = null;
+            float pressedAt = 0f;
+            yield return EnterFirstMinigame((a, r) => { adapter = a; record = r; }, r =>
+            {
+                // 첫 실패는 이미 한 것으로 두고, 판 중의 팁은 모두 본 것으로 두어 보드를 막지 않게 한다.
+                foreach (Phase phase in Enum.GetValues(typeof(Phase))) r.AddFailure(phase);
+                foreach (TutorialTip tip in Enum.GetValues(typeof(TutorialTip))) r.Mark(tip);
+            }, at => pressedAt = at);
+            if (adapter == null) yield break;
+
+            var host = Object.FindFirstObjectByType<TabHost>();
+            var workbench = host.GetRoot(host.IndexOf(ShellNavigator.WorkbenchTabId)).GetComponent<WorkbenchScreenController>();
+            PlayReport original = null;
+            int finishedCount = 0;
+            adapter.PlayFinished += report => { original = report; finishedCount++; };
+
+            yield return FailOnPurpose(adapter);
+            yield return WaitFor(() => original != null, "판이 끝나 보고를 냄");
+            Assert.That(original.Result, Is.EqualTo(PlayResult.Failure), "실제로는 실패한 판");
+            Assert.That(original.FailReason, Is.Not.EqualTo(FailReason.GaveUp));
+
+            MinigameTipPopup popup = null;
+            yield return WaitFor(() => (popup = Object.FindFirstObjectByType<MinigameTipPopup>()) != null && popup.IsOpen,
+                "봐주기 글");
+            Assert.That(popup.Message, Is.EqualTo(TutorialText.Mercy).Or.EqualTo(TutorialText.MercyLast));
+            var result = Object.FindFirstObjectByType<ResultPopup>();
+            Assert.That(result == null || !result.IsOpen, Is.True, "결과 창은 뜨지 않는다");
+
+            yield return WaitFor(() => popup.AcceptsClose, "닫기를 받을 수 있음");
+            var center = new Vector2(Screen.width / 2f, Screen.height / 2f);
+            GameObject hit = TopHit(center);
+            Assert.That(hit != null && hit.transform.IsChildOf(popup.transform), Is.True, "봐주기 글이 맨 위에서 누르기를 받는다");
+            var click = new PointerEventData(EventSystem.current) { position = center, button = PointerEventData.InputButton.Left };
+            ExecuteEvents.ExecuteHierarchy(hit, click, ExecuteEvents.pointerClickHandler);
+            float closedAt = Time.realtimeSinceStartup;
+
+            var reportedField = typeof(WorkbenchScreenController).GetField("_reported", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(reportedField, Is.Not.Null, "작업대가 보낸 보고의 자리");
+            PlayReport sent = null;
+            float sentAt = 0f;
+            float deadline = Time.realtimeSinceStartup + Timeout;
+            while ((sent = (PlayReport)reportedField.GetValue(workbench)) == null)
+            {
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail("시간 안에 보고를 보내지 않았습니다");
+                yield return null;
+            }
+            sentAt = Time.realtimeSinceStartup;
+
+            // 판을 연 때는 정화 버튼을 누른 뒤이므로, 누른 때부터 잰 시간이 최소 시간을 넘어야 한다.
+            Assert.That(sentAt - pressedAt, Is.GreaterThanOrEqualTo(MinigameLauncher.ForgivenMinSeconds),
+                "봐준 판은 최소 시간을 채운 뒤에 보낸다");
+            if (closedAt - pressedAt < MinigameLauncher.ForgivenMinSeconds - 1f)
+                Assert.That(sentAt - closedAt, Is.GreaterThan(.5f), "글을 일찍 닫았으면 남은 시간만큼 기다린다");
+            Assert.That(sent.Result, Is.EqualTo(PlayResult.Success), "성공 보고로 바꿔 보낸다");
+            Assert.That(sent.FailReason, Is.Null);
+            Assert.That(sent.TapsUsed, Is.EqualTo(original.TapsUsed), "도구 수는 그대로");
+            Assert.That(sent.ScoutsUsed, Is.EqualTo(original.ScoutsUsed));
+            Assert.That(sent.Damage, Is.EqualTo(original.Damage), "손상도는 그대로");
+
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "성공 화면");
+            Assert.That(finishedCount, Is.EqualTo(1), "판은 한 번만 끝난다");
+            Assert.That(reportedField.GetValue(workbench), Is.SameAs(sent), "보고는 한 번만 보낸다");
+        }
+
+        /// <summary>
+        /// 형상은 건드리지 않고 위협 칸을 안전 도구로 깨서 판을 실패로 끝낸다. 위협이 모자라면 빈 칸을 깨 도구를 다 쓴다.
+        /// </summary>
+        private static IEnumerator FailOnPurpose(MinigameSessionAdapter adapter)
+        {
+            var click = typeof(MinigameSessionAdapter).GetMethod("HandleTileClicked", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(click, Is.Not.Null, "칸 누르기의 자리");
+            adapter.SelectTool(ToolMode.SafeDestroy);
+            MinigameSession session = adapter.Session;
+            float deadline = Time.realtimeSinceStartup + Timeout * 2f;
+            while (session.State == SessionState.InProgress)
+            {
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail("시간 안에 판을 실패로 끝내지 못했습니다");
+                if (!adapter.CanAcceptInput)
+                {
+                    yield return null;
+                    continue;
+                }
+                Vector2Int? target = null;
+                foreach (TileContent wanted in new[] { TileContent.Threat, TileContent.Empty })
+                {
+                    foreach (Vector2Int c in session.Grid.AllCoordinates())
+                    {
+                        Tile tile = session.Grid.GetTile(c.x, c.y);
+                        if (tile.IsRevealed || tile.Content != wanted) continue;
+                        target = c;
+                        break;
+                    }
+                    if (target != null) break;
+                }
+                Assert.That(target, Is.Not.Null, "깰 위협·빈 칸이 남아 있어야 한다");
+                click.Invoke(adapter, new object[] { target.Value });
+                yield return null;
+            }
+            Assert.That(session.State, Is.EqualTo(SessionState.Failed), "형상을 건드리지 않았으니 실패로 끝난다");
         }
     }
 }
