@@ -355,6 +355,44 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void UseScoutTool_SameOriginTwice_ReturnsAlreadyScoutedWithoutConsumingUses()
+        {
+            // Arrange
+            Dictionary<Vector2Int, TileContent> layout = new Dictionary<Vector2Int, TileContent>
+                { { new Vector2Int(0, 0), TileContent.Threat } };
+            MinigameGrid grid = BuildGrid(3, 3, layout);
+            MinigameSession session = new MinigameSession(grid, config);
+            session.UseScoutTool(new Vector2Int(1, 1), out _);
+
+            // Act
+            ScoutResult result = session.UseScoutTool(new Vector2Int(1, 1), out int threatCount);
+
+            // Assert : 같은 칸은 다시 정찰하지 않고, 정찰 횟수도 한 번만 줄어든다
+            Assert.AreEqual(ScoutResult.AlreadyScouted, result);
+            Assert.AreEqual(0, threatCount);
+            Assert.AreEqual(config.ScoutToolLimit - 1, session.RemainingScoutToolUses);
+        }
+
+        [Test]
+        public void UseScoutTool_OverlappingButDifferentOrigin_Succeeds()
+        {
+            // Arrange
+            Dictionary<Vector2Int, TileContent> layout = new Dictionary<Vector2Int, TileContent>
+                { { new Vector2Int(0, 0), TileContent.Threat } };
+            MinigameGrid grid = BuildGrid(3, 3, layout);
+            MinigameSession session = new MinigameSession(grid, WithScoutToolLimit(2));
+            session.UseScoutTool(new Vector2Int(1, 1), out _);
+
+            // Act : 범위가 겹쳐도 누른 칸이 다르면 새 정찰이다
+            ScoutResult result = session.UseScoutTool(new Vector2Int(0, 1), out int threatCount);
+
+            // Assert
+            Assert.AreEqual(ScoutResult.Success, result);
+            Assert.AreEqual(1, threatCount);
+            Assert.AreEqual(0, session.RemainingScoutToolUses);
+        }
+
+        [Test]
         public void UseScoutTool_SessionAlreadyFailed_ReturnsSessionNotInProgress()
         {
             // Arrange

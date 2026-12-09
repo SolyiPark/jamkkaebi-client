@@ -8,6 +8,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         /// <summary>도구가 닿는 칸이 모두 이미 열려 있다.</summary>
         AlreadyRevealed,
         /// <summary>선택한 도구의 남은 횟수가 없다.</summary>
-        NoUsesRemaining
+        NoUsesRemaining,
+        /// <summary>이미 정찰 도구를 쓴 칸이다.</summary>
+        AlreadyScouted
     }
 }

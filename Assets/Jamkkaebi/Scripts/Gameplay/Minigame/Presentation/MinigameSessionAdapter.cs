@@ -436,6 +436,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
                     FeedbackChanged?.Invoke($"정찰: {result} · 주변 위협 {threatCount}개");
                     if (result == ScoutResult.Success) ScoutRevealed?.Invoke(coord, threatCount);
                     else if (result == ScoutResult.NoUsesRemaining) RejectTileAction(coord, TileActionRejectReason.NoUsesRemaining);
+                    else if (result == ScoutResult.AlreadyScouted) RejectTileAction(coord, TileActionRejectReason.AlreadyScouted);
                     break;
                 }
             }

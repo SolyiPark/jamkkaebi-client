@@ -20,6 +20,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
 
         private readonly int _allowedThreatHits;                        // 허용 위협타일 개수
         private int _threatHitsRevealed;                                // 지금까지 열린 위협 타일 개수
+        private readonly HashSet<Vector2Int> _scoutedOrigins = new HashSet<Vector2Int>();   // 정찰 도구를 쓴 칸
         public int RemainingDestructiveToolUses { get; private set; }   // 남은 타일 파괴 시도 횟수(공격형, 안전형 도구)
         public int RemainingScoutToolUses { get; private set; }         // 남은 정찰 도구 사용 횟수
 
@@ -236,12 +237,20 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                 return ScoutResult.InvalidOrigin;
             }
 
+            // 가드4: 이미 정찰한 칸일 때 -> AlreadyScouted 반환
+            // 정찰은 타일을 바꾸지 않아 같은 칸의 결과는 늘 같다. 횟수만 날리지 않도록 막는다.
+            if (_scoutedOrigins.Contains(origin))
+            {
+                return ScoutResult.AlreadyScouted;
+            }
+
             IReadOnlyList<Vector2Int> coordinates = GetScoutArea(origin);
-            
+
             threatCount = coordinates.Count(c => Grid.GetTile(c.x, c.y).Content == TileContent.Threat);
 
             RemainingScoutToolUses -= 1;
-            
+            _scoutedOrigins.Add(origin);
+
             return ScoutResult.Success;
         }
 

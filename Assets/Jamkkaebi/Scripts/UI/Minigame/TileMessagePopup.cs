@@ -26,6 +26,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         [Header("문구")]
         [SerializeField] private string _alreadyRevealedMessage = "이미 열린 칸이에요";
         [SerializeField] private string _noUsesRemainingMessage = "남은 횟수가 없어요";
+        [SerializeField] private string _alreadyScoutedMessage = "이미 정찰한 칸이에요";
 
         [Header("연출")]
         [Tooltip("타일 중심에서 말풍선 아래 끝까지의 거리(캔버스 단위).")]
@@ -73,6 +74,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             {
                 TileActionRejectReason.AlreadyRevealed => _alreadyRevealedMessage,
                 TileActionRejectReason.NoUsesRemaining => _noUsesRemainingMessage,
+                TileActionRejectReason.AlreadyScouted => _alreadyScoutedMessage,
                 _ => null
             };
             if (string.IsNullOrEmpty(message)) return;
