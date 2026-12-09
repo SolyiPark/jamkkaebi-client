@@ -5,6 +5,8 @@ using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
+using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Tutorial;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -68,6 +70,12 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         [Tooltip("도움말 창(InfoPanel)과 결과 창(ResultPopup)을 꺼내 띄울 UILoader.")]
         [SerializeField] private UILoader _uiLoader;
 
+        [Header("튜토리얼 팁")]
+        [Tooltip("일이 일어난 뒤 팁 창을 띄우기까지 기다리는 시간(초). 깨짐·흔들림 연출을 먼저 보이게 한다.")]
+        [SerializeField] [Min(0f)] private float _tipDelay = 0.8f;
+        [Tooltip("팁 창을 닫은 뒤 다음 팁을 띄우기까지 기다리는 시간(초).")]
+        [SerializeField] [Min(0f)] private float _tipGap = 0.3f;
+
         private readonly List<(PolyominoGroup Group, Image Image)> _shapePreviews = new List<(PolyominoGroup, Image)>();
         private MinigameSession _shownSession;
         private float _builtPreviewWidth = -1f;
@@ -84,6 +92,11 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         private bool _helpOnStart;
         // 띄울 때가 됐다. 화면이 꺼져 있으면 다시 켜질 때까지 기다린다(LateUpdate는 켜져 있을 때만 돈다)
         private bool _helpDue;
+        // 처음 마주친 일에 맞춰 띄울 튜토리얼 팁. 빈 계정으로 들어와 튜토리얼을 시작한 계정에만 내준다
+        private MinigameTips _tips;
+        private MinigameTipPopup _tipPopup;
+        private bool _isTipOpen;
+        private float _tipDueAt;
         
         /// <summary>작업대에서 연 판을 끝내고 나가려 할 때(결과창의 나가기, 또는 포기). 실행기가 씬을 내린다.</summary>
         public event Action ExitRequested;
@@ -114,6 +127,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             if (_infoButton != null) ButtonSound.Attach(_infoButton);
             if (_phaseIntroPanel != null) _phaseIntroPanel.Finished += OnPhaseIntroFinished;
             _helpOnStart = _uiLoader != null && MinigameHelpIntro.ShouldShow();
+            _tips = new MinigameTips(_uiLoader != null ? TutorialAccount.RecordOf(SharedRecords.Current) : null);
         }
 
         private void OpenInfoPanel()
@@ -173,7 +187,56 @@ namespace Jamkkaebi.Scripts.UI.Minigame
             OpenInfoPanel();
         }
 
-        private void RefreshInputBlock() => _adapter.IsInputBlocked = _isInfoPanelOpen || _isPhaseIntroPlaying;
+        private void RefreshInputBlock() => _adapter.IsInputBlocked = _isInfoPanelOpen || _isPhaseIntroPlaying || _isTipOpen;
+
+        /// <summary>팁을 기다리게 했으면 연출이 끝날 만큼 뒤에 띄운다.</summary>
+        private void DelayTip(bool queued)
+        {
+            if (queued) _tipDueAt = Time.unscaledTime + _tipDelay;
+        }
+
+        private void OnScoutRevealed(Vector2Int coord, int threats) => DelayTip(_tips.OnScout());
+
+        private void OnTileBroken(TileBreakInfo info) => DelayTip(_tips.OnBreak(info));
+
+        // 판이 끝나면 결과 창이 뜬다. 기다리던 팁은 버린다
+        private void OnSessionEnded(SessionState state) => _tips.Clear();
+
+        /// <summary>
+        /// 기다리던 팁을 띄울 때가 됐으면 띄운다. 도움말·페이즈 연출·다른 팁이 없고, 판이 진행 중이며, 팝업 층이 켜져 있을 때다.
+        /// </summary>
+        private void ShowDueTip(MinigameSession session)
+        {
+            if (!_tips.HasPending || _isTipOpen || _isInfoPanelOpen || _isPhaseIntroPlaying || _helpDue) return;
+            if (session.State != SessionState.InProgress || Time.unscaledTime < _tipDueAt) return;
+            if (_uiLoader == null || !_uiLoader.isActiveAndEnabled) return;
+            if (_tipPopup == null)
+            {
+                _tipPopup = _uiLoader.Get<MinigameTipPopup>();
+                if (_tipPopup == null)
+                {
+                    // 프리팹이 등록되지 않은 씬이면 팁을 그만 받는다(매 프레임 오류를 남기지 않게)
+                    _tips = new MinigameTips(null);
+                    return;
+                }
+                _tipPopup.Opened += OnTipOpened;
+                _tipPopup.Closed += OnTipClosed;
+            }
+            if (_tips.TryTake(out TutorialTip tip)) _tipPopup.Show(MinigameTips.TextOf(tip, session.RemainingDestructiveToolUses));
+        }
+
+        private void OnTipOpened()
+        {
+            _isTipOpen = true;
+            RefreshInputBlock();
+        }
+
+        private void OnTipClosed()
+        {
+            _isTipOpen = false;
+            _tipDueAt = Time.unscaledTime + _tipGap;
+            RefreshInputBlock();
+        }
 
         private void PlayPhaseIntro()
         {
@@ -186,16 +249,30 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         private void OnEnable()
         {
-            if (_adapter != null) _adapter.DamageTaken += OnDamageTaken;
+            if (_adapter == null) return;
+            _adapter.DamageTaken += OnDamageTaken;
+            _adapter.ScoutRevealed += OnScoutRevealed;
+            _adapter.TileBroken += OnTileBroken;
+            _adapter.SessionEnded += OnSessionEnded;
         }
 
         private void OnDisable()
         {
-            if (_adapter != null) _adapter.DamageTaken -= OnDamageTaken;
+            if (_adapter != null)
+            {
+                _adapter.DamageTaken -= OnDamageTaken;
+                _adapter.ScoutRevealed -= OnScoutRevealed;
+                _adapter.TileBroken -= OnTileBroken;
+                _adapter.SessionEnded -= OnSessionEnded;
+            }
             _riderFlinchTime = 0f;
         }
 
-        private void OnDamageTaken(float damage) => _riderFlinchTime = _riderFlinchDuration;
+        private void OnDamageTaken(float damage)
+        {
+            _riderFlinchTime = _riderFlinchDuration;
+            DelayTip(_tips.OnDamage());
+        }
 
         private void OnDestroy()
         {
@@ -217,6 +294,11 @@ namespace Jamkkaebi.Scripts.UI.Minigame
                 _infoPanel.Closed -= OnInfoPanelClosed;
             }
             if (_phaseIntroPanel != null) _phaseIntroPanel.Finished -= OnPhaseIntroFinished;
+            if (_tipPopup != null)
+            {
+                _tipPopup.Opened -= OnTipOpened;
+                _tipPopup.Closed -= OnTipClosed;
+            }
         }
 
         private void LateUpdate()
@@ -242,7 +324,10 @@ namespace Jamkkaebi.Scripts.UI.Minigame
                 _exitRequested = false;
                 // 새 판은 이전 판의 손상도에서 내려오는 연출 없이 바로 시작 값으로 맞춘다
                 _displayedDamage = session.DamageGauge;
+                _tips.Clear();
             }
+            DelayTip(_tips.OnToolsLeft(session.RemainingDestructiveToolUses));
+            ShowDueTip(session);
 
             RefreshToolCounts(session);
             RefreshDamageGauge(StepDisplayedDamage(session.DamageGauge));

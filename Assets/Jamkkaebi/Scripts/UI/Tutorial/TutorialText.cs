@@ -27,6 +27,33 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <summary>정화 횟수. 세 페이즈를 마치면 도깨비가 깨어난다.</summary>
         public const int PhasesToAwaken = 3;
 
+        public const string MinigameScout = "정찰한 칸을 가운데로 한 3×3 칸에 있는 위협의 수예요\n숫자를 보고 위협을 피해 열어 보세요";
+        public const string MinigameDamage = "위협을 건드려 손상도가 올랐어요\n손상도가 가득 차면 정화에 실패해요";
+        public const string MinigameShape = "형상 조각을 찾았어요!\n위에 보이는 형상을 모두 찾으면 정화돼요";
+        public const string MinigameHelper = "도움 타일은 한 줄을 한꺼번에 열어 줘요";
+        public const string MinigameBonus = "정성 보너스를 찾았어요!\n찾은 만큼 정성을 더 받아요";
+        /// <summary>남은 수를 모를 때의 도구 부족 팁. 미니게임은 띄우는 순간의 남은 수로 <see cref="MinigameToolsLeft"/>를 쓴다.</summary>
+        public const string MinigameToolsLow = "파괴 도구가 얼마 남지 않았어요\n다 쓰기 전에 형상을 모두 찾아야 해요";
+
+        /// <summary>파괴 도구가 left번 남았을 때의 도구 부족 팁. 0 이하면 <see cref="MinigameToolsLow"/>.</summary>
+        public static string MinigameToolsLeft(int left) =>
+            left > 0 ? $"파괴 도구가 {left}번 남았어요\n다 쓰기 전에 형상을 모두 찾아야 해요" : MinigameToolsLow;
+
+        /// <summary>그 팁의 글.</summary>
+        public static string Tip(TutorialTip tip)
+        {
+            switch (tip)
+            {
+                case TutorialTip.MinigameScout: return MinigameScout;
+                case TutorialTip.MinigameDamage: return MinigameDamage;
+                case TutorialTip.MinigameShape: return MinigameShape;
+                case TutorialTip.MinigameHelper: return MinigameHelper;
+                case TutorialTip.MinigameBonus: return MinigameBonus;
+                case TutorialTip.MinigameToolsLow: return MinigameToolsLow;
+                default: return null;
+            }
+        }
+
         /// <summary>[유물 정화하기]를 가리킬 때의 글. done은 이미 마친 페이즈 수(0~2)다.</summary>
         public static string Purify(int done)
         {

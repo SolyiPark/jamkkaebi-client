@@ -62,7 +62,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
             SharedRecords.MockStartsEmptyOverride = true;
-            TutorialGuide.StoreOverride = _store;
+            TutorialAccount.StoreOverride = _store;
 
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
             _host = Object.FindFirstObjectByType<TabHost>();
@@ -91,7 +91,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SharedRecords.DialogueMemoryPathOverride = null;
             SharedRecords.MockStartsEmptyOverride = null;
-            TutorialGuide.StoreOverride = null;
+            TutorialAccount.StoreOverride = null;
             if (!string.IsNullOrEmpty(_memoryPath))
             {
                 File.Delete(_memoryPath);
@@ -203,7 +203,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator OpeningTheFirstBoxLeadsToThePurifyButton()
         {
-            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
             record.Mark(TutorialMilestone.Began);
             record.Mark(TutorialMilestone.GreetingSeen);
             yield return LoadShell();
@@ -244,7 +244,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator ScreenshotModeHidesTheGuidance()
         {
-            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
             record.Mark(TutorialMilestone.Began);
             record.Mark(TutorialMilestone.GreetingSeen);
             yield return LoadShell();
@@ -268,7 +268,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator FailedRefreshDropsTheOldStepAndAsksAgain()
         {
-            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
             record.Mark(TutorialMilestone.Began);
             record.Mark(TutorialMilestone.GreetingSeen);
             yield return LoadShell();
@@ -300,7 +300,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator LostBoxResponseStillMovesOnToPurify()
         {
-            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
             record.Mark(TutorialMilestone.Began);
             record.Mark(TutorialMilestone.GreetingSeen);
             yield return LoadShell();
@@ -330,7 +330,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator ExpandedWorkbenchSheetHidesTheSlotGuidance()
         {
-            var record = new TutorialRecord(_store, TutorialGuide.MockOwner);
+            var record = new TutorialRecord(_store, TutorialAccount.MockOwner);
             record.Mark(TutorialMilestone.Began);
             record.Mark(TutorialMilestone.GreetingSeen);
             yield return LoadShell();
@@ -359,7 +359,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         [UnityTest]
         public IEnumerator FinishedAccountIsNotGuided()
         {
-            new TutorialRecord(_store, TutorialGuide.MockOwner).Mark(TutorialMilestone.Finished);
+            new TutorialRecord(_store, TutorialAccount.MockOwner).Mark(TutorialMilestone.Finished);
             yield return LoadShell();
             for (int i = 0; i < 30; i++) yield return null;
             Assert.That(_guide.Step, Is.EqualTo(TutorialStep.Done));

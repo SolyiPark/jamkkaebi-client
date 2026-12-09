@@ -53,5 +53,25 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 throw new ArgumentException($"튜토리얼 기록 {milestone}은 정의되지 않았습니다.", nameof(milestone));
             return KeyPrefix + _owner + "." + milestone;
         }
+
+        /// <summary>그 팁을 본 적이 있는지.</summary>
+        public bool Has(TutorialTip tip) => _store.GetInt(KeyOf(tip), 0) == 1;
+
+        /// <summary>팁을 봤다고 남긴다. 이미 있으면 아무 일도 하지 않는다.</summary>
+        public void Mark(TutorialTip tip)
+        {
+            if (Has(tip)) return;
+            _store.SetInt(KeyOf(tip), 1);
+            _store.Save();
+        }
+
+        /// <summary>그 팁의 저장 키. 기록과 겹치지 않게 "Tip."을 붙인다.</summary>
+        /// <exception cref="ArgumentException">정의되지 않은 팁인 경우.</exception>
+        public string KeyOf(TutorialTip tip)
+        {
+            if (!Enum.IsDefined(typeof(TutorialTip), tip))
+                throw new ArgumentException($"튜토리얼 팁 {tip}은 정의되지 않았습니다.", nameof(tip));
+            return KeyPrefix + _owner + ".Tip." + tip;
+        }
     }
 }
