@@ -164,7 +164,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         // ---------- 테스트 ----------
 
         /// <summary>
-        /// 빈 새 계정으로 들어오면 홈 등장 연출 뒤에 구멍 없는 첫 인사가 뜨고, 화면 어디를 눌러도 넘어가며,
+        /// 빈 새 계정으로 들어오면 홈 등장 연출 뒤에 구멍 없는 첫 인사가 뜨고, 화면 어디를 눌러도 다음 말풍선으로 넘어가며,
         /// 그다음 상자 아이콘을 동그라미로 가리키는지 확인한다. 구멍 안을 누르면 셸의 미러 화면에 닿고, 구멍 밖은 막는다.
         /// </summary>
         [UnityTest]
@@ -175,13 +175,22 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 "첫 인사");
             Assert.That(_guide.Shown.Focus, Is.EqualTo(TutorialFocus.Greeting));
             Assert.That(_guide.Spotlight.Hole, Is.Null, "첫 인사는 구멍이 없다");
-            Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.Greeting));
+            string[] bubbles = TutorialText.Greeting.Split(TutorialSpotlight.BubbleBreak);
+            Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(bubbles[0]), "첫 말풍선부터 띄운다");
             Assert.That(_guide.Record.Has(TutorialMilestone.Began), Is.True, "빈 계정은 튜토리얼을 시작한다");
             // 오버레이 캔버스는 처음 띄운 다음 프레임에 자리가 잡혀 그때부터 누르기를 받는다(처음 도는 테스트에서 드러난다).
             yield return WaitFor(() => IsOverlay(TopHit(ScreenCenter)), "말하는 동안은 화면 전체를 오버레이가 받는다");
 
+            for (int i = 1; i < bubbles.Length; i++)
+            {
+                yield return Tap(ScreenCenter);
+                Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(bubbles[i]), "누를 때마다 다음 말풍선으로 넘어간다");
+                Assert.That(_guide.Shown.Focus, Is.EqualTo(TutorialFocus.Greeting));
+                Assert.That(_guide.Record.Has(TutorialMilestone.GreetingSeen), Is.False, "마지막 말풍선 전에는 인사를 마치지 않는다");
+                Assert.That(IsOverlay(TopHit(ScreenCenter)), Is.True, "말풍선 사이에도 화면을 막는다");
+            }
             yield return Tap(ScreenCenter);
-            Assert.That(_guide.Record.Has(TutorialMilestone.GreetingSeen), Is.True, "누르면 첫 인사를 본 것으로 남긴다");
+            Assert.That(_guide.Record.Has(TutorialMilestone.GreetingSeen), Is.True, "마지막 말풍선에서 누르면 첫 인사를 본 것으로 남긴다");
 
             yield return WaitFor(() => _guide.Shown.Focus == TutorialFocus.GachaIcon && _guide.Spotlight.Hole.HasValue,
                 "상자 아이콘 강조");

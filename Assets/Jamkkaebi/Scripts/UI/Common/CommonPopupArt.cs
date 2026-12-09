@@ -27,6 +27,8 @@ namespace Jamkkaebi.Scripts.UI.Common
         [SerializeField] private TMP_FontAsset _nameFont;
         [Tooltip("안내 문장과 버튼 글자 글꼴(Pretendard Medium, 굵기는 Font Weight로 고른다).")]
         [SerializeField] private TMP_FontAsset _bodyFont;
+        [Tooltip("글 안에 넣는 정성 아이콘(노란 하트, Art/Home/Gacha/GachaPopupHeart). 튜토리얼 말풍선의 정성 설명이 쓴다.")]
+        [SerializeField] private Sprite _jeongseongIcon;
 
         public Sprite Frame => _frame;
         public Sprite Header => _header;
@@ -36,6 +38,7 @@ namespace Jamkkaebi.Scripts.UI.Common
         public Material TitleOutline => _titleOutline;
         public TMP_FontAsset NameFont => _nameFont;
         public TMP_FontAsset BodyFont => _bodyFont;
+        public Sprite JeongseongIcon => _jeongseongIcon;
 
         /// <summary>그림을 한꺼번에 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void ConfigureSprites(Sprite frame, Sprite header, Sprite close, Sprite button)
@@ -45,6 +48,9 @@ namespace Jamkkaebi.Scripts.UI.Common
             _close = close;
             _button = button;
         }
+
+        /// <summary>글 안에 넣는 아이콘을 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
+        public void ConfigureIcons(Sprite jeongseong) => _jeongseongIcon = jeongseong;
 
         /// <summary>글꼴과 제목 외곽선을 한꺼번에 넣는다. 에디터 메뉴와 테스트가 쓴다.</summary>
         public void ConfigureFonts(TMP_FontAsset titleFont, Material titleOutline, TMP_FontAsset nameFont, TMP_FontAsset bodyFont)

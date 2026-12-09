@@ -21,6 +21,7 @@ public static class CommonPopupArtSetup
     public const string AssetPath = "Assets/Jamkkaebi/Configuration/CommonPopupArt.asset";
     private const string ArtFolder = "Assets/Jamkkaebi/Art/Common/Popup";
     private const string ButtonPath = "Assets/Jamkkaebi/Art/Common/ResultPanel/ResultButton.png";
+    private const string JeongseongIconPath = "Assets/Jamkkaebi/Art/Home/Gacha/GachaPopupHeart.png";
     private const string WorkbenchArtPath = "Assets/Jamkkaebi/Configuration/WorkbenchHomeArt.asset";
     private const string HomeArtPath = "Assets/Jamkkaebi/Configuration/HomeHudArt.asset";
     private const string FontFolder = "Assets/Jamkkaebi/Fonts/TMP";
@@ -72,6 +73,7 @@ public static class CommonPopupArtSetup
         Undo.RecordObject(art, "Build Common Popup Art");
         art.ConfigureSprites(Load($"{ArtFolder}/PopupFrame.png"), Load($"{ArtFolder}/PopupHeader.png"),
             Load($"{ArtFolder}/PopupClose.png"), Load(ButtonPath));
+        art.ConfigureIcons(Load(JeongseongIconPath));
 
         TMP_FontAsset titleFont = LoadFont(TitleFontPath);
         TMP_FontAsset nameFont = LoadFont(NameFontPath);

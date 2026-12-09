@@ -28,6 +28,23 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void SuccessScreenExplainsJeongseongUnlessTheBonusTipDid()
+        {
+            TutorialScene scene = On(TutorialTab.Workbench);
+            scene.WorkbenchPage = WorkbenchScreenController.Page.Result;
+            scene.WorkbenchBusy = true;
+            Assert.That(Next(scene), Is.Null, "세어 올리는 중에는 기다린다");
+            scene.SuccessJeongseongShown = true;
+            Assert.That(Next(scene), Is.EqualTo(TutorialTip.Jeongseong), "성공 화면은 바쁜 때여도 정성 설명은 띄운다");
+            _seen.Add(TutorialTip.Jeongseong);
+            Assert.That(Next(scene), Is.Null, "한 번만");
+
+            _seen.Clear();
+            _seen.Add(TutorialTip.MinigameBonus);
+            Assert.That(Next(scene), Is.Null, "미니게임 보너스 팁에서 이미 설명했다");
+        }
+
+        [Test]
         public void SpiritDetailExplainsCareOnceItIsDrawn()
         {
             TutorialScene scene = On(TutorialTab.Workbench);

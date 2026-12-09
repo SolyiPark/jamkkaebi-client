@@ -19,6 +19,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         CollectionRelic,  // 도감에서 복원한 유물 상세를 처음 봄
         FriendsList,      // 친구 탭을 처음 봄
         FriendVisit,      // 친구의 홈에 처음 놀러 감
-        SuccessStreak     // 필수 안내를 마친 뒤 프로필 바의 연속 성공 일수를 처음 봄
+        SuccessStreak,    // 필수 안내를 마친 뒤 프로필 바의 연속 성공 일수를 처음 봄
+        Jeongseong        // 정성 보너스 팁을 못 본 채 정화 성공 화면에서 가진 정성을 세어 올린 뒤(정성 설명)
     }
 }

@@ -422,6 +422,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>성공 연출이 끝 모습까지 갔는지.</summary>
         public bool SuccessDone => _successDim && _successElapsed >= _successTotal;
 
+        /// <summary>성공 연출의 가진 정성 알약. 그리지 않았으면(가진 정성을 모름) null. 튜토리얼 정성 설명이 가리킨다.</summary>
+        public RectTransform SuccessJeongseongPill => _successJeongseongPill;
+
         /// <summary>화면 가운데에 잠깐 띄운 안내 문장(<see cref="ShowCenterNotice"/>). 떠 있지 않으면 null.</summary>
         public string Notice => _notice ? _notice.GetComponentInChildren<TMP_Text>(true).text : null;
 

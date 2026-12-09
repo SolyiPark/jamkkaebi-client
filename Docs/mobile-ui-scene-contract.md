@@ -164,6 +164,13 @@
 - 누르기: 화면 전체의 투명한 판(`StreakTap`). 연출 중에 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 `StreakConfirmed`로 원래 가려던 곳(건물 알림이 있으면 그 알림)으로 넘어간다.
 - 확인은 EditMode 테스트(`StreakRevealTests`), PlayMode 셸 흐름 테스트(`SessionExpiryShellFlowTests`의 가짜 서버), 화면 밖 렌더(1080×2400, 0.5~3.1초 여덟 장면)뿐이다. 에디터 Play로 움직임을 이어서 보거나 기기·실제 서버의 날짜 경계에서 확인하지는 않았다.
 
+## 2026-12-09 튜토리얼 정성 설명과 봐주기
+
+- 정성 설명: 미니게임의 정성 보너스 팁(`MinigameBonus`)이 "정성 보너스를 찾았어요!" 아래에 정성이 무엇에 쓰이는지를 붙인다. 첫 판들에서 보너스를 못 찾아 그 팁을 못 본 채 정화에 성공하면, 성공 화면이 가진 정성을 다 세어 올린 뒤(`WorkbenchDetailView.SuccessDone`) 정성 알약(`SuccessJeongseongPill`)을 가리키며 `TutorialTip.Jeongseong`을 띄운다. 성공 화면은 작업대가 바쁜 때지만 이 팁만은 띄운다(`TutorialTips.Next`). 이 팁을 본 뒤의 보너스 팁은 첫 줄만 보인다(`MinigameTips.TextFor`). 가진 정성을 몰라 알약을 그리지 않은 성공 화면이면 다음 성공 화면까지 미룬다.
+- 글 안 정성 아이콘: 정성 설명 첫 줄은 `<sprite name="jeongseong">은 '정성'이에요`다. 그림은 공용 팝업 그림 묶음의 `JeongseongIcon`(`Art/Home/Gacha/GachaPopupHeart`, 38×34, `CommonPopupArtSetup`이 넣음)이고, `TutorialSpotlight`가 실행 중에 TMP 스프라이트 자산을 만든다. 크기는 말풍선 글꼴의 한글 '정' 높이의 1.1배, 세로 가운데는 그 글자의 가운데이고, 줄 높이는 글꼴의 것을 그대로 쓴다. 그림이 없으면 아이콘 자리와 조사를 빼고 말한다.
+- 봐주기(`TutorialMercy`): 튜토리얼을 시작했고 마치지 않은 계정의 최초 정화(`EntryRoute.First`)에서, 같은 페이즈를 한 번 실패한 뒤의 실패, 곧 두 번째 실패(포기 제외)는 성공으로 넘긴다. 실패 횟수는 튜토리얼 기록에 페이즈별로 남는다(`Jamkkaebi.Tutorial.{계정}.Failures.{페이즈}`). 미니게임은 결과 창 대신 팁 창으로 "처음이니까 괜찮아요 / 이번엔 바로 다음 단계로 넘어갈게요"(마지막 수호 페이즈는 "도깨비를 깨울게요")를 띄우고, 닫으면 나가 성공 화면으로 간다. 보고는 도구 수·손상도·보너스를 그대로 둔 성공이다. 서버는 성공 보고의 손상도를 가리지 않지만 최소 플레이 시간(기본 5초)은 보므로, 그보다 짧게 실패한 판은 서버가 거절할 수 있다.
+- 확인은 EditMode 테스트(`TutorialMercyTests`, `TutorialTipsTests`, `MinigameTipsTests`, `TutorialSpotlightTests`)와 에디터 Play(빈 계정으로 시작해 첫 판에서 보너스를 찾지 않고 성공, 한 페이즈를 두 번 실패)로 한다.
+
 ## 2026-12-04 선명도 화면 이름
 
 - 서버·코드의 선명도(`Clarity.Clear/Faded/Resealed`)는 그대로 두고, 화면 이름만 빛에 빗대 **반짝(선명) → 흐릿(흐려짐) → 깜깜(재봉인)** 으로 바꿨다(`WorkbenchText.ClarityName`). 홈 칩, 상세 매듭 이름, 도감 상세 배지가 같은 이름을 쓴다.

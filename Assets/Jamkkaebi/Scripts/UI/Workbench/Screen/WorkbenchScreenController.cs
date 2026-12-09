@@ -9,6 +9,7 @@ using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Tutorial;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -541,7 +542,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                         _session = null;
                         _pendingDetailStatus = error;
                         OpenDetail(relicId);
-                    }));
+                    }, report => Forgive(session, report)));
                 },
                 error =>
                 {
@@ -550,6 +551,13 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                     loading.Cancel();
                 });
         }
+
+        /// <summary>
+        /// 실패한 판을 튜토리얼 봐주기로 성공으로 넘길지(<see cref="TutorialMercy"/>). 넘기면 미니게임에 보일 글, 아니면 null.
+        /// 튜토리얼 기록은 셸이 있을 때만 있다(단독 실행·셸 없는 테스트에서는 넘기지 않는다).
+        /// </summary>
+        private static string Forgive(PurificationSession session, PlayReport report) =>
+            TutorialMercy.Judge(TutorialAccount.RecordOf(SharedRecords.Current), session.Route, session.Phase, report);
 
         // ---------- 정화 중·결과 ----------
         

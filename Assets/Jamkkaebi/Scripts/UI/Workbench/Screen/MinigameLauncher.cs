@@ -7,6 +7,7 @@ using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Minigame;
 using Jamkkaebi.Scripts.UI.Shell;
+using Jamkkaebi.Scripts.UI.Tutorial;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -44,6 +45,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private MinigameHudPresenter _hud;
         private PlayReport _report;
         private bool _exitRequested;
+        private Func<PlayReport, string> _forgive; // 실패한 판을 성공으로 넘길지 묻는다(튜토리얼 봐주기). 넘기면 보일 글
+        private bool _judged;                      // 이 판의 실패를 이미 물었는지. 같은 판을 두 번 세지 않는다.
         private bool _closing;
         // 내리고 있는 앞 판의 씬. 작업대가 꺼져 Close가 멈춰도 Unity가 끝까지 내리므로, 다음 판은 이것이 끝날 때까지 기다린다.
         private AsyncOperation _unloading;
@@ -68,8 +71,12 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 보고와, 끝난 판을 덮은 로딩 화면의 표. 다음 화면을 받으면 표를 끝낸다(Complete). 로딩 화면이 다 찬 뒤 미니게임을 내리고 다음 화면을 연다.
         /// Cancel로 끝내도 미니게임은 내린다. 끝난 판으로 돌아갈 곳은 없다.
         /// </param>
+        /// <param name="forgive">
+        /// 실패한 판을 받을 때 부른다. 글을 돌려주면 그 판을 성공 보고로 바꾸고, 미니게임은 결과 창 대신 그 글을 띄운 뒤 나간다(튜토리얼 봐주기).
+        /// null을 돌려주거나 생략하면 그대로다.
+        /// </param>
         public IEnumerator Run(PlaySetup setup, LoadingTicket loading, Action shown, Action<PlayReport, LoadingTicket> completed,
-            Action<string> failed)
+            Action<string> failed, Func<PlayReport, string> forgive = null)
         {
             if (setup == null) throw new ArgumentNullException(nameof(setup));
             if (!_root) throw new InvalidOperationException("Initialize를 먼저 불러야 합니다.");
@@ -86,6 +93,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             IsRunning = true;
             _report = null;
             _exitRequested = false;
+            _forgive = forgive;
+            _judged = false;
             // 셸은 미니게임을 보일 때 가린다. 그때까지는 로딩 화면 아래로 작업대가 보인다.
             _root.SetNavigationLocked(true);
 
@@ -339,7 +348,20 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _hud = null;
         }
 
-        private void OnPlayFinished(PlayReport report) => _report = report;
+        private void OnPlayFinished(PlayReport report)
+        {
+            if (report != null && report.Result == PlayResult.Failure && _forgive != null && !_judged)
+            {
+                _judged = true;
+                string mercy = _forgive(report);
+                if (mercy != null)
+                {
+                    report = TutorialMercy.Forgiven(report);
+                    if (_hud) _hud.Forgive(mercy);
+                }
+            }
+            _report = report;
+        }
         private void OnExitRequested() => _exitRequested = true;
     }
 }

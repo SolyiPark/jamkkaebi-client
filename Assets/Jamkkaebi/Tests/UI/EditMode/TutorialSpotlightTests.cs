@@ -35,6 +35,60 @@ namespace Jamkkaebi.Tests.UI.EditMode
         public void TearDown() => Object.DestroyImmediate(_canvas);
 
         [Test]
+        public void JeongseongIconSitsInTheLineCenteredOnTheLetters()
+        {
+            var font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
+            var icon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Jamkkaebi/Art/Home/Gacha/GachaPopupHeart.png");
+            Assume.That(font && icon, "글꼴과 하트 그림이 있어야 한다");
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform, font, null, icon);
+            try
+            {
+                Assert.That(spotlight.HasIcons, Is.True);
+                spotlight.Say(TutorialText.Jeongseong, () => { });
+                spotlight.Message.ForceMeshUpdate();
+                TMP_TextInfo info = spotlight.Message.textInfo;
+                TMP_CharacterInfo[] chars = info.characterInfo.Take(info.characterCount).ToArray();
+                TMP_CharacterInfo heart = chars.Single(c => c.elementType == TMP_TextElementType.Sprite);
+                TMP_CharacterInfo letter = chars.First(c => c.character == '정');
+                Assert.That(heart.lineNumber, Is.Zero, "첫 줄 맨 앞");
+                Assert.That(info.lineCount, Is.GreaterThanOrEqualTo(2));
+
+                float heartMiddle = (heart.topLeft.y + heart.bottomLeft.y) / 2;
+                float letterMiddle = (letter.topLeft.y + letter.bottomLeft.y) / 2;
+                // 글자 사각형(topLeft~bottomLeft)은 SDF 여백까지 포함해 실제 글자보다 위아래로 크다. 높이는 글리프 크기로 잰다.
+                // 여백은 위아래가 같아 가운데는 사각형으로 재도 된다. 그림 아이콘은 여백이 없다.
+                float letterHeight = letter.textElement.glyph.metrics.height * letter.scale;
+                Assert.That(heartMiddle, Is.EqualTo(letterMiddle).Within(letterHeight * .05f), "글자와 세로 가운데가 맞는다");
+                Assert.That(heart.topLeft.y - heart.bottomLeft.y,
+                    Is.EqualTo(letterHeight * TutorialSpotlight.IconHeightRatio).Within(letterHeight * .05f));
+                Assert.That(info.lineInfo[0].lineHeight, Is.EqualTo(info.lineInfo[1].lineHeight).Within(.5f),
+                    "아이콘이 든 줄도 다른 줄과 높이가 같다");
+            }
+            finally
+            {
+                spotlight.Destroy();
+            }
+        }
+
+        [Test]
+        public void WithoutTheIconTheMessageDropsItsPlace()
+        {
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath), null);
+            try
+            {
+                Assert.That(spotlight.HasIcons, Is.False);
+                spotlight.Say(TutorialText.Jeongseong, () => { });
+                Assert.That(spotlight.Message.text, Does.Not.Contain("<sprite"));
+                Assert.That(spotlight.Message.text, Does.StartWith("'정성'이에요"));
+            }
+            finally
+            {
+                spotlight.Destroy();
+            }
+        }
+
+        [Test]
         public void HoleIsACircleAroundTheWholeTarget()
         {
             var target = new Rect(800, 200, 170, 194);
@@ -234,6 +288,146 @@ namespace Jamkkaebi.Tests.UI.EditMode
             // 이어서 구멍 없이 말하면 동그라미를 걷는다.
             spotlight.Say("다음", null, () => { });
             Assert.That(spotlight.Hole.HasValue, Is.False);
+            spotlight.Destroy();
+        }
+
+        [Test]
+        public void SayShowsOneBubbleAtATimeAndContinuesAfterTheLast()
+        {
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HintFontPath));
+            int tapped = 0;
+
+            spotlight.Say(TutorialText.Bubbles("첫째", "둘째\n둘째의 아랫줄", "셋째"), () => tapped++);
+            Button catcher = spotlight.Root.GetComponentsInChildren<Button>(true).Single();
+            Assert.That(spotlight.Message.text, Is.EqualTo("첫째"), "첫 말풍선부터 띄운다");
+            float oneLine = spotlight.Bubble.sizeDelta.y;
+
+            catcher.onClick.Invoke();
+            Assert.That(tapped, Is.EqualTo(0), "마지막 말풍선 전에는 넘어가지 않는다");
+            Assert.That(spotlight.IsShowing, Is.True, "말풍선 사이에 오버레이를 걷지 않는다");
+            Assert.That(spotlight.Message.text, Is.EqualTo("둘째\n둘째의 아랫줄"));
+            Assert.That(spotlight.Bubble.sizeDelta.y, Is.GreaterThan(oneLine), "말풍선 크기를 글에 맞춘다");
+            Rect bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Rect hint = new Rect(Hint(spotlight).rectTransform.anchoredPosition, Hint(spotlight).rectTransform.sizeDelta);
+            Assert.That(hint.yMax, Is.LessThanOrEqualTo(bubble.yMin), "넘어가기 안내는 바뀐 말풍선 아래에 있다");
+
+            catcher.onClick.Invoke();
+            Assert.That(spotlight.Message.text, Is.EqualTo("셋째"));
+            catcher.onClick.Invoke();
+            catcher.onClick.Invoke();
+            Assert.That(tapped, Is.EqualTo(1), "마지막 말풍선에서 한 번만 알린다");
+
+            // 가리키며 나눠 말해도 동그라미는 그대로다.
+            var target = new Rect(60, 2200, 200, 80);
+            spotlight.Say(TutorialText.Bubbles("하나", "둘"), target, () => tapped++);
+            Rect hole = spotlight.Hole.Value;
+            catcher.onClick.Invoke();
+            Assert.That(spotlight.Message.text, Is.EqualTo("둘"));
+            Assert.That(spotlight.Hole, Is.EqualTo(hole));
+            bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Assert.That(bubble.Overlaps(hole), Is.False, "바뀐 말풍선도 동그라미를 가리지 않는다");
+
+            // 다시 말하면 첫 말풍선부터다.
+            spotlight.Say(TutorialText.Bubbles("하나", "둘"), () => tapped++);
+            Assert.That(spotlight.Message.text, Is.EqualTo("하나"));
+
+            // 강조한 곳을 눌러야 넘어가는 안내는 나누지 않고 한 말풍선에 보인다.
+            spotlight.Point(target, TutorialText.Bubbles("가", "나"));
+            Assert.That(spotlight.Message.text, Is.EqualTo("가\n나"));
+            catcher.onClick.Invoke();
+            Assert.That(tapped, Is.EqualTo(1), "나눠 말하다 그만두거나 가리키는 동안은 넘어간 것으로 알리지 않는다");
+            spotlight.Destroy();
+        }
+
+        [Test]
+        public void BubbleWidensWhenOnlyAFewCharactersWouldWrap()
+        {
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HintFontPath));
+
+            // 짧은 글은 기본 너비다.
+            spotlight.Say("잠든 도깨비를 깨워 주세요", () => { });
+            Assert.That(spotlight.Bubble.sizeDelta.x, Is.EqualTo(TutorialSpotlight.BubbleWidth));
+
+            // 기본 너비에서 끝 두 글자(「져요」)만 다음 줄로 넘어가던 줄은 말풍선을 넓혀 한 줄에 담는다.
+            const string nearlyFits = "도깨비는 시간이 지나면 빛을 잃고 깜깜해져요";
+            spotlight.Say(nearlyFits, () => { });
+            Assert.That(spotlight.Bubble.sizeDelta.x, Is.GreaterThan(TutorialSpotlight.BubbleWidth));
+            Assert.That(spotlight.Bubble.sizeDelta.x, Is.LessThanOrEqualTo(Screen.width - 2 * TutorialSpotlightLayout.EdgeMargin),
+                "화면 여백 안에 든다");
+            spotlight.Message.ForceMeshUpdate();
+            Assert.That(spotlight.Message.textInfo.lineCount, Is.EqualTo(1));
+            TMP_Text hint = Hint(spotlight);
+            Assert.That(hint.rectTransform.sizeDelta.x, Is.EqualTo(spotlight.Bubble.sizeDelta.x), "안내도 말풍선 너비를 따른다");
+
+            // 한참 넘치는 줄은 넓히지 않고 줄을 바꾼다.
+            spotlight.Say(nearlyFits + " " + nearlyFits, () => { });
+            Assert.That(spotlight.Bubble.sizeDelta.x, Is.EqualTo(TutorialSpotlight.BubbleWidth));
+            spotlight.Destroy();
+        }
+
+        [Test]
+        public void WideButtonIsCutInItsOwnShapeWithTheBubbleRightAbove()
+        {
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath), null);
+            Image cutout = spotlight.Root.GetComponentsInChildren<Image>(true).First(i => i.name == "Cutout");
+
+            // 화면 아래쪽의 긴 버튼(시안의 「유물 정화하기」 크기 정도).
+            var button = new Rect(167, 500, 746, 140);
+            Assert.That(TutorialSpotlightLayout.IsWide(button), Is.True);
+            spotlight.Point(button, "어떤 도깨비의 유물을 정화할까요?");
+
+            Rect hole = spotlight.Hole.Value;
+            float pad = TutorialSpotlightLayout.WideHolePadding;
+            Assert.That(hole, Is.EqualTo(new Rect(button.x - pad, button.y - pad, button.width + 2 * pad, button.height + 2 * pad)),
+                "버튼 바깥은 밝히지 않는다");
+            Assert.That(cutout.type, Is.EqualTo(Image.Type.Sliced), "모서리가 둥근 네모로 뚫는다");
+            Assert.That(cutout.sprite.border.x, Is.GreaterThan(0));
+            Assert.That(new Rect(cutout.rectTransform.anchoredPosition, cutout.rectTransform.sizeDelta), Is.EqualTo(hole));
+            foreach (Image block in spotlight.Root.GetComponentsInChildren<Image>(true).Where(i => i.name.StartsWith("Block ")))
+                Assert.That(new Rect(block.rectTransform.anchoredPosition, block.rectTransform.sizeDelta).Overlaps(hole), Is.False);
+            Rect bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Assert.That(bubble.yMin, Is.EqualTo(hole.yMax + TutorialSpotlightLayout.BubbleGap).Within(.01f), "말풍선은 바로 위다");
+            Assert.That(bubble.center.x, Is.EqualTo(hole.center.x).Within(.01f));
+
+            // 화면 위쪽의 긴 버튼도 바로 위에 둔다(동그라미는 화면 위쪽 반이면 아래에 둔다).
+            var high = new Rect(167, 1700, 746, 140);
+            spotlight.Point(high, "어떤 도깨비의 유물을 정화할까요?");
+            bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Assert.That(bubble.yMin, Is.GreaterThan(spotlight.Hole.Value.yMax));
+
+            // 위에 자리가 없으면 아래에 둔다.
+            var top = new Rect(167, 2200, 746, 140);
+            spotlight.Point(top, "어떤 도깨비의 유물을 정화할까요?");
+            bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Assert.That(bubble.yMax, Is.LessThan(spotlight.Hole.Value.yMin));
+
+            // 가로로 길지 않으면 예전처럼 동그라미다.
+            spotlight.Point(new Rect(800, 200, 160, 160), "상자를 눌러 첫 유물을 얻어 보세요");
+            Assert.That(cutout.type, Is.EqualTo(Image.Type.Simple));
+            Assert.That(spotlight.Hole.Value.width, Is.EqualTo(spotlight.Hole.Value.height));
+            Assert.That(spotlight.DimAlpha, Is.EqualTo(TutorialSpotlight.DimOpacity));
+
+            // 알약 모양 표시(성공 화면의 정성 알약)는 길지 않아도 그 모양대로 밝히고, 짙게 덮을 수 있다.
+            var pill = new Rect(340, 900, 170, 66);
+            Assert.That(TutorialSpotlightLayout.IsWide(pill), Is.False);
+            spotlight.Say("정성", pill, () => { }, shaped: true, deep: true);
+            Assert.That(cutout.type, Is.EqualTo(Image.Type.Sliced));
+            Assert.That(spotlight.Hole.Value, Is.EqualTo(new Rect(pill.x - pad, pill.y - pad, pill.width + 2 * pad, pill.height + 2 * pad)));
+            Assert.That(spotlight.DimAlpha, Is.EqualTo(TutorialSpotlight.DeepDimOpacity));
+            spotlight.Point(pill, "정성");
+            Assert.That(cutout.type, Is.EqualTo(Image.Type.Simple), "모양대로는 그때만");
+
+            // 하단 탭 버튼처럼 가리키기(누르면 넘어감)도 그곳 모양대로 밝힐 수 있다.
+            var tab = new Rect(60, 0, 240, 200);
+            spotlight.Point(tab, "전시관으로 돌아가요", shaped: true);
+            Assert.That(cutout.type, Is.EqualTo(Image.Type.Sliced));
+            Assert.That(spotlight.Hole.Value, Is.EqualTo(new Rect(tab.x - pad, tab.y - pad, tab.width + 2 * pad, tab.height + 2 * pad)));
+            Assert.That(spotlight.DimAlpha, Is.EqualTo(TutorialSpotlight.DimOpacity));
             spotlight.Destroy();
         }
 
