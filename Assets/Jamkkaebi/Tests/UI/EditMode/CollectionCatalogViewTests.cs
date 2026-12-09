@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Jamkkaebi.Scripts.Gameplay.Collection;
 using Jamkkaebi.Scripts.UI.Collection;
+using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Shell;
 using NUnit.Framework;
@@ -290,6 +291,33 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(Top(records), Is.EqualTo(Top(description) + description.rect.height + 58).Within(.01f));
             Assert.That(Top(references), Is.EqualTo(Top(records) + records.rect.height + 49).Within(.01f));
             Assert.That(references.rect.height, Is.EqualTo(2 * 37).Within(.01f));
+        }
+
+        /// <summary>
+        /// 캔버스가 1080보다 넓은 화면(셸은 20:9보다 짧은 화면에서 캔버스 폭을 늘린다)에서도 상세 그라데이션이 양옆 끝까지 이어집니다.
+        /// 상세 스크롤은 1080 띠로 자르지 않고, 홈 스크롤은 전처럼 자릅니다.
+        /// </summary>
+        [Test]
+        public void Detail_GradientReachesBothEdgesOfAWideCanvasWithoutClipping()
+        {
+            var progress = new CollectionProgress(_catalog);
+            progress.RegisterRestorationCompleted(IncenseId);
+
+            Render(progress);
+            Assert.That(_view.Scroll.viewport.GetComponent<RectMask2D>(), Is.Not.Null, "홈 스크롤은 띠 안으로 자른다");
+
+            Render(progress, CollectionPage.Relic, IncenseId);
+            Assert.That(_view.Scroll.viewport.GetComponent<RectMask2D>(), Is.Null, "상세 스크롤은 1080 띠로 자르지 않는다");
+
+            // 3:4 태블릿 세로 화면이면 캔버스 높이 2400에 폭 1800이고, 1080 띠 양옆으로 360씩 더 보인다.
+            const float wideCanvas = 2400f * 3 / 4;
+            float extra = (wideCanvas - DesignUI.Width) / 2;
+            var gradient = (RectTransform)_view.Scroll.content.Find("Body/Gradient");
+            float left = gradient.anchoredPosition.x;
+            float right = left + gradient.rect.width;
+            Assert.That(left, Is.LessThanOrEqualTo(-extra), "왼쪽 끝까지");
+            Assert.That(right, Is.GreaterThanOrEqualTo(DesignUI.Width + extra), "오른쪽 끝까지");
+            Assert.That(left + right, Is.EqualTo(DesignUI.Width).Within(.01f), "띠 가운데를 기준으로 양옆이 같다");
         }
     }
 }

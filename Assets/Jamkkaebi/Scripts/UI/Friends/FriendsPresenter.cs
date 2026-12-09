@@ -588,8 +588,18 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private void Register(string id, Button button) => _buttons[id] = button;
 
         /// <summary>친구가 고른 도깨비의 동그란 프로필 재료. 셸이 없으면(친구 씬만 열었을 때) 바탕 없이 그림만 찾는다.</summary>
-        private AvatarLook AvatarLookOf(int? spiritId) => AccountProfile.FindLook(spiritId, _art ? _art.Portraits : null,
-            WorkbenchRelicSeed.Instance, SharedRecords.Current ? SharedRecords.Current.SealMediums : null);
+        /// <summary>
+        /// 프로필 그림 재료. 셸이 넣어 둔 구운 그림(프로필 바·계정 창과 같은 그림)이 있으면 그것도 담는다.
+        /// 셸 없이 친구 씬만 열었거나 그 도깨비의 구운 그림이 없으면 portrait와 바탕만 담는다.
+        /// </summary>
+        private AvatarLook AvatarLookOf(int? spiritId)
+        {
+            SharedRecords shared = SharedRecords.Current;
+            AvatarLook look = AccountProfile.FindLook(spiritId, _art ? _art.Portraits : null, WorkbenchRelicSeed.Instance,
+                shared ? shared.SealMediums : null);
+            Func<int?, Sprite> circles = shared ? shared.AvatarCircles : null;
+            return look.WithCircle(circles?.Invoke(spiritId));
+        }
 
         /// <summary>지금 아는 정성 잔액. 서버 모드는 세션 계정의 값, 모의 모드는 모의 작업대의 값이며 모르면 null.</summary>
         private int? KnownJeongseong() => UsesServer ? ServerSession.Account?.Jeongseong : _mockWorkbench?.Jeongseong;

@@ -430,12 +430,15 @@ namespace Jamkkaebi.Scripts.UI.Collection
             CollectionArt.EraArt look = _art ? _art.FindEra(relic.EraId) : null;
             float inset = TopInsetPx;
             // 상세는 노치 뒤까지 스크롤된다(그라데이션이 위 끝까지 이어진다). 시안 좌표는 body 안에서 그대로 쓴다.
-            RectTransform content = MakeScroll(0);
+            // 캔버스가 1080보다 넓은 화면(19.5:9 등)에서도 그라데이션이 양옆 끝까지 이어지도록 스크롤을 1080 띠로 자르지 않고,
+            // 그라데이션은 띠 밖으로 넉넉히(양옆 각각 시안 너비만큼) 넓힌다. 세로 그라데이션이라 가로로 늘려도 모양이 같다.
+            RectTransform content = MakeScroll(0, false);
             RectTransform body = DesignUI.Rect("Body", content, 0, inset, DesignUI.Width, 0);
             Color tint = look != null ? look.detailTint : DetailBackground;
             Color top = Color.Lerp(DetailBackground, tint, GradientMix);
-            if (inset > 0) DesignUI.Fill("Notch", body, null, top, 0, -inset, DesignUI.Width, inset);
-            DesignUI.Fill("Gradient", body, GradientOf(tint), top, 0, 0, DesignUI.Width, GradientHeight);
+            const float bleed = DesignUI.Width;
+            if (inset > 0) DesignUI.Fill("Notch", body, null, top, -bleed, -inset, DesignUI.Width + bleed * 2, inset);
+            DesignUI.Fill("Gradient", body, GradientOf(tint), top, -bleed, 0, DesignUI.Width + bleed * 2, GradientHeight);
 
             BuildCard(body, relic, look);
             float y = Panel(body, "Description", "유물 설명", relic.Description, PanelTop);
@@ -657,14 +660,18 @@ namespace Jamkkaebi.Scripts.UI.Collection
         // ---------- 스크롤·글자 도우미 ----------
 
         /// <summary>띠의 top 아래를 채우는 세로 스크롤을 만들고 내용(위 끝 기준)을 돌려줍니다. 가로 드래그는 탭 전환에 맡깁니다.</summary>
-        private RectTransform MakeScroll(float top)
+        /// <param name="clip">
+        /// 띠 밖과 머리 아래로 나간 내용을 자를지. 위 끝부터 채우는 유물 상세는 자르지 않아 바탕 그라데이션이 넓은 화면의 양옆까지 보인다
+        /// (위아래는 캔버스 끝에서 잘린다).
+        /// </param>
+        private RectTransform MakeScroll(float top, bool clip = true)
         {
             RectTransform viewport = UIFactory.Rect("Scroll", _column, Vector2.zero, Vector2.one, Vector2.zero,
                 new Vector2(0, -top));
             Image hit = viewport.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
             hit.raycastTarget = true;
-            viewport.gameObject.AddComponent<RectMask2D>();
+            if (clip) viewport.gameObject.AddComponent<RectMask2D>();
             Scroll = viewport.gameObject.AddComponent<CollectionScrollRect>();
             Scroll.horizontal = false;
             Scroll.vertical = true;

@@ -78,7 +78,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
                 _cornerProgress[coord] = 0f;
             }
 
-            // 같은 칸을 다시 정찰해도 결과는 같으므로 숫자만 덮어쓴다
+            // 세션이 같은 칸의 재정찰을 막지만, 같은 칸을 다시 알려 와도 결과는 같으므로 숫자만 덮어쓴다
             label.text = threatCount.ToString();
         }
 

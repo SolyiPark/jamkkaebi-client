@@ -12,8 +12,12 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     {
         private static readonly int IsMoving = Animator.StringToHash("IsMoving");
 
-        [SerializeField] private float _secondsPerCell = .85f;
-        [SerializeField] private float _idleSeconds = .7f;
+        [Tooltip("한 칸을 걷는 시간(초). 걷기 클립은 1초에 두 걸음이므로 4초면 한 칸에 여덟 걸음이다. 0.5초 단위로 두어야 칸에 도착할 때 걸음도 끝난다.")]
+        [SerializeField] private float _secondsPerCell = DokkaebiWanderPlan.SecondsPerCell;
+        [Tooltip("걸음에 맞춰 빠르기가 출렁이는 정도. 0이면 고르게 미끄러지고, 1이면 발을 디딜 때마다 멈춘다.")]
+        [SerializeField] [Range(0f, 1f)] private float _stepSway = DokkaebiWanderPlan.StepSway;
+        [Tooltip("쉬는 시간의 기준(초). 실제로는 이 값의 0.6~2.2배, 가끔 3~5배를 쉰다.")]
+        [SerializeField] private float _idleSeconds = DokkaebiWanderPlan.RestSeconds;
         private HousingLayout _layout;
         private HousingWalker _walker;
         private ExhibitionSurface _surface;
@@ -186,7 +190,9 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (_from != _to)
             {
                 SetWalking(true);
-                float advanced = _progress + Time.deltaTime / Mathf.Max(.1f, _secondsPerCell);
+                // 걷기 클립의 걸음에 맞춰 다리가 지나갈 때 빠르게, 디딜 때 느리게 간다. 걷기 동작을 모르면(더미 그림, 걷기로 넘어가기 전) 고르게 간다.
+                float pace = _view && _view.TryGetWalkPhase(out float phase) ? DokkaebiWanderPlan.StepPace(phase, _stepSway) : 1f;
+                float advanced = _progress + Time.deltaTime * pace / Mathf.Max(.1f, _secondsPerCell);
                 _progress = Mathf.Min(1, advanced);
                 transform.position = PathPosition();
                 if (_progress >= 1)

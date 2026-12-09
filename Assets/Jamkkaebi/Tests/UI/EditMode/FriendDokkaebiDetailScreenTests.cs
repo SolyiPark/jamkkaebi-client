@@ -123,6 +123,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private bool Logged(string part) => _log.Exists(line => line.Contains(part));
 
         /// <summary>프레임마다 도는 걷기 갱신을 한 번 부른다. 다음 걸음을 바로 뗄 수 있게 쉬는 시간을 지운다.</summary>
+        /// <param name="progress">이번 걸음에서 지난 시간을 한 칸 걷는 시간에 대한 비율로. 0.5와 1은 진행도도 정확히 그만큼이다.</param>
         private void StepWalking(float progress)
         {
             if (!GetField<bool>(_rebuilder, "_moving")) SetField(_rebuilder, "_nextWalk", float.NegativeInfinity);
@@ -130,7 +131,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 .Invoke(_rebuilder, null);
             // 걸음을 뗐으면 이번 걸음의 진행 정도를 맞춰 한 번 더 돌린다.
             if (!GetField<bool>(_rebuilder, "_moving")) return;
-            SetField(_rebuilder, "_moveStarted", Time.unscaledTime - progress * .85f);
+            SetField(_rebuilder, "_moveStarted", Time.unscaledTime - progress * DokkaebiWanderPlan.SecondsPerCell);
             typeof(FriendExhibitionRebuilder).GetMethod("UpdateMovement", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(_rebuilder, null);
         }

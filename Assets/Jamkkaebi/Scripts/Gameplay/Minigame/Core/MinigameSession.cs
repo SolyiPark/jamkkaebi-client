@@ -20,6 +20,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
 
         private readonly int _allowedThreatHits;                        // 허용 위협타일 개수
         private int _threatHitsRevealed;                                // 지금까지 열린 위협 타일 개수
+        private readonly HashSet<Vector2Int> _scoutedOrigins = new HashSet<Vector2Int>();   // 정찰 도구를 쓴 칸
         public int RemainingDestructiveToolUses { get; private set; }   // 남은 타일 파괴 시도 횟수(공격형, 안전형 도구)
         public int RemainingScoutToolUses { get; private set; }         // 남은 정찰 도구 사용 횟수
 
@@ -224,24 +225,34 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                 return ScoutResult.SessionNotInProgress;
             }
             
-            // 가드2: 도구 사용 횟수를 모두 소진했을 때 -> NoUsesRemaining 반환
+            // 가드2: 이미 정찰한 칸일 때 -> AlreadyScouted 반환
+            // 정찰은 타일을 바꾸지 않아 같은 칸의 결과는 늘 같다. 횟수만 날리지 않도록 막는다.
+            // 마지막 정찰 뒤 같은 칸을 다시 눌러도 "남은 횟수 없음"이 아니라 이 안내가 나오도록 횟수 검사보다 먼저 본다.
+            // 범위 밖 칸은 정찰 기록에 들어가지 않으므로 범위 검사보다 먼저 봐도 된다.
+            if (_scoutedOrigins.Contains(origin))
+            {
+                return ScoutResult.AlreadyScouted;
+            }
+
+            // 가드3: 도구 사용 횟수를 모두 소진했을 때 -> NoUsesRemaining 반환
             if (RemainingScoutToolUses <= 0)
             {
                 return ScoutResult.NoUsesRemaining;
             }
-            
-            // 가드3: origin이 범위 바깥일 때
+
+            // 가드4: origin이 범위 바깥일 때
             if (!Grid.InBounds(origin.x, origin.y))
             {
                 return ScoutResult.InvalidOrigin;
             }
 
             IReadOnlyList<Vector2Int> coordinates = GetScoutArea(origin);
-            
+
             threatCount = coordinates.Count(c => Grid.GetTile(c.x, c.y).Content == TileContent.Threat);
 
             RemainingScoutToolUses -= 1;
-            
+            _scoutedOrigins.Add(origin);
+
             return ScoutResult.Success;
         }
 
