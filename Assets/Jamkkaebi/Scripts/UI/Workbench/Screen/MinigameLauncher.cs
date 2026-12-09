@@ -47,6 +47,15 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private bool _exitRequested;
         private Func<PlayReport, string> _forgive; // 실패한 판을 성공으로 넘길지 묻는다(튜토리얼 봐주기). 넘기면 보일 글
         private bool _judged;                      // 이 판의 실패를 이미 물었는지. 같은 판을 두 번 세지 않는다.
+        private bool _forgiven;                    // 이 판을 봐주기로 성공 보고로 바꿨는지
+        private float _startedAt;                  // 이 판을 열기 시작한 실제 시각(초). 서버의 정화 시작보다 늦다.
+
+        /// <summary>
+        /// 봐주기로 성공으로 바꾼 판을 보내기 전에 판을 열기 시작한 뒤로 기다릴 최소 시간(초).
+        /// 서버는 성공 보고에만 최소 플레이 시간(기본 5초, 정화 시작부터)을 보므로, 빨리 끝난 실패를 성공으로 바꾸면 거절될 수 있다.
+        /// 판을 열기 시작한 때는 서버의 시작보다 늦으므로 여기서 잰 시간이 이것을 넘으면 서버에서도 넘는다. 1초는 여유다.
+        /// </summary>
+        public const float ForgivenMinSeconds = 6f;
         private bool _closing;
         // 내리고 있는 앞 판의 씬. 작업대가 꺼져 Close가 멈춰도 Unity가 끝까지 내리므로, 다음 판은 이것이 끝날 때까지 기다린다.
         private AsyncOperation _unloading;
@@ -95,6 +104,8 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _exitRequested = false;
             _forgive = forgive;
             _judged = false;
+            _forgiven = false;
+            _startedAt = Time.realtimeSinceStartup;
             // 셸은 미니게임을 보일 때 가린다. 그때까지는 로딩 화면 아래로 작업대가 보인다.
             _root.SetNavigationLocked(true);
 
@@ -168,6 +179,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
             // 결과를 받을 때까지 끝난 판을 그대로 두고 로딩 화면을 덮는다. 받은 쪽이 표를 끝내면 로딩 화면이 다 찬 뒤에 내린다.
             LoadingTicket leaving = LoadingOverlay.Begin(this);
+            // 봐주기로 성공이 된 판은 서버의 최소 플레이 시간을 채운 뒤 보낸다(실패 보고에는 없던 제한이다). 로딩 화면 아래에서 기다린다.
+            if (_forgiven)
+                while (Time.realtimeSinceStartup - _startedAt < ForgivenMinSeconds) yield return null;
             completed(report, new LoadingTicket(showNext => leaving.Complete(() =>
             {
                 Dismiss();
@@ -357,6 +371,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 if (mercy != null)
                 {
                     report = TutorialMercy.Forgiven(report);
+                    _forgiven = true;
                     if (_hud) _hud.Forgive(mercy);
                 }
             }
