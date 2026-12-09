@@ -384,6 +384,49 @@ namespace Jamkkaebi.Tests.UI.EditMode
             AssertText("SuccessSkipHint", 41, new Color(1, 1, 1, 0), 540, 1909);
         }
 
+        /// <summary>
+        /// 도장 연출이 있어도 도깨비 모습이 그대로인 판(최초 정화의 마지막 오염 관리: 원래 색 → 원래 색)은
+        /// 모습이 바뀌는 시간을 기다리지 않아, 모습이 바뀌는 판보다 그만큼 빨리 끝나는지 검사합니다.
+        /// </summary>
+        [Test]
+        public void RenderSuccess_SameLookSkipsTheMorph()
+        {
+            IReadOnlyList<IReadOnlyList<KnotStep>> knots = new List<IReadOnlyList<KnotStep>>
+            {
+                new List<KnotStep>
+                {
+                    new KnotStep("Unseal", "봉인 해제", PhaseStepState.Done),
+                    new KnotStep("Recall", "기억 회복", PhaseStepState.Done),
+                    new KnotStep("Guard", "오염 관리", PhaseStepState.Current)
+                },
+                new List<KnotStep>
+                {
+                    new KnotStep("Unseal", "봉인 해제", PhaseStepState.Done),
+                    new KnotStep("Recall", "기억 회복", PhaseStepState.Done),
+                    new KnotStep("Guard", "오염 관리", PhaseStepState.Done)
+                }
+            };
+
+            float Length(DokkaebiLook before, DokkaebiLook after)
+            {
+                WorkbenchDetailView view = View(Art());
+                view.RenderSuccess(new SuccessShowData(2, before, after, WorkbenchText.PhaseDone(Phase.Guard), knots));
+                float elapsed = 0;
+                while (!view.SuccessDone && elapsed < 30)
+                {
+                    view.Tick(System.DateTime.UtcNow, .05f);
+                    elapsed += .05f;
+                }
+                Assert.IsTrue(view.SuccessDone);
+                return elapsed;
+            }
+
+            float changing = Length(DokkaebiLook.Form, DokkaebiLook.Color);
+            float same = Length(DokkaebiLook.Color, DokkaebiLook.Color);
+            Assert.That(changing - same, Is.EqualTo(2.2f).Within(.11f), "멈춤 0.6초와 바뀌기 1.6초를 건너뛴다");
+            Assert.That(same, Is.GreaterThan(1), "도장 연출과 도깨비가 나타나는 시간은 그대로다");
+        }
+
         /// <summary>변화 문장이 두 줄(오염 관리 완료)이면 줄마다 기준선을 50씩 내려 놓는지 검사합니다.</summary>
         [Test]
         public void RenderSuccess_TwoLineMessage_StacksLines()

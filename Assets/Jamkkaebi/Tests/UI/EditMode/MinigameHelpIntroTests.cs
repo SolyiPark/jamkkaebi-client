@@ -21,6 +21,16 @@ namespace Jamkkaebi.Tests.UI
         }
 
         [Test]
+        public void EmptyMockAccountKeepsItsOwnRecordApartFromTheDevice()
+        {
+            // 빈 새 계정(개발용 모의 모드)은 기기에 본 기록이 있어도 처음처럼 띄우고, 본 것은 메모리에만 남긴다.
+            IPreferenceStore empty = MinigameHelpIntro.StoreFor(true);
+            Assert.That(empty, Is.InstanceOf<MemoryPreferenceStore>());
+            Assert.That(MinigameHelpIntro.StoreFor(true), Is.SameAs(empty), "같은 Play 동안은 같은 기록");
+            Assert.That(MinigameHelpIntro.StoreFor(false), Is.InstanceOf<PlayerPrefsStore>());
+        }
+
+        [Test]
         public void RejectsAMissingStore()
         {
             Assert.Throws<System.ArgumentNullException>(() => MinigameHelpIntro.ShouldShow(null));

@@ -41,6 +41,8 @@ namespace Jamkkaebi.Scripts.UI.Friends
         private string _lookupRelation;
         public bool UsesServer => _server != null;
         public bool ServerBusy => _serverBusy;
+        /// <summary>친구 목록을 받는 중이 아니고 마지막 조회가 실패하지 않았는지. 서버 없이 도는 모의 모드는 늘 true다.</summary>
+        public bool ListReady => !_reloading && !_reloadFailed;
         private Coroutine _rewardRequest;
         private bool _claimingReward;
         public ExhibitionVisitSession VisitSession => _rebuilder.Session;

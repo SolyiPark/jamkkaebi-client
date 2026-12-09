@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Jamkkaebi.Scripts.UI.Common.Audio;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Exhibition;
+using Jamkkaebi.Scripts.UI.Tutorial;
 using Jamkkaebi.Scripts.UI.Workbench;
 using TMPro;
 using UnityEngine;
@@ -176,6 +177,11 @@ namespace Jamkkaebi.Scripts.UI.Shell
             }
             // 서버가 토큰을 거절해 로그인이 풀리면 로딩 씬을 다시 불러 로그인 화면으로 돌려보낸다. 설정창의 로그아웃은 그 창이 부른다.
             gameObject.AddComponent<SessionExpiryWatcher>().Initialize(() => settings && settings.SigningOut);
+            // 빈 새 계정이면 첫 도깨비를 홈에 세우기까지 튜토리얼이 이끈다. 말풍선은 세종학당체, 넘어가기 안내는 팝업 본문 글꼴이다.
+            gameObject.AddComponent<TutorialGuide>().Initialize(this,
+                settingsArt && settingsArt.Portraits ? settingsArt.Portraits.bubbleFont : null,
+                settingsArt && settingsArt.Popup ? settingsArt.Popup.BodyFont : null,
+                settingsArt && settingsArt.Popup ? settingsArt.Popup.JeongseongIcon : null);
             BuildToolbar();
             BuildToolbarBlur();
             IsBusy = true;

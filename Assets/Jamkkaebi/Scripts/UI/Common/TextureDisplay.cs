@@ -15,6 +15,10 @@ namespace Jamkkaebi.Scripts.UI.Common
         /// </summary>
         public static Func<RenderTexture, Rect?> ScreenRectOf { get; set; }
 
+        /// <summary>텍스처 너비 방향 픽셀 위치를 화면 픽셀 위치로 바꾼다.</summary>
+        public static float ToScreenX(float textureX, int textureWidth, Rect screenRect) =>
+            textureWidth > 0 ? screenRect.xMin + textureX / textureWidth * screenRect.width : textureX;
+
         /// <summary>텍스처 높이 방향 픽셀 위치를 화면 픽셀 위치로 바꾼다.</summary>
         public static float ToScreenY(float textureY, int textureHeight, Rect screenRect) =>
             textureHeight > 0 ? screenRect.yMin + textureY / textureHeight * screenRect.height : textureY;

@@ -142,6 +142,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         public bool CanAcceptInput => CanBeginSession && (!_inputCamera || _inputCamera.isActiveAndEnabled) && !_hasReported;
         /// <summary>작업대가 Begin(PlaySetup)으로 연 판인지. HUD가 버튼 동작을 고를 때 쓴다.</summary>
         public bool HasExternalSetup => _hasExternalSetup;
+
+        /// <summary>이번 판이 도깨비의 모습을 숨기는지(<see cref="PlaySetup.HidesSpirit"/>, 최초 정화). 단독 실행은 숨기지 않는다.</summary>
+        public bool HidesSpirit { get; private set; }
         
         private void Start()
         {
@@ -179,6 +182,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             _externalBoard = setup.Board;
             _scoutBonus = setup.ScoutBonus;
             _threatHitBonus = setup.ThreatHitBonus;
+            HidesSpirit = setup.HidesSpirit;
 
             _hasExternalSetup = true;
 

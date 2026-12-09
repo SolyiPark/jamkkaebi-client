@@ -1212,6 +1212,8 @@ MonoBehaviour:
   _infoButton: {fileID: 1443456379}
   _phaseIntroPanel: {fileID: 232991169}
   _uiLoader: {fileID: 722026492}
+  _tipDelay: 0.8
+  _tipGap: 0.3
 --- !u!114 &551489682
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1393,6 +1395,7 @@ MonoBehaviour:
   _popupPrefabs:
   - {fileID: 5449640645673498281, guid: aa847b3f292ac4cf6afe2bd969760b32, type: 3}
   - {fileID: 5492968925748286552, guid: ba2762a13e6e0499e9996f2b4567cd8e, type: 3}
+  - {fileID: 6841233725953527320, guid: 0c3729fb3aee340f5b0ef06919b23cd5, type: 3}
 --- !u!1 &742431509
 GameObject:
   m_ObjectHideFlags: 0

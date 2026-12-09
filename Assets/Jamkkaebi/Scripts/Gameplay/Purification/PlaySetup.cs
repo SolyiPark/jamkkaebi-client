@@ -37,9 +37,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
         /// </summary>
         public int ThreatHitBonus { get; }
 
+        /// <summary>
+        /// 아직 깨어나지 않은 도깨비라 판에서 모습을 숨기는지(최초 정화). 손상도 게이지 위의 도깨비 초상화를 보이지 않는다.
+        /// 깨어날 때 처음 보여 주는 모습을 미리 드러내지 않기 위해서다.
+        /// </summary>
+        public bool HidesSpirit { get; }
+
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작거나 scoutBonus·threatHitBonus가 음수인 경우.</exception>
         public PlaySetup(int relicId, Phase phase, MinigameDifficulty difficulty, SealMedium sealMedium, long seed,
-            MinigameBoardConfig? board = null, int scoutBonus = 0, int threatHitBonus = 0)
+            MinigameBoardConfig? board = null, int scoutBonus = 0, int threatHitBonus = 0, bool hidesSpirit = false)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (!Enum.IsDefined(typeof(Phase), phase))
@@ -59,6 +65,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Purification
             Board = board;
             ScoutBonus = scoutBonus;
             ThreatHitBonus = threatHitBonus;
+            HidesSpirit = hidesSpirit;
         }
     }
 }

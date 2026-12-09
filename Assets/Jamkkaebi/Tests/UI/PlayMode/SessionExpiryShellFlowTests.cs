@@ -75,6 +75,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             _hold = false;
             _ownedBuildings = new JArray();
             _awardedBuilding = null;
+            _profileStreak = null;
+            _succeed = false;
             BuildingAwardNotices.Shared.Reset();
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
@@ -410,6 +412,60 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_exceptions, Is.Empty);
         }
 
+        // ---------- 연속 기록 연출 ----------
+
+        // 프로필이 알려 주는 연속 기록과, 다시 보낸 판을 서버가 성공으로 정산할지. 테스트가 바꾼다.
+        private JObject _profileStreak;
+        private bool _succeed;
+
+        /// <summary>
+        /// 그날 처음 성공한 판의 정산이 연속 일수를 늘리면, 정화 성공 화면을 닫은 뒤 연속 기록 연출이 늘기 전 일수에서 늘어난 일수로 올라가고,
+        /// 그것을 닫아야 건물 획득 알림으로 넘어가는지 본다. 연출을 닫을 때까지 탭을 넘기지 못한다.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator FirstSuccessOfTheDay_ShowsTheStreakAfterTheSuccessScreen_BeforeTheBuildingNotice()
+        {
+            _profileStreak = new JObject { ["days"] = 2, ["bestDays"] = 5, ["succeededToday"] = false };
+            WorkbenchScreenController workbench = null;
+            yield return CutOffTheReportAndLogInAgain(value => workbench = value);
+            var host = Object.FindFirstObjectByType<TabHost>();
+            int index = host.IndexOf(ShellNavigator.WorkbenchTabId);
+            Assert.That(ServerSession.Account?.SuccessStreak?.Days, Is.EqualTo(2), "다시 로그인한 프로필의 기록");
+
+            // 다시 보낸 판을 서버가 성공으로 정산하고, 오늘 첫 성공이라 연속 일수가 하루 는다. 건물도 지급한다.
+            _succeed = true;
+            _awardedBuilding = Building(3, "경복궁");
+            workbench.Home.ResendButton.onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "정화 성공 화면");
+            Assert.That(ServerSession.Account.SuccessStreak.Days, Is.EqualTo(3), "정산이 준 기록이 세션에 들어간다");
+
+            // 성공 화면을 넘겨 닫으면 건물 알림보다 연속 기록 연출이 먼저 뜬다.
+            for (int i = 0; i < 5 && workbench.CurrentPage == WorkbenchScreenController.Page.Result; i++)
+            {
+                workbench.Detail.Buttons["SuccessTap"].onClick.Invoke();
+                yield return null;
+            }
+            Assert.That(workbench.CurrentPage, Is.EqualTo(WorkbenchScreenController.Page.StreakUp));
+            Assert.That(StreakNumber(workbench, "Streak From"), Is.EqualTo("2"));
+            Assert.That(StreakNumber(workbench, "Streak To"), Is.EqualTo("3"));
+            host.SelectTab(host.IndexOf(ShellNavigator.HomeTabId));
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(host.ActiveIndex, Is.EqualTo(index), "연출을 닫을 때까지 탭을 넘기지 못한다");
+
+            if (!workbench.Detail.StreakDone) workbench.Detail.Buttons["StreakTap"].onClick.Invoke();
+            workbench.Detail.Buttons["StreakTap"].onClick.Invoke();
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.BuildingNotice, "연속 기록 뒤의 건물 획득 알림");
+            Assert.That(NoticeName(workbench), Is.EqualTo("경복궁"));
+            ConfirmNotice(workbench);
+            yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
+                && workbench.Detail.Buttons.ContainsKey("Purify"), "알림 뒤의 유물 상세");
+
+            Assert.That(_exceptions, Is.Empty);
+        }
+
+        private static string StreakNumber(WorkbenchScreenController workbench, string name) =>
+            workbench.GetComponentsInChildren<TMP_Text>(true).First(text => text.name == name).text;
+
         [UnityTest]
         public IEnumerator AwardNotSeenBeforeTheShellReloads_IsStillAnnouncedInTheNewShell()
         {
@@ -586,7 +642,11 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             }
 
             if (method == "GET" && path == "/api/users/me")
-                completed(Ok(new JObject { ["friendCode"] = Account, ["nickname"] = "달토끼", ["spiritId"] = null }));
+            {
+                var profile = new JObject { ["friendCode"] = Account, ["nickname"] = "달토끼", ["spiritId"] = null };
+                if (_profileStreak != null) profile["successStreak"] = _profileStreak.DeepClone();
+                completed(Ok(profile));
+            }
             else if (method == "GET" && path == "/api/workbench")
                 completed(Ok(new JObject
                 {
@@ -612,8 +672,10 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             }
             else if (report)
             {
-                JObject settlement = JObject.Parse(SettlementJson);
+                JObject settlement = JObject.Parse(_succeed ? SuccessSettlementJson : SettlementJson);
                 if (_awardedBuilding != null) settlement["buildingAwarded"] = _awardedBuilding.DeepClone();
+                // 성공 정산은 정산 뒤의 연속 기록을 싣는다. 그 뒤의 프로필 조회도 같은 기록을 준다.
+                if (_succeed) _profileStreak = (JObject)settlement["successStreak"].DeepClone();
                 completed(Ok(settlement));
             }
             else if (path == "/api/auth/login/start")
@@ -631,6 +693,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         // 로컬 서버(2026-12-04, aabfc1a)가 준 응답의 모양이다. 판의 토큰만 지어낸 값으로 바꾼다.
         private const string RelicDetailJson = "{\"relic\":{\"relicId\":8,\"era\":\"JOSEON\",\"revealLevel\":\"SILHOUETTE\",\"poeticAlias\":\"조선, 밤길을 여는 말굽\"},\"status\":\"IN_PROGRESS\",\"currentPhase\":\"UNSEAL\",\"displayed\":false,\"hidden\":false,\"nextPlay\":{\"entryRoute\":\"FIRST\",\"phase\":\"UNSEAL\",\"remainingPhases\":[\"UNSEAL\",\"RECALL\",\"GUARD\"],\"difficulties\":[\"NORMAL\"]}}";
         // 실패한 판의 정산. 로컬 서버(2026-11-29)가 관리 플레이의 실패에 준 모양에서 유물과 상태만 최초 정화 중인 것으로 바꿨다.
+        // 오늘 첫 성공이라 연속 일수가 2에서 3으로 는 정산. 다음 페이즈로 넘어간다.
+        private const string SuccessSettlementJson = "{\"result\":\"SUCCESS\",\"perfect\":false,\"rewards\":{\"jeongseong\":10},\"relic\":{\"relicId\":8,\"era\":\"JOSEON\",\"revealLevel\":\"SILHOUETTE\",\"poeticAlias\":\"조선, 밤길을 여는 말굽\"},\"status\":\"IN_PROGRESS\",\"revealed\":\"FORM\",\"clarity\":\"CLEAR\",\"next\":{\"action\":\"NEXT_PHASE\",\"phase\":\"RECALL\",\"remainingPhases\":[\"RECALL\",\"GUARD\"]},\"successStreak\":{\"days\":3,\"bestDays\":5,\"succeededToday\":true}}";
         private const string SettlementJson = "{\"result\":\"FAILURE\",\"perfect\":false,\"perfectStreak\":0,\"rewards\":{\"jeongseong\":0},\"relic\":{\"relicId\":8,\"era\":\"JOSEON\",\"revealLevel\":\"SILHOUETTE\",\"poeticAlias\":\"조선, 밤길을 여는 말굽\"},\"status\":\"IN_PROGRESS\",\"next\":{\"action\":\"RETRY\"}}";
         private const string PurificationJson = "{\"sessionToken\":\"play\",\"expiresAt\":\"2026-12-04T15:35:27\",\"entryRoute\":\"FIRST\",\"phase\":\"UNSEAL\",\"difficulty\":\"NORMAL\",\"sealMedium\":\"RUST\",\"board\":{\"seed\":6875528464509096446,\"width\":7,\"height\":8,\"threatCount\":6,\"reinforcedOnShape\":2,\"reinforcedOnField\":1,\"helperCount\":1,\"bonusJeongseongCount\":2,\"shapeCount\":3,\"shapeCellTotal\":12,\"tapBudget\":19,\"scoutLimit\":3},\"rewardMultiplier\":1.2,\"perfectBonusEligible\":false}";
 

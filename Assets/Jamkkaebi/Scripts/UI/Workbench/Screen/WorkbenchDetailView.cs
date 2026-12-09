@@ -358,6 +358,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Vector2 _successAlpha; // (이전, 이후) 투명도
         private float _successElapsed;
         private float _successTotal;
+        private bool _successChanges; // 성공 전후 도깨비 모습이 다른지. 같으면 멈춤·바뀌기 시간을 건너뛴다.
         private float _successInfoEnd; // 제목·문장이 다 나타나는 시각. 가진 정성을 세는 것은 이때 시작한다.
         private CanvasGroup _successInfo;
         private RectTransform _successJeongseongPill; // 가진 정성 알약. 그리지 않으면 null.
@@ -368,6 +369,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private TMP_Text _successHint;
         private float _successHintTime; // 끝 모습에서도 깜빡이도록 연출 시간과 따로 센다
         private BuildingAwardReveal _buildingAward; // 새 건물 획득 연출. 떠 있지 않으면 null
+        private StreakReveal _streakReveal;         // 연속 기록 연출. 떠 있지 않으면 null
         // 도장 연출: 매듭 줄 층, 확대·이동하는 줄 묶음, 도장 차례, 매듭 줄이 사라지는 시각(도깨비가 나타나기 시작하는 시각)
         private CanvasGroup _knotLayer;
         private RectTransform _knotRig;
@@ -400,6 +402,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// <summary>새 건물 획득 연출이 끝 모습일 때 화면을 눌렀다(연출 중에 누르면 끝 모습으로 건너뛸 뿐이다).</summary>
         public event Action NoticeConfirmed;
 
+        /// <summary>연속 기록 연출이 끝 모습일 때 화면을 눌렀다(연출 중에 누르면 끝 모습으로 건너뛸 뿐이다).</summary>
+        public event Action StreakConfirmed;
+
         /// <summary>건물 강화 팝업의 "강화하기"를 눌렀다.</summary>
         public event Action LevelUpClicked;
         public event Action RetryClicked;
@@ -417,6 +422,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         /// <summary>성공 연출이 끝 모습까지 갔는지.</summary>
         public bool SuccessDone => _successDim && _successElapsed >= _successTotal;
+
+        /// <summary>성공 연출의 가진 정성 알약. 그리지 않았으면(가진 정성을 모름) null. 튜토리얼 정성 설명이 가리킨다.</summary>
+        public RectTransform SuccessJeongseongPill => _successJeongseongPill;
 
         /// <summary>화면 가운데에 잠깐 띄운 안내 문장(<see cref="ShowCenterNotice"/>). 떠 있지 않으면 null.</summary>
         public string Notice => _notice ? _notice.GetComponentInChildren<TMP_Text>(true).text : null;
@@ -788,6 +796,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             AnimateNotice(deltaTime);
             AnimateLevelUp(deltaTime);
             _buildingAward?.Advance(deltaTime);
+            _streakReveal?.Advance(deltaTime);
             if (_successDim)
             {
                 _successHintTime += deltaTime;
@@ -1377,7 +1386,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Register("SuccessTap", WorkbenchUI.Button(tap, OnSuccessTap));
 
             BuildSuccessKnots(data.KnotStates);
-            _successInfoEnd = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
+            // 모습이 그대로인 판(최초 정화의 마지막 오염 관리 페이즈처럼 이미 원래 색인 판)은 바뀔 것이 없으므로
+            // 도깨비가 나타난 뒤 멈추고 바뀌는 시간을 기다리지 않고 바로 글로 넘어간다.
+            _successChanges = data.Before != data.After;
+            _successInfoEnd = _knotsEnd + SuccessFadeIn + (_successChanges ? SuccessHold + SuccessMorph : 0) + SuccessInfoFade;
             float lastBaseline = BuildSuccessInfo(data.Line);
             _successTotal = _successInfoEnd;
             if (data.Jeongseong is { } range)
@@ -1500,7 +1512,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 도깨비는 매듭 줄이 사라진 뒤(도장 연출이 없으면 처음부터) 나타난다.
             float shown = _successElapsed - _knotsEnd;
             float fade = Mathf.SmoothStep(0, 1, shown / SuccessFadeIn);
-            float morph = Mathf.SmoothStep(0, 1, (shown - SuccessFadeIn - SuccessHold) / SuccessMorph);
+            float morph = _successChanges ? Mathf.SmoothStep(0, 1, (shown - SuccessFadeIn - SuccessHold) / SuccessMorph) : 1;
 
             _successDim.color = new Color(0, 0, 0, SuccessDimAlpha * dim);
             _successGroup.alpha = fade;
@@ -1793,6 +1805,40 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             if (_buildingAward == null) return;
             if (_buildingAward.Done) NoticeConfirmed?.Invoke();
             else _buildingAward.Skip();
+        }
+
+        /// <summary>
+        /// 그날 처음 정화에 성공해 연속 일수가 늘었을 때의 연출(<see cref="StreakReveal"/>). 정화 성공 화면을 닫은 뒤에 뜬다.
+        /// 작업대 방을 어둡게 가리고 가장자리를 파랗게 밝힌 뒤, 가운데에 도깨비불이 튀어나와 타오르고 그 아래 숫자가 늘기 전 일수에서 늘어난 일수로 올라간다.
+        /// 연출 중에 화면을 누르면 끝 모습으로 건너뛰고, 끝 모습에서 누르면 <see cref="StreakConfirmed"/>를 알린다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">data가 null인 경우.</exception>
+        public void RenderStreak(StreakShowData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            Begin();
+            // 정화 성공 연출처럼 작업대 방을 그리고 그 위를 어둡게 가린다. 가장자리 빛은 어둠 위, 불과 숫자는 그 위다.
+            BuildRoom(BuildDesign());
+            Image dim = UIFactory.Image("StreakDim", _fullRoot, Color.black, Vector2.zero, Vector2.one);
+            dim.raycastTarget = false;
+            Image edge = UIFactory.Image("StreakEdge", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
+            _streakReveal = new StreakReveal(dim, edge, DesignLayer("StreakStage"), _art, data);
+
+            // 화면 어디를 눌러도 받는 투명한 판. 건물 획득 연출의 누르기와 같다.
+            Image tap = UIFactory.Image("StreakTap", _fullRoot, Color.clear, Vector2.zero, Vector2.one);
+            tap.raycastTarget = true;
+            Register("StreakTap", WorkbenchUI.Button(tap, OnStreakTap));
+            End();
+        }
+
+        /// <summary>연속 기록 연출이 끝 모습까지 갔는지. 이때 화면을 누르면 <see cref="StreakConfirmed"/>를 알린다.</summary>
+        public bool StreakDone => _streakReveal != null && _streakReveal.Done;
+
+        private void OnStreakTap()
+        {
+            if (_streakReveal == null) return;
+            if (_streakReveal.Done) StreakConfirmed?.Invoke();
+            else _streakReveal.Skip();
         }
 
         /// <summary>
@@ -2125,6 +2171,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             }
             _successBlend = null;
             _buildingAward = null;
+            _streakReveal = null;
             _successHintTime = 0;
             _successElapsed = 0;
             _successTotal = 0;

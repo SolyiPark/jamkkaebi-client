@@ -20,3 +20,4 @@ MonoBehaviour:
   _titleOutline: {fileID: 2100000, guid: ba914f5cd1d534729925eb1a1d2d9c0c, type: 2}
   _nameFont: {fileID: 11400000, guid: f49eba15c36944e49ba34c1f014fc26c, type: 2}
   _bodyFont: {fileID: 11400000, guid: 86e6b31f0cb6c459f8cfe62e50c830b9, type: 2}
+  _jeongseongIcon: {fileID: 21300000, guid: d4be5bdc7b469415496ae47b1788ad42, type: 3}

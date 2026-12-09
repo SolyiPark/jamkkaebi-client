@@ -767,14 +767,21 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         private bool _demoSpiritTried;
 
         /// <summary>
+        /// 데모 도깨비를 세울 계정인지. 서버 모드는 플레이어가 직접 놓으므로 아니다. 빈 새 계정으로 시작한 모의 모드도 아니다.
+        /// 그 계정은 첫 도깨비를 직접 세우는 것까지가 튜토리얼이라, 미리 세워 두면 배치 안내를 건너뛴다.
+        /// </summary>
+        internal static bool PlacesDemoSpirit(bool usesServer, bool startsEmpty) => !usesServer && !startsEmpty;
+
+        /// <summary>
         /// 서버 없이 도는 모의 모드의 내 홈에, 보유 목록을 처음 읽었을 때 도깨비 하나를 가운데 가까이 세운다.
         /// 홈이 빈 채로 시작하지 않게 하려는 것이다(타이틀 화면이 비출 대상). 한 번만 하며, 플레이어가 치운 뒤에는 다시 세우지 않는다.
+        /// 빈 새 계정으로 시작한 모의 모드는 세우지 않는다(<see cref="PlacesDemoSpirit"/>).
         /// </summary>
         private void PlaceDemoSpirit()
         {
             if (_demoSpiritTried || DemoSpiritRelicId <= 0 || ServerSync || !CanArrange) return;
             var records = SharedRecords.Current;
-            if (records == null || records.UsesServer) return;
+            if (records == null || !PlacesDemoSpirit(records.UsesServer, records.StartsEmpty)) return;
             var spirit = Inventory ? Inventory.Find(ExhibitionPlaceable.SpiritType + ":" + DemoSpiritRelicId) : null;
             if (spirit == null) return;
             _demoSpiritTried = true;
