@@ -39,6 +39,15 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void DeviceModelStaysOffWhileThePreviousOneIsStillUnloading()
+        {
+            Assert.That(SharedRecords.UsesDeviceModel(true, true), Is.True);
+            Assert.That(SharedRecords.UsesDeviceModel(true, false), Is.False, "앞 모델이 남아 있으면 이번에는 올리지 않는다");
+            Assert.That(SharedRecords.UsesDeviceModel(false, true), Is.False);
+            Assert.That(SharedRecords.UsesDeviceModel(false, false), Is.False);
+        }
+
+        [Test]
         public void ShellOffersTheNpcDialogueSourceWithRuleBasedLines()
         {
             ISpiritDialogueSource dialogue = SharedRecords.Current.Dialogue;

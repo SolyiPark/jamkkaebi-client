@@ -388,6 +388,14 @@ namespace Jamkkaebi.Scripts.UI.Shell
         }
 
         /// <summary>
+        /// 이번 셸에서 기기 안 대사 모델을 올릴지. 앞 셸의 모델이 아직 다 내려가지 않았으면(로그아웃 때 기다리는 시간을 넘김) 올리지 않고
+        /// 기본 대사로 답한다. 패키지의 내려가기 기다림은 백엔드마다 따로라, 새 모델은 앞 모델을 기다리지 않고 올라가 두 모델이 메모리에 함께 남는다.
+        /// </summary>
+        /// <param name="wanted">스위치와 설정(AI 대화)이 모두 켜져 있는지.</param>
+        /// <param name="previousGone">앞 모델이 없거나 다 내려갔는지(<see cref="NpcModelHost.Idle"/>).</param>
+        internal static bool UsesDeviceModel(bool wanted, bool previousGone) => wanted && previousGone;
+
+        /// <summary>
         /// 진행 중인 대사 요청을 버리고 붙어 있는 모델을 내린다. 셸을 내리기 전에(로그아웃·로그인 만료로 로딩 씬을 다시 부를 때) 부른다.
         /// 모델은 하던 생성이 끝난 뒤 지워진다(<see cref="NpcModelHost"/>). 두 번 불러도 되고, 셸이 내려갈 때 다시 불린다.
         /// </summary>
@@ -440,7 +448,13 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 if (DevMode.Available && Application.isPlaying && linesPath != null
                     && PrefetchedLinesReset.Apply(Path.GetDirectoryName(linesPath), linesPath))
                     DevLog.Write(DevLog.Prefetch, "미리 만든 대사와 모델의 기억을 비움(설정에서 요청)");
-                bool deviceModel = _deviceSlmEnabled && GameSettings.Current.AiDialogue;
+                bool wanted = _deviceSlmEnabled && GameSettings.Current.AiDialogue;
+                bool deviceModel = UsesDeviceModel(wanted, !Application.isPlaying || NpcModelHost.Idle);
+                if (wanted && !deviceModel)
+                {
+                    Debug.LogWarning("[SharedRecords] 앞 대사 모델이 아직 내려가는 중이라 이번에는 기기 모델을 올리지 않고 기본 대사로 답합니다.");
+                    DevLog.Write(DevLog.Model, "앞 모델이 남아 있어 이번 셸은 기본 대사로 답함");
+                }
                 GameObject modelHost = deviceModel && Application.isPlaying ? NpcModelHost.Ensure() : gameObject;
                 var device = new NpcDeviceSetup(modelHost, deviceModel, linesPath);
                 return SpiritDialogueSources.CreateNpc(GameClock, DialogueMemoryPath(Api), device);

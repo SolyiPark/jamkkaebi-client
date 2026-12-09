@@ -11,7 +11,8 @@ namespace Jamkkaebi.Scripts.UI.Shell
     /// 생성 중에 모델을 지우면 앱이 꺼질 수 있어, 모델은 이 오브젝트에 붙이고 정리(<see cref="SharedRecords.ReleaseDialogue"/>)를 거쳐
     /// 하던 생성이 끝난 뒤에 지워지게 한다.</item>
     /// <item>씬을 다시 부르기 전에 <see cref="StillUnloading"/>으로 모델이 다 내려갈 때까지 기다린다. 두 모델이 메모리에 함께 올라가지 않게 한다.
-    /// 끝없이 기다리지는 않는다(<see cref="WaitSeconds"/>). 늦게 내려가도 이 오브젝트에 붙어 있어 생성 중에 지워지지는 않는다.</item>
+    /// 끝없이 기다리지는 않는다(<see cref="WaitSeconds"/>). 늦게 내려가도 이 오브젝트에 붙어 있어 생성 중에 지워지지는 않는다.
+    /// 그때 새 셸은 모델을 올리지 않고 기본 대사로 답한다(<see cref="SharedRecords.UsesDeviceModel"/>).</item>
     /// </list>
     /// </remarks>
     public static class NpcModelHost
