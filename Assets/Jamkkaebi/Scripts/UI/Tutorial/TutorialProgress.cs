@@ -14,6 +14,21 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <remarks>셸은 로그인에서 새로 가입했는지를 전해 받지 못한다. 그래서 가입 여부 대신 이 상태로 시작을 정한다.</remarks>
         public static bool IsFreshAccount(int slotCount, int spiritCount) => slotCount == 0 && spiritCount == 0;
 
+        /// <summary>
+        /// 작업대만 보고 지금 시작을 남길 계정인지. 아직 시작도 끝도 하지 않은 빈 계정이면 그렇다.
+        /// </summary>
+        /// <remarks>
+        /// 서버 계정은 홈 배치를 받아야 단계를 정할 수 있는데, 그 사이 상자를 열면 빈 계정이 아니게 되어 안내를 영영 건너뛴다.
+        /// 빈 계정인지는 작업대만으로 알 수 있으므로 홈 배치를 기다리지 않고 먼저 시작을 남긴다.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">record가 null인 경우.</exception>
+        public static bool BeginsNow(TutorialRecord record, int slotCount, int spiritCount)
+        {
+            if (record == null) throw new ArgumentNullException(nameof(record));
+            return !record.Has(TutorialMilestone.Began) && !record.Has(TutorialMilestone.Finished)
+                   && IsFreshAccount(slotCount, spiritCount);
+        }
+
         /// <summary>지금 안내할 단계.</summary>
         /// <param name="record">그 계정의 기록.</param>
         /// <param name="slotCount">작업대에서 최초 정화 중인 유물 수.</param>
