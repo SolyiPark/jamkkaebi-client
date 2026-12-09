@@ -192,6 +192,39 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(art.streakFlame.rect.size, Is.EqualTo(new Vector2(219, 321)));
         }
 
+        [Test]
+        public void TheNumberPopsAroundTheCenterOfItsDigits()
+        {
+            var view = new WorkbenchDetailView((RectTransform)_canvas.transform, _font);
+            view.RenderStreak(new StreakShowData(9, 10));
+            TMP_Text to = Text("Streak To");
+
+            // 다 굴러 올라와 크기가 1인 때와, 튀어 가장 커진 때의 글자 가운데가 같은 자리여야 한다.
+            view.Tick(Now, 1.55f);
+            Assert.That(to.rectTransform.localScale.x, Is.EqualTo(1).Within(.02f));
+            Vector3 rest = DigitsCenter(to);
+            view.Tick(Now, .15f);
+            Assert.That(to.rectTransform.localScale.x, Is.GreaterThan(1.2f), "숫자가 튀어 커진 때");
+            Vector3 popped = DigitsCenter(to);
+            Assert.That(Vector3.Distance(rest, popped), Is.LessThan(1f), "커져도 글자 가운데는 그대로다");
+        }
+
+        /// <summary>보이는 글자들의 가운데(월드 좌표).</summary>
+        private static Vector3 DigitsCenter(TMP_Text text)
+        {
+            text.ForceMeshUpdate();
+            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+            TMP_TextInfo info = text.textInfo;
+            for (int i = 0; i < info.characterCount; i++)
+            {
+                TMP_CharacterInfo c = info.characterInfo[i];
+                if (!c.isVisible) continue;
+                min = Vector3.Min(min, text.transform.TransformPoint(c.bottomLeft));
+                max = Vector3.Max(max, text.transform.TransformPoint(c.topRight));
+            }
+            return (min + max) / 2;
+        }
+
         private TMP_Text Text(string name) => _canvas.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == name);
 
         private T Child<T>(string name) where T : Component =>
