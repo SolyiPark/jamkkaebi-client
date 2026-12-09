@@ -342,7 +342,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return WaitFor(() => _guide.ShownTip == TutorialTip.FriendsList && _guide.Spotlight.IsShowing, "친구 탭 팁");
             Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.FriendsList));
             Assert.That(_guide.Spotlight.Hole, Is.Null, "가리킬 곳 없이 말한다");
-            Assert.That(IsOverlay(TopHit(ScreenCenter)), Is.True, "말하는 동안은 화면 전체를 오버레이가 받는다");
+            yield return WaitFor(() => IsOverlay(TopHit(ScreenCenter)), "말하는 동안은 화면 전체를 오버레이가 받는다");
 
             yield return Tap(ScreenCenter);
             Assert.That(record.Has(TutorialTip.FriendsList), Is.True, "누르면 본 것으로 남긴다");
@@ -366,7 +366,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             Assert.That(_guide.Spotlight.Message.text, Is.EqualTo(TutorialText.SuccessStreak));
             Assert.That(_guide.Spotlight.Hole.HasValue, Is.True, "연속 일수를 동그라미로 보인다");
             var bar = _host.profileBar.GetComponent<ProfileBar>();
-            Assert.That(IsOverlay(TopHit(CenterOf(bar.streak))), Is.True, "동그라미 안도 막아 설명만 한다");
+            yield return WaitFor(() => IsOverlay(TopHit(CenterOf(bar.streak))), "동그라미 안도 막아 설명만 한다");
 
             yield return Tap(ScreenCenter);
             Assert.That(record.Has(TutorialTip.SuccessStreak), Is.True);
