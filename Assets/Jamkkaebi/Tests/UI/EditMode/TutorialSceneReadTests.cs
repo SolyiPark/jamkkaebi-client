@@ -45,6 +45,11 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(view.ResendButton, Is.Not.Null);
             Assert.That(TutorialGuide.HoldsUnsent(view), Is.True, "다시 보내기·버리기 상자가 뜬 홈");
 
+            _canvas.SetActive(false);
+            Assert.That(view.ResendButton, Is.Not.Null);
+            Assert.That(TutorialGuide.HoldsUnsent(view), Is.False, "다시 보낸 뒤 숨긴 홈에 남은 상자는 세지 않는다");
+            _canvas.SetActive(true);
+
             view.Render(Home(canRegister: true));
             Assert.That(TutorialGuide.HoldsUnsent(view), Is.False, "결과를 처리해 다시 그린 홈");
         }
