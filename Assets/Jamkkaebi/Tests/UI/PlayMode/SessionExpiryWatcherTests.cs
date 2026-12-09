@@ -88,6 +88,33 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator RejectedToken_WaitsForTheDialogueModelToUnloadBeforeReloading()
+        {
+            JamkkaebiApiClient client = SignedInClient();
+            Watcher(null);
+            yield return null;
+            // 기기 안 대사 모델이 아직 붙어 있는 것처럼 둔다. 모델은 하던 생성이 끝난 뒤에 지워진다.
+            GameObject host = NpcModelHost.Ensure();
+            var model = new GameObject("NpcLLM");
+            model.transform.SetParent(host.transform, false);
+            try
+            {
+                _profileCode = "A003";
+                LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("로그인이 풀려"));
+                yield return client.Send("GET", ProfilePath, null, _ => { });
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(_reloads, Is.EqualTo(0), "모델이 내려가기 전에는 씬을 다시 부르지 않는다");
+
+                Object.Destroy(model);
+                yield return WaitFor(() => _reloads == 1, "모델이 내려간 뒤 로딩 씬 다시 부르기");
+            }
+            finally
+            {
+                Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ExpiredTokenWhoseReissueIsRejected_ReturnsToTheLoadingScene()
         {
             JamkkaebiApiClient client = SignedInClient();

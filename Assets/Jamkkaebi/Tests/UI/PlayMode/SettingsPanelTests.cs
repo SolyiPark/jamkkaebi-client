@@ -289,6 +289,35 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SignOut_WaitsForTheDialogueModelToUnloadBeforeReloading()
+        {
+            JamkkaebiApiClient client = ServerClient();
+            ServerSession.Open(client);
+            yield return OpenShell();
+            // 기기 안 대사 모델이 아직 붙어 있는 것처럼 둔다. 모델은 하던 생성이 끝난 뒤에 지워진다.
+            GameObject host = NpcModelHost.Ensure();
+            var model = new GameObject("NpcLLM");
+            model.transform.SetParent(host.transform, false);
+            try
+            {
+                _bar.Click();
+                _panel.AskSignOut();
+                _panel.ConfirmSignOut();
+                yield return WaitFor(() => !client.Authenticated, "토큰 지움");
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(_reloads, Is.EqualTo(0), "모델이 내려가기 전에는 씬을 다시 부르지 않는다");
+                Assert.That(_panel.SigningOut, Is.True, "그동안 '로그아웃하는 중' 창을 그대로 둔다");
+
+                UnityEngine.Object.Destroy(model);
+                yield return WaitFor(() => _reloads == 1, "모델이 내려간 뒤 로딩 씬 다시 부르기");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(host);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SignOut_ThatFoundANewLoginDoesNotReload()
         {
             JamkkaebiApiClient client = ServerClient();
