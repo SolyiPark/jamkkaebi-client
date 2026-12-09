@@ -299,8 +299,10 @@ namespace Jamkkaebi.Scripts.UI.Friends
         // ---------- 프로필 ----------
 
         /// <summary>
-        /// 링 안에 동그랗게 자른 프로필. 도깨비는 portrait를 봉인 매개체의 깨어난 배경 위에, 기본 그림은 회색 실루엣을 둔다(계정 창과 같다).
+        /// 링 안의 동그란 프로필. 셸이 미리 동그랗게 구운 그림(<see cref="AvatarLook.Circle"/>, 프로필 바·계정 창과 같은 그림)이 있으면
+        /// 그것을 마스크 없이 그린다. 없으면 도깨비는 portrait를 봉인 매개체의 깨어난 배경 위에, 기본 그림은 회색 실루엣을 두고 마스크로 자른다.
         /// </summary>
+        /// <param name="looks">도깨비 번호(기본 그림이면 null)로 그릴 재료를 찾는 함수. null이면 기본 재료로 그린다.</param>
         internal static void Avatar(RectTransform parent, FriendsArt art, Func<int?, AvatarLook> looks, int? spiritId, float x,
             float y)
         {
@@ -308,9 +310,15 @@ namespace Jamkkaebi.Scripts.UI.Friends
             RectTransform slot = DesignUI.Rect("Avatar", parent, x, y, AvatarRing, AvatarRing);
             // 링 그림은 안쪽까지 무늬로 찬 원이다. 먼저 깔고 그 위에 동그란 그림을 얹어 바깥 띠만 보이게 한다.
             DesignUI.Fill("Ring", slot, art ? art.AvatarRing : null, Color.clear, 0, 0, AvatarRing, AvatarRing);
+            AvatarLook look = looks != null ? looks(spiritId) : default;
+            // 구운 그림은 가장자리가 부드럽게 잘려 있다. 스텐실 마스크로 자르면 가장자리에 계단이 지므로 그림만 칸에 꽉 채운다.
+            if (look.Circle)
+            {
+                DesignUI.Fill("Art", slot, look.Circle, Color.clear, inset, inset, AvatarSize, AvatarSize).preserveAspect = true;
+                return;
+            }
             Image clip = Rounded("Clip", slot, Color.white, inset, inset, AvatarSize, AvatarSize);
             clip.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            AvatarLook look = spiritId.HasValue && looks != null ? looks(spiritId) : default;
             Image backdrop = DesignUI.Fill("Backdrop", clip.rectTransform, look.Backdrop,
                 spiritId.HasValue ? AvatarBack : Card, 0, 0, AvatarSize, AvatarSize);
             if (look.HasPortrait)
