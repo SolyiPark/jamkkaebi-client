@@ -403,13 +403,13 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>대사를 띄울 때 낼 소리. 내지 않으면 <see cref="SoundEffect.None"/>.</summary>
         /// <remarks>
-        /// 관리(정화)를 부탁하는 대사는 열 때의 첫 대사여도 시무룩한 목소리(<see cref="SoundEffect.DokkaebiSad"/>)를 낸다.
+        /// 관리(정화)를 부탁하는 대사와 하려던 말을 까먹었다는 대사는 열 때의 첫 대사여도 시무룩한 목소리(<see cref="SoundEffect.DokkaebiSad"/>)를 낸다.
         /// 그 밖의 대사는 선택지를 눌러 바뀔 때만 말소리(<see cref="SoundEffect.DokkaebiTalk"/>)를 내고, 열 때의 첫 대사와 말없음은 소리가 없다.
         /// </remarks>
         internal static SoundEffect LineSound(SpiritDialogueLine line, bool byChoice)
         {
             if (line == null || line.IsSilent || string.IsNullOrEmpty(line.Text)) return SoundEffect.None;
-            if (line.AsksForCare) return SoundEffect.DokkaebiSad;
+            if (line.AsksForCare || line.IsForgotLine) return SoundEffect.DokkaebiSad;
             return byChoice ? SoundEffect.DokkaebiTalk : SoundEffect.None;
         }
 
@@ -418,13 +418,14 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         /// <remarks>
         /// 관리(정화)를 부탁하는 대사는 시무룩(Negative)으로 재생한다. 인사처럼 다른 대사에서는 흐려진 도깨비여도 시무룩하지 않다.
+        /// 하려던 말을 까먹었다는 대사도 패키지가 고른 몸짓과 상관없이 시무룩으로 재생한다(실망한 목소리와 맞춘다).
         /// 기뻐함(Positive)은 감사(Thankful)로 재생한다. 버둥거림(Struggle)은 리그에서 집어 들린 동안의 반복 동작이라
         /// 대사로는 재생하지 않는다.
         /// </remarks>
         internal static string ReactionTrigger(SpiritDialogueLine line)
         {
             if (line == null) return null;
-            if (line.AsksForCare) return "Negative";
+            if (line.AsksForCare || line.IsForgotLine) return "Negative";
             return line.Action == SpiritDialogueAction.Positive ? "Thankful" : null;
         }
 
