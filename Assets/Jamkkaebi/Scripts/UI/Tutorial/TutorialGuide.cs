@@ -271,10 +271,12 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         }
 
         /// <summary>
-        /// 작업대 홈에 보내지 못한 정화 결과의 다시 보내기·버리기 상자가 떠 있는지. 그 결과를 처리하기 전에는 정화를 시작할 수 없고,
-        /// 안내 오버레이가 그 상자를 막으면 진행할 길이 없다.
+        /// 작업대 홈에 보내지 못한 정화 결과의 다시 보내기·버리기 상자가 보이는지. 그 결과를 처리하기 전에는 정화를 시작할 수 없고,
+        /// 안내 오버레이가 그 상자를 막으면 진행할 길이 없다. 다시 보낸 뒤 상세로 넘어가면 홈은 다시 그리지 않고 숨기기만 해
+        /// 버튼이 남으므로, 실제로 보이는 상자만 센다.
         /// </summary>
-        internal static bool HoldsUnsent(WorkbenchHomeView home) => home != null && home.ResendButton;
+        internal static bool HoldsUnsent(WorkbenchHomeView home) =>
+            home != null && home.ResendButton && home.ResendButton.gameObject.activeInHierarchy;
 
         /// <summary>
         /// 안내 글에 보일 정화 횟수. 작업대 상세가 보이면 그 유물의 페이즈이고(칸에 없으면 0), 아니면 강조하는 첫 칸 유물의 페이즈다.
