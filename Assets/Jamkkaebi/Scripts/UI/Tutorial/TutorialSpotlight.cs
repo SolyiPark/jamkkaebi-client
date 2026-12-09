@@ -95,6 +95,12 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         // 말하는 중인 말풍선들과 지금 보이는 순번. 가리키기(Point)나 숨기면 비운다.
         private string[] _bubbles;
         private int _bubble;
+        // 다시 배치할 때 쓰는 마지막 배치 값. 화면 크기가 바뀌면 지금 말풍선 그대로 다시 놓는다.
+        private Rect? _shownTarget;              // 밝힌 곳(화면 픽셀). 없으면 구멍 없이 덮었다.
+        private bool _shownShaped;
+        private string _shownText;               // 지금 말풍선에 보이는 글
+        private bool _shownHint;
+        private Vector2 _laidOutSize;            // 배치한 때의 오버레이 크기
 
         /// <summary>오버레이 전체. 부모를 가득 채운다.</summary>
         public RectTransform Root { get; }
@@ -235,12 +241,49 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 return;
             }
 
+            CoverAll();
+            LayoutBubble(_bubbles[0], null, true);
+        }
+
+        /// <summary>
+        /// 화면 크기(오버레이 크기)가 마지막 배치 뒤로 바뀌었으면 가림막·구멍·말풍선을 다시 놓는다. 보이던 말풍선 순서는 그대로다.
+        /// 매 프레임 불러도 된다.
+        /// </summary>
+        /// <returns>다시 놓았으면 true.</returns>
+        public bool RelayoutIfResized()
+        {
+            if (!IsShowing || _shownText == null || Root.rect.size == _laidOutSize) return false;
+            Relayout();
+            return true;
+        }
+
+        /// <summary>
+        /// 말하는 중에 밝힐 곳만 옮긴다(<see cref="Say(string, Rect?, Action, bool, bool)"/>로 띄운 말). 보이던 말풍선 순서는 그대로다.
+        /// </summary>
+        /// <param name="screenRect">새로 밝힐 곳(화면 픽셀). null이면 구멍 없이 덮는다.</param>
+        public void Retarget(Rect? screenRect)
+        {
+            if (!IsShowing || _shownText == null) return;
+            _shownTarget = screenRect;
+            Relayout();
+        }
+
+        private void Relayout()
+        {
+            Rect? hole = _shownTarget.HasValue ? CutHole(_shownTarget.Value, _shownShaped) : null;
+            if (!hole.HasValue) CoverAll();
+            LayoutBubble(_shownText, hole, _shownHint);
+        }
+
+        /// <summary>구멍 없이 화면 전체를 어둡게 덮는다.</summary>
+        private void CoverAll()
+        {
             Hole = null;
+            _shownTarget = null;
             _cutout.gameObject.SetActive(false);
             Rect bounds = Bounds;
             Place(_fills[0].rectTransform, bounds);
             for (int i = 1; i < _fills.Length; i++) Place(_fills[i].rectTransform, new Rect(bounds.position, Vector2.zero));
-            LayoutBubble(_bubbles[0], null, true);
         }
 
         /// <summary>
@@ -250,6 +293,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         /// <returns>오버레이 좌표의 구멍(동그라미면 바깥 정사각형).</returns>
         private Rect CutHole(Rect screenRect, bool shaped = false)
         {
+            _shownTarget = screenRect;
+            _shownShaped = shaped;
             Rect bounds = Bounds;
             Rect target = ToLocal(screenRect);
             Rect hole = TutorialSpotlightLayout.HoleFor(target, shaped);
@@ -281,6 +326,7 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
         {
             _tapped = null;
             _bubbles = null;
+            _shownText = null;
             Hole = null;
             if (!Root) return;
             Root.gameObject.SetActive(false);
@@ -395,6 +441,9 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
 
         private void LayoutBubble(string message, Rect? hole, bool withHint)
         {
+            _shownText = message;
+            _shownHint = withHint;
+            _laidOutSize = Root.rect.size;
             bool speaker = _speaker.gameObject.activeSelf;
             float textLeft = BubblePadding + (speaker ? SpeakerSize + BubblePadding / 2 : 0);
             float textWidth = BubbleWidth - textLeft - BubblePadding;

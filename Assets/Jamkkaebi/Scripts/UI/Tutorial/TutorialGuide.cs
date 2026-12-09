@@ -145,6 +145,8 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
                 return;
             }
 
+            // 화면 크기가 바뀌면 띄운 말풍선을 그 자리에서 다시 놓는다. 아래 같은 안내·팁은 다시 띄우지 않으므로 여기서 맞춘다.
+            _spotlight?.RelayoutIfResized();
             ExhibitionHousing housing = Housing();
             if (!_finished) Follow(housing);
 
@@ -612,7 +614,16 @@ namespace Jamkkaebi.Scripts.UI.Tutorial
             EnsureSpotlight();
             Rect? rect = TutorialTarget.OnScreen(TipTarget(tip));
             bool sameSpot = rect.HasValue == _shownRect.HasValue && (!rect.HasValue || Near(rect.Value, _shownRect.Value));
-            if (_shownTip == tip && _spotlight.IsShowing && sameSpot) return;
+            if (_shownTip == tip && _spotlight.IsShowing)
+            {
+                // 같은 팁이 떠 있는데 짚을 곳만 옮겼으면(화면 크기 변화 등) 말풍선 순서를 그대로 두고 구멍만 옮긴다.
+                if (!sameSpot)
+                {
+                    _shownRect = rect;
+                    _spotlight.Retarget(rect);
+                }
+                return;
+            }
             _shown = TutorialGuidance.Nothing;
             _shownRect = rect;
             _shownTip = tip;

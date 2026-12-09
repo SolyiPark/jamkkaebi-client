@@ -292,6 +292,46 @@ namespace Jamkkaebi.Tests.UI.EditMode
         }
 
         [Test]
+        public void ResizedScreenRelaysOutTheShownBubbleWithoutStartingOver()
+        {
+            var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HintFontPath));
+            int tapped = 0;
+            var target = new Rect(60, 2200, 200, 80);
+            spotlight.Say(TutorialText.Bubbles("하나", "둘"), target, () => tapped++);
+            Button catcher = spotlight.Root.GetComponentsInChildren<Button>(true).Single();
+            catcher.onClick.Invoke();
+            Assert.That(spotlight.Message.text, Is.EqualTo("둘"));
+            Assert.That(spotlight.RelayoutIfResized(), Is.False, "크기가 그대로면 다시 놓지 않는다");
+
+            // 화면이 넓어지면 가림막이 새 화면 끝까지 덮고, 보이던 둘째 말풍선이 그대로 새 화면 안에 놓인다.
+            var wide = new Vector2(1600, 2400);
+            ((RectTransform)_canvas.transform).sizeDelta = wide;
+            Assert.That(spotlight.RelayoutIfResized(), Is.True);
+            Assert.That(spotlight.Message.text, Is.EqualTo("둘"), "말풍선 순서를 처음으로 되돌리지 않는다");
+            Assert.That(tapped, Is.EqualTo(0));
+            float right = spotlight.Root.GetComponentsInChildren<Image>(true).Where(i => i.name.StartsWith("Fill "))
+                .Max(f => f.rectTransform.anchoredPosition.x + f.rectTransform.sizeDelta.x);
+            Assert.That(right, Is.EqualTo(wide.x).Within(.01f), "가림막이 넓어진 화면 끝까지 덮는다");
+            Rect hole = spotlight.Hole.Value;
+            Assert.That(hole.Contains(spotlight.ToLocal(target).center), Is.True);
+            Rect bubble = new Rect(spotlight.Bubble.anchoredPosition, spotlight.Bubble.sizeDelta);
+            Assert.That(new Rect(Vector2.zero, wide).Contains(bubble.min) && new Rect(Vector2.zero, wide).Contains(bubble.max),
+                Is.True, "말풍선이 새 화면 안에 있다");
+            Assert.That(bubble.Overlaps(hole), Is.False);
+
+            // 짚을 곳만 옮겨도 말풍선 순서는 그대로다.
+            var moved = new Rect(1200, 400, 200, 80);
+            spotlight.Retarget(moved);
+            Assert.That(spotlight.Hole.Value.Contains(spotlight.ToLocal(moved).center), Is.True);
+            Assert.That(spotlight.Message.text, Is.EqualTo("둘"));
+            catcher.onClick.Invoke();
+            Assert.That(tapped, Is.EqualTo(1), "마지막 말풍선이라 누르면 넘어간다");
+            spotlight.Destroy();
+        }
+
+        [Test]
         public void SayShowsOneBubbleAtATimeAndContinuesAfterTheLast()
         {
             var spotlight = new TutorialSpotlight((RectTransform)_canvas.transform,
