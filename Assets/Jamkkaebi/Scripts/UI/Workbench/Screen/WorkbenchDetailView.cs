@@ -358,6 +358,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         private Vector2 _successAlpha; // (이전, 이후) 투명도
         private float _successElapsed;
         private float _successTotal;
+        private bool _successChanges; // 성공 전후 도깨비 모습이 다른지. 같으면 멈춤·바뀌기 시간을 건너뛴다.
         private float _successInfoEnd; // 제목·문장이 다 나타나는 시각. 가진 정성을 세는 것은 이때 시작한다.
         private CanvasGroup _successInfo;
         private RectTransform _successJeongseongPill; // 가진 정성 알약. 그리지 않으면 null.
@@ -1385,7 +1386,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             Register("SuccessTap", WorkbenchUI.Button(tap, OnSuccessTap));
 
             BuildSuccessKnots(data.KnotStates);
-            _successInfoEnd = _knotsEnd + SuccessFadeIn + SuccessHold + SuccessMorph + SuccessInfoFade;
+            // 모습이 그대로인 판(최초 정화의 마지막 오염 관리 페이즈처럼 이미 원래 색인 판)은 바뀔 것이 없으므로
+            // 도깨비가 나타난 뒤 멈추고 바뀌는 시간을 기다리지 않고 바로 글로 넘어간다.
+            _successChanges = data.Before != data.After;
+            _successInfoEnd = _knotsEnd + SuccessFadeIn + (_successChanges ? SuccessHold + SuccessMorph : 0) + SuccessInfoFade;
             float lastBaseline = BuildSuccessInfo(data.Line);
             _successTotal = _successInfoEnd;
             if (data.Jeongseong is { } range)
@@ -1508,7 +1512,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 도깨비는 매듭 줄이 사라진 뒤(도장 연출이 없으면 처음부터) 나타난다.
             float shown = _successElapsed - _knotsEnd;
             float fade = Mathf.SmoothStep(0, 1, shown / SuccessFadeIn);
-            float morph = Mathf.SmoothStep(0, 1, (shown - SuccessFadeIn - SuccessHold) / SuccessMorph);
+            float morph = _successChanges ? Mathf.SmoothStep(0, 1, (shown - SuccessFadeIn - SuccessHold) / SuccessMorph) : 1;
 
             _successDim.color = new Color(0, 0, 0, SuccessDimAlpha * dim);
             _successGroup.alpha = fade;

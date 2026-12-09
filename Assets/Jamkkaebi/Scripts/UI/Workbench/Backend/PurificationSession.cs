@@ -59,7 +59,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
 
         public PlaySetup ToSetup()
         {
-            return new PlaySetup(RelicId, Phase, Difficulty, SealMedium, Seed, Board, ScoutBonus, ThreatHitBonus);
+            // 최초 정화는 도깨비가 아직 깨어나지 않았으므로 판에서 모습을 숨긴다.
+            return new PlaySetup(RelicId, Phase, Difficulty, SealMedium, Seed, Board, ScoutBonus, ThreatHitBonus,
+                hidesSpirit: Route == EntryRoute.First);
         }
     }
 }

@@ -327,6 +327,19 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.AreEqual(-42L, setup.Seed);
         }
 
+        /// <summary>최초 정화만 판에서 도깨비의 모습을 숨기는지 검사합니다(깨어날 때의 모습을 미리 드러내지 않음).</summary>
+        [Test]
+        public void Session_FirstPurification_HidesTheSpirit()
+        {
+            PurificationSession first = new PurificationSession("token-1", 4, EntryRoute.First,
+                Phase.Guard, MinigameDifficulty.Normal, SealMedium.Rust, 7L);
+            PurificationSession care = new PurificationSession("token-1", 4, EntryRoute.Care,
+                Phase.Guard, MinigameDifficulty.Normal, SealMedium.Rust, 7L);
+
+            Assert.IsTrue(first.ToSetup().HidesSpirit);
+            Assert.IsFalse(care.ToSetup().HidesSpirit, "깨어난 도깨비를 관리할 때는 보인다");
+        }
+
         /// <summary>보드 값이 없으면(모의 백엔드) 판 설정에도 보드가 없는지 검사합니다.</summary>
         [Test]
         public void Session_WithoutBoard_SetupHasNoBoard()

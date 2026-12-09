@@ -467,7 +467,8 @@ namespace Jamkkaebi.Scripts.UI.Minigame
         {
             if (_damageGaugeRider == null) return;
 
-            Sprite portrait = _adapter.CurrentRelic != null ? _adapter.CurrentRelic.SpiritPortrait : null;
+            // 최초 정화는 깨어날 때 처음 보여 줄 도깨비의 모습이 미리 드러나지 않게 게이지 위에 도깨비를 두지 않는다.
+            Sprite portrait = _adapter.CurrentRelic != null && !_adapter.HidesSpirit ? _adapter.CurrentRelic.SpiritPortrait : null;
             _damageGaugeRider.gameObject.SetActive(portrait != null);
             if (portrait == null) return;
 
