@@ -56,6 +56,14 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         /// 판을 열기 시작한 때는 서버의 시작보다 늦으므로 여기서 잰 시간이 이것을 넘으면 서버에서도 넘는다. 1초는 여유다.
         /// </summary>
         public const float ForgivenMinSeconds = 6f;
+
+        /// <summary>
+        /// 끝난 판을 이제 보내도 되는지. 그대로인 보고는 바로 보내고, 봐주기로 성공이 된 보고는 판을 열기 시작한 뒤
+        /// <see cref="ForgivenMinSeconds"/>가 지나야 보낸다.
+        /// </summary>
+        /// <param name="forgiven">봐주기로 성공 보고로 바꾼 판인지.</param>
+        /// <param name="elapsed">판을 열기 시작한 뒤 지난 실제 시간(초).</param>
+        internal static bool ReportDue(bool forgiven, float elapsed) => !forgiven || elapsed >= ForgivenMinSeconds;
         private bool _closing;
         // 내리고 있는 앞 판의 씬. 작업대가 꺼져 Close가 멈춰도 Unity가 끝까지 내리므로, 다음 판은 이것이 끝날 때까지 기다린다.
         private AsyncOperation _unloading;
@@ -180,8 +188,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             // 결과를 받을 때까지 끝난 판을 그대로 두고 로딩 화면을 덮는다. 받은 쪽이 표를 끝내면 로딩 화면이 다 찬 뒤에 내린다.
             LoadingTicket leaving = LoadingOverlay.Begin(this);
             // 봐주기로 성공이 된 판은 서버의 최소 플레이 시간을 채운 뒤 보낸다(실패 보고에는 없던 제한이다). 로딩 화면 아래에서 기다린다.
-            if (_forgiven)
-                while (Time.realtimeSinceStartup - _startedAt < ForgivenMinSeconds) yield return null;
+            while (!ReportDue(_forgiven, Time.realtimeSinceStartup - _startedAt)) yield return null;
             completed(report, new LoadingTicket(showNext => leaving.Complete(() =>
             {
                 Dismiss();

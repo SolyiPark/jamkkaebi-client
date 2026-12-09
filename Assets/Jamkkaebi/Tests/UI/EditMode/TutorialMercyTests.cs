@@ -2,6 +2,7 @@ using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Purification;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Tutorial;
+using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
 
 namespace Jamkkaebi.Tests.UI.EditMode
@@ -85,6 +86,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(forgiven.ScoutsUsed, Is.EqualTo(1));
             Assert.That(forgiven.Damage, Is.EqualTo(100));
             Assert.That(forgiven.BonusJeongseong, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ForgivenReportWaitsForTheServersMinimumPlayTime()
+        {
+            // 서버는 성공 보고에만 정화 시작부터 최소 5초를 본다. 봐준 판은 판을 열기 시작한 뒤 6초가 지나야 보낸다.
+            Assert.That(MinigameLauncher.ForgivenMinSeconds, Is.GreaterThan(5f), "서버 기본 최소 시간보다 여유를 둔다");
+            Assert.That(MinigameLauncher.ReportDue(true, 1f), Is.False);
+            Assert.That(MinigameLauncher.ReportDue(true, MinigameLauncher.ForgivenMinSeconds - .01f), Is.False);
+            Assert.That(MinigameLauncher.ReportDue(true, MinigameLauncher.ForgivenMinSeconds), Is.True);
+            Assert.That(MinigameLauncher.ReportDue(false, 0f), Is.True, "그대로인 보고(실패·성공)는 기다리지 않는다");
         }
 
         [Test]
