@@ -716,13 +716,22 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <remarks>
         /// 관리(정화)를 부탁하는 대사인지는 패키지가 응답에 실어 준 값(<see cref="ReactionResult.AsksCare"/>, npc-v0.5.0)을 그대로 쓴다.
         /// 패키지는 그 값을 요청에 넘긴 선명도와 고른 행동으로 정하므로(안부 답하기 + 흐려짐·재봉인), 여기서 같은 규칙을 다시 세우지 않는다.
+        /// 까먹은 말인지도 패키지가 응답 메모 끝에 남기는 표시(<see cref="NpcRequestManager.ForgotNote"/>, npc-v0.7.0)로 가린다.
         /// </remarks>
         public SpiritDialogueLine LineOf(NpcResponse response)
         {
             if (response == null || !response.ShouldShow || response.Reaction == null) return new SpiritDialogueLine(null);
             ReactionResult reaction = response.Reaction;
-            return new SpiritDialogueLine(reaction.Line, ActionOf(reaction.ActionId), reaction.AsksCare);
+            return new SpiritDialogueLine(reaction.Line, ActionOf(reaction.ActionId), reaction.AsksCare, IsForgotResponse(response));
         }
+
+        /// <summary>
+        /// 모델이 대사를 만들지 못해(시간 초과·출력 검사 실패·오류) 패키지가 기본 대사 대신 까먹은 말을 띄운 응답인지.
+        /// 패키지는 그때 메모 끝을 "→ 까먹은 말"(<see cref="NpcRequestManager.ForgotNote"/>)로 남긴다.
+        /// </summary>
+        private static bool IsForgotResponse(NpcResponse response) =>
+            response != null && response.UsedFallback && response.Note != null
+            && response.Note.EndsWith(NpcRequestManager.ForgotNote, StringComparison.Ordinal);
 
         /// <summary>
         /// 생성기의 행동 ID를 몸짓으로 바꾼다. 대응은 패키지의 actions.json을 따른다.

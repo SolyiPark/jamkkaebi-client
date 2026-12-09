@@ -180,6 +180,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(routine.MoveNext(), Is.False, "기다리지 않고 그 자리에서 답한다");
             Assert.That(received.IsSilent, Is.False);
             Assert.That(_lines.Find(PersonaRelic).FindLines(NpcActions.Greet, ""), Does.Contain(received.Text));
+            Assert.That(received.IsForgotLine, Is.False, "모델을 부르지 않은 기본 대사는 까먹은 말이 아니다");
             Assert.That(thinking, Is.Empty);
             Assert.That(_backend.Calls, Is.Zero);
         }
@@ -201,6 +202,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(received, Is.Not.Null);
             // 모델을 부른 뒤의 실패라 기본 대사 대신 까먹은 말을 띄운다 (npc 0.7.0 ForgetOnFailure 기본값)
             Assert.That(NpcRequestManager.ForgotLines, Does.Contain(received.Text));
+            Assert.That(received.IsForgotLine, Is.True, "화면이 실망한 목소리를 내도록 까먹은 말이라고 알린다");
             Assert.That(thinking, Is.EqualTo(new[] { "음..." }), "기다리는 동안에는 생각 중 글이 떠 있었다");
         }
 
@@ -220,6 +222,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(Finish(routine), Is.True);
             Assert.That(received.Text, Does.Not.Contain("저리 가"));
             Assert.That(NpcRequestManager.ForgotLines, Does.Contain(received.Text));
+            Assert.That(received.IsForgotLine, Is.True);
             Assert.That(_backend.Calls, Is.GreaterThan(0), "모델은 불렀다");
         }
 

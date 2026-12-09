@@ -65,13 +65,17 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(new DokkaebiFacing(false, true).TowardViewer(), Is.EqualTo(new DokkaebiFacing(false, true)));
         }
 
-        [TestCase(SpiritDialogueAction.Positive, false, "Thankful")]
-        [TestCase(SpiritDialogueAction.Struggle, false, null)]
-        [TestCase(SpiritDialogueAction.Idle, false, null)]
-        [TestCase(SpiritDialogueAction.Idle, true, "Negative")]
-        public void DialogueLineMapsToRigTrigger(SpiritDialogueAction action, bool asksForCare, string expected)
+        [TestCase(SpiritDialogueAction.Positive, false, false, "Thankful")]
+        [TestCase(SpiritDialogueAction.Struggle, false, false, null)]
+        [TestCase(SpiritDialogueAction.Idle, false, false, null)]
+        [TestCase(SpiritDialogueAction.Idle, true, false, "Negative")]
+        // 까먹은 말은 패키지가 고른 몸짓(기뻐함이어도)과 상관없이 시무룩하다
+        [TestCase(SpiritDialogueAction.Positive, false, true, "Negative")]
+        [TestCase(SpiritDialogueAction.Idle, false, true, "Negative")]
+        public void DialogueLineMapsToRigTrigger(SpiritDialogueAction action, bool asksForCare, bool isForgotLine, string expected)
         {
-            Assert.That(DokkaebiDetailScreen.ReactionTrigger(new SpiritDialogueLine("대사", action, asksForCare)), Is.EqualTo(expected));
+            Assert.That(DokkaebiDetailScreen.ReactionTrigger(new SpiritDialogueLine("대사", action, asksForCare, isForgotLine)),
+                Is.EqualTo(expected));
         }
 
         [Test]
@@ -84,6 +88,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(DokkaebiDetailScreen.LineSound(care, true), Is.EqualTo(SoundEffect.DokkaebiSad));
             Assert.That(DokkaebiDetailScreen.LineSound(plain, true), Is.EqualTo(SoundEffect.DokkaebiTalk));
             Assert.That(DokkaebiDetailScreen.LineSound(plain, false), Is.EqualTo(SoundEffect.None));
+            var forgot = new SpiritDialogueLine("하려던 말이 있었는데 까먹어버렸어...", SpiritDialogueAction.Positive, false, true);
+            Assert.That(DokkaebiDetailScreen.LineSound(forgot, false), Is.EqualTo(SoundEffect.DokkaebiSad),
+                "하려던 말을 까먹었다는 대사는 열 때의 첫 대사여도 실망한 목소리다");
+            Assert.That(DokkaebiDetailScreen.LineSound(forgot, true), Is.EqualTo(SoundEffect.DokkaebiSad));
             Assert.That(DokkaebiDetailScreen.LineSound(new SpiritDialogueLine("", SpiritDialogueAction.Idle, true), true),
                 Is.EqualTo(SoundEffect.None), "말없음은 소리가 없다");
             Assert.That(DokkaebiDetailScreen.LineSound(null, true), Is.EqualTo(SoundEffect.None));
