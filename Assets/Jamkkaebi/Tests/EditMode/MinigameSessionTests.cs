@@ -374,6 +374,24 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void UseScoutTool_SameOriginAfterLastUse_ReturnsAlreadyScoutedNotNoUsesRemaining()
+        {
+            // Arrange : 정찰을 한 번만 쓸 수 있고, 그 한 번을 이미 썼다
+            MinigameGrid grid = BuildGrid(3, 3, new Dictionary<Vector2Int, TileContent>());
+            MinigameSession session = new MinigameSession(grid, WithScoutToolLimit(1));
+            session.UseScoutTool(new Vector2Int(1, 1), out _);
+
+            // Act
+            ScoutResult sameOrigin = session.UseScoutTool(new Vector2Int(1, 1), out _);
+            ScoutResult otherOrigin = session.UseScoutTool(new Vector2Int(0, 0), out _);
+
+            // Assert : 같은 칸은 "이미 정찰한 칸", 새 칸은 "남은 횟수 없음"이다
+            Assert.AreEqual(ScoutResult.AlreadyScouted, sameOrigin);
+            Assert.AreEqual(ScoutResult.NoUsesRemaining, otherOrigin);
+            Assert.AreEqual(0, session.RemainingScoutToolUses);
+        }
+
+        [Test]
         public void UseScoutTool_OverlappingButDifferentOrigin_Succeeds()
         {
             // Arrange
