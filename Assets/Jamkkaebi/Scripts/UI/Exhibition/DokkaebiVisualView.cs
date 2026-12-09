@@ -16,6 +16,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
     {
         private static readonly int IsMovingId = Animator.StringToHash("IsMoving");
         private static readonly int IsDraggedId = Animator.StringToHash("IsDragged");
+        private static readonly int WalkStateId = Animator.StringToHash("Walk");
 
         private GameObject _front;
         private GameObject _back;
@@ -90,6 +91,24 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// 지금 그리는 그림의 걷기 동작(Base Layer의 Walk)이 한 주기 중 어디쯤인지(0~1). 걷기로 넘어가는 중이면 넘어갈 쪽의 위상이다.
+        /// 앞·뒤를 바꾸면 새로 켠 애니메이터가 걷기를 처음부터 재생하므로, 이동 빠르기를 걸음에 맞출 때 이 값을 따른다.
+        /// </summary>
+        /// <returns>걷기 중이 아니면(서 있음, 버둥, 반응 동작, 걷기에서 빠져나가는 중) false.</returns>
+        public bool TryGetWalkPhase(out float phase)
+        {
+            phase = 0;
+            var animator = ActiveAnimator;
+            if (!Usable(animator) || !animator.isInitialized || animator.layerCount == 0) return false;
+            AnimatorStateInfo state = animator.IsInTransition(0)
+                ? animator.GetNextAnimatorStateInfo(0)
+                : animator.GetCurrentAnimatorStateInfo(0);
+            if (state.shortNameHash != WalkStateId) return false;
+            phase = state.normalizedTime - Mathf.Floor(state.normalizedTime);
+            return true;
         }
 
         private Animator ActiveAnimator => ShowingBack ? _backAnimator : _frontAnimator;

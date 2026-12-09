@@ -16,6 +16,24 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>한 번에 이어 걷는 칸 수의 상한.</summary>
         public const int MaxStride = 3;
 
+        /// <summary>걷기 클립(Walk) 한 주기의 길이(초). 한 주기에 두 걸음을 뗀다(다리가 0.25·0.75에서 가장 벌어진다).</summary>
+        public const float WalkCycleSeconds = 1f;
+
+        /// <summary>
+        /// 한 칸을 몇 걸음에 가는지. 한 칸은 몸통 폭의 1.3배쯤이라, 걸음이 적으면 한 걸음에 미끄러지는 거리가 커서 무빙워크를 탄 것처럼 보인다.
+        /// 걷기 클립의 다리는 작게(±5°) 움직이므로 여덟 걸음(한 걸음에 몸통 폭의 1/6쯤)으로 줄였다. 2026-12-10 사용자가 에디터에서 보고 정했다.
+        /// </summary>
+        public const int StepsPerCell = 8;
+
+        /// <summary>한 칸을 걷는 시간(초). 걸음 수에 맞춰 걷기 클립의 반 주기(한 걸음)의 배수다.</summary>
+        public const float SecondsPerCell = StepsPerCell * WalkCycleSeconds / 2;
+
+        /// <summary>걸음에 맞춰 빠르기가 출렁이는 정도(<see cref="StepPace"/>). 2026-12-10 사용자가 에디터에서 보고 정했다.</summary>
+        public const float StepSway = .3f;
+
+        /// <summary>쉬는 시간의 기준(초). 실제로는 <see cref="NextRest"/>가 이 값의 배수로 고른다. 2026-12-10 사용자가 에디터에서 보고 정했다.</summary>
+        public const float RestSeconds = 2f;
+
         private const float ForwardWeight = 3f;
         private const float SideWeight = 1.5f;
         private const float BackWeight = .5f;
@@ -119,6 +137,32 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             if (easeIn) return t * t * (2f - t) ;
             if (easeOut) return 1f - (1f - t) * (1f - t) * (1f + t);
             return t;
+        }
+
+        /// <summary>
+        /// 걷기 클립의 위상에서 걷는 빠르기의 배수. 다리가 엇갈려 지나가는 순간(0, 0.5) 가장 빠르고 발을 디딘 순간(0.25, 0.75) 가장 느려,
+        /// 고르게 미끄러지지 않고 한 걸음씩 내딛는 것처럼 보인다. 한 걸음(반 주기) 동안의 평균은 1이다.
+        /// </summary>
+        /// <param name="phase">걷기 클립의 위상(0~1이 한 주기). 1을 넘어도 받는다.</param>
+        /// <param name="sway">출렁이는 정도(0~1). 0이면 늘 1, 1이면 발을 디딜 때 멈춘다.</param>
+        public static float StepPace(float phase, float sway) =>
+            1f + Mathf.Clamp01(sway) * Mathf.Cos(4f * Mathf.PI * phase);
+
+        /// <summary>
+        /// 걷기 시작부터 지난 시간을 한 칸의 진행(0~1)으로 바꾼다. 빠르기는 <see cref="StepPace"/>를 따르며, 걷기 클립이 같은 순간 처음부터
+        /// 재생된다고 본다. 지난 시간이 반 주기의 배수인 한 칸 시간이면 정확히 1이다.
+        /// </summary>
+        /// <param name="elapsed">걷기 시작부터 지난 시간(초).</param>
+        /// <param name="secondsPerCell">한 칸을 걷는 시간(초).</param>
+        /// <param name="sway">출렁이는 정도(0~1).</param>
+        public static float PacedProgress(float elapsed, float secondsPerCell, float sway)
+        {
+            if (secondsPerCell <= 0f) return 1f;
+            float t = Mathf.Max(0f, elapsed);
+            // StepPace를 0부터 t까지 적분한 값: t + sway × 주기/(4π) × sin(4πt/주기)
+            float paced = t + Mathf.Clamp01(sway) * WalkCycleSeconds / (4f * Mathf.PI)
+                * Mathf.Sin(4f * Mathf.PI * t / WalkCycleSeconds);
+            return Mathf.Clamp01(paced / secondsPerCell);
         }
 
         // 1이 나오면 배열 끝을 넘지 않게 1 바로 아래로 누른다.

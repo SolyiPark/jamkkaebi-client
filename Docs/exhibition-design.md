@@ -908,3 +908,16 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 셸 없이 Friends 씬만 열면 대사 없는 `SilentSpiritDialogueSource`라 말풍선은 비어 있다.
 - 검증(2026-12-09, 이 PC, Unity 6000.3.23f1 batch, 열린 에디터와 별도인 프로젝트 복제본): 컴파일 오류 없음. EditMode는 바뀐 영역의 15개 클래스(`NpcDialogueServiceTests`·`NpcMemoryPersistenceTests`·`NpcAwakenThanksTests`·`NpcCareThanksTests`·`NpcDialogueModelTests`·`NpcNamingReactionTests`·`DokkaebiDetailViewTests`·`DokkaebiDetailScreenTests`·`FriendDokkaebiDetailScreenTests`·`ExhibitionVisitTests`·`ServerContractTests`·`LocalServerVisitResponseTests`·`DisplayNameTests`·`SharedRecordsDialogueTests`·`FriendsVisitGiftTests`) 303개 중 300 통과·3 생략(로컬 서버가 없는 `WorkbenchServerContractTests`). 처음 실행에서 방문을 나가거나 다시 받는 검사 2개가 에디터에서 쓸 수 없는 `Destroy`로 실패해, 재구축기가 홈처럼 Play가 아니면 `DestroyImmediate`를 쓰도록 고친 뒤 통과했다. PlayMode는 실제 Friends 씬을 여는 `FriendDokkaebiDetailSceneTests` 1개(도깨비를 누르면 상세 화면이 숨은 방문 HUD 위에 뜨고, 다시 그려도 남고, 닫거나 방문을 나가면 HUD·셸 값이 돌아오는지)와 `FriendRemovalTests` 10개 통과. **확인하지 않은 것:** 에디터에서 눈으로 보는 친구 방문의 상세 화면(넓은 화면에서 판·말풍선 자리 포함), 셸을 거친 실제 대사(규칙 기반 기본 대사가 말풍선에 뜨는지), 서버 모드의 방문 기록 왕복, 기기 화면·터치, 모델(SLM) 대사.
 - 판을 없앤 뒤의 검증(같은 날, 같은 방식): 컴파일 오류 없음. EditMode `DokkaebiDetailViewTests`·`DokkaebiDetailScreenTests`·`FriendDokkaebiDetailScreenTests`·`ExhibitionVisitTests`·`NpcDialogueServiceTests` 146개 통과. PlayMode `FriendDokkaebiDetailSceneTests` 1개 통과(실제 Friends 씬에서 판이 없고, 카메라가 다가간 뒤 도깨비를 다시 누르면 인사를 한 번 더 청한다). 눈으로 보는 도깨비 자리와 실기기 터치는 확인하지 않았다.
+
+## 도깨비 걸음 보폭 (2026-12-10, 4차 빌드 QA)
+
+QA에서 "배회 보폭이 너무 커서 무빙워크를 타는 것 같다"는 지적을 받았다. 위 "도깨비 배회"의 "한 칸에 걸리는 시간(0.85초)"·"쉼: 기준(0.7초)"과 `friends-exhibition-rebuilder-plan.md`의 "칸당 .85초, 대기 .7초"는 더 이상 유효하지 않다. 걷기 클립과 씬은 바꾸지 않았다.
+
+- 원인: 걷기 클립(`Walk`)은 1초에 두 걸음이고 다리를 ±5°만 흔든다. 한 칸은 플랫폼 로컬로 약 0.35, 도깨비 몸통 폭(681px × 배율 0.0396)은 약 0.27이다. 0.85초에 한 칸을 가면 한 걸음에 몸통 폭의 3/4쯤 미끄러졌다.
+- 한 칸을 여덟 걸음(4초)에 간다(`DokkaebiWanderPlan.StepsPerCell`·`SecondsPerCell`). 칸 경계가 걸음 경계와 맞는다. 한 칸 4초·출렁임 0.3·쉼 기준 2초는 사용자가 에디터 Play에서 인스펙터 값을 바꿔 보고 정했다.
+- 빠르기를 걸음에 맞춘다(`DokkaebiWanderPlan.StepPace`, 출렁임 `StepSway` 0.3). 다리가 엇갈려 지나가는 순간(클립 위상 0·0.5)에는 1.3배, 발을 디딘 순간(0.25·0.75)에는 0.7배이고, 한 걸음 평균은 1이다.
+  - 내 홈(`DokkaebiWanderer`)은 지금 그리는 애니메이터의 Walk 위상(`DokkaebiVisualView.TryGetWalkPhase`)을 따른다. 앞·뒤 그림을 바꾸면 새로 켠 애니메이터가 걷기를 처음부터 재생하기 때문이다. 걷기 동작을 모르면(더미 그림, 걷기로 넘어가기 전) 고르게 간다. 한 칸 시간과 출렁임은 Play 중 인스펙터에서 바꿔 볼 수 있다(`_secondsPerCell`·`_stepSway`).
+  - 친구 방문(`FriendExhibitionRebuilder`)은 모두가 같이 출발하므로, 걸음을 뗀 뒤 지난 시간에 같은 빠르기를 적분해 진행으로 쓴다(`DokkaebiWanderPlan.PacedProgress`).
+- 쉼 기준은 2초다(`DokkaebiWanderPlan.RestSeconds`). 내 홈은 전처럼 이 값의 0.6~2.2배, 15% 확률로 3~5배를 쉬고, 친구 방문은 걸음 사이에 이만큼 쉰다.
+- 첫 칸·마지막 칸의 감속(`Ease`), 예약·기준 자리는 그대로다.
+- 검증(2026-12-10, 이 PC, Unity 6000.3.23f1 batch, 열린 에디터와 별도인 프로젝트 복제본, 확정값 기준): 컴파일 오류 없음. EditMode `DokkaebiWanderTests`·`FriendDokkaebiDetailScreenTests`·`ExhibitionVisitTests`·`DokkaebiPlacementTests`·`DokkaebiRigPresentationTests`·`HousingSpiritDragTests`·`ExhibitionHomePolicyTests`·`DokkaebiDetailScreenTests` 149개 통과. 새 테스트는 `DokkaebiWanderTests`의 걸음 수·빠르기 곡선·적분 진행 3개다. PlayMode `DokkaebiDetailLifetimeTests`·`FriendDokkaebiDetailSceneTests` 8개 통과. 기기에서는 확인하지 않았다.

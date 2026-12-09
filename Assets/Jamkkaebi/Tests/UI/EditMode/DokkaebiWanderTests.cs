@@ -123,6 +123,53 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(DokkaebiWanderPlan.Ease(.75f, false, true), Is.GreaterThan(.75f), "도착은 천천히");
         }
 
+        [Test]
+        public void ACellTakesWholeStepsOfTheWalkClipWithSmallStrides()
+        {
+            float stepSeconds = DokkaebiWanderPlan.WalkCycleSeconds / 2;
+            float steps = DokkaebiWanderPlan.SecondsPerCell / stepSeconds;
+            Assert.That(steps, Is.EqualTo(Mathf.Round(steps)).Within(1e-5f), "칸 경계에서 걸음이 끝난다");
+            Assert.That(steps, Is.GreaterThanOrEqualTo(4f), "한 걸음에 한 칸의 1/4 넘게 미끄러지지 않는다");
+        }
+
+        [Test]
+        public void PaceIsFastestWhenLegsPassAndSlowestWhenFeetLandAndAveragesOne()
+        {
+            const float sway = DokkaebiWanderPlan.StepSway;
+            Assert.That(DokkaebiWanderPlan.StepPace(0f, sway), Is.EqualTo(1f + sway).Within(1e-5f), "다리가 지나갈 때 가장 빠르다");
+            Assert.That(DokkaebiWanderPlan.StepPace(.5f, sway), Is.EqualTo(1f + sway).Within(1e-5f));
+            Assert.That(DokkaebiWanderPlan.StepPace(.25f, sway), Is.EqualTo(1f - sway).Within(1e-5f), "발을 디딜 때 가장 느리다");
+            Assert.That(DokkaebiWanderPlan.StepPace(.75f, sway), Is.EqualTo(1f - sway).Within(1e-5f));
+            Assert.That(DokkaebiWanderPlan.StepPace(.3f, 0f), Is.EqualTo(1f), "출렁임이 없으면 고르다");
+            Assert.That(DokkaebiWanderPlan.StepPace(.25f, 2f), Is.GreaterThanOrEqualTo(0f), "뒤로 가지 않는다");
+
+            // 한 걸음(반 주기) 동안의 평균이 1이라 한 칸에 걸리는 시간은 출렁임과 무관하다.
+            const int samples = 1000;
+            float sum = 0f;
+            for (int i = 0; i < samples; i++) sum += DokkaebiWanderPlan.StepPace((i + .5f) / samples * .5f, sway);
+            Assert.That(sum / samples, Is.EqualTo(1f).Within(1e-3f));
+        }
+
+        [Test]
+        public void PacedProgressArrivesOnTimeAndNeverGoesBackwards()
+        {
+            float cell = DokkaebiWanderPlan.SecondsPerCell;
+            const float sway = DokkaebiWanderPlan.StepSway;
+            Assert.That(DokkaebiWanderPlan.PacedProgress(0f, cell, sway), Is.EqualTo(0f));
+            Assert.That(DokkaebiWanderPlan.PacedProgress(cell / 2, cell, sway), Is.EqualTo(.5f).Within(1e-5f), "걸음 경계에서는 시간 비율과 같다");
+            Assert.That(DokkaebiWanderPlan.PacedProgress(cell, cell, sway), Is.EqualTo(1f).Within(1e-5f), "한 칸 시간에 도착한다");
+            Assert.That(DokkaebiWanderPlan.PacedProgress(cell * 2, cell, sway), Is.EqualTo(1f), "넘친 시간은 도착한 것으로 본다");
+            Assert.That(DokkaebiWanderPlan.PacedProgress(1f, 0f, sway), Is.EqualTo(1f), "시간이 0이면 바로 도착한다");
+
+            float previous = 0f;
+            for (int i = 1; i <= 200; i++)
+            {
+                float progress = DokkaebiWanderPlan.PacedProgress(cell * i / 200f, cell, sway);
+                Assert.That(progress, Is.GreaterThanOrEqualTo(previous - 1e-6f));
+                previous = progress;
+            }
+        }
+
         // ---------- 걷기 ----------
 
         [Test]

@@ -41,8 +41,9 @@ namespace Jamkkaebi.Scripts.UI.Friends
         // 걸음 중간에 놓아도 남은 길을 한 번에 건너뛰지 않도록 그 걸음이 끝날 때까지 둔다.
         // 같은 걸음에서 놓고 다른 도깨비를 붙잡을 수 있으므로 여럿을 둔다.
         private readonly HashSet<VisitObject> _stillThisStep = new HashSet<VisitObject>();
-        private const float WalkDuration = .85f;
-        private const float WalkPause = .7f;
+        // 내 홈의 배회와 같은 걸음(한 칸에 여덟 걸음)과 같은 쉼 기준이다. 모두 함께 출발하므로 걷기 시작부터 지난 시간으로 걸음 리듬을 맞춘다.
+        private const float WalkDuration = DokkaebiWanderPlan.SecondsPerCell;
+        private const float WalkPause = DokkaebiWanderPlan.RestSeconds;
         public ExhibitionVisitSession Session { get; } = new ExhibitionVisitSession();
         public ExhibitionSurface Surface => _surface;
         public ExhibitionCameraController CameraController => _cameraController;
@@ -220,7 +221,7 @@ namespace Jamkkaebi.Scripts.UI.Friends
                 _moving = true; _moveStarted = Time.unscaledTime;
             }
             if (!_moving) return;
-            float t = Mathf.Clamp01((Time.unscaledTime - _moveStarted) / WalkDuration);
+            float t = DokkaebiWanderPlan.PacedProgress(Time.unscaledTime - _moveStarted, WalkDuration, DokkaebiWanderPlan.StepSway);
             foreach (var pair in _views)
             {
                 bool still = _stillThisStep.Contains(pair.Key);
