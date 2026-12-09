@@ -99,9 +99,8 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         /// </summary>
         /// <param name="entered">들어간 판의 어댑터와 계정의 튜토리얼 기록을 받는다.</param>
         /// <param name="prepare">셸을 열기 전에 기록을 더 손볼 일. 없으면 null.</param>
-        /// <param name="purifyPressed">정화 버튼을 누른 실제 시각(초)을 받는다. 없으면 null.</param>
         private IEnumerator EnterFirstMinigame(Action<MinigameSessionAdapter, TutorialRecord> entered,
-            Action<TutorialRecord> prepare = null, Action<float> purifyPressed = null)
+            Action<TutorialRecord> prepare = null)
         {
             if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("JAMKKAEBI_SERVER_URL")))
                 Assert.Ignore("서버 주소가 설정돼 있습니다. 이 테스트는 모의 모드에서만 돕니다.");
@@ -138,7 +137,6 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             workbench.OpenDetail(outcome.RelicId);
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.RelicDetail
                 && workbench.Detail.Buttons.ContainsKey("Purify"), "유물 상세");
-            purifyPressed?.Invoke(Time.realtimeSinceStartup);
             workbench.Detail.Buttons["Purify"].onClick.Invoke();
             MinigameSessionAdapter adapter = null;
             yield return WaitFor(() => (adapter = Object.FindFirstObjectByType<MinigameSessionAdapter>()) != null
@@ -196,13 +194,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             MinigameSessionAdapter adapter = null;
             TutorialRecord record = null;
-            float pressedAt = 0f;
             yield return EnterFirstMinigame((a, r) => { adapter = a; record = r; }, r =>
             {
                 // 첫 실패는 이미 한 것으로 두고, 판 중의 팁은 모두 본 것으로 두어 보드를 막지 않게 한다.
                 foreach (Phase phase in Enum.GetValues(typeof(Phase))) r.AddFailure(phase);
                 foreach (TutorialTip tip in Enum.GetValues(typeof(TutorialTip))) r.Mark(tip);
-            }, at => pressedAt = at);
+            });
             if (adapter == null) yield break;
 
             var host = Object.FindFirstObjectByType<TabHost>();
@@ -228,26 +225,32 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             GameObject hit = TopHit(center);
             Assert.That(hit != null && hit.transform.IsChildOf(popup.transform), Is.True, "봐주기 글이 맨 위에서 누르기를 받는다");
             var click = new PointerEventData(EventSystem.current) { position = center, button = PointerEventData.InputButton.Left };
-            ExecuteEvents.ExecuteHierarchy(hit, click, ExecuteEvents.pointerClickHandler);
-            float closedAt = Time.realtimeSinceStartup;
+            // 연출이 길어 닫을 때 이미 최소 시간이 지났으면 기다림을 볼 수 없다. 닫기 직전에 판을 연 시각을 지금으로 당겨
+            // 닫은 뒤 최소 시간을 꼭 기다려야 하게 만든다.
+            var launcher = Object.FindFirstObjectByType<MinigameLauncher>();
+            Assert.That(launcher, Is.Not.Null, "미니게임 런처");
+            var startedField = typeof(MinigameLauncher).GetField("_startedAt", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(startedField, Is.Not.Null, "판을 연 시각의 자리");
+            // 보고는 백엔드를 세는 래퍼로 받는다. 같은 보고를 두 번 보내도 잡힌다.
+            var backendField = typeof(WorkbenchScreenController).GetField("_backend", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(backendField, Is.Not.Null, "작업대 백엔드의 자리");
+            var counting = new CountingBackend((IWorkbenchBackend)backendField.GetValue(workbench));
+            backendField.SetValue(workbench, counting);
 
-            var reportedField = typeof(WorkbenchScreenController).GetField("_reported", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(reportedField, Is.Not.Null, "작업대가 보낸 보고의 자리");
-            PlayReport sent = null;
-            float sentAt = 0f;
-            float deadline = Time.realtimeSinceStartup + Timeout;
-            while ((sent = (PlayReport)reportedField.GetValue(workbench)) == null)
+            float closedAt = Time.realtimeSinceStartup;
+            startedField.SetValue(launcher, closedAt);
+            ExecuteEvents.ExecuteHierarchy(hit, click, ExecuteEvents.pointerClickHandler);
+
+            float sendBy = closedAt + MinigameLauncher.ForgivenMinSeconds;
+            while (Time.realtimeSinceStartup < sendBy - .2f)
             {
-                if (Time.realtimeSinceStartup > deadline) Assert.Fail("시간 안에 보고를 보내지 않았습니다");
+                Assert.That(counting.Reports, Is.Empty, "최소 시간 전에는 보고하지 않는다");
                 yield return null;
             }
-            sentAt = Time.realtimeSinceStartup;
-
-            // 판을 연 때는 정화 버튼을 누른 뒤이므로, 누른 때부터 잰 시간이 최소 시간을 넘어야 한다.
-            Assert.That(sentAt - pressedAt, Is.GreaterThanOrEqualTo(MinigameLauncher.ForgivenMinSeconds),
-                "봐준 판은 최소 시간을 채운 뒤에 보낸다");
-            if (closedAt - pressedAt < MinigameLauncher.ForgivenMinSeconds - 1f)
-                Assert.That(sentAt - closedAt, Is.GreaterThan(.5f), "글을 일찍 닫았으면 남은 시간만큼 기다린다");
+            yield return WaitFor(() => counting.Reports.Count > 0, "최소 시간이 지나 보고함");
+            float sentAt = counting.SentAt[0];
+            PlayReport sent = counting.Reports[0];
+            Assert.That(sentAt - closedAt, Is.GreaterThanOrEqualTo(MinigameLauncher.ForgivenMinSeconds), "남은 시간을 다 기다린 뒤 보낸다");
             Assert.That(sent.Result, Is.EqualTo(PlayResult.Success), "성공 보고로 바꿔 보낸다");
             Assert.That(sent.FailReason, Is.Null);
             Assert.That(sent.TapsUsed, Is.EqualTo(original.TapsUsed), "도구 수는 그대로");
@@ -256,7 +259,47 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             yield return WaitFor(() => workbench.CurrentPage == WorkbenchScreenController.Page.Result, "성공 화면");
             Assert.That(finishedCount, Is.EqualTo(1), "판은 한 번만 끝난다");
-            Assert.That(reportedField.GetValue(workbench), Is.SameAs(sent), "보고는 한 번만 보낸다");
+            Assert.That(counting.Reports.Count, Is.EqualTo(1), "백엔드에 보고는 한 번만 보낸다");
+        }
+
+        /// <summary>정화 보고를 받은 순서와 시각을 남기고 나머지는 그대로 넘기는 백엔드.</summary>
+        private sealed class CountingBackend : IWorkbenchBackend
+        {
+            private readonly IWorkbenchBackend _inner;
+            private readonly List<PlayReport> _reports = new();
+            private readonly List<float> _sentAt = new();
+
+            public CountingBackend(IWorkbenchBackend inner) => _inner = inner;
+
+            public IReadOnlyList<PlayReport> Reports => _reports;
+            public IReadOnlyList<float> SentAt => _sentAt;
+
+            public IEnumerator ReportPurification(string sessionToken, PlayReport report, Action<SettlementResult> completed,
+                Action<string> failed)
+            {
+                _reports.Add(report);
+                _sentAt.Add(Time.realtimeSinceStartup);
+                return _inner.ReportPurification(sessionToken, report, completed, failed);
+            }
+
+            public IEnumerator GetWorkbench(Action<WorkbenchSnapshot> completed, Action<string> failed) =>
+                _inner.GetWorkbench(completed, failed);
+            public IEnumerator GetRelicDetail(int relicId, Action<RelicDetail> completed, Action<string> failed) =>
+                _inner.GetRelicDetail(relicId, completed, failed);
+            public IEnumerator GetBoxStatus(Action<BoxStatus> completed, Action<string> failed) =>
+                _inner.GetBoxStatus(completed, failed);
+            public IEnumerator OpenBox(BoxSource source, string requestId, Action<BoxOpenOutcome> completed, Action<string> failed) =>
+                _inner.OpenBox(source, requestId, completed, failed);
+            public IEnumerator StartPurification(int relicId, MinigameDifficulty? difficulty,
+                Action<PurificationSession> completed, Action<string> failed) =>
+                _inner.StartPurification(relicId, difficulty, completed, failed);
+            public IEnumerator RenameSpirit(int relicId, string name, Action<string> completed, Action<string> failed) =>
+                _inner.RenameSpirit(relicId, name, completed, failed);
+            public IEnumerator GetBuilding(int buildingId, Action<BuildingLevelInfo> completed, Action<string> failed) =>
+                _inner.GetBuilding(buildingId, completed, failed);
+            public IEnumerator LevelUpBuilding(int buildingId, int targetLevel, Action<BuildingLevelUpResult> completed,
+                Action<string> failed) =>
+                _inner.LevelUpBuilding(buildingId, targetLevel, completed, failed);
         }
 
         /// <summary>
