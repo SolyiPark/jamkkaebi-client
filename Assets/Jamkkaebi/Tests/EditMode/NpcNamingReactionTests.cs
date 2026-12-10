@@ -73,14 +73,20 @@ namespace Jamkkaebi.Tests.EditMode
         private NpcMemorySaveData.Spirit Saved(int relicId) =>
             JsonUtility.FromJson<NpcMemorySaveData>(_file.Text).spirits.SingleOrDefault(spirit => spirit.relicId == relicId);
 
-        /// <summary>그 정령이 이름 짓기에 쓸 수 있는 기본 대사 전부(바뀐 꼴과 기뻐할 거리의 모든 변형, 공용 대사 포함).</summary>
-        private List<string> NamingLines(int relicId)
+        /// <summary>
+        /// 그 정령이 이름 짓기에 쓸 수 있는 기본 대사 전부(바뀐 꼴과 기뻐할 거리의 모든 변형, 공용 대사 포함).
+        /// npc-v0.10.0부터 풀에 받은 이름을 넣는 칸({이름}{조사:이라는}) 대사가 있어, 받은 이름으로 칸을 채운 글로 돌려준다.
+        /// 채울 수 없는 대사(닮은 것 칸 등)는 뺀다.
+        /// </summary>
+        private List<string> NamingLines(int relicId, string name)
         {
+            var values = new SlotValues { SpiritName = name };
             var all = new List<string>();
             foreach (string variant in NpcNaming.Changes.Concat(NpcNaming.Hooks))
             {
-                all.AddRange(_lines.Find(relicId).FindLines(NpcActions.LikeName, variant) ?? new List<string>());
-                all.AddRange(_lines.fallback.FindLines(NpcActions.LikeName, variant) ?? new List<string>());
+                IEnumerable<string> pool = (_lines.Find(relicId).FindLines(NpcActions.LikeName, variant) ?? new List<string>())
+                    .Concat(_lines.fallback.FindLines(NpcActions.LikeName, variant) ?? new List<string>());
+                all.AddRange(pool.Select(line => NpcLineSlots.Fill(line, values)).Where(text => text != null));
             }
             return all;
         }
@@ -101,7 +107,7 @@ namespace Jamkkaebi.Tests.EditMode
 
             SpiritDialogueLine line = Ask(Relic, SpiritDialogueInput.Name);
 
-            Assert.That(NamingLines(Relic), Does.Contain(line.Text), "이름 짓기 기본 대사 가운데 하나다");
+            Assert.That(NamingLines(Relic, "솔바람"), Does.Contain(line.Text), "이름 짓기 기본 대사 가운데 하나다");
             Assert.That(line.Action, Is.EqualTo(SpiritDialogueAction.Positive));
             Assert.That(_source.OwesNaming(Relic), Is.False, "띄웠으니 보인 것이다");
             Assert.That(_service.Memory.RecordsOf(Relic), Is.Empty, "이름을 받은 일은 대화 기억에 남기지 않는다");
@@ -176,7 +182,7 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.That(ChangeOf(RelicWithoutPersona), Is.EqualTo("name_" + NpcNaming.First));
             SpiritDialogueLine line = Ask(RelicWithoutPersona, SpiritDialogueInput.Name);
 
-            Assert.That(NamingLines(RelicWithoutPersona), Does.Contain(line.Text));
+            Assert.That(NamingLines(RelicWithoutPersona, "새이름"), Does.Contain(line.Text));
             Assert.That(_source.OwesNaming(RelicWithoutPersona), Is.False);
         }
 

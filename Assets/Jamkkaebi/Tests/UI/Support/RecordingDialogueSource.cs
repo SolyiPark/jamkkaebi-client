@@ -125,9 +125,11 @@ namespace Jamkkaebi.Tests.UI.Support
         public void Prepare(int relicId) => Prepares.Add(relicId);
 
         /// <summary>받은 "앞으로 이야기할 수 있음" 알림. 온 순서다.</summary>
-        public List<(int relicId, SpiritDialogueState state)> Expects { get; } = new List<(int, SpiritDialogueState)>();
+        public List<(int relicId, SpiritDialogueState state, string currentName, string defaultName)> Expects { get; } =
+            new List<(int, SpiritDialogueState, string, string)>();
 
-        public void Expect(int relicId, SpiritDialogueState state) => Expects.Add((relicId, state));
+        public void Expect(int relicId, SpiritDialogueState state, string currentName, string defaultName) =>
+            Expects.Add((relicId, state, currentName, defaultName));
 
         /// <summary>받은 "이름을 곧 지어 줄 수 있음" 알림. 온 순서다.</summary>
         public List<(int relicId, SpiritDialogueState state, string currentName, string defaultName)> NamingExpects { get; } =
@@ -135,6 +137,15 @@ namespace Jamkkaebi.Tests.UI.Support
 
         public void ExpectNaming(int relicId, SpiritDialogueState state, string currentName, string defaultName) =>
             NamingExpects.Add((relicId, state, currentName, defaultName));
+
+        /// <summary>받은 "홈에 놓인 정령" 알림. 온 순서이고, 하나마다 그때 놓인 정령의 relicId다.</summary>
+        public List<List<int>> PlacedSpirits { get; } = new List<List<int>>();
+
+        public void SetPlacedSpirits(IEnumerable<int> relicIds)
+        {
+            if (relicIds == null) throw new ArgumentNullException(nameof(relicIds));
+            PlacedSpirits.Add(new List<int>(relicIds));
+        }
 
         /// <summary>대사를 미리 만들어 두는 구현인 척할지. 테스트가 정한다.</summary>
         public bool MakesLinesAhead { get; set; }

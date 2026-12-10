@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
@@ -40,7 +41,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
         }
 
-        public void Expect(int relicId, SpiritDialogueState state)
+        public void Expect(int relicId, SpiritDialogueState state, string currentName, string defaultName)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
@@ -50,6 +51,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
+        }
+
+        public void SetPlacedSpirits(IEnumerable<int> relicIds)
+        {
+            if (relicIds == null) throw new ArgumentNullException(nameof(relicIds));
         }
 
         public bool MakesLinesAhead => false;

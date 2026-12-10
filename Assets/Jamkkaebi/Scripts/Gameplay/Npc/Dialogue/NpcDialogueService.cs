@@ -139,7 +139,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (model != null)
             {
                 _manager.SlmTimeout = model.Timeout;
-                if (model.Prefetches) AttachLineStore(lineStore, forbidden);
+                if (model.Prefetches)
+                {
+                    AttachLineStore(lineStore, forbidden);
+                    // 대화 기억이 바뀌면(이야기를 들려줌, 지난 대화를 꺼냄) 구성기가 그 정령의 다음 안부 견본을 이 관리자의 줄에 넣는다(npc-v0.10.0).
+                    // 로딩 때 넣은 안부 견본은 그때의 기억으로 만든 것이라, 이야기를 들은 뒤의 안부는 이것이 없으면 아무도 미리 만들지 않는다.
+                    _builder.PrefetchTo = _manager;
+                }
                 _modelLoad = LoadModelAsync();
             }
         }
@@ -520,21 +526,31 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 이미 만들어 둔 것은 다시 만들지 않는다.
         /// </summary>
         /// <remarks>
-        /// 상황마다 보관 한도(npc-v0.6.0부터 8개)까지 채운다. 패키지가 모든 상황에 1개씩 먼저 만든 뒤 2개, 3개로 넘어가므로
-        /// 로딩이 짧아도 빈 상황이 고르게 준다. 로딩 화면은 <see cref="WaitForLinesAsync"/>로 상황마다 1개씩 차기를 기다린다.
+        /// <list type="bullet">
+        /// <item>
+        /// 상황마다 패키지가 정한 채울 수(npc-v0.10.0부터 안부 8, 탭 인사 5, 손님 관람 4, 관리 감사 2, 이름 짓기 2)까지 채운다.
+        /// 패키지가 모든 상황에 1개씩 먼저 만든 뒤 2개, 3개로 넘어가므로 로딩이 짧아도 빈 상황이 고르게 준다.
+        /// 로딩 화면은 <see cref="WaitForLinesAsync"/>로 상황마다 1개씩 차기를 기다린다.
+        /// </item>
+        /// <item>
+        /// npc-v0.10.0부터 견본에 그 정령의 이름 짓기 반응과 손님 관람도 든다. 이름 짓기 견본은 넘긴 이름으로 처음 지어 줌인지 바꿈·되돌림인지가
+        /// 갈리므로, 이름을 고치는 화면과 같은 규칙(<see cref="NamingTemplates"/>)으로 이름을 넣는다.
+        /// </item>
+        /// </list>
         /// </remarks>
+        /// <param name="currentName">지금 보이는 이름. 지어 준 이름이 없으면 기본 이름이다. 모르면 null이고, 그때 패키지는 처음 지어 줌으로 본다.</param>
+        /// <param name="defaultName">기본 이름. 모르면 null이고, 페르소나의 이름을 기본 이름으로 본다.</param>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
-        public void Expect(int relicId, SpiritDialogueState state)
+        public void Expect(int relicId, SpiritDialogueState state, string currentName, string defaultName)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));
             if (!MakesLinesAhead || _personas.Find(relicId) == null) return;
 
-            // 견본의 시간대·닉네임은 패키지가 채우고, 만든 대사에서는 칸으로 남는다. 선명도처럼 어떤 말을 할지 정하는 값은 지금 값을 쓴다.
-            foreach (ReactionRequest template in _builder.PrefetchTemplates(InputFor(relicId, SpiritDialogueInput.Tap, state)))
+            foreach (ReactionRequest template in ExpectedTemplates(relicId, state, currentName, defaultName))
             {
-                // 개수를 넣지 않아야 보관 한도까지 채운다. 개수를 넣으면 그 수까지만 만든다.
+                // 개수를 넣지 않아야 패키지가 정한 채울 수까지 채운다. 개수를 넣으면 그 수까지만 만든다.
                 _manager.PrefetchTemplate(template);
                 _expectedTemplates.Add(template);
                 // 실제 요청의 상황 문장과 견줄 수 있게 견본의 상황 문장을 남긴다. 둘이 다르면 만들어 둔 대사를 쓰지 못한다.
@@ -554,10 +570,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// 그 자리 생성이 느린 기기에서는 패키지가 이 읽기를 건너뛰고 미룸도 없으므로, 이 줄은 그 자리 생성이 되는 기기에서만 일을 한다.
         /// </item>
         /// <item>
-        /// 상황마다 1개만 만든다. 드물게 쓰는 반응이라 <see cref="Expect"/>처럼 보관 한도까지 채우지 않는다.
-        /// 쓴 뒤에는 패키지가 쓴 상황 하나를 다시 채운다.
+        /// npc-v0.10.0부터는 로딩 때 <see cref="Expect"/>가 같은 견본을 이미 넣는다. 이것은 그 뒤 이름이 바뀌었거나 로딩 때 다 만들지 못했을 때를 위해
+        /// 화면을 열 때 다시 넣는 것이고, 대사가 하나도 없는 상황만 1개 만든다. 이미 있으면 패키지가 만들지 않는다.
+        /// 처음 지어 줌은 한 번뿐이라, 반응을 보이면 패키지가 그 정령의 처음 지어 줌 대사와 작업을 지운다.
         /// </item>
-        /// <item>로딩 화면이 기다리는 상황(<see cref="WaitForLinesAsync"/>)에는 넣지 않는다.</item>
+        /// <item>이것으로 넣은 견본은 로딩 화면이 기다리는 상황(<see cref="WaitForLinesAsync"/>)에 넣지 않는다.</item>
         /// </list>
         /// </remarks>
         /// <param name="state">알고 있는 정령의 상태.</param>
@@ -581,6 +598,22 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         }
 
         /// <summary>
+        /// 홈에 놓인 정령을 패키지의 요청 관리자에 알린다(<see cref="NpcRequestManager.SetDisplayedRelics"/>, npc-v0.10.0).
+        /// 관리자는 모든 상황에 1개씩 채운 다음부터 놓인 정령의 상황을 먼저 채우고, 놓이지 않은 정령의 손님 관람은 모델이 놀 때만 만들며 로딩 화면도 기다리지 않는다.
+        /// 놓이지 않던 정령이 새로 놓이면 그 정령의 손님 관람 대사를 하나 먼저 만든다. 한 번도 알리지 않으면 모두 놓인 것으로 본다.
+        /// 정리된 뒤에는 아무 일도 하지 않는다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">relicIds가 null인 경우.</exception>
+        public void SetPlacedSpirits(IEnumerable<int> relicIds)
+        {
+            if (relicIds == null) throw new ArgumentNullException(nameof(relicIds));
+            if (_disposed) return;
+            var placed = new List<int>(relicIds);
+            _manager.SetDisplayedRelics(placed);
+            DevLog.Write(DevLog.Prefetch, $"홈에 놓인 도깨비: {(placed.Count == 0 ? "없음" : string.Join(", ", placed))}");
+        }
+
+        /// <summary>
         /// 이름 짓기 반응을 미리 만들 견본. 패키지의 구성기가 견본 이름으로 만든다(<see cref="NpcContextBuilder.PrefetchNamingTemplates"/>).
         /// 페르소나가 없는 정령이면 비어 있다.
         /// </summary>
@@ -590,14 +623,28 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
-        public List<ReactionRequest> NamingTemplates(int relicId, SpiritDialogueState state, string currentName, string defaultName)
+        public List<ReactionRequest> NamingTemplates(int relicId, SpiritDialogueState state, string currentName, string defaultName) =>
+            _builder.PrefetchNamingTemplates(InputWithNames(relicId, state, currentName, defaultName));
+
+        /// <summary>
+        /// 그 정령을 알릴 때(<see cref="Expect"/>) 미리 만들 견본. 패키지의 구성기가 주인 장면의 탭 인사·안부·감사와
+        /// 이름 짓기·손님 관람 견본을 함께 만든다(<see cref="NpcContextBuilder.PrefetchTemplates"/>). 이름은 <see cref="NamingTemplates"/>와 같은 규칙으로 넣는다.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        public List<ReactionRequest> ExpectedTemplates(int relicId, SpiritDialogueState state, string currentName, string defaultName) =>
+            // 견본의 시간대·닉네임은 패키지가 채우고, 만든 대사에서는 칸으로 남는다. 선명도처럼 어떤 말을 할지 정하는 값은 지금 값을 쓴다.
+            _builder.PrefetchTemplates(InputWithNames(relicId, state, currentName, defaultName));
+
+        // 이름 짓기 견본을 만들 주인 장면의 입력. 아직 보이지 못한 이름 짓기 반응이 남아 있으면 그 반응의 처음 이름을 바꾸기 전 이름으로 쓴다.
+        private NpcContextInput InputWithNames(int relicId, SpiritDialogueState state, string currentName, string defaultName)
         {
             NpcContextInput input = InputFor(relicId, SpiritDialogueInput.Tap, state);
             bool owed = _namings.TryGetValue(relicId, out NpcNamingReaction naming);
             input.PreviousSpiritName = owed ? naming.PreviousName : currentName;
             // 기본 이름은 새로 받은 값이 먼저다. 저장할 때 반응이 고르는 순서(NpcNamingReaction.RenamedAgain)와 같아야 견본이 실제 요청과 맞는다.
             input.DefaultSpiritName = !string.IsNullOrWhiteSpace(defaultName) ? defaultName.Trim() : owed ? naming.DefaultName : null;
-            return _builder.PrefetchNamingTemplates(input);
+            return input;
         }
 
         /// <summary>
@@ -718,6 +765,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             {
                 // LM Studio가 꺼져 있거나 그 이름의 모델이 없는 경우다. 화면은 달라지지 않고 기본 대사가 나온다.
                 Debug.LogWarning($"NPC 대사 모델을 준비하지 못해 기본 대사로 답합니다. {_model.Description}: {error.Message}");
+                // 만들 수 없는 다음 안부를 줄에 쌓지 않는다.
+                _builder.PrefetchTo = null;
                 DevLog.Write(DevLog.Model, $"올리기 실패: {DevLog.Seconds - started:0.0}초 만에. {error.Message}");
             }
         }
@@ -727,6 +776,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (_disposed) return;
             _disposed = true;
+            // 늦게 끝난 대화의 마무리가 멈춘 관리자에 다음 안부를 넣지 않게 한다.
+            _builder.PrefetchTo = null;
             // 앞서 쓰지 못한 기억이 있으면 마지막으로 남긴다.
             Save();
             _shutdown.Cancel();

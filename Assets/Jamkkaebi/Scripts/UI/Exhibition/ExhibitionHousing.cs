@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
+using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.UI.Common;
 using Jamkkaebi.Scripts.UI.Friends;
 using Jamkkaebi.Scripts.UI.Shell;
@@ -59,6 +60,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
 
         /// <summary>서버와 배치를 맞추는 컴포넌트. 서버 주소가 없으면(모의 모드) null.</summary>
         public ExhibitionServerSync ServerSync { get; private set; }
+
+        // 놓인 도깨비를 알릴 대사 쪽. 따로 넣지 않았으면 셸의 것을 쓴다(SetDialogueSource).
+        private ISpiritDialogueSource _dialogue;
+        // 놓인 도깨비를 대사 쪽에 처음 알렸는지. 그 뒤로는 놓거나 회수할 때마다 알린다.
+        private bool _placedSpiritsReported;
 
         public bool IsPlacing => _placing;
 
@@ -197,6 +203,57 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 ServerSync.Configure(this, records.Api, clock: records.GameClock, pending: ExhibitionPendingFile.For(records.Api));
                 ServerSync.StateChanged += OnInventoryChanged;
             }
+            // 셸 없이 홈만 열었으면 여기서 처음 알린다. 셸이 있으면 배치가 자리 잡은 뒤(PlacementSettled) 목록·배치 알림에서 알린다.
+            if (!_placedSpiritsReported) ReportPlacedSpirits();
+        }
+
+        /// <summary>
+        /// 놓인 도깨비를 알릴 대사 쪽을 정한다. 넣지 않으면 셸의 것을 쓰고, 셸이 없으면(홈 씬만 열었을 때) 알리지 않는다.
+        /// 홈이 시작하기(Start) 전에 넣는다.
+        /// </summary>
+        public void SetDialogueSource(ISpiritDialogueSource source) => _dialogue = source;
+
+        /// <summary>
+        /// 놓인 도깨비를 처음 알릴 만큼 배치가 자리 잡았는지. 셸이 없으면(홈 씬만 열었을 때) 되살릴 배치도 읽을 목록도 없어 처음부터 그렇다.
+        /// 서버 모드는 저장된 배치를 되살린 뒤(<see cref="ExhibitionServerSync.Loaded"/>), 모의 모드는 보유 목록을 처음 받은 뒤다
+        /// (<see cref="ExhibitionInventory.HasLoaded"/>, 데모 도깨비는 그 목록을 받은 차례에 세운다).
+        /// </summary>
+        /// <remarks>
+        /// 서버 모드인지는 <see cref="ServerSync"/>가 있는지로 가리지 않는다. 시작할 때 보유 목록 조회(<see cref="ExhibitionInventory.Refresh"/>)가
+        /// 서버 동기화를 붙이기 전에 목록 알림을 바로 보내기 때문이다.
+        /// </remarks>
+        private bool PlacementSettled()
+        {
+            var records = SharedRecords.Current;
+            if (records == null) return true;
+            if (records.UsesServer) return ServerSync && ServerSync.Loaded;
+            return records.Workbench == null || Inventory && Inventory.HasLoaded;
+        }
+
+        private ISpiritDialogueSource PlacedSpiritsDialogue => _dialogue ?? SharedRecords.Current?.Dialogue;
+
+        /// <summary>
+        /// 지금 놓인 도깨비 전부를 대사 쪽에 알린다(<see cref="ISpiritDialogueSource.SetPlacedSpirits"/>). 대사 쪽은 놓인 도깨비의 대사를 먼저 만든다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>
+        /// 서버 배치를 되살리기 전에는 알리지 않는다. 대사 쪽은 처음 받은 목록을 출발점으로 삼고, 그 뒤 새로 놓인 도깨비의 손님 관람 대사를 먼저 만든다.
+        /// 되살리기 전에 빈 목록을 알리면 되살린 도깨비가 모두 새로 놓인 것이 된다.
+        /// </item>
+        /// <item>서버 배치를 끝내 불러오지 못하면 알리지 않는다. 그때 대사 쪽은 가진 도깨비가 모두 놓였다고 본다(알리기 전과 같다).</item>
+        /// <item>모의 모드도 같은 까닭으로, 보유 목록을 처음 받아 데모 도깨비를 세워 본 뒤에 처음 알린다.</item>
+        /// </list>
+        /// </remarks>
+        private void ReportPlacedSpirits()
+        {
+            if (!_placedSpiritsReported && !PlacementSettled()) return;
+            ISpiritDialogueSource dialogue = PlacedSpiritsDialogue;
+            if (dialogue == null) return;
+            var placed = new List<int>();
+            foreach (DokkaebiWanderer wanderer in _wanderers.Values) placed.Add(wanderer.RelicId);
+            _placedSpiritsReported = true;
+            dialogue.SetPlacedSpirits(placed);
         }
 
         private GameObject ContentObject(string name)
@@ -503,6 +560,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             visual.AddComponent<DokkaebiClarityLook>();
             ApplySpiritClarity(wanderer);
             SpiritPlaced?.Invoke(wanderer);
+            if (_placedSpiritsReported) ReportPlacedSpirits();
             return true;
         }
 
@@ -754,6 +812,8 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         {
             RefreshSpiritClarity();
             PlaceDemoSpirit();
+            // 서버 배치를 되살린 뒤(서버 동기화의 상태 알림도 여기로 온다)나 모의 모드의 목록을 처음 읽은 뒤 처음으로 알린다.
+            if (!_placedSpiritsReported) ReportPlacedSpirits();
         }
 
         /// <summary>모의 모드의 내 홈에 처음부터 세워 둘 도깨비(정령 relicId). 7은 모의 작업대의 봉이다.</summary>
@@ -831,6 +891,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 Discard(wanderer.gameObject);
                 ResetSelection();
                 SpiritRecalled?.Invoke(relicId);
+                if (_placedSpiritsReported) ReportPlacedSpirits();
                 return;
             }
             RemovePlacedObject(_selectedId);
@@ -966,6 +1027,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
             Discard(wanderer.gameObject);
             if (_selectedId == id) ResetSelection();
             SpiritRecalled?.Invoke(relicId);
+            if (_placedSpiritsReported) ReportPlacedSpirits();
             return true;
         }
 

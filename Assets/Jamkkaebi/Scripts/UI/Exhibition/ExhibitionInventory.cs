@@ -31,6 +31,11 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// <summary>마지막 조회가 실패했으면 그 사유. 성공했거나 조회한 적이 없으면 null.</summary>
         public string Error { get; private set; }
 
+        /// <summary>
+        /// 셸의 작업대에서 정령 목록을 한 번이라도 받았는지. 받은 목록으로 <see cref="Changed"/>를 알리기 전에 true가 되고, 그 뒤로 돌아가지 않는다.
+        /// </summary>
+        public bool HasLoaded { get; private set; }
+
         /// <summary>목록이나 조회 상태가 바뀌었을 때.</summary>
         public event Action Changed;
 
@@ -141,6 +146,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
                 {
                     if (generation != _generation) return;
                     Loading = false;
+                    HasLoaded = true;
                     var spirits = new List<ExhibitionPlaceable>();
                     foreach (var spirit in snapshot.Spirits)
                         spirits.Add(new ExhibitionPlaceable(ExhibitionPlaceable.SpiritType, spirit.RelicId, spirit.SpiritName));

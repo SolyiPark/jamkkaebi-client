@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -187,9 +188,33 @@ namespace Jamkkaebi.Tests.EditMode
         {
             Start(prefetches: true, store: _file);
 
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
 
             Assert.That(WaitFor(() => _backend.Calls > 0), Is.True, "화면을 열기 전에 뒤에서 대사를 만들기 시작한다");
+        }
+
+        /// <summary>구성기가 기억이 바뀐 뒤의 안부를 넣을 관리자(패키지의 <c>NpcContextBuilder.PrefetchTo</c>).</summary>
+        private NpcRequestManager PrefetchTo()
+        {
+            FieldInfo field = typeof(NpcDialogueService).GetField("_builder", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, "서비스의 구성기 필드를 찾지 못했다");
+            return ((NpcContextBuilder)field.GetValue(_service)).PrefetchTo;
+        }
+
+        [Test]
+        public void MemoryChangesQueueTheNextAskOnlyWhileLinesAreMadeAhead()
+        {
+            Start(prefetches: true, store: _file);
+            Assert.That(PrefetchTo(), Is.Not.Null, "미리 만드는 모델이면 이야기를 들은 뒤의 안부를 줄에 넣게 한다");
+            _service.Dispose();
+            Assert.That(PrefetchTo(), Is.Null, "정리한 뒤에는 넣지 않는다");
+
+            Start(prefetches: false, store: null);
+            Assert.That(PrefetchTo(), Is.Null, "그 자리에서 만드는 모델은 미리 만들지 않는다");
+            _service.Dispose();
+
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock);
+            Assert.That(PrefetchTo(), Is.Null, "모델이 없으면 넣지 않는다");
         }
 
         [Test]
@@ -197,7 +222,7 @@ namespace Jamkkaebi.Tests.EditMode
         {
             Start(prefetches: true, store: _file);
 
-            _service.Expect(PlainRelic, ClearState());
+            _service.Expect(PlainRelic, ClearState(), null, null);
 
             Assert.That(WaitFor(() => _backend.Calls > 0, QuietMs), Is.False, "페르소나가 없는 정령은 모델을 쓰지 않는다");
         }
@@ -207,7 +232,7 @@ namespace Jamkkaebi.Tests.EditMode
         {
             Start(prefetches: false, store: _file);
 
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
 
             Assert.That(WaitFor(() => _backend.Calls > 0, QuietMs), Is.False, "LM Studio 같은 그 자리 생성 모델은 미리 만들지 않는다");
             Assert.That(_file.Reads, Is.EqualTo(0), "대사 파일도 읽지 않는다");
@@ -236,7 +261,7 @@ namespace Jamkkaebi.Tests.EditMode
             Start(prefetches: true, store: null);
 
             Assert.That(_service.SaveLines(), Is.False);
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
             Assert.That(WaitFor(() => _backend.Calls > 0), Is.True);
         }
 
@@ -244,7 +269,7 @@ namespace Jamkkaebi.Tests.EditMode
         public void DisposeStopsMakingAheadEvenWithoutALinesFile()
         {
             Start(prefetches: true, store: null);
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
             Assume.That(WaitFor(() => _backend.Calls > 0), Is.True);
 
             _service.Dispose();
@@ -258,14 +283,24 @@ namespace Jamkkaebi.Tests.EditMode
         {
             _service = new NpcDialogueService(_personas, _lines, _actions, _clock);
 
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
             Assert.That(_service.SaveLines(), Is.False);
-            Assert.Throws<ArgumentOutOfRangeException>(() => _service.Expect(0, ClearState()));
-            Assert.Throws<ArgumentNullException>(() => _service.Expect(PersonaRelic, null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _service.Expect(0, ClearState(), null, null));
+            Assert.Throws<ArgumentNullException>(() => _service.Expect(PersonaRelic, null, null, null));
+
+            // 홈에 놓인 도깨비 알림은 모델이 없어도 받는다(패키지의 관리자에 넘길 뿐이다). 빈 목록은 놓인 것이 없다는 뜻이다.
+            _service.SetPlacedSpirits(new[] { PersonaRelic });
+            _service.SetPlacedSpirits(new int[0]);
+            Assert.Throws<ArgumentNullException>(() => _service.SetPlacedSpirits(null));
 
             var silent = new SilentSpiritDialogueSource();
-            silent.Expect(PersonaRelic, ClearState());
-            Assert.Throws<ArgumentNullException>(() => silent.Expect(PersonaRelic, null));
+            silent.Expect(PersonaRelic, ClearState(), null, null);
+            Assert.Throws<ArgumentNullException>(() => silent.Expect(PersonaRelic, null, null, null));
+            silent.SetPlacedSpirits(new[] { PersonaRelic });
+            Assert.Throws<ArgumentNullException>(() => silent.SetPlacedSpirits(null));
+
+            _service.Dispose();
+            Assert.DoesNotThrow(() => _service.SetPlacedSpirits(new[] { PersonaRelic }), "정리한 뒤에는 아무 일도 하지 않는다");
         }
 
         // ---------- 타이틀 화면과 셸이 묻는 준비 상태 ----------
@@ -300,10 +335,12 @@ namespace Jamkkaebi.Tests.EditMode
                 TimeSpan.FromSeconds(30), "테스트 모델", true);
             _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
             Assume.That(_service.MakesLinesAhead, Is.True);
+            Assume.That(PrefetchTo(), Is.Not.Null);
 
             LogAssert.Expect(LogType.Warning, new Regex("NPC 대사 모델을 준비하지 못해"));
             _backend.LoadGate.SetException(new InvalidOperationException("모델 파일을 읽지 못함"));
             Assert.That(_service.ModelLoad.Wait(WaitMs), Is.True, "올리기 실패는 예외로 새지 않는다");
+            Assert.That(PrefetchTo(), Is.Null, "올리지 못한 모델로 만들 수 없는 다음 안부를 줄에 넣지 않는다");
 
             Assert.That(_service.ModelLoading, Is.False);
             Assert.That(_service.MakesLinesAhead, Is.False, "올리지 못한 모델로는 미리 만들 수 없다. 로딩 화면도 더 머물지 않는다");
@@ -349,7 +386,7 @@ namespace Jamkkaebi.Tests.EditMode
         public void WaitingForLinesCountsTheExpectedSituationsAndEndsWithinTheLimit()
         {
             Start(prefetches: true, store: null);
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
             Assert.That(_service.LinesWaitLimit, Is.EqualTo(TimeSpan.FromSeconds(30)), "패키지의 기본 한도");
 
             Task<NpcPrefetchProgress> waiting = _service.WaitForLinesAsync(TimeSpan.FromSeconds(2));
@@ -373,7 +410,7 @@ namespace Jamkkaebi.Tests.EditMode
             _service.Dispose();
             _service = null;
             Start(prefetches: false, store: null);
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
             Task<NpcPrefetchProgress> live = _service.WaitForLinesAsync(TimeSpan.FromSeconds(30));
             Assert.That(live.IsCompleted, Is.True, "그 자리 생성 모델은 기다리지 않는다");
             Assert.That(live.Result.AllReady, Is.True);
@@ -386,7 +423,7 @@ namespace Jamkkaebi.Tests.EditMode
             NpcDialogueModel model = NpcDialogueModel.FromBackend(_backend, _personas, _actions, _forbidden,
                 TimeSpan.FromSeconds(30), "테스트 모델", true);
             _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
-            _service.Expect(PersonaRelic, ClearState());
+            _service.Expect(PersonaRelic, ClearState(), null, null);
             Task<NpcPrefetchProgress> waiting = _service.WaitForLinesAsync(TimeSpan.FromSeconds(30));
             Assert.That(waiting.Wait(QuietMs), Is.False, "모델을 올리는 동안 기다린다");
 
@@ -402,7 +439,7 @@ namespace Jamkkaebi.Tests.EditMode
         {
             Start(prefetches: true, store: null);
             var source = new NpcSpiritDialogueSource(_service);
-            source.Expect(PersonaRelic, ClearState());
+            source.Expect(PersonaRelic, ClearState(), null, null);
             var fractions = new List<float>();
             string summary = null;
 
