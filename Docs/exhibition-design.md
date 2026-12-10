@@ -376,6 +376,23 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 의존 방향은 그대로다(`Jamkkaebi.UI` → `Jamkkaebi.Gameplay` → `Jamkkaebi.Npc`). UI 어셈블리는 LLMUnity를 참조하지 않는다.
 - 검증(Unity 6000.3.23f1 배치 실행, 모의 모드): EditMode 1085개 중 1082개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 14개 통과. **확인하지 않은 것: 빌드.** LLMUnity가 들어간 뒤의 Android 빌드 성공 여부, APK 크기, IL2CPP 빌드 시간, Windows 2D Animation 종료 우회와의 충돌은 보지 않았다. 모델을 올리지 않으므로 기기에서의 동작도 보지 않았다.
 
+## NPC 대사 패키지를 npc-v0.10.0으로 올림 (2026-12-11)
+
+- `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.9.0`에서 `npc-v0.10.0`으로 바꿨다(서버 저장소 `e8bc6c6`, PR #67). lock 파일의 해시도 함께 바꿨다. 서버는 바뀌지 않았다.
+- 패키지에서 바뀐 것(패키지 README의 2026-12-10 항목들):
+  - 상황마다 채울 수(`PrefetchTarget`): 안부 8, 탭 인사 5, 손님 관람 4, 관리 감사 2, 이름 짓기 2. 예전에는 모든 상황을 8까지 채웠다.
+  - 일반 미리 만들기(`PrefetchTemplates`)에 이름 짓기 견본(`IncludeNamingInPrefetch`)과 그 도깨비의 손님 관람 견본 셋(`IncludeGuestInPrefetch`)이 함께 든다. 둘 다 기본으로 켜져 있다. 로딩 진행률은 이름 짓기를 세지 않고, 손님 관람은 도깨비마다 한 상황으로 센다.
+  - `NpcRequestManager.SetDisplayedRelics`: 배치된 도깨비의 상황을 먼저 채운다. 배치되지 않은 도깨비의 손님 관람은 모델이 놀 때만 만들고 로딩도 기다리지 않는다. 한 번도 부르지 않으면 모두 배치된 것으로 본다.
+  - `NpcContextBuilder.PrefetchTo`: 대화 기억이 바뀌면(이야기를 들려줌, 지난 대화를 꺼냄) 그 도깨비의 다음 안부 견본을 줄에 넣는다.
+  - 처음 이름 짓기는 한 번뿐이라, 반응을 보이면 그 도깨비의 처음 지어 줌 대사와 작업을 지운다. 이름 짓기 기본 대사에 받은 이름 칸(`{이름}{조사:이라는}`)이 생겼다. 느린 기기 판정을 대사 파일(`npc_lines.txt`)의 `S` 줄에 남긴다. 공개 API를 지운 것은 없다.
+- 클라이언트 변경:
+  - **로딩 때 이름을 넘김:** `ISpiritDialogueSource.Expect`에 지금 이름과 기본 이름을 더했다. 셸의 `DialogueExpectations`는 작업대 조회의 이름과 상세의 기본 이름을 넘긴다(`NamesOf`). `NpcDialogueService.Expect`는 이름을 고치는 화면과 같은 규칙(`NamingTemplates`, 아직 보이지 못한 반응이 있으면 그 반응의 처음 이름)으로 넣는다. 넘기지 않으면 패키지가 모든 도깨비를 처음 지어 줌으로 보아, 이미 이름을 지은 도깨비의 이름 짓기 대사가 쓰이지 않는 상황으로 만들어졌다.
+  - **홈에 놓인 도깨비를 알림:** `ISpiritDialogueSource.SetPlacedSpirits` → `NpcDialogueService.SetPlacedSpirits` → `SetDisplayedRelics`. 홈(`ExhibitionHousing.ReportPlacedSpirits`)이 서버 배치를 되살린 뒤 한 번 알리고(모의 모드는 목록을 처음 읽은 뒤), 그 뒤 도깨비를 놓거나 회수할 때마다 그때 놓인 것 전부를 알린다. 되살리기 전에는 알리지 않는다. 대사 쪽은 처음 받은 목록을 출발점으로 삼아, 그 뒤 새로 놓인 도깨비의 손님 관람 대사를 먼저 만들기 때문이다. 서버 배치를 끝내 불러오지 못하면 알리지 않고, 그때는 예전처럼 모두 놓인 것으로 본다.
+  - **기억이 바뀐 뒤의 안부:** 미리 만드는 모델이면 `NpcDialogueService`가 `_builder.PrefetchTo = _manager`를 넣는다. 모델을 올리지 못했거나 정리되면 뗀다.
+  - 손님 관람 미리 만들기는 패키지 기본대로 켜 두었다(2026-12-11 사용자 결정). 이 게임에서 손님 관람 대사는 친구 홈을 방문한 내 기기가 친구의 도깨비에 대해 만들므로(`FriendDokkaebiDetailScreen` → `RequestVisit`), 내 도깨비로 미리 만든 것은 친구가 같은 종류의 도깨비를 가졌을 때 쓰인다. 패키지가 "배치된" 도깨비의 손님 관람을 먼저 만드는 것은 내 홈 기준이라 이 쓰임과 꼭 맞지는 않는다.
+- 테스트: `NpcNamingReactionTests`의 도우미가 이름 칸 기본 대사를 채워 비교한다. `NpcNamingPrefetchTests`에 로딩 때의 이름 짓기 견본(지어 준 이름이면 바꿈, 기본 이름이면 처음 지어 줌, 남아 있는 처음 지어 줌 반응) 3개, `DialogueExpectationsTests`에 넘기는 이름, `NpcDeviceSlmTests`에 `SetPlacedSpirits`의 인자 검사와 `PrefetchTo` 연결, PlayMode `HomePlacedSpiritsReportTests`(놓기·회수 때 알림, 바뀐 것이 없으면 알리지 않음)를 더했다.
+- 검증(2026-12-11, 이 PC, Unity 6000.3.23f1 배치 실행, 그래픽 켬, 모의 모드, GitHub의 태그에서 받은 패키지): EditMode 2273개 중 2270개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 175개 중 173개 통과, 실패 2는 main에서도 실패하던 `AccountPanelShellTests.ShellUnloadedBeforeTheTabs_DetachesTheTabCameras`와 `TutorialShellTests.OpeningTheFirstBoxLeadsToThePurifyButton`(테스트 쪽 원인, 따로 연 PR #156에서 고침, 병합 전)이다. 확인하지 않은 것: 서버 모드에서 배치를 되살린 뒤에 처음 알리는 순서(테스트는 모의 모드), 기기 모델로 만드는 차례와 적중(로딩 때 이름 짓기·손님 관람·이야기 뒤 안부가 실제로 미리 만든 대사로 나오는지), 실기기.
+
 ## NPC 대사 패키지를 npc-v0.6.0으로 올림 (2026-12-09)
 
 - `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.5.0`에서 `npc-v0.6.0`으로 바꿨다(서버 저장소 `2f2cefc`). lock 파일의 해시도 함께 바꿨다. 서버는 바뀌지 않았다.
@@ -933,5 +950,6 @@ QA에서 "배회 보폭이 너무 커서 무빙워크를 타는 것 같다"는 �
 - 아직 보이지 못한 이름 짓기 반응이 남아 있으면 화면의 이름이 아니라 그 반응의 처음 이름으로 견본을 만든다(`NpcDialogueService.NamingTemplates`). 보이기 전에 다시 바꾼 이름은 한 번의 반응으로 묶이고, 그 반응이 처음 지어 줌인지 바꿈인지는 처음 이름으로 갈린다.
 - 로딩 화면이 기다리는 상황(`WaitForLinesAsync`)에는 넣지 않는다. 미리 만들지 않는 모델(LM Studio), 모델이 없는 구성, 페르소나가 없는 정령에서는 아무 일도 하지 않는다.
 - 이름 저장, 반응을 남기는 `RememberNaming`, 홈의 상세에서 띄우는 흐름은 바꾸지 않았다. 패키지도 고치지 않았다(`npc-v0.8.0`).
+- 2026-12-11(npc-v0.10.0): 로딩 때 셸이 도깨비를 알리면(`Expect`) 패키지가 이름 짓기 견본도 함께 넣는다(상황마다 2개, 안부 다음 차례, 로딩 진행률에는 세지 않음). 이 화면의 알림은 그 뒤 이름이 바뀌었거나 로딩 때 다 만들지 못했을 때를 위해 그대로 둔다(대사가 없는 상황만 1개). 위의 "로딩 화면이 기다리는 상황에는 넣지 않는다"는 이 화면이 넣는 견본에만 해당한다. 자세한 것은 위의 "npc-v0.10.0으로 올림".
 - 알려진 한계: 견본은 서너 개이고 기기는 대사 하나에 10~20초라, 이름을 빨리 치고 곧바로 상세를 열면 아직 만들어지지 않아 기본 대사가 나올 수 있다. 패키지는 쓸 대사가 없는 상황과 이름 짓기를 먼저 만든다(`NextJob`). 기기에서 실제로 얼마나 맞는지는 확인하지 않았다.
 - 검증(2026-12-10, 이 PC, Unity 6000.3.23f1 batch, 미커밋 작업 트리): 컴파일 오류 없음. EditMode `NpcNamingPrefetchTests`(새 테스트 7개)·`NpcNamingReactionTests`·`NpcDeviceSlmTests`·`NpcDialogueServiceTests`·`CareThanksWorkbenchTests`·`DialogueExpectationsTests` 100개 모두 통과. 모델 런타임은 받은 이름을 넣은 정해진 대사를 돌려주는 테스트 대역이다. 확인하지 않은 것: EditMode 전체와 PlayMode, 에디터 Play에서 시트를 열 때의 호출(`OpenRename`), 실제 모델의 대사, 실기기. 실기기 확인 계획은 `Docs/npc-naming-prefetch-device-test-plan-2026-12-10.md`.
