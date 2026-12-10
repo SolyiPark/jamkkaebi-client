@@ -76,7 +76,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(state.CareCount, Is.EqualTo(detail.CareCount));
                 // 미리 만드는 이름 짓기 반응이 처음 지어 줌인지 바꿈인지는 이 이름들로 갈린다.
                 Assert.That(_dialogue.Expects[i].currentName, Is.EqualTo(spirits[i].SpiritName), "지금 보이는 이름을 넘긴다");
-                Assume.That(detail.DefaultSpiritName, Is.Not.Null);
+                Assert.That(detail.DefaultSpiritName, Is.Not.Null, "모의 상세에 기본 이름이 있어야 넘기는 값을 볼 수 있다");
                 Assert.That(_dialogue.Expects[i].defaultName, Is.EqualTo(detail.DefaultSpiritName), "기본 이름은 상세의 것이다");
             }
         }

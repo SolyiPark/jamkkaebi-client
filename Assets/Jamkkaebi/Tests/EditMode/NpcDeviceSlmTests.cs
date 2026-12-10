@@ -335,10 +335,12 @@ namespace Jamkkaebi.Tests.EditMode
                 TimeSpan.FromSeconds(30), "테스트 모델", true);
             _service = new NpcDialogueService(_personas, _lines, _actions, _clock, null, model, _forbidden, null);
             Assume.That(_service.MakesLinesAhead, Is.True);
+            Assume.That(PrefetchTo(), Is.Not.Null);
 
             LogAssert.Expect(LogType.Warning, new Regex("NPC 대사 모델을 준비하지 못해"));
             _backend.LoadGate.SetException(new InvalidOperationException("모델 파일을 읽지 못함"));
             Assert.That(_service.ModelLoad.Wait(WaitMs), Is.True, "올리기 실패는 예외로 새지 않는다");
+            Assert.That(PrefetchTo(), Is.Null, "올리지 못한 모델로 만들 수 없는 다음 안부를 줄에 넣지 않는다");
 
             Assert.That(_service.ModelLoading, Is.False);
             Assert.That(_service.MakesLinesAhead, Is.False, "올리지 못한 모델로는 미리 만들 수 없다. 로딩 화면도 더 머물지 않는다");
