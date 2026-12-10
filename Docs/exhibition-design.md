@@ -407,7 +407,7 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
   - 관리 감사는 감사를 빚졌을 때만 청하고(`DokkaebiDetailScreen.FirstInput`, `OwesThanks`), 작업대가 정산 뒤 남긴 관리 전 값과 관리 뒤 값을 함께 넘긴다(`NpcDialogueService.InputFor`). 서버가 관리를 마친 뒤에만 관리 요청이 만들어진다. 이 전제를 `InputFor`의 주석에 적었다.
   - 로딩 때의 견본은 탭 입력의 지금 상태로 만든다(`InputWithNames`).
   - 대화 기억은 서비스를 만들 때 파일에서 읽어 늘 목록으로 넘긴다(`NpcMemoryStore.For`). 빈 목록은 실제로 기억이 없는 것이다.
-  - 규칙 기반 생성기는 요청 관리자 하나에만 붙어 있다. `CancelPrefetch`는 부르지 않는다.
+  - 규칙 기반 생성기는 요청 관리자 하나에만 붙어 있다. `CancelPrefetch`는 직접 부르지 않는다. 셸이 내려갈 때 `NpcDialogueService.Dispose`의 `CloseStore`가 패키지 안에서 부르는 것뿐이고, 관리자는 그 뒤 버려진다.
 - 남겨 둔 감사 없이 관리 감사를 청하는 길(`InputFor`의 대신하기, 화면은 이 길로 가지 않는다)은 그대로다. 관리 뒤 값을 비워 넘기므로 패키지가 선명으로 보고, 0.11.0부터는 그 값을 요청을 만들 때 적는다.
 - 검증(2026-12-11, 이 PC, Unity 6000.3.23f1 배치 실행, 모의 모드, GitHub의 태그에서 받은 패키지 0.11.0): EditMode 2273개 중 2270개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 177개 모두 통과. 테스트는 고치지 않았다. 확인하지 않은 것: 0.11.0으로 만든 빌드의 기기 동작(0.10.0 빌드의 기기 확인은 같은 날 했다), Android 빌드.
 
