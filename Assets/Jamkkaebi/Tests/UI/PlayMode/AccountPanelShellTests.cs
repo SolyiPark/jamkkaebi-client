@@ -37,6 +37,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SharedRecords.DialogueMemoryPathOverride = null;
             SoundManager.UseLibraryForTests(null);
+            GameSettings.UseForTests(null);
             if (_silent) Object.DestroyImmediate(_silent);
             _silent = null;
             if (!string.IsNullOrEmpty(_memoryPath))
@@ -159,6 +160,12 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             // 오류 없음을 보는 검사가 실패한다. 이 테스트들은 소리를 보지 않는다(소리는 SoundManagerTests가 본다).
             _silent = ScriptableObject.CreateInstance<SoundLibrary>();
             SoundManager.UseLibraryForTests(_silent);
+            // AI 대화를 끈 설정을 쓴다. 셸 씬은 기기 안의 대사 모델 스위치가 켜져 있어, 그 모델을 쓸 수 없는 에디터에서는
+            // 셸을 띄울 때마다 쓰지 않는 까닭(UnsupportedPlatform)을 로그로 남기고, 그 로그가 오류 없음을 보는 검사를 실패시킨다.
+            // 이 테스트들은 대사를 보지 않는다. 설정은 기기(PlayerPrefs)에 남기지 않는 저장소에 둔다.
+            var settings = new GameSettings(new MemoryPreferenceStore());
+            settings.SetAiDialogue(false);
+            GameSettings.UseForTests(settings);
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
 
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
