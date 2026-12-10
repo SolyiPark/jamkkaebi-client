@@ -291,6 +291,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             DateTime today = _clock.Today;
             // 감사는 관리 전의 값과 관리 뒤의 값으로 말한다. 화면이 아는 지금 값은 관리 뒤의 것이라, 작업대가 남겨 둔 값을 쓴다.
             // 남겨 둔 감사가 없는데 감사를 청하면 화면의 값으로 대신하고, 관리 뒤는 비워 둔다(생성기가 선명으로 본다).
+            // npc-v0.11.0부터 패키지의 구성기는 관리 요청을 받을 때(Build) 이 값으로 그 정령의 관리 뒤 상태(선명도, 마지막 관리)를 적어 둔다.
+            // 예전에는 마무리(Finish)할 때 적었다. 그래서 감사는 서버가 관리를 마친 뒤에만 청한다(OwesThanks가 참일 때, 작업대가 정산 뒤 남긴 값으로).
             NpcCareThanks thanks = null;
             if (input == SpiritDialogueInput.Care) _careThanks.TryGetValue(relicId, out thanks);
             NpcNamingReaction naming = null;

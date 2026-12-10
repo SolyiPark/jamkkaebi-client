@@ -10,14 +10,14 @@
       "hash": "9931a9ea46906b1f43adaf9498c05ccf227b5d0b"
     },
     "com.jamkkaebi.npc": {
-      "version": "https://github.com/SolyiPark/jamkkaebi-server.git?path=/tools/unity-npc-generator#npc-v0.10.0",
+      "version": "https://github.com/SolyiPark/jamkkaebi-server.git?path=/tools/unity-npc-generator#npc-v0.11.0",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.modules.imgui": "1.0.0",
         "com.unity.modules.jsonserialize": "1.0.0"
       },
-      "hash": "e8bc6c6507169cb6466e7582c7fd8feb61d2a13d"
+      "hash": "816a1ad903a56d6d06d872015aa34d099f955c64"
     },
     "com.unity.2d.animation": {
       "version": "13.0.6",
