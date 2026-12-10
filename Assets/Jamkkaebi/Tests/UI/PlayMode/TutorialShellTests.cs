@@ -168,8 +168,9 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             while (true)
             {
                 Rect? rect = TutorialTarget.ScreenRectOf((RectTransform)target.transform);
-                GameObject hit = rect.HasValue ? MirroredHit(rect.Value.center) : null;
-                if (!_host.IsBusy && hit && hit.transform.IsChildOf(target.transform)) break;
+                // 탭을 다시 읽는 동안에는 셸이 입력의 대상 씬을 떼어 두므로(TabHost.Restart) 판정하지 않는다.
+                GameObject hit = rect.HasValue && !_host.IsBusy ? MirroredHit(rect.Value.center) : null;
+                if (hit && hit.transform.IsChildOf(target.transform)) break;
                 if (Time.realtimeSinceStartup > deadline)
                     Assert.Fail("시간 안에 " + what + "에 누르기가 닿지 않았습니다. 그 자리에서 닿은 것: "
                                 + (rect.HasValue ? (hit ? hit.name : "없음") : "화면 자리를 잴 수 없음")
