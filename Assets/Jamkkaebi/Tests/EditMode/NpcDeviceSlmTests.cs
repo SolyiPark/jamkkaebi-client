@@ -263,9 +263,19 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() => _service.Expect(0, ClearState(), null, null));
             Assert.Throws<ArgumentNullException>(() => _service.Expect(PersonaRelic, null, null, null));
 
+            // 홈에 놓인 도깨비 알림은 모델이 없어도 받는다(패키지의 관리자에 넘길 뿐이다). 빈 목록은 놓인 것이 없다는 뜻이다.
+            _service.SetPlacedSpirits(new[] { PersonaRelic });
+            _service.SetPlacedSpirits(new int[0]);
+            Assert.Throws<ArgumentNullException>(() => _service.SetPlacedSpirits(null));
+
             var silent = new SilentSpiritDialogueSource();
             silent.Expect(PersonaRelic, ClearState(), null, null);
             Assert.Throws<ArgumentNullException>(() => silent.Expect(PersonaRelic, null, null, null));
+            silent.SetPlacedSpirits(new[] { PersonaRelic });
+            Assert.Throws<ArgumentNullException>(() => silent.SetPlacedSpirits(null));
+
+            _service.Dispose();
+            Assert.DoesNotThrow(() => _service.SetPlacedSpirits(new[] { PersonaRelic }), "정리한 뒤에는 아무 일도 하지 않는다");
         }
 
         // ---------- 타이틀 화면과 셸이 묻는 준비 상태 ----------

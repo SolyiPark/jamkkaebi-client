@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Jamkkaebi.Scripts.Gameplay.Data;
 
 namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
@@ -100,6 +101,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
         /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
         void ExpectNaming(int relicId, SpiritDialogueState state, string currentName, string defaultName);
+
+        /// <summary>
+        /// 홈에 놓인 정령을 알린다. 홈이 저장된 배치를 되살린 뒤 한 번, 그 뒤 정령을 놓거나 회수할 때마다 그때 놓인 것 전부를 넘긴다.
+        /// 대사를 미리 만들어 두는 구현(기기 안의 모델)은 놓인 정령의 대사를 먼저 만든다. 정령과의 대화는 홈에 놓인 정령을 눌러 열기 때문이다.
+        /// 한 번도 알리지 않으면 가진 정령이 모두 놓였다고 본다. 할 일이 없는 구현은 아무것도 하지 않는다.
+        /// </summary>
+        /// <param name="relicIds">놓인 정령의 relicId. 없으면 빈 목록.</param>
+        /// <exception cref="ArgumentNullException">relicIds가 null인 경우.</exception>
+        void SetPlacedSpirits(IEnumerable<int> relicIds);
 
         /// <summary>
         /// 대사를 미리 만들어 두는 구현인지. true일 때만 <see cref="Expect"/>가 일을 한다.

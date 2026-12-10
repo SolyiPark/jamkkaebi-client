@@ -592,6 +592,22 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         }
 
         /// <summary>
+        /// 홈에 놓인 정령을 패키지의 요청 관리자에 알린다(<see cref="NpcRequestManager.SetDisplayedRelics"/>, npc-v0.10.0).
+        /// 관리자는 모든 상황에 1개씩 채운 다음부터 놓인 정령의 상황을 먼저 채우고, 놓이지 않은 정령의 손님 관람은 모델이 놀 때만 만들며 로딩 화면도 기다리지 않는다.
+        /// 놓이지 않던 정령이 새로 놓이면 그 정령의 손님 관람 대사를 하나 먼저 만든다. 한 번도 알리지 않으면 모두 놓인 것으로 본다.
+        /// 정리된 뒤에는 아무 일도 하지 않는다.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">relicIds가 null인 경우.</exception>
+        public void SetPlacedSpirits(IEnumerable<int> relicIds)
+        {
+            if (relicIds == null) throw new ArgumentNullException(nameof(relicIds));
+            if (_disposed) return;
+            var placed = new List<int>(relicIds);
+            _manager.SetDisplayedRelics(placed);
+            DevLog.Write(DevLog.Prefetch, $"홈에 놓인 도깨비: {(placed.Count == 0 ? "없음" : string.Join(", ", placed))}");
+        }
+
+        /// <summary>
         /// 이름 짓기 반응을 미리 만들 견본. 패키지의 구성기가 견본 이름으로 만든다(<see cref="NpcContextBuilder.PrefetchNamingTemplates"/>).
         /// 페르소나가 없는 정령이면 비어 있다.
         /// </summary>
