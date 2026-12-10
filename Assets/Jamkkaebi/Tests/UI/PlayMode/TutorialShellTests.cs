@@ -152,6 +152,25 @@ namespace Jamkkaebi.Tests.UI.PlayMode
             yield return null;
         }
 
+        /// <summary>셸의 입력 변환(MirrorInput)을 거쳐 그 화면 픽셀을 누르면 탭 씬에서 닿는 것.</summary>
+        private GameObject MirroredHit(Vector2 screenPoint) =>
+            _host.input.Raycast(_host.input.MapPosition(screenPoint, null)).gameObject;
+
+        /// <summary>
+        /// 탭 씬에서 막 켜진 그 대상을 셸의 입력 변환을 거쳐 누른다. 새로 켠 UI는 캔버스가 한 번 그린 뒤부터 누르기를 받으므로
+        /// (그리기 전에는 깊이가 -1이라 uGUI가 판정에서 뺀다) 그 자리의 누르기가 대상에 닿을 때까지 기다린 뒤 누른다.
+        /// 기다리지 않으면 켜진 그 프레임에 누른 것이 아래(홈 바닥)로 간다.
+        /// </summary>
+        private IEnumerator PressWhenReachable(Component target, string what)
+        {
+            yield return WaitFor(() =>
+            {
+                GameObject hit = MirroredHit(CenterOf(target));
+                return hit && hit.transform.IsChildOf(target.transform);
+            }, what + "에 누르기가 닿음");
+            yield return Press(CenterOf(target));
+        }
+
         private static Vector2 CenterOf(Component target)
         {
             Rect? rect = TutorialTarget.ScreenRectOf((RectTransform)target.transform);
@@ -225,7 +244,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             GachaReveal reveal = view.Reveal;
             yield return WaitFor(() => reveal.Visible, "연출");
-            yield return Press(CenterOf(reveal.TapButton));
+            yield return PressWhenReachable(reveal.TapButton, "연출");
             yield return WaitFor(() => !SharedRecords.Current.Boxes.Opening && reveal.Current != GachaReveal.Stage.Waiting, "열림");
             yield return Press(CenterOf(reveal.TapButton));
             yield return WaitFor(() => _guide.Step == TutorialStep.Purify, "첫 유물을 얻으면 정화 단계");
@@ -234,7 +253,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
             Vector2 purify = CenterOf(reveal.PurifyButton);
             Assert.That(IsMirror(TopHit(purify)), Is.True, "구멍 안의 버튼은 셸을 거쳐 눌린다");
-            yield return Press(purify);
+            yield return PressWhenReachable(reveal.PurifyButton, "유물 정화하러 가기");
 
             int workbench = _host.IndexOf(ShellNavigator.WorkbenchTabId);
             yield return WaitFor(() => _host.ActiveIndex == workbench && !_host.IsBusy, "작업대 탭으로 전환");
