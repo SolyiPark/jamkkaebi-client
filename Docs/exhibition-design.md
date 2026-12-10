@@ -393,6 +393,24 @@ NPC·건물의 불변 배치 데이터와 전체 교체 PUT wrapper를 구현했
 - 테스트: `NpcNamingReactionTests`의 도우미가 이름 칸 기본 대사를 채워 비교한다. `NpcNamingPrefetchTests`에 로딩 때의 이름 짓기 견본(지어 준 이름이면 바꿈, 기본 이름이면 처음 지어 줌, 남아 있는 처음 지어 줌 반응) 3개, `DialogueExpectationsTests`에 넘기는 이름, `NpcDeviceSlmTests`에 `SetPlacedSpirits`의 인자 검사와 `PrefetchTo` 연결, PlayMode `HomePlacedSpiritsReportTests`(셸 없이 놓기·회수 때 알림과 바뀐 것이 없으면 알리지 않음, 셸을 띄운 모의 모드에서 첫 알림이 데모 도깨비가 든 한 번뿐임, 바꿔 끼운 전송의 서버 모드에서 되살리기 전에는 알리지 않고 되살린 배치를 한 번 알림)를 더했다. 셸을 띄운 두 테스트는 고치기 전의 조건으로 돌리면 실패하는 것을 확인했다. `NpcDeviceSlmTests`는 모델 올리기에 실패하면 `PrefetchTo`를 떼는 것도 본다.
 - 검증(2026-12-11, 이 PC, Unity 6000.3.23f1 배치 실행, 그래픽 켬, 모의 모드, GitHub의 태그에서 받은 패키지, main의 PR #156을 병합한 브랜치): EditMode 2273개 중 2270개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 177개 모두 통과. 둘 다 리뷰를 고친 뒤 다시 돌린 결과다. 병합 전에는 PR #156이 고친 `AccountPanelShellTests.ShellUnloadedBeforeTheTabs_DetachesTheTabCameras`와 `TutorialShellTests.OpeningTheFirstBoxLeadsToThePurifyButton`만 실패했다(테스트 쪽 원인). 확인하지 않은 것: 실제 서버에서 배치를 되살린 뒤 처음 알리는 순서(테스트는 바꿔 끼운 전송), 기기 모델로 만드는 차례와 적중(로딩 때 이름 짓기·손님 관람·이야기 뒤 안부가 실제로 미리 만든 대사로 나오는지), 실기기.
 
+## NPC 대사 패키지를 npc-v0.11.0으로 올림 (2026-12-11)
+
+- `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.10.0`에서 `npc-v0.11.0`으로 바꿨다(서버 저장소 `816a1ad`, PR #71). lock 파일의 해시도 함께 바꿨다. 서버는 바뀌지 않았다.
+- 패키지에서 바뀐 것(패키지 README의 2026-12-11 CodeRabbit 리뷰 항목들). 공개 API는 `RuleBasedReactionGenerator.Generate(request, ct, maxLineLength)` 하나가 더해졌고 지운 것은 없다.
+  - 관리 요청(`Build`의 `Input`이 관리하기)을 받을 때 그 도깨비의 관리 뒤 상태(선명도는 `ClarityAfterCare`, 비면 선명. 마지막 관리는 그때)를 적는다. 예전에는 관리 감사를 `Finish`할 때 적어, 그 전에 끝난 이야기가 관리 전 상태로 다음 안부를 미리 만들었다.
+  - 로딩의 지금 상태(`PrefetchTemplates`·`PrefetchNamingTemplates`의 state)는 `Input`을 보지 않는다.
+  - 지난 대화를 꺼내는 견본 작업을 뺄지는 넘긴 state가 아니라 구성기가 아는 상태로 가른다. 선명도나 기억을 본 적이 없으면 빼지 않는다. 기억 목록을 넘긴 입력은 비어 있어도 "기억 없음"을 본 것으로, 넘기지 않은 null은 모르는 것으로 본다.
+  - 띄울 대사의 길이 한도를 요청 관리자마다 따로 정한다. 함께 쓰는 규칙 기반 생성기의 한도(`MaxLineLength`)를 관리자가 덮어쓰지 않는다. 이름 짓기 기본 대사는 한도 안의 대사가 없으면 다음 풀로 내려간다.
+  - 느린 기기 판정을 다시 재는 것은 모델이 놀 때만 한다(다른 요청의 그 자리 생성도 모델을 쓰는 것으로 센다).
+  - 처음 이름 짓기 대사는 이름을 지었을 때만 지운다. 화면 종료(`CancelPrefetch`)로 빠진 작업이면 남긴다.
+- 클라이언트 변경: 코드 동작은 바꾸지 않았다. 넘기는 값이 0.11.0의 전제와 이미 맞는다.
+  - 관리 감사는 감사를 빚졌을 때만 청하고(`DokkaebiDetailScreen.FirstInput`, `OwesThanks`), 작업대가 정산 뒤 남긴 관리 전 값과 관리 뒤 값을 함께 넘긴다(`NpcDialogueService.InputFor`). 서버가 관리를 마친 뒤에만 관리 요청이 만들어진다. 이 전제를 `InputFor`의 주석에 적었다.
+  - 로딩 때의 견본은 탭 입력의 지금 상태로 만든다(`InputWithNames`).
+  - 대화 기억은 서비스를 만들 때 파일에서 읽어 늘 목록으로 넘긴다(`NpcMemoryStore.For`). 빈 목록은 실제로 기억이 없는 것이다.
+  - 규칙 기반 생성기는 요청 관리자 하나에만 붙어 있다. `CancelPrefetch`는 부르지 않는다.
+- 남겨 둔 감사 없이 관리 감사를 청하는 길(`InputFor`의 대신하기, 화면은 이 길로 가지 않는다)은 그대로다. 관리 뒤 값을 비워 넘기므로 패키지가 선명으로 보고, 0.11.0부터는 그 값을 요청을 만들 때 적는다.
+- 검증(2026-12-11, 이 PC, Unity 6000.3.23f1 배치 실행, 모의 모드, GitHub의 태그에서 받은 패키지 0.11.0): EditMode 2273개 중 2270개 통과, 실패 0, 생략 3(서버 세션 파일이 없어 생략되는 `WorkbenchServerContractTests`). PlayMode 177개 모두 통과. 테스트는 고치지 않았다. 확인하지 않은 것: 0.11.0으로 만든 빌드의 기기 동작(0.10.0 빌드의 기기 확인은 같은 날 했다), Android 빌드.
+
 ## NPC 대사 패키지를 npc-v0.6.0으로 올림 (2026-12-09)
 
 - `Packages/manifest.json`의 `com.jamkkaebi.npc` 태그를 `npc-v0.5.0`에서 `npc-v0.6.0`으로 바꿨다(서버 저장소 `2f2cefc`). lock 파일의 해시도 함께 바꿨다. 서버는 바뀌지 않았다.
