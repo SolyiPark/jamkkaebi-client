@@ -551,6 +551,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         /// <item>
         /// 먼저 그 정령의 말투를 모델에 읽힌다(<see cref="Prepare"/>). 모델이 다른 정령을 읽어 둔 채면 패키지가 정령을 바꾸는
         /// 미리 만들기를 한동안 미루기 때문이다. 이름을 고치는 화면은 도깨비 상세와 달리 미리 읽히지 않는다.
+        /// 그 자리 생성이 느린 기기에서는 패키지가 이 읽기를 건너뛰고 미룸도 없으므로, 이 줄은 그 자리 생성이 되는 기기에서만 일을 한다.
         /// </item>
         /// <item>
         /// 상황마다 1개만 만든다. 드물게 쓰는 반응이라 <see cref="Expect"/>처럼 보관 한도까지 채우지 않는다.
@@ -594,7 +595,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             NpcContextInput input = InputFor(relicId, SpiritDialogueInput.Tap, state);
             bool owed = _namings.TryGetValue(relicId, out NpcNamingReaction naming);
             input.PreviousSpiritName = owed ? naming.PreviousName : currentName;
-            input.DefaultSpiritName = owed && naming.DefaultName != null ? naming.DefaultName : defaultName;
+            // 기본 이름은 새로 받은 값이 먼저다. 저장할 때 반응이 고르는 순서(NpcNamingReaction.RenamedAgain)와 같아야 견본이 실제 요청과 맞는다.
+            input.DefaultSpiritName = !string.IsNullOrWhiteSpace(defaultName) ? defaultName.Trim() : owed ? naming.DefaultName : null;
             return _builder.PrefetchNamingTemplates(input);
         }
 

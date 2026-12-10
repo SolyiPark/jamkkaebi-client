@@ -3,6 +3,7 @@ using System.Collections;
 using Jamkkaebi.Scripts.Gameplay.Data;
 using Jamkkaebi.Scripts.Gameplay.Npc.Dialogue;
 using Jamkkaebi.Scripts.Gameplay.Purification;
+using Jamkkaebi.Scripts.Gameplay.Relic;
 using Jamkkaebi.Scripts.UI.Workbench;
 using NUnit.Framework;
 
@@ -86,6 +87,27 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(saved, Is.EqualTo("솔바람"));
             Assert.That(Detail(ClearRelic).SpiritName, Is.EqualTo("솔바람"));
             Assert.That(Detail(ClearRelic).DefaultSpiritName, Is.EqualTo("향산이"), "이름을 지어도 기본 이름은 그대로다");
+        }
+
+        [Test]
+        public void NamesForTheNamingReactionComeFromTheSpiritDetailOnScreen()
+        {
+            var builder = new WorkbenchViewDataBuilder(WorkbenchRelicSeed.Instance, IntimacyPolicy.Default, RestorePolicy.Default);
+            RelicDetail detail = Detail(ClearRelic);
+            SpiritDetailData spirit = builder.SpiritDetail(detail, Now);
+
+            // 이름 고치기 시트를 열 때(미리 만들기)와 저장할 때(반응 남기기)가 이 값을 함께 쓴다.
+            WorkbenchScreenController.NamesBeforeNaming(ClearRelic, spirit, detail, out string previousName, out string defaultName);
+            Assert.That(previousName, Is.EqualTo(spirit.SpiritName));
+            Assert.That(defaultName, Is.EqualTo("향산이"));
+
+            WorkbenchScreenController.NamesBeforeNaming(FadedRelic, spirit, detail, out previousName, out defaultName);
+            Assert.That(previousName, Is.Null, "다른 정령의 상세를 섞어 쓰지 않는다");
+            Assert.That(defaultName, Is.Null);
+
+            WorkbenchScreenController.NamesBeforeNaming(ClearRelic, null, null, out previousName, out defaultName);
+            Assert.That(previousName, Is.Null);
+            Assert.That(defaultName, Is.Null);
         }
 
         [Test]

@@ -154,6 +154,22 @@ namespace Jamkkaebi.Tests.EditMode
         }
 
         [Test]
+        public void TemplatesUseTheDefaultNameGivenNowOverTheOneOfAReactionLeftBehind()
+        {
+            StartWithoutModel();
+            // 처음 지어 준 이름의 반응을 남긴 뒤 서버가 알려 주는 기본 이름이 달라졌다.
+            _service.RememberNaming(Relic, DefaultName, "솔바람", DefaultName, false);
+
+            List<string> keys = _service.NamingTemplates(Relic, State(), "솔바람", "달무리").Select(NpcLineCache.TemplateKeyOf).ToList();
+
+            // 저장할 때 반응은 새로 받은 기본 이름을 먼저 쓴다. 그 이름으로 비워 저장하면 되돌림이다.
+            _service.RememberNaming(Relic, "솔바람", "달무리", "달무리", true);
+            ReactionRequest asked = AskedRequest();
+            Assert.That(asked.FindFact(NpcFactKeys.NameChange), Is.EqualTo(NpcNaming.Restore));
+            Assert.That(keys, Does.Contain(NpcLineCache.TemplateKeyOf(asked)), "견본도 반응과 같은 순서로 기본 이름을 고른다");
+        }
+
+        [Test]
         public void SpiritWithoutPersonaHasNoTemplatesAndBadArgumentsAreRejected()
         {
             StartWithoutModel();

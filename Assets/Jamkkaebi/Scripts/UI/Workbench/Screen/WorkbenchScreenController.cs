@@ -678,6 +678,17 @@ namespace Jamkkaebi.Scripts.UI.Workbench
                 : SpiritDialogueState.Unknown;
         }
 
+        /// <summary>
+        /// 이름 짓기 반응에 넘길 바꾸기 전 이름과 기본 이름. 보고 있는 정령 상세에서 얻고, 그 정령의 것이 아니면 null이다.
+        /// 미리 만들기(시트를 열 때)와 반응 남기기(저장할 때)가 같은 값을 쓰게 한곳에서 정한다. 둘이 다르면 만들어 둔 대사를 쓰지 못한다.
+        /// </summary>
+        internal static void NamesBeforeNaming(int relicId, SpiritDetailData spirit, RelicDetail detail,
+            out string previousName, out string defaultName)
+        {
+            previousName = spirit != null && spirit.RelicId == relicId ? spirit.SpiritName : null;
+            defaultName = detail != null && detail.RelicId == relicId ? detail.DefaultSpiritName : null;
+        }
+
         private void RetryReport()
         {
             if (_session == null) return;
@@ -1032,10 +1043,9 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (_spirit == null || Busy) return;
             _detail.ShowRenameSheet(_spirit.SpiritName, DefaultSpiritNameOf(_relicId));
-            // 이름을 치는 동안 이름 짓기 반응의 대사를 미리 만들게 한다. 넘기는 이름은 저장할 때 반응에 넘기는 값(Rename)과 같은 곳에서 얻는다.
-            bool sameSpirit = _spiritDetail != null && _spiritDetail.RelicId == _relicId;
-            _dialogue?.ExpectNaming(_relicId, CareStateBefore(_relicId, _spiritDetail), _spirit.SpiritName,
-                sameSpirit ? _spiritDetail.DefaultSpiritName : null);
+            // 이름을 치는 동안 이름 짓기 반응의 대사를 미리 만들게 한다. 넘기는 이름은 저장할 때 반응에 넘기는 값(Rename)과 같은 식으로 얻는다.
+            NamesBeforeNaming(_relicId, _spirit, _spiritDetail, out string previousName, out string defaultName);
+            _dialogue?.ExpectNaming(_relicId, CareStateBefore(_relicId, _spiritDetail), previousName, defaultName);
         }
 
         private void Rename(string name)
@@ -1060,8 +1070,7 @@ namespace Jamkkaebi.Scripts.UI.Workbench
             _renaming.Add(relicId);
             int sequence = _viewSequence;
             // 이름 짓기 반응에 넘길 값. 저장을 누를 때 화면이 보여 주던 이름이 바꾸기 전의 이름이다.
-            string previousName = _spirit != null && _spirit.RelicId == relicId ? _spirit.SpiritName : null;
-            string defaultName = _spiritDetail != null && _spiritDetail.RelicId == relicId ? _spiritDetail.DefaultSpiritName : null;
+            NamesBeforeNaming(relicId, _spirit, _spiritDetail, out string previousName, out string defaultName);
             bool reset = normalized == null;
             _detail.ShowStatus("저장하는 중…");
             // 이름 저장은 정화와 달리 탭을 잠그지 않는다. 응답을 기다리는 사이 다른 탭으로 가면 이 화면의 코루틴은 멈추지만
