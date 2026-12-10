@@ -37,6 +37,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         {
             SharedRecords.DialogueMemoryPathOverride = null;
             SoundManager.UseLibraryForTests(null);
+            GameSettings.UseForTests(null);
             if (_silent) Object.DestroyImmediate(_silent);
             _silent = null;
             if (!string.IsNullOrEmpty(_memoryPath))
@@ -126,7 +127,7 @@ namespace Jamkkaebi.Tests.UI.PlayMode
 
         /// <summary>
         /// 셸이 탭 씬보다 먼저 내려가도(로그아웃으로 로딩 씬을 다시 부를 때의 순서) 탭 카메라에 걸린 렌더 텍스처를
-        /// 해제하며 오류를 남기지 않는지 확인한다. 오류 기록이 있으면 테스트가 실패한다.
+        /// 해제하며 오류를 남기지 않는지 확인한다. 예상 못 한 로그가 있으면(수준과 상관없이) 테스트가 실패한다.
         /// </summary>
         [UnityTest]
         public IEnumerator ShellUnloadedBeforeTheTabs_DetachesTheTabCameras()
@@ -156,9 +157,16 @@ namespace Jamkkaebi.Tests.UI.PlayMode
                 Assert.Ignore("LM Studio 환경 변수가 설정돼 있습니다. 이 테스트는 모델 없이 돕니다.");
             _memoryPath = Path.Combine(Application.temporaryCachePath, "npc-memory-test-" + Guid.NewGuid().ToString("N") + ".json");
             // 소리 없는 라이브러리를 쓴다. 소리가 나는 채로 셸(AudioListener)이 내려가면 "리스너가 없다" 로그가 남아
-            // 오류 없음을 보는 검사가 실패한다. 이 테스트들은 소리를 보지 않는다(소리는 SoundManagerTests가 본다).
+            // 예상 못 한 로그가 없음을 보는 검사가 실패한다. 이 테스트들은 소리를 보지 않는다(소리는 SoundManagerTests가 본다).
             _silent = ScriptableObject.CreateInstance<SoundLibrary>();
             SoundManager.UseLibraryForTests(_silent);
+            // AI 대화를 끈 설정을 쓴다. 셸 씬은 기기 안의 대사 모델 스위치가 켜져 있어, 그 모델을 쓸 수 없는 에디터에서는
+            // 셸을 띄울 때마다 쓰지 않는 까닭(UnsupportedPlatform)을 일반 로그로 남긴다. 예상 못 한 로그가 없음을 보는 검사
+            // (LogAssert.NoUnexpectedReceived)는 수준과 상관없이 처리하지 않은 로그를 모두 실패로 본다.
+            // 이 테스트들은 대사를 보지 않는다. 설정은 기기(PlayerPrefs)에 남기지 않는 저장소에 둔다.
+            var settings = new GameSettings(new MemoryPreferenceStore());
+            settings.SetAiDialogue(false);
+            GameSettings.UseForTests(settings);
             SharedRecords.DialogueMemoryPathOverride = _memoryPath;
 
             yield return SceneManager.LoadSceneAsync(ShellScene, LoadSceneMode.Single);
