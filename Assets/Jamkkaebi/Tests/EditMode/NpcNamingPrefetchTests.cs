@@ -137,6 +137,54 @@ namespace Jamkkaebi.Tests.EditMode
             StartWithoutModel();
         }
 
+        // ---------- 로딩 때 알리기(Expect)에 든 이름 짓기 견본 (npc-v0.10.0) ----------
+
+        /// <summary>로딩 때 그 정령을 알리며 미리 만들 견본 가운데 이름 짓기 반응의 것.</summary>
+        private List<ReactionRequest> LoadingNamingTemplates(string currentName) =>
+            _service.ExpectedTemplates(Relic, State(), currentName, DefaultName)
+                .Where(template => template.FindFact(NpcFactKeys.NameChange) != null).ToList();
+
+        [Test]
+        public void LoadingTemplatesForAGivenNameAreARenameNotAFirstNaming()
+        {
+            StartWithoutModel();
+            List<ReactionRequest> naming = LoadingNamingTemplates("솔바람");
+            Assert.That(naming, Is.Not.Empty, "npc-v0.10.0부터 로딩 때의 견본에 이름 짓기가 든다");
+            Assert.That(naming.Select(template => template.FindFact(NpcFactKeys.NameChange)), Has.None.EqualTo(NpcNaming.First),
+                "이미 이름을 지어 준 정령에게 처음 지어 줌의 대사를 만들지 않는다");
+
+            _service.RememberNaming(Relic, "솔바람", "달무리", DefaultName, false);
+            ReactionRequest renamed = AskedRequest();
+            Assert.That(naming.Select(NpcLineCache.TemplateKeyOf), Does.Contain(NpcLineCache.TemplateKeyOf(renamed)),
+                "로딩 때 만든 대사를 이름을 바꾼 뒤의 요청이 같은 상황으로 찾는다");
+        }
+
+        [Test]
+        public void LoadingTemplatesForADefaultNameAreTheFirstNaming()
+        {
+            StartWithoutModel();
+            List<ReactionRequest> naming = LoadingNamingTemplates(DefaultName);
+            Assert.That(naming, Is.Not.Empty);
+            Assert.That(naming.Select(template => template.FindFact(NpcFactKeys.NameChange)), Has.All.EqualTo(NpcNaming.First));
+
+            _service.RememberNaming(Relic, DefaultName, "솔바람", DefaultName, false);
+            Assert.That(naming.Select(NpcLineCache.TemplateKeyOf), Does.Contain(NpcLineCache.TemplateKeyOf(AskedRequest())));
+        }
+
+        [Test]
+        public void LoadingTemplatesKeepTheFirstNamingThatIsStillOwed()
+        {
+            StartWithoutModel();
+            // 처음 지어 준 이름을 저장했지만 반응을 아직 보이지 못했다. 서버는 이미 새 이름을 준다.
+            _service.RememberNaming(Relic, DefaultName, "솔바람", DefaultName, false);
+            List<ReactionRequest> naming = LoadingNamingTemplates("솔바람");
+
+            ReactionRequest asked = AskedRequest();
+            Assert.That(asked.FindFact(NpcFactKeys.NameChange), Is.EqualTo(NpcNaming.First));
+            Assert.That(naming.Select(NpcLineCache.TemplateKeyOf), Does.Contain(NpcLineCache.TemplateKeyOf(asked)),
+                "남아 있는 반응은 처음 지어 줌이므로, 이름을 고치는 화면과 같은 규칙으로 그 반응의 견본을 만든다");
+        }
+
         [Test]
         public void TemplatesFollowTheFirstNameOfAReactionThatHasNotBeenShownYet()
         {

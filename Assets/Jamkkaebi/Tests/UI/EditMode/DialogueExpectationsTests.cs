@@ -74,6 +74,10 @@ namespace Jamkkaebi.Tests.UI.EditMode
                 Assert.That(state.LastPurifiedAt, Is.EqualTo(detail.LastPurifiedAt), "상세 화면이 대사를 청할 때와 같은 시각이다");
                 Assert.That(state.Clarity, Is.EqualTo(detail.Clarity));
                 Assert.That(state.CareCount, Is.EqualTo(detail.CareCount));
+                // 미리 만드는 이름 짓기 반응이 처음 지어 줌인지 바꿈인지는 이 이름들로 갈린다.
+                Assert.That(_dialogue.Expects[i].currentName, Is.EqualTo(spirits[i].SpiritName), "지금 보이는 이름을 넘긴다");
+                Assume.That(detail.DefaultSpiritName, Is.Not.Null);
+                Assert.That(_dialogue.Expects[i].defaultName, Is.EqualTo(detail.DefaultSpiritName), "기본 이름은 상세의 것이다");
             }
         }
 
@@ -93,6 +97,8 @@ namespace Jamkkaebi.Tests.UI.EditMode
             Assert.That(_dialogue.Expects[0].state.LastPurifiedAt, Is.Null, "조회하지 못하면 시각은 모르는 값이다");
             Assert.That(_dialogue.Expects[0].state.Clarity, Is.EqualTo(Clarity.Faded));
             Assert.That(_dialogue.Expects[0].state.CareCount, Is.EqualTo(4));
+            Assert.That(_dialogue.Expects[0].currentName, Is.EqualTo("없는 도깨비"), "이름은 작업대 조회의 것을 그대로 넘긴다");
+            Assert.That(_dialogue.Expects[0].defaultName, Is.Null, "기본 이름은 상세에만 있어 모르는 값이다");
             Assert.That(_dialogue.Expects[1].state.LastPurifiedAt, Is.EqualTo(Detail(ClearRelic).LastPurifiedAt));
         }
 

@@ -40,7 +40,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
         }
 
-        public void Expect(int relicId, SpiritDialogueState state)
+        public void Expect(int relicId, SpiritDialogueState state, string currentName, string defaultName)
         {
             if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
             if (state == null) throw new ArgumentNullException(nameof(state));

@@ -51,8 +51,23 @@ namespace Jamkkaebi.Scripts.UI.Shell
                 int relicId = spirit.RelicId;
                 yield return backend.GetRelicDetail(relicId, value => detail = value,
                     error => DevLog.Write(DevLog.Prefetch, $"도깨비 {relicId} 상세 조회 실패: 정화 시각 없이 대사를 미리 만듦. {error}"));
-                dialogue.Expect(relicId, StateOf(spirit, detail));
+                NamesOf(spirit, detail, out string currentName, out string defaultName);
+                dialogue.Expect(relicId, StateOf(spirit, detail), currentName, defaultName);
             }
+        }
+
+        /// <summary>
+        /// 대사 쪽에 알릴 도깨비의 지금 이름과 기본 이름. 미리 만드는 이름 짓기 반응이 처음 지어 줌인지 바꿈·되돌림인지가 이것으로 갈린다.
+        /// 지금 이름은 작업대 조회의 이름(지어 준 이름이 없으면 기본 이름)이다. 기본 이름은 상세에만 있어, 받지 못했으면 모르는 값(null)이다.
+        /// 작업대 화면이 이름을 고칠 때 넘기는 값(<c>WorkbenchScreenController.NamesBeforeNaming</c>)과 같은 출처다.
+        /// </summary>
+        /// <param name="detail">그 도깨비의 상세. 조회가 실패했으면 null.</param>
+        /// <exception cref="ArgumentNullException">spirit이 null인 경우.</exception>
+        public static void NamesOf(WorkbenchSpirit spirit, RelicDetail detail, out string currentName, out string defaultName)
+        {
+            if (spirit == null) throw new ArgumentNullException(nameof(spirit));
+            currentName = spirit.SpiritName;
+            defaultName = detail != null && detail.RelicId == spirit.RelicId ? detail.DefaultSpiritName : null;
         }
 
         /// <summary>

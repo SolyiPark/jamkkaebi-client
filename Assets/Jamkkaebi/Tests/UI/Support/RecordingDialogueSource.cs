@@ -125,9 +125,11 @@ namespace Jamkkaebi.Tests.UI.Support
         public void Prepare(int relicId) => Prepares.Add(relicId);
 
         /// <summary>받은 "앞으로 이야기할 수 있음" 알림. 온 순서다.</summary>
-        public List<(int relicId, SpiritDialogueState state)> Expects { get; } = new List<(int, SpiritDialogueState)>();
+        public List<(int relicId, SpiritDialogueState state, string currentName, string defaultName)> Expects { get; } =
+            new List<(int, SpiritDialogueState, string, string)>();
 
-        public void Expect(int relicId, SpiritDialogueState state) => Expects.Add((relicId, state));
+        public void Expect(int relicId, SpiritDialogueState state, string currentName, string defaultName) =>
+            Expects.Add((relicId, state, currentName, defaultName));
 
         /// <summary>받은 "이름을 곧 지어 줄 수 있음" 알림. 온 순서다.</summary>
         public List<(int relicId, SpiritDialogueState state, string currentName, string defaultName)> NamingExpects { get; } =
