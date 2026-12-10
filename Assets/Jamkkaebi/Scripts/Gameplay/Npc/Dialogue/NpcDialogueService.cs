@@ -139,7 +139,13 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (model != null)
             {
                 _manager.SlmTimeout = model.Timeout;
-                if (model.Prefetches) AttachLineStore(lineStore, forbidden);
+                if (model.Prefetches)
+                {
+                    AttachLineStore(lineStore, forbidden);
+                    // 대화 기억이 바뀌면(이야기를 들려줌, 지난 대화를 꺼냄) 구성기가 그 정령의 다음 안부 견본을 이 관리자의 줄에 넣는다(npc-v0.10.0).
+                    // 로딩 때 넣은 안부 견본은 그때의 기억으로 만든 것이라, 이야기를 들은 뒤의 안부는 이것이 없으면 아무도 미리 만들지 않는다.
+                    _builder.PrefetchTo = _manager;
+                }
                 _modelLoad = LoadModelAsync();
             }
         }
@@ -759,6 +765,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             {
                 // LM Studio가 꺼져 있거나 그 이름의 모델이 없는 경우다. 화면은 달라지지 않고 기본 대사가 나온다.
                 Debug.LogWarning($"NPC 대사 모델을 준비하지 못해 기본 대사로 답합니다. {_model.Description}: {error.Message}");
+                // 만들 수 없는 다음 안부를 줄에 쌓지 않는다.
+                _builder.PrefetchTo = null;
                 DevLog.Write(DevLog.Model, $"올리기 실패: {DevLog.Seconds - started:0.0}초 만에. {error.Message}");
             }
         }
@@ -768,6 +776,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         {
             if (_disposed) return;
             _disposed = true;
+            // 늦게 끝난 대화의 마무리가 멈춘 관리자에 다음 안부를 넣지 않게 한다.
+            _builder.PrefetchTo = null;
             // 앞서 쓰지 못한 기억이 있으면 마지막으로 남긴다.
             Save();
             _shutdown.Cancel();

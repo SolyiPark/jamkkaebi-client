@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -190,6 +191,30 @@ namespace Jamkkaebi.Tests.EditMode
             _service.Expect(PersonaRelic, ClearState(), null, null);
 
             Assert.That(WaitFor(() => _backend.Calls > 0), Is.True, "화면을 열기 전에 뒤에서 대사를 만들기 시작한다");
+        }
+
+        /// <summary>구성기가 기억이 바뀐 뒤의 안부를 넣을 관리자(패키지의 <c>NpcContextBuilder.PrefetchTo</c>).</summary>
+        private NpcRequestManager PrefetchTo()
+        {
+            FieldInfo field = typeof(NpcDialogueService).GetField("_builder", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, "서비스의 구성기 필드를 찾지 못했다");
+            return ((NpcContextBuilder)field.GetValue(_service)).PrefetchTo;
+        }
+
+        [Test]
+        public void MemoryChangesQueueTheNextAskOnlyWhileLinesAreMadeAhead()
+        {
+            Start(prefetches: true, store: _file);
+            Assert.That(PrefetchTo(), Is.Not.Null, "미리 만드는 모델이면 이야기를 들은 뒤의 안부를 줄에 넣게 한다");
+            _service.Dispose();
+            Assert.That(PrefetchTo(), Is.Null, "정리한 뒤에는 넣지 않는다");
+
+            Start(prefetches: false, store: null);
+            Assert.That(PrefetchTo(), Is.Null, "그 자리에서 만드는 모델은 미리 만들지 않는다");
+            _service.Dispose();
+
+            _service = new NpcDialogueService(_personas, _lines, _actions, _clock);
+            Assert.That(PrefetchTo(), Is.Null, "모델이 없으면 넣지 않는다");
         }
 
         [Test]
