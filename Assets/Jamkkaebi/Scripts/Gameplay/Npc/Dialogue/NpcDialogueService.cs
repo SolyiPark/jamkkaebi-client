@@ -543,6 +543,64 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         }
 
         /// <summary>
+        /// 그 정령의 이름을 곧 지어 줄 수 있음을 알린다. 미리 만드는 모델이면 이름 짓기 반응의 대사를 뒤에서 만들어 둔다.
+        /// 기다리지 않는다. 미리 만들지 않는 모델, 페르소나가 없는 정령이면 아무 일도 하지 않는다.
+        /// </summary>
+        /// <remarks>
+        /// <list type="bullet">
+        /// <item>
+        /// 먼저 그 정령의 말투를 모델에 읽힌다(<see cref="Prepare"/>). 모델이 다른 정령을 읽어 둔 채면 패키지가 정령을 바꾸는
+        /// 미리 만들기를 한동안 미루기 때문이다. 이름을 고치는 화면은 도깨비 상세와 달리 미리 읽히지 않는다.
+        /// 그 자리 생성이 느린 기기에서는 패키지가 이 읽기를 건너뛰고 미룸도 없으므로, 이 줄은 그 자리 생성이 되는 기기에서만 일을 한다.
+        /// </item>
+        /// <item>
+        /// 상황마다 1개만 만든다. 드물게 쓰는 반응이라 <see cref="Expect"/>처럼 보관 한도까지 채우지 않는다.
+        /// 쓴 뒤에는 패키지가 쓴 상황 하나를 다시 채운다.
+        /// </item>
+        /// <item>로딩 화면이 기다리는 상황(<see cref="WaitForLinesAsync"/>)에는 넣지 않는다.</item>
+        /// </list>
+        /// </remarks>
+        /// <param name="state">알고 있는 정령의 상태.</param>
+        /// <param name="currentName">지금 화면에 보이는 이름. 모르면 null.</param>
+        /// <param name="defaultName">기본 이름. 모르면 null이고, 페르소나의 이름을 기본 이름으로 본다.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        public void ExpectNaming(int relicId, SpiritDialogueState state, string currentName, string defaultName)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            if (!MakesLinesAhead || _personas.Find(relicId) == null) return;
+
+            Prepare(relicId);
+            foreach (ReactionRequest template in NamingTemplates(relicId, state, currentName, defaultName))
+            {
+                _manager.PrefetchTemplate(template, 1);
+                // 실제 요청의 상황 문장과 견줄 수 있게 견본의 상황 문장을 남긴다. 둘이 다르면 만들어 둔 대사를 쓰지 못한다.
+                DevLog.Write(DevLog.Prefetch, $"도깨비 {relicId} {template.Input} 견본 | 상황: {template.Situation}");
+            }
+        }
+
+        /// <summary>
+        /// 이름 짓기 반응을 미리 만들 견본. 패키지의 구성기가 견본 이름으로 만든다(<see cref="NpcContextBuilder.PrefetchNamingTemplates"/>).
+        /// 페르소나가 없는 정령이면 비어 있다.
+        /// </summary>
+        /// <remarks>
+        /// 아직 보이지 못한 이름 짓기 반응이 남아 있으면 그 반응의 처음 이름을 바꾸기 전 이름으로 쓴다. 보이기 전에 다시 바꾼 이름은
+        /// 한 번의 반응으로 묶이고(<see cref="RememberNaming"/>), 그 반응이 처음 지어 줌인지 바꿈인지는 처음 이름으로 갈리기 때문이다.
+        /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        public List<ReactionRequest> NamingTemplates(int relicId, SpiritDialogueState state, string currentName, string defaultName)
+        {
+            NpcContextInput input = InputFor(relicId, SpiritDialogueInput.Tap, state);
+            bool owed = _namings.TryGetValue(relicId, out NpcNamingReaction naming);
+            input.PreviousSpiritName = owed ? naming.PreviousName : currentName;
+            // 기본 이름은 새로 받은 값이 먼저다. 저장할 때 반응이 고르는 순서(NpcNamingReaction.RenamedAgain)와 같아야 견본이 실제 요청과 맞는다.
+            input.DefaultSpiritName = !string.IsNullOrWhiteSpace(defaultName) ? defaultName.Trim() : owed ? naming.DefaultName : null;
+            return _builder.PrefetchNamingTemplates(input);
+        }
+
+        /// <summary>
         /// 모델과 미리 만든 대사의 지금 상태를 한 줄로 돌려주고, 앞서 물었을 때와 달라진 것을 디버그 기록에 남긴다.
         /// 디버그 화면이 주기적으로 부른다. 보관한 대사 수가 바뀐 사이의 시간이 곧 대사 하나를 만드는 데 걸린 시간이다.
         /// </summary>

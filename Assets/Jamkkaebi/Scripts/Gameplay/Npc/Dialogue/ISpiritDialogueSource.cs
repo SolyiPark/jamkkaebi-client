@@ -83,6 +83,19 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
         void Expect(int relicId, SpiritDialogueState state);
 
         /// <summary>
+        /// 그 정령의 이름을 곧 지어 줄 수 있음을 알린다. 이름을 고치는 화면을 열 때 부르고 기다리지 않는다.
+        /// 대사를 미리 만들어 두는 구현(기기 안의 모델)은 이름을 치는 동안 이름 짓기 반응(<see cref="SpiritDialogueInput.Name"/>)의 대사를
+        /// 뒤에서 만들어 둔다. 어떤 이름이 올지 모르므로 견본 이름으로 만들고, 실제 이름은 대사를 꺼낼 때 채운다.
+        /// <see cref="Expect"/>와 달리 드물게 쓰는 반응이라 화면을 열 때만 만든다. 할 일이 없는 구현은 아무것도 하지 않는다.
+        /// </summary>
+        /// <param name="state">알고 있는 정령의 상태. 모르면 <see cref="SpiritDialogueState.Unknown"/>.</param>
+        /// <param name="currentName">지금 화면에 보이는 이름. 기본 이름이면 처음 지어 줌, 아니면 바꿈과 되돌림의 대사를 만든다. 모르면 null.</param>
+        /// <param name="defaultName">기본 이름. 모르면 null.</param>
+        /// <exception cref="ArgumentOutOfRangeException">relicId가 1보다 작은 경우.</exception>
+        /// <exception cref="ArgumentNullException">state가 null인 경우.</exception>
+        void ExpectNaming(int relicId, SpiritDialogueState state, string currentName, string defaultName);
+
+        /// <summary>
         /// 대사를 미리 만들어 두는 구현인지. true일 때만 <see cref="Expect"/>가 일을 한다.
         /// 셸은 이 값이 true일 때만 정령마다 상세를 조회해 <see cref="Expect"/>에 넘길 상태를 채운다. 정리된 뒤에는 false다.
         /// </summary>
