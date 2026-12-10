@@ -159,15 +159,23 @@ namespace Jamkkaebi.Tests.UI.PlayMode
         /// <summary>
         /// 탭 씬에서 막 켜진 그 대상을 셸의 입력 변환을 거쳐 누른다. 새로 켠 UI는 캔버스가 한 번 그린 뒤부터 누르기를 받으므로
         /// (그리기 전에는 깊이가 -1이라 uGUI가 판정에서 뺀다) 그 자리의 누르기가 대상에 닿을 때까지 기다린 뒤 누른다.
-        /// 기다리지 않으면 켜진 그 프레임에 누른 것이 아래(홈 바닥)로 간다.
+        /// 기다리지 않으면 켜진 그 프레임에 누른 것이 그 아래의 다른 것으로 간다.
+        /// 셸이 탭을 바꾸는 중에는 셸이 누르기를 버리므로 그동안도 기다린다. 버튼이 눌릴 수 있는지(interactable)는 보지 않는다.
         /// </summary>
         private IEnumerator PressWhenReachable(Component target, string what)
         {
-            yield return WaitFor(() =>
+            float deadline = Time.realtimeSinceStartup + Timeout;
+            while (true)
             {
-                GameObject hit = MirroredHit(CenterOf(target));
-                return hit && hit.transform.IsChildOf(target.transform);
-            }, what + "에 누르기가 닿음");
+                Rect? rect = TutorialTarget.ScreenRectOf((RectTransform)target.transform);
+                GameObject hit = rect.HasValue ? MirroredHit(rect.Value.center) : null;
+                if (!_host.IsBusy && hit && hit.transform.IsChildOf(target.transform)) break;
+                if (Time.realtimeSinceStartup > deadline)
+                    Assert.Fail("시간 안에 " + what + "에 누르기가 닿지 않았습니다. 그 자리에서 닿은 것: "
+                                + (rect.HasValue ? (hit ? hit.name : "없음") : "화면 자리를 잴 수 없음")
+                                + (_host.IsBusy ? " (셸이 탭을 바꾸는 중)" : ""));
+                yield return null;
+            }
             yield return Press(CenterOf(target));
         }
 
