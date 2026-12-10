@@ -1032,6 +1032,10 @@ namespace Jamkkaebi.Scripts.UI.Workbench
         {
             if (_spirit == null || Busy) return;
             _detail.ShowRenameSheet(_spirit.SpiritName, DefaultSpiritNameOf(_relicId));
+            // 이름을 치는 동안 이름 짓기 반응의 대사를 미리 만들게 한다. 넘기는 이름은 저장할 때 반응에 넘기는 값(Rename)과 같은 곳에서 얻는다.
+            bool sameSpirit = _spiritDetail != null && _spiritDetail.RelicId == _relicId;
+            _dialogue?.ExpectNaming(_relicId, CareStateBefore(_relicId, _spiritDetail), _spirit.SpiritName,
+                sameSpirit ? _spiritDetail.DefaultSpiritName : null);
         }
 
         private void Rename(string name)

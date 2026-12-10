@@ -46,6 +46,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
             if (state == null) throw new ArgumentNullException(nameof(state));
         }
 
+        public void ExpectNaming(int relicId, SpiritDialogueState state, string currentName, string defaultName)
+        {
+            if (relicId <= 0) throw new ArgumentOutOfRangeException(nameof(relicId), "relicId는 1부터 시작합니다.");
+            if (state == null) throw new ArgumentNullException(nameof(state));
+        }
+
         public bool MakesLinesAhead => false;
 
         public bool ModelLoading => false;

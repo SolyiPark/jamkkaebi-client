@@ -59,6 +59,9 @@ namespace Jamkkaebi.Scripts.Gameplay.Npc.Dialogue
 
         public void Expect(int relicId, SpiritDialogueState state) => _service.Expect(relicId, state);
 
+        public void ExpectNaming(int relicId, SpiritDialogueState state, string currentName, string defaultName) =>
+            _service.ExpectNaming(relicId, state, currentName, defaultName);
+
         public bool MakesLinesAhead => _service.MakesLinesAhead;
 
         public bool ModelLoading => _service.ModelLoading;

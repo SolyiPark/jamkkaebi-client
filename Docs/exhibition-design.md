@@ -921,3 +921,17 @@ QA에서 "배회 보폭이 너무 커서 무빙워크를 타는 것 같다"는 �
 - 쉼 기준은 2초다(`DokkaebiWanderPlan.RestSeconds`). 내 홈은 전처럼 이 값의 0.6~2.2배, 15% 확률로 3~5배를 쉬고, 친구 방문은 걸음 사이에 이만큼 쉰다.
 - 첫 칸·마지막 칸의 감속(`Ease`), 예약·기준 자리는 그대로다.
 - 검증(2026-12-10, 이 PC, Unity 6000.3.23f1 batch, 열린 에디터와 별도인 프로젝트 복제본, 확정값 기준): 컴파일 오류 없음. EditMode `DokkaebiWanderTests`·`FriendDokkaebiDetailScreenTests`·`ExhibitionVisitTests`·`DokkaebiPlacementTests`·`DokkaebiRigPresentationTests`·`HousingSpiritDragTests`·`ExhibitionHomePolicyTests`·`DokkaebiDetailScreenTests` 149개 통과. 새 테스트는 `DokkaebiWanderTests`의 걸음 수·빠르기 곡선·적분 진행 3개다. PlayMode `DokkaebiDetailLifetimeTests`·`FriendDokkaebiDetailSceneTests` 8개 통과. 기기에서는 확인하지 않았다.
+
+## 이름 짓기 반응 대사 미리 만들기 (2026-12-10 사용자 요청)
+
+- 왜: 기기에서는 이름 짓기 반응이 늘 기본 대사였다. 패키지의 이름 짓기용 미리 만들기(`NpcContextBuilder.PrefetchNamingTemplates`)를 클라이언트가 부르지 않았고, 일반 미리 만들기(`PrefetchTemplates`)에는 이름 짓기가 없다. 기기의 그 자리 생성은 10초쯤인데 기다리는 한도가 3초(`NpcDeviceSlm.Timeout`)라, 보관한 대사가 없으면 패키지가 그 자리 생성을 건너뛰거나(`SkipLiveWhenSlow`) 시간 초과로 끝낸다.
+- 무엇을: 작업대의 이름 고치기 시트를 열 때(`WorkbenchScreenController.OpenRename`) `ISpiritDialogueSource.ExpectNaming`으로 알린다. 미리 만드는 모델이면 `NpcDialogueService.ExpectNaming`이 이름 짓기 견본을 요청 관리자에 넣어, 이름을 치고 홈의 도깨비 상세를 열기까지의 시간에 뒤에서 만든다. 어떤 이름이 올지 모르므로 패키지가 견본 이름('누리봄' 등)으로 만들고, 만든 대사의 이름은 `{이름}` 칸으로 남아 꺼낼 때 저장된 이름으로 채워진다.
+- 패키지 README의 순서를 따른다.
+  - 먼저 그 정령을 모델에 읽힌다(`Prepare`). 읽히지 않으면 모델이 다른 정령을 읽어 둔 동안 패키지가 정령을 바꾸는 미리 만들기를 미룬다(`PrefetchSwitchIdleDelay` 30초). 작업대 화면은 도깨비 상세와 달리 미리 읽히지 않는다.
+  - 견본마다 1개만 만든다(`PrefetchTemplate(template, 1)`). `Expect`처럼 개수 없이 넣으면 상황마다 보관 한도(8개)까지 채워, 드물게 쓰는 반응에 기기 모델을 몇 분씩 돌린다. 쓴 상황은 패키지가 다시 채운다.
+- 만드는 견본: 화면에 보이는 이름이 기본 이름이면 처음 지어 줌(보통, 닉네임이 든 이름, 닮은 이름), 지어 준 이름이면 바꿈의 같은 셋과 되돌림 하나다. 넘기는 이름과 기본 이름은 저장할 때 반응에 넘기는 값과 같은 곳(`_spirit.SpiritName`, `_spiritDetail.DefaultSpiritName`)에서 얻는다. 정령의 상태는 관리 감사와 같은 방법(`CareStateBefore`)으로 얻는다.
+- 아직 보이지 못한 이름 짓기 반응이 남아 있으면 화면의 이름이 아니라 그 반응의 처음 이름으로 견본을 만든다(`NpcDialogueService.NamingTemplates`). 보이기 전에 다시 바꾼 이름은 한 번의 반응으로 묶이고, 그 반응이 처음 지어 줌인지 바꿈인지는 처음 이름으로 갈린다.
+- 로딩 화면이 기다리는 상황(`WaitForLinesAsync`)에는 넣지 않는다. 미리 만들지 않는 모델(LM Studio), 모델이 없는 구성, 페르소나가 없는 정령에서는 아무 일도 하지 않는다.
+- 이름 저장, 반응을 남기는 `RememberNaming`, 홈의 상세에서 띄우는 흐름은 바꾸지 않았다. 패키지도 고치지 않았다(`npc-v0.8.0`).
+- 알려진 한계: 견본은 서너 개이고 기기는 대사 하나에 10~20초라, 이름을 빨리 치고 곧바로 상세를 열면 아직 만들어지지 않아 기본 대사가 나올 수 있다. 패키지는 쓸 대사가 없는 상황과 이름 짓기를 먼저 만든다(`NextJob`). 기기에서 실제로 얼마나 맞는지는 확인하지 않았다.
+- 검증(2026-12-10, 이 PC, Unity 6000.3.23f1 batch, 미커밋 작업 트리): 컴파일 오류 없음. EditMode `NpcNamingPrefetchTests`(새 테스트 7개)·`NpcNamingReactionTests`·`NpcDeviceSlmTests`·`NpcDialogueServiceTests`·`CareThanksWorkbenchTests`·`DialogueExpectationsTests` 100개 모두 통과. 모델 런타임은 받은 이름을 넣은 정해진 대사를 돌려주는 테스트 대역이다. 확인하지 않은 것: EditMode 전체와 PlayMode, 에디터 Play에서 시트를 열 때의 호출(`OpenRename`), 실제 모델의 대사, 실기기. 실기기 확인 계획은 `Docs/npc-naming-prefetch-device-test-plan-2026-12-10.md`.
