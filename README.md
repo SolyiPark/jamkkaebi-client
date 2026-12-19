@@ -1,90 +1,144 @@
-# Jamkkaebi
+# 잠깨비 (Jamkkaebi)
 
-잠깨비의 Unity 클라이언트입니다. 상자에서 얻은 유물을 작업대에서 정화해 도깨비로 깨우고, 도깨비와 건물을 홈(전시관)에 놓고, 친구의 홈을 방문합니다. 대상 플랫폼은 Android입니다.
+**유물에 깃든 도깨비를 돌보는 수집형 힐링 모바일 게임**의 Unity 클라이언트입니다.
 
-이 문서는 2026-12-05의 `main` 기준입니다. 세부 계약은 아래에 연결한 `Docs/` 문서와 코드가 기준이며, `Docs/`의 문서는 날짜별 후속 단락이 쌓인 기록이므로 뒤의 단락까지 함께 읽습니다.
+중앙대학교 소프트웨어학부 캡스톤디자인 2026, 08분반 1조의 프로젝트입니다. 2026년 8월 30일부터 12월 중순까지 16주 동안 개발했습니다.
 
-## 실행
+| | |
+| --- | --- |
+| 클라이언트 (Unity) | 이 저장소 |
+| 서버 · 온디바이스 AI NPC | [SolyiPark/jamkkaebi-server](https://github.com/SolyiPark/jamkkaebi-server) |
+| 게임 트레일러 | [Google Drive](https://drive.google.com/file/d/1Lqp20g-SRRA0IZbDEU7Ff9S_ZqsOZAKp/view?usp=drive_link) |
+| Android APK | [Google Drive](https://drive.google.com/file/d/15SY-zeKm9p-QLfUkWjFTZetqwgSPXgQ/view?usp=drive_link) |
+
+## 프로젝트 개요
+
+최근 한국 유물에 대한 대중의 관심이 크게 높아졌지만, 이런 관심은 한 번의 화제로 끝나기 쉽습니다. 기존 K-컬처 콘텐츠도 한국적인 분위기와 서사를 배경으로 빌려 올 뿐, 유물 자체를 주인공으로 다루지는 않습니다.
+
+잠깨비는 **유물이 주인공이 되는 콘텐츠**를 목표로 합니다. 교과서처럼 한 방향으로 가르치지 않고, 일상 속에서 유물을 꾸준히 만나는 접점을 만들고자 했습니다. 그래서 다음 이유로 수집형 힐링 모바일 게임을 골랐습니다.
+
+- **상호작용 매체(게임)**: 책·영상과 달리 플레이어의 행동에 바로 반응하고 직접 돌볼 수 있어 애착이 생기기 쉽습니다.
+- **캐릭터화(수집형)**: 유물 원형만으로는 처음 관심을 끌기 어려워, 일제강점기 이전의 친근하고 장난스러운 한국 도깨비 설화를 바탕으로 유물을 캐릭터로 만들었습니다.
+- **모바일 · 힐링**: 매일 앱을 여는 습관은 짧고 가벼운 이용에서 생기므로, 경쟁과 스트레스 없이 오래 머무는 힐링 게임으로 설계했습니다.
+- **검증된 장르 구조**: '수집 + 하우징 + 미니게임'을 결합한 구조는 이미 여러 모바일 게임에서 효과가 확인되었습니다.
+
+## 게임 소개
+
+삼국·고려·조선 시대의 한국 유물에 깃든 도깨비를 상자에서 발견하고, 작업대에서 정화 미니게임으로 깨워, 7×7 아이소메트릭 전시관(홈)에 배치하고 교감하며, 친구의 전시관을 방문하는 Android 게임입니다.
+
+**하루 3분 플레이 루프**: 일일 무료 뽑기 → 정화 미니게임 → 도깨비 관리
+
+### 핵심 기능
+
+1. **무과금 일일 상자 수집**: 유료 결제 없이 게임 재화 '정성'만 씁니다. 24시간마다 무료 1회(정성 20으로 추가 개봉), 신규 70 : 중복 30 가중치와 7회 천장으로 유물 9종을 모두 모을 수 있습니다.
+2. **폴리오미노 정화 미니게임**: 지뢰찾기와 발굴 퍼즐을 합친 격자 미니게임입니다. 안전(곡괭이)·공격(망치)·정찰(돋보기) 도구, 위협 3회 허용, 3단계 정화로 이루어지며 한 판은 약 30초입니다.
+3. **꾸준한 접점 설계**: 일일 무료 뽑기, 방치하면 흐려지고 다시 봉인되는 도깨비(3일 흐림 / 6일 재봉인, 시대 건물 Lv.3이면 각 +1일. 사라지지 않고 정화로 되살림), 접속·정화 연속 기록으로 매일 들어올 이유를 만듭니다.
+4. **아이소메트릭 전시관(홈)**: 7×7 논리 격자에 도깨비(1×1)와 시대별 건물(2×2, 좌우 반전·강화)을 놓습니다. 친밀도, 별명 짓기, 도감 완성(3시대 9유물), 전시관 스크린샷 공유를 제공합니다.
+5. **온디바이스 AI NPC 교감**: 모든 도깨비가 기기 안의 소형 언어 모델(Kanana 1.5 2.1B) 하나를 함께 써서 성격·상태·시간대·대화 기억을 반영한 대사를 만듭니다. 유물 실화는 사실 왜곡을 막기 위해 검수된 고정 대사로 들려줍니다.
+6. **친구 전시관 방문**: 친구 코드로 친구를 맺고 친구의 전시관을 읽기 전용으로 방문합니다. 하루 1회 방문 보상(정성 3)과 상자 선물을 주고받고, 방문 기록(첫 방문, 단골, 같은 날 재방문)에 따라 친구의 도깨비가 말풍선으로 반응합니다.
+
+### 유물과 도깨비
+
+세 시대마다 '유명한 것', '사연 있는 것', '유명하지 않지만 매력적인 것'을 하나씩 골라 9종을 정했습니다. 각 유물의 생김새와 사연을 도깨비 캐릭터와 고유 말씨(모두 친근한 반말)에 담았습니다.
+
+| 시대 | 도깨비 | 모티브 유물 | 말씨 |
+| --- | --- | --- | --- |
+| 삼국 | 거북이 | 고구려 거북 모양 연적 | 느긋하고 정겨운 할머니 말씨 |
+| 삼국 | 향산이 | 백제 금동대향로 | 느릿하고 다정한, 소녀 같은 할머니 말씨 |
+| 삼국 | 개굴이 | 신라 개구리 모양 토우 | 씩씩하고 신난 초등학생 말씨 |
+| 고려 | 석류동이 | 고려 청자 석류 모양 연적 | 능청스럽고 장난기 많은 말씨 |
+| 고려 | 구름결 | 고려 상감 청자 매병 | 조곤조곤 부드럽고 수줍은 말씨 |
+| 고려 | 밤바다 | 고려 나전칠기 | 짧고 무뚝뚝한 츤데레 말씨 |
+| 조선 | 봉이 | 조선 봉 뒤꽂이 | 새침하고 도도한 아가씨 말씨 |
+| 조선 | 말발굽 | 조선 마패 | 으스대는 허당 꼬마 순찰대장 말씨 |
+| 조선 | 묘작이 | 조선 묘작도 | 통통 튀는 장난스러운 말씨 |
+
+## 팀 구성 및 역할
+
+| 이름 | 담당 | 주요 수행 내용 |
+| --- | --- | --- |
+| 박솔이 | 기획 · 아트 · 미니게임 · 클라이언트 UI | 게임 기획, 도깨비·유물·UI 아트 제작, 정화 미니게임 엔진·연출, 작업대·건물 강화, 사운드·진동·튜토리얼, 1~4차 빌드 QA |
+| 엄태형 | 클라이언트 아키텍처 · 서버 연동 · 실기기 테스트 | 멀티 씬 셸, 7×7 홈·하우징, 도감, 친구 방문, OAuth 로그인·Keystore, 전체 서버 연동, 실기기 테스트, 최종 보고서 작성 |
+| 조은솔 | 백엔드 서버 · 온디바이스 AI NPC | Spring Boot API 서버(14개 컨트롤러)·MySQL·Docker·AWS EC2 배포, 온디바이스 AI NPC 패키지(v0.11.0)와 속도·품질 최적화 |
+
+## 기술 스택
+
+| 영역 | 사용 기술 |
+| --- | --- |
+| 클라이언트 | Unity 6000.3.23f1 LTS, URP 2D, C#, Android(세로 고정) |
+| 백엔드 | Java 21, Spring Boot 4.1.1, Spring Security OAuth2(구글·카카오), JJWT, Spring Data JPA, MySQL 8.4 |
+| 온디바이스 AI | `com.jamkkaebi.npc` v0.11.0, LLMUnity 3.0.3, Kanana 1.5 2.1B(Q4_K_M GGUF) |
+| 인프라 | AWS EC2(서울), Docker Compose, nginx + Let's Encrypt |
+
+백엔드와 AI NPC 패키지는 [서버 저장소](https://github.com/SolyiPark/jamkkaebi-server)에 있습니다.
+
+## 클라이언트 구조
+
+모든 게임 자산과 코드는 `Assets/Jamkkaebi/` 아래에 있습니다. 게임 규칙과 화면 표현을 나누기 위해 어셈블리 의존 방향을 `Jamkkaebi.UI → Jamkkaebi.Gameplay → Jamkkaebi.Npc` 한 방향으로 유지했습니다.
+
+| 경로 | 어셈블리 | 내용 |
+| --- | --- | --- |
+| `Scripts/Gameplay/` | `Jamkkaebi.Gameplay` | 미니게임 규칙(`Minigame/`), 난이도·유물 데이터(`Data/`), 도감 진행(`Collection/`), 정화 정산(`Purification/`), 보유 유물(`Relic/`), NPC 규약·대사·기억(`Npc/`) |
+| `Scripts/UI/` | `Jamkkaebi.UI` | 셸·로딩·로그인(`Shell/`), 서버 클라이언트·세션·공용 로딩 화면(`Common/`), 탭별 화면(`Exhibition/`·`Workbench/`·`Minigame/`·`Collection/`·`Friends/`) |
+| `Editor/` | Assembly-CSharp-Editor | 임포터, 인스펙터, 씬 검증, 데이터 동기화 도구 |
+| `Editor/Build/` | `Jamkkaebi.Editor.Build` | 빌드 단계(서버 주소 넣기, Android 딥링크 매니페스트) |
+| `Editor/TextTables/` | `Jamkkaebi.Editor.TextTables` | 도감 텍스트 CSV 임포트 |
+| `Tests/EditMode/` | `Jamkkaebi.Gameplay.EditMode` | 게임 규칙 테스트 |
+| `Tests/UI/` | `Jamkkaebi.UI.EditMode`, `Jamkkaebi.UI.PlayMode`, `Jamkkaebi.UI.TestSupport` | UI 계약 테스트, 씬을 띄우는 PlayMode 테스트, 테스트 대역 |
+
+- `Jamkkaebi.Npc`(대사 생성·검증 런타임)는 `Packages/manifest.json`이 서버 저장소의 `tools/unity-npc-generator`를 Git 태그(`npc-v0.11.0`)로 참조하는 읽기 전용 패키지입니다.
+- 빌드 씬은 8개입니다: `Loading`, `Login`, `UIPrototype`(셸), `Home`, `Workbench`, `Collection`, `Friends`, `Minigame`. 셸이 공용 EventSystem·AudioListener·프로필 바를 갖고, 네 탭 씬을 Additive로 불러 각자의 카메라·렌더 텍스처에 그립니다. `Minigame`은 작업대가 정화 판마다 불러옵니다.
+- 하단 탭은 홈·작업대·도감·친구이며 순서와 배경 실행 정책은 `Configuration/MainTabs.asset`에서 정합니다. 작업대는 탭을 떠나면 멈추고(Pause While Hidden), 나머지 탭은 숨겨져도 계속 돕니다.
+- 코드 규칙은 [C# 규칙](Docs/csharp-convention.md), 소리 파일 연결 방법은 [사운드 시스템](Docs/sound-system.md)을 봅니다.
+
+## 실행 방법
 
 1. Git LFS를 설치하고 저장소 루트에서 `git lfs pull`을 실행합니다.
-2. 라이선스가 있는 소리 파일은 비공개 저장소 `SolyiPark/jamkkaebi-licensed-assets`에 있고, `Assets/_Licensed`에 git submodule로 붙어 있습니다.
-   - 권한이 있으면 GitHub Desktop으로 클론할 때 함께 받습니다. 이미 클론한 저장소에서는 **Repository > Open in Terminal**에서 `git submodule update --init`을 한 번 실행합니다.
-   - 권한이 없으면 이 폴더가 비고 배경음·효과음만 나지 않습니다. 컴파일과 실행은 됩니다.
-   - **출시 빌드는 비공개 저장소 권한이 있는 곳에서만 만듭니다.**
-   - 소리 파일을 바꿀 때는 비공개 저장소와 클라이언트에 두 번 커밋합니다. 자세한 순서는 [사운드 시스템](Docs/sound-system.md)을 봅니다.
-3. Unity Hub에 **이 저장소 루트**를 추가하고 Unity **6000.3.23f1**로 엽니다.
-4. `Assets/Jamkkaebi/Scenes/UIPrototype.unity`(셸)를 열고 Play를 실행합니다.
-   `Prototype > Open UI Prototype` 메뉴로 세로형 Game 뷰도 설정할 수 있습니다.
+2. 라이선스가 있는 소리 파일은 비공개 저장소에 있고 `Assets/_Licensed`에 git submodule로 붙어 있습니다. 권한이 있으면 `git submodule update --init`으로 받습니다. 권한이 없어도 컴파일과 실행은 되며 배경음·효과음만 나지 않습니다.
+3. Unity Hub에 이 저장소 루트를 추가하고 Unity **6000.3.23f1**로 엽니다.
+4. `Assets/Jamkkaebi/Scenes/UIPrototype.unity`(셸)를 열고 Play합니다. `Prototype > Open UI Prototype` 메뉴로 세로형 Game 뷰를 맞출 수 있습니다. 로그인 흐름부터 보려면 `Loading.unity`에서 Play합니다.
 
-서버 주소를 주지 않으면 **모의 모드**로 돕니다. 로그인 화면을 거치지 않고, 유물·도감·배치·친구 같은 가짜 게임 데이터는 Play 세션 동안만 유지됩니다. 도깨비와의 대화 기억만은 모의 모드에서도 기기 파일(`Application.persistentDataPath`의 `npc_memory.json`)에 남아 다음 실행으로 이어집니다.
+### 모의 모드와 서버 모드
 
-셸을 직접 열면 로딩 화면이 하는 일(로그인 화면으로 보내기, 기기에 남긴 로그인 잇기)을 건너뜁니다. 서버 주소만 주고 셸을 직접 열면 로그인되지 않은 채로 뜹니다. 에디터에서 로그인 흐름을 보려면 `Assets/Jamkkaebi/Scenes/Loading.unity`를 열고 Play합니다.
+- 서버 주소가 없으면 **모의 모드**로 돕니다. 로그인 없이 들어가고, 가짜 게임 데이터는 Play 세션 동안만 유지됩니다.
+- 서버 주소는 Inspector(`LoadingScreen`·`SharedRecords`의 서버 기본 주소) → 환경 변수 `JAMKKAEBI_SERVER_URL` → 빌드할 때 넣은 주소(`Jamkkaebi > Build > Server Address…`) 순으로 찾습니다. 저장소의 씬과 자산에는 주소가 들어 있지 않습니다.
+- 로그인은 구글·카카오이며 시스템 브라우저를 거쳐 `jamkkaebi://auth` 딥링크로 돌아옵니다. access 토큰은 메모리에만 두고, refresh 토큰은 Android Keystore(iOS는 Keychain)로 암호화해 저장합니다.
+- 서버 요청이 실패해도 모의 데이터로 바꾸지 않으며, 사용자가 누른 변경 요청은 자동으로 다시 보내지 않습니다.
 
-### 서버 모드
+### Android 빌드
 
-서버 주소는 Inspector(`LoadingScreen`과 `SharedRecords`의 서버 기본 주소, 두 값은 같아야 함) → 환경 변수 `JAMKKAEBI_SERVER_URL` → 빌드할 때 넣은 주소 순으로 찾습니다. 저장소의 씬과 자산에는 주소가 들어 있지 않습니다.
+- 빌드는 `Loading.unity`에서 시작합니다.
+- 프로젝트 경로에 한글이 있으면 빌드가 실패하므로 영문 경로의 사본에서 빌드합니다.
+- 출시 빌드는 라이선스 소리 저장소 권한이 있는 곳에서 만듭니다.
+- 온디바이스 대사 모델 파일(약 1.5GB)은 APK와 저장소에 넣지 않고, 로딩 화면에서 동의를 받아 내려받습니다. 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다.
 
-- 빌드는 `Loading.unity`에서 시작합니다. 로딩 화면이 서버 주소와 로그인 상태를 보고 셸이나 `Login.unity`로 넘깁니다.
-- 로그인은 구글·카카오이며 시스템 브라우저를 다녀와 `jamkkaebi://auth` 주소로 돌아옵니다. 새 계정은 닉네임을 정한 뒤 들어갑니다.
-- access 토큰은 메모리에만 있습니다. Android 기기에서는 refresh 토큰만 Android Keystore로 암호화해, iOS 기기에서는 Keychain에 남기고 다음 실행에서 그것으로 로그인을 잇습니다(에디터와 다른 플랫폼은 남기지 않습니다). 토큰을 자산·PlayerPrefs·로그·문서에 적지 않습니다.
-- 에디터 검증용 토큰은 환경 변수 `JAMKKAEBI_ACCESS_TOKEN`·`JAMKKAEBI_REFRESH_TOKEN`으로 받습니다. 에디터에서 Inspector 주소와 `JAMKKAEBI_SERVER_URL`이 모두 비어 있을 때만 로컬 검증 서버가 만드는 세션 파일(`UserSettings/ServerContract/workbench-session.json`, 경로는 `JAMKKAEBI_WORKBENCH_CONTRACT`로 바꿀 수 있음)에서 주소와 토큰을 함께 읽습니다. 주소를 따로 주면 이 파일은 읽지 않습니다.
-- 서버 요청이 실패해도 모의 데이터로 바꾸지 않습니다. 사용자가 누른 변경 요청(상자 열기, 정화 시작·결과 보고, 이름·프로필 바꾸기, 숨기기, 친구 요청·삭제·보상·선물 등)은 한 번만 보내고, 실패했을 때 다시 보낼지는 사용자가 고릅니다.
-- 스스로 다시 보내는 것은 둘입니다. access 토큰이 만료돼 거절되면 토큰을 다시 발급받고 그 요청을 한 번 다시 보냅니다. 홈 배치는 사용자가 누르는 요청이 아니라 주기적으로(그리고 앱이 뒤로 내려갈 때) 지금 배치를 통째로 보내는 것이어서, 실패한 뒤에도 다음 차례에 다시 보냅니다.
+### 남아 있는 에디터 메뉴
 
-씬 흐름과 로그인의 계약은 [씬 연결 규격](Docs/mobile-ui-scene-contract.md)의 2026-12-01·2026-12-03 단락에 있습니다.
+| 메뉴 | 하는 일 |
+| --- | --- |
+| `Prototype > Open UI Prototype` | 셸 씬을 열고 세로형 Game 뷰를 맞춥니다 |
+| `Prototype > Sync Build Scenes From Catalog` | 탭 카탈로그에 맞춰 빌드 씬 순서를 맞춥니다 |
+| `Jamkkaebi > Collection > Import Text CSV` | 도감 구조와 텍스트 CSV를 카탈로그 자산에 반영합니다 |
+| `Jamkkaebi > Exhibition > Sync Dokkaebi Visuals` / `Sync Building Visuals` | 도깨비·건물 그림을 카탈로그에 맞춥니다 |
+| `Jamkkaebi > Fonts > Bake Static Font Atlases` | 정적 TMP 폰트 아틀라스를 다시 굽습니다(새 글자를 쓸 때) |
+| `Jamkkaebi > Audio > Setup Sound Library` | 소리 폴더와 사운드 라이브러리 줄을 맞춥니다 |
+| `Jamkkaebi > NPC > Register Device Model` | 기기용 대사 모델을 LLMUnity 모델 목록에 등록합니다 |
+| `Jamkkaebi > Build > Server Address…` | 빌드에 넣을 서버 주소를 정합니다 |
+| `Jamkkaebi > Workbench > Mock Backend Console` | 모의 작업대 백엔드를 Play 없이 직접 돌려 보는 개발용 창입니다 |
 
-## 화면
+## 검증 결과
 
-하단 탭은 홈·작업대·도감·친구 넷이고 하단 버튼으로만 바꿉니다(좌우 스와이프 전환은 없습니다). 탭의 순서와 배경 실행 정책은 `Assets/Jamkkaebi/Configuration/MainTabs.asset`에서 정합니다. 위쪽 프로필 바에는 닉네임·프로필 도깨비·정성·연속 정화 일수가 보이고, 누르면 계정 창(닉네임·프로필 도깨비 바꾸기, 로그아웃)이 열립니다.
+최종 보고서 작성 시점의 결과입니다.
 
-| 탭 | 하는 일 | 먼저 볼 문서 |
+| 영역 | 방법 | 결과 |
 | --- | --- | --- |
-| 홈 | 10장의 배경을 합성한 아이소메트릭 전시관. 보유한 도깨비(1×1)와 건물(2×2, 좌우 뒤집기)을 7×7 바닥에 놓고 옮기고 회수합니다. 도깨비는 걸어 다니고 누르면 말을 건넵니다. 상자는 홈의 보물상자 아이콘으로 여는 가챠 창에서 엽니다 | [전시관 설계 기록](Docs/exhibition-design.md), [배치 송신](Docs/exhibition-layout-transmission.md) |
-| 작업대 | 진행 중인 유물 슬롯과 도깨비 목록, 유물·도깨비 상세. 정화를 시작하면 `Minigame.unity`를 추가로 불러 한 판을 돌리고 결과를 서버에 보고합니다 | [작업대 서버 연결](Docs/workbench-server-integration.md) |
-| 도감 | 시대·유물 목록과 상세. 유물을 끝까지 정화하면(전체 최종 복원) 등록됩니다. 유물 상세에서 도깨비를 친구에게 숨길 수 있습니다 | [도감 연결](Docs/collection-integration.md) |
-| 친구 | 친구 코드로 맺기, 요청·추천·차단·삭제, 친구 홈 방문(읽기 전용)과 방문 보상·선물 | [친구 서버 검증](Docs/friends-server-verification.md), [친구 상호작용 검토](Docs/friends-interaction-review.md) |
+| 클라이언트 EditMode | Unity Test Framework 배치 실행(게임 규칙·UI 계약) | 2,273개 중 2,270개 통과(로컬 서버 계약 테스트 3개 생략) |
+| 클라이언트 PlayMode | 실제 씬 로드·입력·튜토리얼·전시관·서버 대역 통합 | 177개 전체 통과 |
+| 백엔드 | JUnit 5 + Spring Security Test + H2 + 스키마 가드 | 392개 전체 통과 |
+| AI 패키지 · 실기기 | 콘솔 검증기, 1~4차 APK QA, Galaxy S22·S25 FE | 사전 생성 대사 0.07초 응답, 검사 82개 전체 통과 |
 
-작업대는 `Pause While Hidden`이라 탭을 떠나면 멈추고 돌아오면 이어집니다. 나머지 탭은 숨겨져도 계속 실행됩니다. 전역 `timeScale`로 특정 탭을 멈추지 않습니다.
+화면 없이 테스트를 돌릴 때는 다음을 씁니다(`PlayMode`도 같은 방식).
 
-홈의 5번 아트워크 상판은 **화면에 선을 표시하지 않는 7×7 논리 격자**입니다. 원점·두 축·범위는 `Assets/Jamkkaebi/Configuration/ExhibitionGrid.asset`에 있습니다. 게임을 켠 뒤 홈을 처음 보일 때의 등장 연출과 탭을 오갈 때의 배경 시차는 서로 다른 연출입니다.
-
-도깨비의 대사는 `com.jamkkaebi.npc` 패키지가 만듭니다. **지금 씬 그대로는 규칙 기반 기본 대사만 나옵니다.** 기기에서 도는 언어 모델(LLMUnity)로 대사를 만드는 코드와 로딩 화면에서 모델을 받을지 묻는 코드가 있지만, 두 스위치(`Loading.unity`의 `LoadingScreen._offerModelDownload`, `UIPrototype.unity`의 `SharedRecords._deviceSlmEnabled`)가 모두 꺼져 있습니다. 둘은 함께 켜야 하고, 켜도 조건을 채운 Android 기기에서만 움직입니다. 모델 파일은 저장소에 없으며, 모델이 없거나 제때 답하지 못하면 기본 대사를 씁니다. 구조는 [NPC AI 구조](Docs/npc-ai-architecture.md)를 봅니다.
-
-## 구조
-
-모든 게임 자산과 코드는 `Assets/Jamkkaebi/` 아래에 있습니다.
-
-| 경로 | 어셈블리 | 네임스페이스 | 내용 |
-| --- | --- | --- | --- |
-| `Scripts/Gameplay/` | `Jamkkaebi.Gameplay` | `Jamkkaebi.Scripts.Gameplay.*` | 미니게임 규칙(`Minigame/`), 난이도·유물 데이터(`Data/`), 도감 진행(`Collection/`), 정화 정산(`Purification/`), 보유 유물(`Relic/`), NPC 규약·대사·기억(`Npc/`) |
-| `Scripts/UI/` | `Jamkkaebi.UI` | `Jamkkaebi.Scripts.UI.*` | 셸·로딩·로그인(`Shell/`), 서버 클라이언트와 세션·공용 로딩 화면(`Common/`), 탭별 화면(`Exhibition/`·`Workbench/`·`Minigame/`·`Collection/`·`Friends/`) |
-| `Editor/` | Assembly-CSharp-Editor | 전역 | 씬 이관·검증·인스펙터 도구 |
-| `Editor/Build/` | `Jamkkaebi.Editor.Build` | | 빌드 단계(서버 주소 넣기, Android 딥링크 매니페스트) |
-| `Editor/TextTables/` | `Jamkkaebi.Editor.TextTables` | | 도감 텍스트 CSV 임포트 |
-| `Tests/EditMode/` | `Jamkkaebi.Gameplay.EditMode` | `Jamkkaebi.Tests.EditMode` | 게임 규칙 테스트 |
-| `Tests/UI/` | `Jamkkaebi.UI.EditMode`, `Jamkkaebi.UI.PlayMode`, `Jamkkaebi.UI.TestSupport` | `Jamkkaebi.Tests.UI.*` | UI 계약 테스트, 씬을 띄우는 PlayMode 테스트, 테스트 대역 |
-
-- 의존 방향은 `Jamkkaebi.UI → Jamkkaebi.Gameplay → Jamkkaebi.Npc`입니다. 게임 규칙 코드에서 UI를 참조하지 않습니다.
-- `Jamkkaebi.Npc`(대사 생성·검증 런타임)는 `Assets/`에 없습니다. `Packages/manifest.json`이 서버 저장소의 `tools/unity-npc-generator`를 태그로 참조하는 읽기 전용 패키지 `com.jamkkaebi.npc`입니다. 고칠 것은 서버 저장소에 넣고 태그를 올린 뒤 manifest의 태그를 바꿉니다.
-- 서버 통신 코드(`JamkkaebiApiClient`, `ServerSession`, `ServerConnection`)는 `Scripts/UI/Common/`에 있습니다. API 클라이언트는 씬보다 오래 사는 정적 `ServerSession`이 하나만 들고 모든 탭이 함께 씁니다.
-- `Art/`, `Configuration/`, `Fonts/`, `Materials/`, `Prefabs/`, `Scenes/`, `ScriptableObjects/`: 자산 폴더.
-- `Packages/`, `ProjectSettings/`: 프로젝트 전체에서 한 벌만 사용합니다. 기존 URP 설정을 유지합니다. 입력 설정(Active Input Handling)은 Input Manager (Old)입니다. Android 빌드가 Both를 지원하지 않아 2026-12-07에 바꿨고, 씬의 EventSystem은 `StandaloneInputModule`을 씁니다.
-
-### 코드 폴더와 어셈블리 규칙
-
-`Scripts/`의 최상위 폴더는 각자 자기 asmdef를 가지며, `Scripts/` 루트에는 asmdef를 두지 않습니다. 지금 있는 폴더는 `Gameplay/`와 `UI/`입니다. 새 최상위 폴더는 **asmdef와 함께** 만듭니다. asmdef 없이 폴더를 만들면 그 코드는 `Assembly-CSharp`에 들어가고, asmdef 어셈블리에서는 `Assembly-CSharp`를 참조할 수 없어 "타입을 찾을 수 없음" 오류가 납니다.
-
-코드·커밋·브랜치 규칙은 [C# 규칙](Docs/csharp-convention.md)을 따릅니다.
-
-### 씬
-
-빌드 씬은 8개입니다: `Loading`, `Login`, `UIPrototype`(셸), `Home`, `Workbench`, `Collection`, `Friends`, `Minigame`. 순서는 `Prototype > Sync Build Scenes From Catalog`가 맞춥니다. 탭 씬은 셸이 추가로 불러 렌더 텍스처에 그리고, 공용 EventSystem·AudioListener는 셸에만 있습니다. `Minigame`은 탭이 아니라 작업대가 정화 판마다 추가로 부릅니다.
-
-`IntegratedSetup.Prepare`, `ExhibitionSetup.Prepare`, `CollectionSetup.Apply`, `FriendsSetup.Apply`는 씬을 교체하는 일회성 이관입니다. 씬을 편집한 뒤에는 다시 실행하지 마세요.
-
-## 검증
-
-- 규칙과 화면 데이터는 EditMode 테스트로, 씬·입력·생명주기는 PlayMode 테스트와 에디터 Play로 확인합니다.
-- 화면 없이 돌릴 때는 `Unity -batchmode -projectPath <루트> -runTests -testPlatform EditMode -testResults <결과.xml> -logFile <로그>`를 씁니다(`PlayMode`도 같은 방식). 종료 코드와 함께 결과 XML의 통과·실패·생략 수를 봅니다.
-- 실제 서버 HTTP 검증은 작업대뿐입니다. `Tools/serve-workbench-contract.sh <서버 체크아웃>`(macOS·Linux)이 로컬 서버를 띄우고 세션 파일을 만듭니다. 세션 파일이 없으면 `WorkbenchServerContractTests` 3개는 생략됩니다. 일반 테스트 통과를 실제 서버 검증으로 읽지 않습니다.
-- Android 빌드는 프로젝트 경로에 한글이 있으면 실패합니다. 영문 경로의 사본에서 빌드합니다.
+```bash
+Unity -batchmode -projectPath <저장소 루트> -runTests -testPlatform EditMode -testResults <결과.xml> -logFile <로그>
+```
