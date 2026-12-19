@@ -9,70 +9,15 @@ using Jamkkaebi.Scripts.UI.Shell;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 
 /// <summary>
-/// 도감의 최초 씬 이관, 확정 카탈로그 동기화와 공통 이미지 자산 연결을 수행하는 에디터 도구입니다.
+/// 확정 카탈로그 동기화와 공통 이미지 자산 연결을 수행하는 에디터 도구입니다.
 /// </summary>
 public static class CollectionSetup
 {
     private const string ScenePath = "Assets/Jamkkaebi/Scenes/Collection.unity";
     private const string CatalogPath = "Assets/Jamkkaebi/Configuration/CollectionCatalog.asset";
     private const string AppearancePath = "Assets/Jamkkaebi/Configuration/CollectionAppearance.asset";
-
-    /// <summary>
-    /// batch mode에서 기존 도감 더미를 최초 한 번 이관하고 카메라·카탈로그·이미지 참조와 탭 설정을 저장합니다.
-    /// 일반 실행이나 빌드 준비를 위해 재호출하지 않습니다.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// batch mode가 아니거나 기존 도감 루트·카메라가 없거나 이미 이관된 씬이면 발생합니다.
-    /// </exception>
-    public static void Apply()
-    {
-        if (!Application.isBatchMode)
-            throw new InvalidOperationException("도감 씬 이관은 저장된 씬을 대상으로 batch mode에서 실행하세요.");
-        if (AssetDatabase.LoadAssetAtPath<Jamkkaebi.Scripts.Gameplay.Collection.CollectionCatalog>(CatalogPath) == null)
-            SyncCatalogAsset(CatalogPath);
-        AssetDatabase.SaveAssets();
-        var scene = EditorSceneManager.OpenScene(ScenePath);
-        var root = UnityEngine.Object.FindFirstObjectByType<MirrorSceneRoot>();
-        if (!root || !root.sceneCamera) throw new InvalidOperationException("기존 도감 루트와 카메라가 필요합니다.");
-        var existing = root.GetComponent<CollectionPresenter>();
-        if (existing) throw new InvalidOperationException("이미 도감 씬이 이관되었습니다. 일반 빌드에 Apply를 재실행하지 마세요.");
-        for (int i = root.transform.childCount - 1; i >= 0; i--)
-        {
-            var child = root.transform.GetChild(i);
-            if (child != root.sceneCamera.transform) UnityEngine.Object.DestroyImmediate(child.gameObject);
-        }
-        root.name = "Collection Root";
-        var camera = root.sceneCamera;
-        camera.name = "Collection Camera";
-        camera.tag = "Untagged";
-        camera.enabled = false;
-        camera.orthographic = true;
-        camera.backgroundColor = new Color(.97f, .96f, .93f);
-        camera.GetUniversalAdditionalCameraData().renderPostProcessing = false;
-        foreach (var listener in root.GetComponentsInChildren<AudioListener>(true)) UnityEngine.Object.DestroyImmediate(listener);
-        root.uiRaycasters = Array.Empty<UnityEngine.UI.GraphicRaycaster>();
-        var presenter = new SerializedObject(root.gameObject.AddComponent<CollectionPresenter>());
-        presenter.FindProperty("_catalog").objectReferenceValue =
-            AssetDatabase.LoadAssetAtPath<Jamkkaebi.Scripts.Gameplay.Collection.CollectionCatalog>(CatalogPath);
-        presenter.FindProperty("_font").objectReferenceValue =
-            AssetDatabase.LoadAssetAtPath<Font>("Assets/Jamkkaebi/Fonts/NotoSansCJKkr-Regular.otf");
-        presenter.FindProperty("_appearance").objectReferenceValue = EnsureAppearanceAsset();
-        presenter.ApplyModifiedPropertiesWithoutUndo();
-        MirrorSceneRoot.SetLayer(root.transform, 10);
-        camera.cullingMask = 1 << 10;
-        EditorSceneManager.SaveScene(scene);
-
-        var tabs = AssetDatabase.LoadAssetAtPath<TabCatalog>(PrototypeSetup.CatalogPath);
-        foreach (var tab in tabs.tabs)
-            if (tab.id == "Collection") tab.showProfile = true;
-        EditorUtility.SetDirty(tabs);
-        AssetDatabase.SaveAssets();
-        EditorSceneManager.OpenScene(PrototypeSetup.Shell);
-        Debug.Log("COLLECTION_SCENE_CONFIGURED");
-    }
 
     /// <summary>
     /// Play가 종료된 상태에서 도감 구조(CollectionCatalogData)와 텍스트 CSV(Configuration/Text)를 저장 자산에 반영하고

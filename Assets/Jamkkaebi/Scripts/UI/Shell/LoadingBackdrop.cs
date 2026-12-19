@@ -15,7 +15,7 @@ namespace Jamkkaebi.Scripts.UI.Shell
     {
         /// <summary>
         /// 홈이 배경 그림에 주는 불투명도. 9번과 10번은 화면 앞을 덮는 옅은 층이라 홈에서도 거의 투명하다.
-        /// 값은 <c>ExhibitionArtworkSetup</c>과 같게 둔다.
+        /// 값은 홈 씬 배경 레이어의 불투명도와 같게 둔다.
         /// </summary>
         /// <param name="number">배경 그림 번호. 0(흰 바탕)부터.</param>
         public static float LayerOpacity(int number)

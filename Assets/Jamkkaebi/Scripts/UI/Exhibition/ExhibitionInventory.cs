@@ -114,7 +114,7 @@ namespace Jamkkaebi.Scripts.UI.Exhibition
         /// </summary>
         /// <remarks>
         /// 서버는 한 시대의 유물을 모두 마치면 그 시대의 건물을 준다. 도감의 건물 해금(<see cref="CollectionProgress.IsBuildingUnlocked"/>)이
-        /// 같은 규칙이다. buildingId는 카탈로그의 시대 순서(1부터)이며 서버 시드의 건물 번호와 같다(<c>Docs/collection-integration.md</c>).
+        /// 같은 규칙이다. buildingId는 카탈로그의 시대 순서(1부터)이며 서버 시드의 건물 번호와 같다.
         /// </remarks>
         /// <exception cref="ArgumentNullException">progress가 null인 경우.</exception>
         public static List<ExhibitionPlaceable> UnlockedBuildings(CollectionProgress progress)

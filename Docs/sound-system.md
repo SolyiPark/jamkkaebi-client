@@ -13,7 +13,6 @@
 | `ButtonSound` | 버튼에 붙이는 컴포넌트 | 누를 때 효과음. |
 | `SceneMusic` | 화면 뿌리에 붙이는 컴포넌트 | 켜지면 그 화면의 배경음으로 바꾼다. |
 | `SoundImportRules` | `Editor/` | 소리 폴더(`Jamkkaebi/Audio`·`_Licensed/Audio`의 Music·Effects)에 처음 넣은 파일의 가져오기 설정을 모바일에 맞춘다. |
-| `SceneMusicSetup` | `Editor/` | 메뉴 **Jamkkaebi/Audio/Setup Scene Music**. 탭 씬·미니게임 씬의 뿌리에 그 화면의 `SceneMusic`을 붙인다. |
 
 음량은 설정창(`GameSettings`)을 따른다.
 
@@ -134,7 +133,7 @@ SoundManager.StopLoop(loop);
 도깨비 목소리 세 가지(`DokkaebiTap`·`DokkaebiTalk`·`DokkaebiSad`)는 도깨비마다 피치를 조금 바꿔 낸다(`DokkaebiDetailScreen.VoicePitch`, `SoundManager.Play`의 `pitchScale`). 여자(거북이 1.08, 향산이 1.11, 밤바다 1.14, 묘작이 1.17, 봉이 1.20)는 높게, 남자(개굴이 0.92, 석류동이 0.88, 구름결 0.84, 말발굽 0.80)는 낮게, 1에서 ±20% 안에서만 나눈다. 피치를 바꾸면 길이도 같은 비율로 바뀐다.
 
 - 팝업을 여는·닫는 버튼, 누른 일을 할 수 없는 버튼은 버튼 소리와 `PopupOpen`·`PopupClose`·`Error`가 같은 프레임에 온다. `SoundManager`가 이때 뒤의 것만 낸다(먼저 난 버튼 소리는 끊고, 나중에 온 버튼 소리는 내지 않는다). 그래서 그런 버튼마다 소리를 따로 뺄 필요가 없다.
-- `MinigameSounds`는 Minigame 씬에서 `MinigameHaptics`와 같은 오브젝트에 있다. 메뉴 **Jamkkaebi/Minigame/Setup Sounds**가 붙인다(씬을 열지 않아도 되고 여러 번 실행해도 같다). **Build HUD**도 함께 붙인다.
+- `MinigameSounds`는 Minigame 씬에서 `MinigameHaptics`와 같은 오브젝트에 있다.
 - 작업대 탭 안의 옛 프로토타입(`Workbench.unity`의 `WorkbenchPresenter` 도구·재시작 버튼)은 소리를 붙이지 않았다.
 
 ## 배경음
@@ -146,7 +145,7 @@ SoundManager.StopLoop(loop);
 | `Collection` | 도감 탭 | Collection 탭 씬 뿌리의 `SceneMusic` |
 | `Minigame` | 발굴 미니게임 한 판 동안 | Minigame 씬 뿌리(어댑터가 있는 `Minigame`)의 `SceneMusic` |
 
-- 씬의 `SceneMusic`은 메뉴 **Jamkkaebi/Audio/Setup Scene Music**이 붙인다(여러 번 실행해도 같다). 곡을 바꾸려면 `SceneMusicSetup`의 표를 고치고 메뉴를 다시 실행한다. 모두 Stop On Disable은 꺼져 있다.
+- 각 씬 뿌리에 `SceneMusic`이 붙어 있다. 곡을 바꾸려면 그 씬에서 `SceneMusic`의 곡을 바꾼다. 모두 Stop On Disable은 꺼져 있다.
 - 탭 씬의 `SceneMusic`은 탭이 보일 때 셸이 튼다(`TabHost.Show`).
 - 미니게임 씬은 셸의 탭 밖이라 씬이 켜질 때 미니게임 곡으로 바뀐다. 판을 내리면 `MinigameLauncher`가 작업대 탭의 곡으로 되돌린다.
 - 같은 곡을 다시 부르면 처음부터 틀지 않는다. 그래서 타이틀 → 로그인 → 홈, 홈 ↔ 친구 탭은 끊기지 않고 이어진다.
