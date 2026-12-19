@@ -9,10 +9,10 @@ public static class PrototypeSetup
 {
     public const string Shell = "Assets/Jamkkaebi/Scenes/UIPrototype.unity";
 
-    /// <summary>빌드의 첫 씬. 로딩 화면을 보인 뒤 셸을 읽는다. 씬은 LoadingSetup.Apply가 만든다.</summary>
+    /// <summary>빌드의 첫 씬. 로딩 화면을 보인 뒤 셸을 읽는다.</summary>
     public const string Loading = "Assets/Jamkkaebi/Scenes/Loading.unity";
 
-    /// <summary>로그인 씬. 로딩 씬이 서버 주소는 있는데 토큰이 없을 때 읽는다. 씬은 LoadingSetup.ApplyLogin이 만든다.</summary>
+    /// <summary>로그인 씬. 로딩 씬이 서버 주소는 있는데 토큰이 없을 때 읽는다.</summary>
     public const string Login = "Assets/Jamkkaebi/Scenes/Login.unity";
     public const string CatalogPath = "Assets/Jamkkaebi/Configuration/MainTabs.asset";
 

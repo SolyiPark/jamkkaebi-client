@@ -220,7 +220,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         {
             for (int number = 0; number <= 8; number++)
                 Assert.That(LoadingBackdrop.LayerOpacity(number), Is.EqualTo(1f), $"배경 {number}번");
-            // 9번과 10번은 화면 앞을 덮는 옅은 층이다(ExhibitionArtworkSetup과 같은 값).
+            // 9번과 10번은 화면 앞을 덮는 옅은 층이다(홈 씬 배경 레이어와 같은 값).
             Assert.That(LoadingBackdrop.LayerOpacity(9), Is.EqualTo(0.22f));
             Assert.That(LoadingBackdrop.LayerOpacity(10), Is.EqualTo(0.075f));
         }
