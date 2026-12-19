@@ -14,7 +14,7 @@ using UnityEngine.TestTools;
 namespace Jamkkaebi.Tests.UI.EditMode
 {
     /// <summary>
-    /// 로컬 Spring 검증 서버(Tools/serve-workbench-contract.sh)와 실제 HTTP로 작업대 계약을 확인합니다.
+    /// 로컬 Spring 검증 서버와 실제 HTTP로 작업대 계약을 확인합니다.
     /// 서버 세션 파일이 없으면 생략(Ignore)되며, 생략은 서버 검증을 통과한 것이 아닙니다.
     /// </summary>
     /// <remarks>
@@ -27,7 +27,7 @@ namespace Jamkkaebi.Tests.UI.EditMode
         private static JObject LoadConfig()
         {
             string path = ServerConnection.DevSessionPath;
-            if (!File.Exists(path)) Assert.Ignore("로컬 작업대 검증 서버가 설정되지 않았습니다(Tools/serve-workbench-contract.sh).");
+            if (!File.Exists(path)) Assert.Ignore("로컬 작업대 검증 서버가 설정되지 않았습니다.");
             return JObject.Parse(File.ReadAllText(path));
         }
 
