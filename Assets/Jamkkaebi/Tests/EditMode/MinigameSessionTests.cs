@@ -723,7 +723,7 @@ namespace Jamkkaebi.Tests.EditMode
                 }
             }
             
-            // 폴리오미노 그룹이 지정되지 않았다면(null이라면) 오른쪽 최하단에 한칸짜리 더미 폴리오미노 생성
+            // 폴리오미노 그룹이 지정되지 않았다면(null이라면) 오른쪽 최상단에 한칸짜리 더미 폴리오미노 생성
             // EvaluateEndCondition의 AreAllPolyominoesExcavated()가 리스트가 비어 있으면 true를 반환하기 때문
             // 테스트에 폴리오미노가 필요하지 않아서 지정하지 않은 경우에, 폴리오미노가 없어서 바로 Succeeded 상태가 되는 것을 방지하기 위함
             IReadOnlyList<PolyominoGroup> finalGroups = groups ?? new List<PolyominoGroup>
