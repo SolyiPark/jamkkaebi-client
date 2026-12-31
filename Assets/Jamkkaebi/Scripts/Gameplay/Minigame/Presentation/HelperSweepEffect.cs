@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using UnityEngine;
 
 namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
@@ -147,7 +148,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             if (_sparkleTexture != null) Destroy(_sparkleTexture);
         }
 
-        private void Fire(Vector2Int origin, bool isHorizontal)
+        private void Fire(Vector2Int origin, HelperChainDirection chainDirection)
         {
             if (_parent == null || _adapter.Session == null) return;
             if (!_adapter.TileViews.TryGetValue(origin, out TileView originView) || originView == null) return;
@@ -168,12 +169,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             }
 
             // 양쪽 끝까지의 칸 수. 끝 칸에 닿으면 그 칸을 반 칸 더 지나 가장자리까지 뻗는다
-            if (isHorizontal)
+            if (chainDirection == HelperChainDirection.Horizontal)
             {
                 LaunchBeam(start, Vector2.right, width - 1 - origin.x, unit);
                 LaunchBeam(start, Vector2.left, origin.x, unit);
             }
-            else
+            else if (chainDirection == HelperChainDirection.Vertical)
             {
                 LaunchBeam(start, Vector2.up, height - 1 - origin.y, unit);
                 LaunchBeam(start, Vector2.down, origin.y, unit);

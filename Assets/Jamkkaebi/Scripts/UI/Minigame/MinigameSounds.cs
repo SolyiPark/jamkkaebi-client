@@ -108,7 +108,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         private void OnDamageTaken(float amount) => PlayWhileRunning(SoundEffect.DigDamage);
 
-        private void OnHelperChainStarted(Vector2Int coord, bool horizontal) => PlayWhileRunning(SoundEffect.DigHelper);
+        private void OnHelperChainStarted(Vector2Int coord, HelperChainDirection chainDirection) => PlayWhileRunning(SoundEffect.DigHelper);
 
         private void OnTileActionRejected(Vector2Int coord, TileActionRejectReason reason) =>
             PlayWhileRunning(SoundEffect.Error);

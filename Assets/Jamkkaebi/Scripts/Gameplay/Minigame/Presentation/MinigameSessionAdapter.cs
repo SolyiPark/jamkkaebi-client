@@ -98,10 +98,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         /// <summary>도구를 써서 손상도가 올랐을 때. 오른 양(0~1)을 전달한다.</summary>
         public event Action<float> DamageTaken;
         /// <summary>
-        /// 도움 타일이 깨져 한 줄을 열기 시작할 때. 도움 타일 좌표와 가로 방향인지(false면 세로)를 전달한다.
+        /// 도움 타일이 깨져 한 줄을 열기 시작할 때. 도움 타일 좌표와 연쇄 방향을 전달한다.
         /// 줄의 타일은 <see cref="ChainStepDelay"/> 간격으로 도움 타일에서 가까운 칸부터 깨진다.
         /// </summary>
-        public event Action<Vector2Int, bool> HelperChainStarted;
+        public event Action<Vector2Int, HelperChainDirection> HelperChainStarted;
         /// <summary>누른 칸에서 도구를 쓰지 못했을 때. 누른 칸 좌표와 이유를 전달한다. 화면 안내에 쓴다.</summary>
         public event Action<Vector2Int, TileActionRejectReason> TileActionRejected;
         /// <summary>
@@ -480,14 +480,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         {
             public readonly TileRevealResult Result;
             public readonly float Delay;
-            /// <summary>도움 타일일 때 연쇄 방향. 가로면 true.</summary>
-            public readonly bool IsHorizontalChain;
 
-            public RevealStep(TileRevealResult result, float delay, bool isHorizontalChain)
+            public RevealStep(TileRevealResult result, float delay)
             {
                 Result = result;
                 Delay = delay;
-                IsHorizontalChain = isHorizontalChain;
             }
         }
 
@@ -559,13 +556,11 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
                     }
                 }
 
-                bool isHorizontal = false;
                 if (result.ChainDirection != HelperChainDirection.None)
                 {
-                    isHorizontal = result.ChainDirection == HelperChainDirection.Horizontal;
                     helperDelays.Add((coord, delay));
                 }
-                steps.Add(new RevealStep(result, delay, isHorizontal));
+                steps.Add(new RevealStep(result, delay));
             }
 
             // OrderBy는 같은 값끼리 원래 순서를 지키므로, 같은 칸의 강화 벗김 → 열림 순서가 뒤집히지 않는다
@@ -589,7 +584,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
             }
 
             BreakTile(view, result.Coordinate, tool, false);
-            if (result.Content == TileContent.Helper) HelperChainStarted?.Invoke(result.Coordinate, step.IsHorizontalChain);
+            if (result.ChainDirection != HelperChainDirection.None) HelperChainStarted?.Invoke(result.Coordinate, result.ChainDirection);
         }
 
         /// <summary>
