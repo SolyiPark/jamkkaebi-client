@@ -1,4 +1,5 @@
 using System.Collections;
+using Jamkkaebi.Scripts.Gameplay.Minigame.Core;
 using Jamkkaebi.Scripts.Gameplay.Minigame.Presentation;
 using UnityEngine;
 using UnityEngine.UI;
@@ -91,7 +92,7 @@ namespace Jamkkaebi.Scripts.UI.Minigame
 
         private void OnDamageTaken(float damage) => Flash(_damageColor);
 
-        private void OnHelperChainStarted(Vector2Int origin, bool isHorizontal) => Flash(_helperColor);
+        private void OnHelperChainStarted(Vector2Int origin, HelperChainDirection chainDirection) => Flash(_helperColor);
 
         private void Flash(Color color)
         {

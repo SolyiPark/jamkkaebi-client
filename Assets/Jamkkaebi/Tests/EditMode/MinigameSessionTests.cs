@@ -184,6 +184,8 @@ namespace Jamkkaebi.Tests.EditMode
             
             grid.GetTile(1, 0).Reveal(); // 세로 방향 미개봉 타일을 줄여둠
             
+            List<TileRevealResult> results = CollectRevealResults(session);
+            
             // Act
             session.UseDestructiveTool(new Vector2Int(1, 1), DestructiveToolType.Safe);
             
@@ -193,6 +195,9 @@ namespace Jamkkaebi.Tests.EditMode
             
             // Assert : 세로는 추가로 열리지 않아야 함
             Assert.IsFalse(grid.GetTile(1, 2).IsRevealed);
+            
+            // Assert: 세션이 알린 연쇄 방향이 가로여야 함
+            Assert.AreEqual(HelperChainDirection.Horizontal, results.First(r => r.ChainDirection != HelperChainDirection.None).ChainDirection);
         }
         
         [Test]
@@ -230,6 +235,8 @@ namespace Jamkkaebi.Tests.EditMode
             MinigameGrid grid = BuildGrid(3, 3, layout);
             MinigameSession session = new MinigameSession(grid, config);
             
+            List<TileRevealResult> results = CollectRevealResults(session);
+            
             // Act
             session.UseDestructiveTool(new Vector2Int(1, 1), DestructiveToolType.Safe);
             
@@ -240,6 +247,9 @@ namespace Jamkkaebi.Tests.EditMode
             // Assert : 세로는 추가로 열리지 않아야 함
             Assert.IsFalse(grid.GetTile(1, 0).IsRevealed);
             Assert.IsFalse(grid.GetTile(1, 2).IsRevealed);
+            
+            // Assert: 세션이 알린 연쇄 방향이 가로여야 함
+            Assert.AreEqual(HelperChainDirection.Horizontal, results.First(r => r.ChainDirection != HelperChainDirection.None).ChainDirection);
         }
         
         [Test]
@@ -260,6 +270,65 @@ namespace Jamkkaebi.Tests.EditMode
             // Assert : 연쇄 반응으로 인해 x = 0인 세로 타일이 열려야 함
             Assert.IsTrue(grid.GetTile(0, 0).IsRevealed);
             Assert.IsTrue(grid.GetTile(0, 2).IsRevealed);
+        }
+
+        [Test]
+        public void UseDestructiveTool_HelperHitBesideOrigin_ReportsVerticalChain()
+        {
+            // Arrange
+            Dictionary<Vector2Int, TileContent> layout = new Dictionary<Vector2Int, TileContent>
+            {
+                { new Vector2Int(0, 1), TileContent.Helper }
+            };
+            MinigameGrid grid = BuildGrid(3, 3, layout);
+            MinigameSession session = new MinigameSession(grid, config);
+            
+            List<TileRevealResult> results = CollectRevealResults(session);
+            
+            // Act
+            session.UseDestructiveTool(new Vector2Int(1, 1), DestructiveToolType.Attack);
+            
+            // Assert: 도움 타일이 실제로 세로 줄을 열어야 함
+            Assert.IsTrue(grid.GetTile(0, 0).IsRevealed);
+            Assert.IsTrue(grid.GetTile(0, 2).IsRevealed);
+            
+            // Assert: 세션이 알린 결과의 연쇄 방향이 세로여야 함
+            TileRevealResult helper = results.First(r => r.Content == TileContent.Helper);
+            Assert.AreEqual(HelperChainDirection.Vertical, helper.ChainDirection);
+            
+            // Assert: 헬퍼 타일이 아닌 칸 하나는 None
+            Assert.AreEqual(HelperChainDirection.None, results[0].ChainDirection);
+        }
+        
+        [Test]
+        public void UseDestructiveTool_ReinforcedHelper_ReportsChainDirectionOnlyWhenRevealed()
+        {
+            // Arrange
+            Vector2Int helperCoord = new Vector2Int(1, 1);
+            Dictionary<Vector2Int, (TileContent, bool)> layout = new Dictionary<Vector2Int, (TileContent, bool)>
+            {
+                { helperCoord, (TileContent.Helper, true) }
+            };
+            MinigameGrid grid = BuildGrid(3, 3, layout);
+            MinigameSession session = new MinigameSession(grid, config);
+            List<TileRevealResult> results = CollectRevealResults(session);
+
+            // Act 1: 첫 번째 사용은 강화만 벗긴다
+            session.UseDestructiveTool(helperCoord, DestructiveToolType.Safe);
+
+            // Assert 1: 도움 타일이지만 아직 열리지 않았으므로 연쇄 방향이 없어야 함
+            TileRevealResult stripped = results.Single();
+            Assert.AreEqual(RevealOutcome.ReinforcementConsumed, stripped.Outcome);
+            Assert.AreEqual(HelperChainDirection.None, stripped.ChainDirection);
+
+            // Act 2: 두 번째 사용에서 열린다
+            results.Clear();
+            session.UseDestructiveTool(helperCoord, DestructiveToolType.Safe);
+
+            // Assert 2: 가로와 세로에 남은 칸 수가 같으므로 가로여야 함
+            TileRevealResult revealed = results.Single(r => r.Coordinate == helperCoord);
+            Assert.AreEqual(RevealOutcome.Revealed, revealed.Outcome);
+            Assert.AreEqual(HelperChainDirection.Horizontal, revealed.ChainDirection);
         }
 
         // ============================
@@ -660,6 +729,25 @@ namespace Jamkkaebi.Tests.EditMode
             return count;
         }
 
+        /// <summary>
+        /// 세션이 알리는 타일 결과를 모으는 리스트를 만든다. 도구를 쓰기 전에 불러야 한다.
+        /// </summary>
+        /// <remarks>
+        /// 어댑터처럼 이미 열려 있던 칸(AlreadyRevealed)은 뺀다. 리스트는 도구를 쓸 때마다 이어서 채워진다.
+        /// </remarks>
+        private static List<TileRevealResult> CollectRevealResults(MinigameSession session)
+        {
+            List<TileRevealResult> results = new List<TileRevealResult>();
+
+            session.TileRevealAttempted += r =>
+            {
+                if (r.Outcome == RevealOutcome.AlreadyRevealed) return;
+                results.Add(r);
+            };
+
+            return results;
+        }
+
         private MinigameGrid BuildGrid(int width, int height, Dictionary<Vector2Int, TileContent> layout,
             IReadOnlyList<PolyominoGroup> groups = null)
         {
@@ -689,7 +777,7 @@ namespace Jamkkaebi.Tests.EditMode
                 }
             }
             
-            // 폴리오미노 그룹이 지정되지 않았다면(null이라면) 오른쪽 최하단에 한칸짜리 더미 폴리오미노 생성
+            // 폴리오미노 그룹이 지정되지 않았다면(null이라면) 오른쪽 최상단에 한칸짜리 더미 폴리오미노 생성
             // EvaluateEndCondition의 AreAllPolyominoesExcavated()가 리스트가 비어 있으면 true를 반환하기 때문
             // 테스트에 폴리오미노가 필요하지 않아서 지정하지 않은 경우에, 폴리오미노가 없어서 바로 Succeeded 상태가 되는 것을 방지하기 위함
             IReadOnlyList<PolyominoGroup> finalGroups = groups ?? new List<PolyominoGroup>
