@@ -150,7 +150,6 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                 
                 Tile tile = Grid.GetTile(c.x, c.y);
                 RevealOutcome outcome = tile.Reveal();
-                results.Add(new TileRevealResult(c, tile.Content, outcome));
                 
                 // 위협 타일은 도구가 직접 쳐서 열었을 때만 손상도에 반영한다.
                 // 도움 타일 연쇄로 열린 위협은 피해를 주지 않는다(힐링 톤: 도움 타일이 플레이어에게 불리하게 작용하지 않도록).
@@ -159,6 +158,8 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                 {
                     newThreatHits++;
                 }
+                
+                HelperChainDirection chainDirection = HelperChainDirection.None;
 
                 // Helper 타일 개봉 분기
                 // 가로와 세로 중 남은 타일이 더 많은 방향으로 queue에 등록
@@ -168,11 +169,12 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                     IReadOnlyList<Vector2Int> row = Grid.GetRow(c.y);
                     IReadOnlyList<Vector2Int> column = Grid.GetColumn(c.x);
                     
-                    int rowTileCount = row.Count(t => Grid.GetTile(t.x, t.y).IsRevealed == false);
-                    int colTileCount = column.Count(t => Grid.GetTile(t.x, t.y).IsRevealed == false);
+                    int rowTileCount = row.Count(t => !Grid.GetTile(t.x, t.y).IsRevealed);
+                    int colTileCount = column.Count(t => !Grid.GetTile(t.x, t.y).IsRevealed);
                     
                     if (rowTileCount >= colTileCount)
                     {
+                        chainDirection = HelperChainDirection.Horizontal;
                         foreach (Vector2Int coord in row)
                         {
                             toProcess.Enqueue(coord);
@@ -180,12 +182,15 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Core
                     }
                     else
                     {
+                        chainDirection = HelperChainDirection.Vertical;
                         foreach (Vector2Int coord in column)
                         {
                             toProcess.Enqueue(coord);
                         }
                     }
                 }
+                
+                results.Add(new TileRevealResult(c, tile.Content, outcome, chainDirection));
             }
             
             // 가드4: 이번 시행에 영향받는 좌표의 타일이 이미 모두 열려있다면 -> NoValidTargets 반환

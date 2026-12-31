@@ -262,6 +262,40 @@ namespace Jamkkaebi.Tests.EditMode
             Assert.IsTrue(grid.GetTile(0, 2).IsRevealed);
         }
 
+        [Test]
+        public void UseDestructiveTool_HelperHitBesideOrigin_ReportsVerticalChain()
+        {
+            // Arrange
+            Dictionary<Vector2Int, TileContent> layout = new Dictionary<Vector2Int, TileContent>
+            {
+                { new Vector2Int(0, 1), TileContent.Helper }
+            };
+            MinigameGrid grid = BuildGrid(3, 3, layout);
+            MinigameSession session = new MinigameSession(grid, config);
+            
+            List<TileRevealResult> results = new List<TileRevealResult>();
+
+            session.TileRevealAttempted += r =>
+            {
+                if (r.Outcome == RevealOutcome.AlreadyRevealed) return;
+                results.Add(r);
+            };
+            
+            // Act
+            session.UseDestructiveTool(new Vector2Int(1, 1), DestructiveToolType.Attack);
+            
+            // Assert: 도움 타일이 실제로 세로 줄을 열어야 함
+            Assert.IsTrue(grid.GetTile(0, 0).IsRevealed);
+            Assert.IsTrue(grid.GetTile(0, 2).IsRevealed);
+            
+            // Assert: 세션이 알린 결과의 연쇄 방향이 세로여야 함
+            TileRevealResult helper = results.First(r => r.Content == TileContent.Helper);
+            Assert.AreEqual(HelperChainDirection.Vertical, helper.ChainDirection);
+            
+            // Assert: 헬퍼 타일이 아닌 칸 하나는 None
+            Assert.AreEqual(HelperChainDirection.None, results[0].ChainDirection);
+        }
+
         // ============================
         //      정찰형 도구 사용 테스트
         // ============================

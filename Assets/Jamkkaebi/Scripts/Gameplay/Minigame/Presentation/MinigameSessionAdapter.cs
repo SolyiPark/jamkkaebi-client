@@ -535,7 +535,7 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
         /// <remarks>
         /// 세션은 도구로 친 칸을 먼저, 그다음 도움 타일 연쇄로 추가된 칸을 알려 준다.
         /// 앞서 열린 도움 타일과 같은 줄에 있으면 (그 도움 타일이 깨진 시각 + 거리 × 간격)에 깨지게 한다.
-        /// 연쇄 방향은 같은 줄에서 함께 열린 칸이 더 많은 쪽으로 본다(세션 규칙과 같은 기준).
+        /// 연쇄 방향은 세션이 넘겨준 TileRevealResult의 타일 연쇄 방향으로 본다.
         /// </remarks>
         private List<RevealStep> BuildRevealSteps(List<TileRevealResult> results)
         {
@@ -559,13 +559,10 @@ namespace Jamkkaebi.Scripts.Gameplay.Minigame.Presentation
                     }
                 }
 
-                bool isHelper = result.Outcome == RevealOutcome.Revealed && result.Content == TileContent.Helper;
                 bool isHorizontal = false;
-                if (isHelper)
+                if (result.ChainDirection != HelperChainDirection.None)
                 {
-                    int rowCount = results.Count(r => r.Coordinate.y == coord.y && r.Coordinate != coord);
-                    int columnCount = results.Count(r => r.Coordinate.x == coord.x && r.Coordinate != coord);
-                    isHorizontal = rowCount >= columnCount;
+                    isHorizontal = result.ChainDirection == HelperChainDirection.Horizontal;
                     helperDelays.Add((coord, delay));
                 }
                 steps.Add(new RevealStep(result, delay, isHorizontal));
